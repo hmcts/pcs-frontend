@@ -50,8 +50,6 @@ export const step: StepDefinition = createFormStep({
     };
   },
   beforeRedirect: async (req: Request) => {
-    //req.res?.redirect(303, 'http://localhost:3000/cases/case-details/PCS/PCS/1795434642990848#Case%20Parties')
-
     const accessToken = req.session.user!.accessToken;
     const caseReference = req.params.caseReference as string;
 
