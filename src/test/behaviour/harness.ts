@@ -325,7 +325,7 @@ export async function bootApp(
       switch (flag) {
         case 'make-order-enabled':
           return options.makeOrderEnabled !== false;
-        case 'release-1b-enabled':
+        case 'bailiff-management-enabled':
           return true;
         default:
           return fallback;
