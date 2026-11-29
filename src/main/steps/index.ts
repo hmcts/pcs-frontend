@@ -1,5 +1,7 @@
 import type { Request, RequestHandler } from 'express';
 
+import { flowConfig as addBailiffNoteFlowConfig } from './add-bailiff-note/flow.config';
+import { stepRegistry as addBailiffNoteStepRegistry } from './add-bailiff-note/stepRegistry';
 import { flowConfig as uploadAdditionalDocumentsFlowConfig } from './case-tasks/upload-additional-documents/flow.config';
 import { stepRegistry as uploadAdditionalDocumentsStepRegistry } from './case-tasks/upload-additional-documents/stepRegistry';
 import { flowConfig as makeAnApplicationFlowConfig } from './make-an-application/flow.config';
@@ -75,6 +77,14 @@ export const journeyRegistry: Record<string, JourneyConfig> = {
     default: {
       flowConfig: uploadAdditionalDocumentsFlowConfig,
       stepRegistry: uploadAdditionalDocumentsStepRegistry,
+    },
+  },
+  addBailiffNote: {
+    name: 'addBailiffNote',
+    slug: 'add-bailiff-note',
+    default: {
+      flowConfig: addBailiffNoteFlowConfig,
+      stepRegistry: addBailiffNoteStepRegistry,
     },
   },
 };

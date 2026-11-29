@@ -1,0 +1,45 @@
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+
+{% macro evictionDetailsCard(claimantType, claimantNames, defendantNames) %}
+
+{% macro partyListHtml(parties) %}
+<p class="govuk-!-margin-top-0">
+{{ parties | join('</p><p class="govuk-!-margin-top-3">') | safe }}
+</p>
+{% endmacro %}
+
+{{ govukSummaryList({
+  card: {
+    title: {
+      text: "Eviction details"
+    }
+  },
+  rows: [
+    {
+      key: {
+        text: "Claimant type"
+      },
+      value: {
+        html: claimantType
+      }
+    },
+    {
+      key: {
+        text: "Claimants"
+      },
+      value: {
+        html: partyListHtml(claimantNames)
+      }
+    },
+    {
+      key: {
+        text: "Defendants"
+      },
+      value: {
+        html: partyListHtml(defendantNames)
+      }
+    }
+  ]
+}) }}
+
+{% endmacro %}

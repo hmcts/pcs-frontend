@@ -4,6 +4,7 @@ import type { RequestHandler } from 'express';
 import {
   caseReferenceParamMiddleware,
   citizenOnlyStepsAccessMiddleware,
+  featureFlagMiddleware,
   legalRepresentativeSpecificStepsAccessMiddleware,
   oidcMiddleware,
   requireEventAccess,
@@ -63,6 +64,7 @@ function buildGetMiddleware(
         citizenOnlyStepsAccessMiddleware,
         xuiUserHeaderMiddleware,
         respondToClaimFeatureMiddleware,
+        featureFlagMiddleware,
       ]
     : [
         stepContext,
@@ -72,6 +74,7 @@ function buildGetMiddleware(
         citizenOnlyStepsAccessMiddleware,
         xuiUserHeaderMiddleware,
         respondToClaimFeatureMiddleware,
+        featureFlagMiddleware,
       ];
 }
 
@@ -132,6 +135,7 @@ function registerStepRoutes(
       citizenOnlyStepsAccessMiddleware,
       xuiUserHeaderMiddleware,
       respondToClaimFeatureMiddleware,
+      featureFlagMiddleware,
       (req, res, next) => {
         const resolvedStep = getStepForJourney(journeyName, step.name, req) || step;
         return resolvedStep.postController?.post ? resolvedStep.postController.post(req, res, next) : next();

@@ -36,6 +36,7 @@ jest.mock('../../../main/middleware', () => ({
   legalRepresentativeSpecificStepsAccessMiddleware: jest.fn((req, res, next) =>
     mockLegalRepresentativeSpecificStepsAccessMiddleware(req, res, next)
   ),
+  featureFlagMiddleware: jest.fn((req, res, next) => next()),
 }));
 
 const mockFlowConfig = {
@@ -144,6 +145,7 @@ import { Application, Request, Response } from 'express';
 
 import {
   citizenOnlyStepsAccessMiddleware,
+  featureFlagMiddleware,
   legalRepresentativeSpecificStepsAccessMiddleware,
   oidcMiddleware,
   respondToClaimFeatureMiddleware,
@@ -199,7 +201,7 @@ describe('registerSteps', () => {
     expect(protectedGetCall).toBeDefined();
 
     // [url, stepContext, oidc, dependencyCheck, legalRepHeaders, handler]
-    expect(protectedGetCall!).toHaveLength(9);
+    expect(protectedGetCall!).toHaveLength(10);
     expect(protectedGetCall![0]).toBe('/steps/protected');
     expect(typeof protectedGetCall![1]).toBe('function');
     expect(protectedGetCall![2]).toBe(oidcMiddleware);
@@ -208,12 +210,13 @@ describe('registerSteps', () => {
     expect(protectedGetCall![5]).toBe(citizenOnlyStepsAccessMiddleware);
     expect(protectedGetCall![6]).toBe(xuiUserHeaderMiddleware);
     expect(protectedGetCall![7]).toBe(respondToClaimFeatureMiddleware);
-    expect(typeof protectedGetCall![8]).toBe('function');
+    expect(protectedGetCall![8]).toBe(featureFlagMiddleware);
+    expect(typeof protectedGetCall![9]).toBe('function');
 
     const protectedPostCall = mockPost.mock.calls.find(call => call[0] === '/steps/protected');
     expect(protectedPostCall).toBeDefined();
     // [url, stepContext, oidc, legalRepHeaders, handler]
-    expect(protectedPostCall!).toHaveLength(8);
+    expect(protectedPostCall!).toHaveLength(9);
     expect(protectedPostCall![0]).toBe('/steps/protected');
     expect(typeof protectedPostCall![1]).toBe('function');
     expect(protectedPostCall![2]).toBe(oidcMiddleware);
@@ -221,7 +224,8 @@ describe('registerSteps', () => {
     expect(protectedPostCall![4]).toBe(citizenOnlyStepsAccessMiddleware);
     expect(protectedPostCall![5]).toBe(xuiUserHeaderMiddleware);
     expect(protectedPostCall![6]).toBe(respondToClaimFeatureMiddleware);
-    expect(typeof protectedPostCall![7]).toBe('function');
+    expect(protectedPostCall![7]).toBe(featureFlagMiddleware);
+    expect(typeof protectedPostCall![8]).toBe('function');
   });
 
   it('registers GET and POST without middlewares for unprotected steps', () => {
@@ -230,7 +234,7 @@ describe('registerSteps', () => {
     const unprotectedGetCall = mockGet.mock.calls.find(call => call[0] === '/steps/unprotected');
     expect(unprotectedGetCall).toBeDefined();
     // [url, stepContext, dependencyCheck, legalRepHeaders, handler]
-    expect(unprotectedGetCall!).toHaveLength(8);
+    expect(unprotectedGetCall!).toHaveLength(9);
     expect(unprotectedGetCall![0]).toBe('/steps/unprotected');
     expect(typeof unprotectedGetCall![1]).toBe('function');
     expect(unprotectedGetCall![2]).toBe(mockStepDependencyCheck);
@@ -238,19 +242,21 @@ describe('registerSteps', () => {
     expect(unprotectedGetCall![4]).toBe(citizenOnlyStepsAccessMiddleware);
     expect(unprotectedGetCall![5]).toBe(xuiUserHeaderMiddleware);
     expect(unprotectedGetCall![6]).toBe(respondToClaimFeatureMiddleware);
-    expect(typeof unprotectedGetCall![7]).toBe('function');
+    expect(unprotectedGetCall![7]).toBe(featureFlagMiddleware);
+    expect(typeof unprotectedGetCall![8]).toBe('function');
 
     const unprotectedPostCall = mockPost.mock.calls.find(call => call[0] === '/steps/unprotected');
     expect(unprotectedPostCall).toBeDefined();
     // [url, stepContext, legalRepHeaders, handler, respondToClaimFeatureMiddleware]
-    expect(unprotectedPostCall!).toHaveLength(7);
+    expect(unprotectedPostCall!).toHaveLength(8);
     expect(unprotectedPostCall![0]).toBe('/steps/unprotected');
     expect(typeof unprotectedPostCall![1]).toBe('function');
     expect(unprotectedPostCall![2]).toBe(legalRepresentativeSpecificStepsAccessMiddleware);
     expect(unprotectedPostCall![3]).toBe(citizenOnlyStepsAccessMiddleware);
     expect(unprotectedPostCall![4]).toBe(xuiUserHeaderMiddleware);
     expect(unprotectedPostCall![5]).toBe(respondToClaimFeatureMiddleware);
-    expect(typeof unprotectedPostCall![6]).toBe('function');
+    expect(unprotectedPostCall![6]).toBe(featureFlagMiddleware);
+    expect(typeof unprotectedPostCall![7]).toBe('function');
   });
 
   it('delegates POST handlers to the resolved step definition', () => {
@@ -285,7 +291,7 @@ describe('registerSteps', () => {
 
     expect(stepWithMiddlewareCall).toBeDefined();
     // [url, stepContext, oidc, dependencyCheck, customMiddleware, legalRepHeaders, handler]
-    expect(stepWithMiddlewareCall!).toHaveLength(10);
+    expect(stepWithMiddlewareCall!).toHaveLength(11);
     expect(stepWithMiddlewareCall![0]).toBe('/steps/with-middleware');
     expect(typeof stepWithMiddlewareCall![1]).toBe('function');
     expect(stepWithMiddlewareCall![2]).toBe(oidcMiddleware);
@@ -295,7 +301,8 @@ describe('registerSteps', () => {
     expect(stepWithMiddlewareCall![6]).toBe(citizenOnlyStepsAccessMiddleware);
     expect(stepWithMiddlewareCall![7]).toBe(xuiUserHeaderMiddleware);
     expect(stepWithMiddlewareCall![8]).toBe(respondToClaimFeatureMiddleware);
-    expect(typeof stepWithMiddlewareCall![9]).toBe('function');
+    expect(stepWithMiddlewareCall![9]).toBe(featureFlagMiddleware);
+    expect(typeof stepWithMiddlewareCall![10]).toBe('function');
   });
 
   it('calls getValidatedLanguage for each GET route', () => {
@@ -458,6 +465,7 @@ describe('registerAllJourneys', () => {
       requireEventAccess: mockRequireEventAccess,
       legalRepresentativeSpecificStepsAccessMiddleware: jest.fn((req, res, next) => next()),
       citizenOnlyStepsAccessMiddleware: jest.fn((req, res, next) => next()),
+      featureFlagMiddleware: jest.fn((req, res, next) => next()),
       xuiUserHeaderMiddleware: jest.fn((req, res, next) => next()),
       respondToClaimFeatureMiddleware: jest.fn((req, res, next) => next()),
     }));
@@ -521,6 +529,7 @@ describe('registerAllJourneys', () => {
       citizenOnlyStepsAccessMiddleware: jest.fn((req, res, next) => next()),
       xuiUserHeaderMiddleware: jest.fn((req, res, next) => next()),
       respondToClaimFeatureMiddleware: jest.fn((req, res, next) => next()),
+      featureFlagMiddleware: jest.fn((req, res, next) => next()),
     }));
 
     const testStep = {
