@@ -78,13 +78,10 @@ export function addSuspendedPaymentConditions(list: OrderedListBuilder, data: Or
       if (!ordersMoneyJudgment && arrears !== undefined) {
         content.text(' of £').fact('suspended-arrears', formatMoney(arrears), { sourceId: 'suspended-arrears' });
       }
-      content.text(' and any sums suspended on those terms.');
+      content.text(' and any costs order.');
     } else {
       content.text(` and ${defendantVerb('pays', 'pay')} any money judgment or costs order suspended on those terms.`);
     }
-    content.text(
-      ` Any payments made by ${defendant} in addition to the current rent will first reduce the rent arrears and then any costs order suspended on those terms.`
-    );
   };
 
   if (terms.length) {

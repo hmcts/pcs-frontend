@@ -14,9 +14,11 @@ import { addStrikeOutDismissalClauses } from './strike-out';
 import { addSuspendedClauses } from './suspended';
 
 /** What each order type orders on the claim. A possession order places its own costs among its clauses. */
-const CLAIM_CLAUSES: Record<MakeOrderType, (list: OrderedListBuilder, data: OrderData) => void> = {
+const CLAIM_CLAUSES: Record<
+  Exclude<MakeOrderType, 'SUSPENDED_POSSESSION'>,
+  (list: OrderedListBuilder, data: OrderData) => void
+> = {
   OUTRIGHT_POSSESSION: addOutrightClauses,
-  SUSPENDED_POSSESSION: addSuspendedClauses,
   ADJOURNMENT: addAdjournmentClauses,
   STRIKE_OUT_DISMISSAL: addStrikeOutDismissalClauses,
   FREE_FORM: addFreeFormClauses,
@@ -27,8 +29,8 @@ const OWN_COSTS: readonly MakeOrderType[] = ['OUTRIGHT_POSSESSION', 'SUSPENDED_P
 
 /**
  * The order the form's answers make, one document whatever its type: the preamble, the claim's clauses, then each
- * application's. The claim's clauses are always one list, so switching type changes the clauses within it and keeps
- * whatever the judge wrote around them. An order that leaves the claim as it is orders the costs of the application,
+ * application's. Suspended orders use two lists so that an unnumbered paragraph can sit between the payment terms
+ * and the remaining clauses. An order that leaves the claim as it is orders the costs of the application,
  * after the decisions. Any order ends with what a party may do about it if it was made on the court's own initiative
  * or without notice.
  */
@@ -40,13 +42,17 @@ export function buildOrder(type: MakeOrderType, data: OrderData): DocWeaveDocume
 
   return buildDoc(order => {
     addPreamble(order, data);
-    order.orderedList('claim-clauses', list => {
-      CLAIM_CLAUSES[type](list, data);
-      addEnforcementTransfer(list, data);
-      if (onClaim && ordersCosts) {
-        list.item('costs', content => addCosts(content, data, costs));
-      }
-    });
+    if (type === 'SUSPENDED_POSSESSION') {
+      addSuspendedClauses(order, data);
+    } else {
+      order.orderedList('claim-clauses', list => {
+        CLAIM_CLAUSES[type](list, data);
+        addEnforcementTransfer(list, data);
+        if (onClaim && ordersCosts) {
+          list.item('costs', content => addCosts(content, data, costs));
+        }
+      });
+    }
     addApplicationDecisions(order, data);
     if (!onClaim && ordersCosts) {
       order.orderedList('application-costs-clauses', list =>

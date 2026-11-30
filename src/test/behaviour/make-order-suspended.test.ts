@@ -1,3 +1,5 @@
+import { parseSnapshot, renderHtml } from '@hmcts-cft/docweave';
+
 import {
   CASE_REFERENCE,
   type TestApp,
@@ -16,11 +18,9 @@ const PAGE = `/case/${CASE_REFERENCE}/make-order`;
 const PAYMENT_ALLOCATION =
   'Any payments made by the Defendant in addition to the current rent will first reduce the rent arrears and then any costs order suspended on those terms.';
 const PAYMENT_CONDITION =
-  'The Claimant may not enforce the possession order or any money judgment or costs order suspended on the same terms for as long as the Defendant pays the current rent when it is due and makes the payments listed below towards the arrears and any sums suspended on those terms. ' +
-  PAYMENT_ALLOCATION;
+  'The Claimant may not enforce the possession order or any money judgment or costs order suspended on the same terms for as long as the Defendant pays the current rent when it is due and makes the payments listed below towards the arrears and any costs order.';
 const NO_PAYMENT_CONDITION =
-  'The Claimant may not enforce the possession order or any money judgment or costs order suspended on the same terms for as long as the Defendant pays the current rent when it is due and pays any money judgment or costs order suspended on those terms. ' +
-  PAYMENT_ALLOCATION;
+  'The Claimant may not enforce the possession order or any money judgment or costs order suspended on the same terms for as long as the Defendant pays the current rent when it is due and pays any money judgment or costs order suspended on those terms.';
 const PAID_IN_FULL = 'Once the Defendant has paid all the sums ordered, the Claimant may no longer enforce this order.';
 
 describe('make an order: suspended possession', () => {
@@ -45,6 +45,7 @@ describe('make an order: suspended possession', () => {
 
     expect(page.documentText().split('IT IS ORDERED THAT:\n')[1].split('\n').slice(1)).toEqual([
       NO_PAYMENT_CONDITION,
+      PAYMENT_ALLOCATION,
       PAID_IN_FULL,
     ]);
     const submitted = await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'));
@@ -85,16 +86,20 @@ describe('make an order: suspended possession', () => {
         'Judgment is entered for the Claimant against the Defendant in the sum of £1,200.00. Enforcement of the money judgment is suspended on the same terms as the possession order.',
         PAYMENT_CONDITION,
         'payments of £100.00 to the Claimant every month, the first instalment to be paid on or before 1 November 2026;',
+        PAYMENT_ALLOCATION,
         PAID_IN_FULL,
         "The Defendant shall pay the Claimant's costs of the claim in the fixed sum of £250.00. Enforcement of this costs order is suspended on the same terms as the possession order.",
         'Any application for a warrant of possession must be heard on notice to all parties unless the Court orders otherwise.',
       ].join('\n')
     );
 
-    // Looking at another order type and coming back keeps the costs and their suspension.
+    // Looking at another type and coming back keeps the costs, suspension and transfer of enforcement.
+    check('transfer-enforcement', 'yes');
+    check('transfer-enforcement-costs', 'bailiff');
     const suspendedOrder = page.orderText();
     selectTab('tab-outright');
     expect(control('[name="costs-choice"][value="fixed-same-terms"]').disabled).toBe(true);
+    expect(page.documentText()).toContain('Enforcement of the Order of Possession is transferred to the High Court');
     selectTab('tab-suspended');
     expect(control('[name="costs-choice"][value="fixed-same-terms"]').checked).toBe(true);
     expect(page.orderText()).toBe(suspendedOrder);
@@ -109,8 +114,19 @@ describe('make an order: suspended possession', () => {
         PAYMENT_CONDITION,
         'payment of £500.00 to the Claimant by 1 October 2026;',
         'and the balance by payments of £100.00 to the Claimant every month, the first instalment to be paid on or before 1 November 2026;',
+        PAYMENT_ALLOCATION,
+        PAID_IN_FULL,
       ].join('\n')
     );
+    const saved = parseSnapshot(control<HTMLTextAreaElement>('#order-document').value);
+    const issued = new DOMParser().parseFromString(renderHtml(saved), 'text/html');
+    const allocation = [...issued.querySelectorAll('p')].find(
+      paragraph => paragraph.textContent === PAYMENT_ALLOCATION
+    );
+    expect(allocation?.closest('li')).toBeNull();
+    expect(allocation?.previousElementSibling?.querySelector('li > ol')?.children).toHaveLength(2);
+    expect(allocation?.nextElementSibling?.getAttribute('start')).toBe('4');
+    expect(allocation?.nextElementSibling?.firstElementChild?.textContent).toBe(PAID_IN_FULL);
 
     recordAttendance();
     const body = page.body();
