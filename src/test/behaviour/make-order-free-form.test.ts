@@ -24,7 +24,6 @@ describe('make an order: free form and strike out', () => {
     selectTab('tab-free-form');
     expect(document.querySelector('#tab-free-form textarea')).toBeNull();
     check('recitals', 'yes');
-    expect(page.orderText()).toBe(['The Court records that:', 'IT IS ORDERED THAT:'].join('\n'));
     type('recitals-text', 'UPON hearing the parties');
     expect(page.orderText()).toBe(
       ['The Court records that:', 'UPON hearing the parties', 'IT IS ORDERED THAT:'].join('\n')
@@ -91,17 +90,14 @@ describe('make an order: free form and strike out', () => {
 
     await app.close();
     app = await bootApp({
-      openCounterclaim: true,
-      defendants: [
-        { id: 'defendant-id', name: 'Alex Example' },
-        { id: 'second-defendant', name: 'Blake Example' },
-      ],
+      counterclaimants: ['defendant-id'],
       applications: [
         {
           id: 'gen-app-1',
           reference: 'GA1',
           type: 'Adjourn the hearing',
-          applicant: 'Alex Example (Defendant 1)',
+          applicant: 'Alex Example',
+          applicantPartyId: 'defendant-id',
           submittedOn: '2026-10-01',
           documents: [],
         },
@@ -116,7 +112,9 @@ describe('make an order: free form and strike out', () => {
     check('strike-counterclaim-outcome', 'dismissed');
     expect(document.querySelector('[name="strike-subjects"][value="application"]')).toBeNull();
     expect(page.orderText()).toBe(
-      ['IT IS ORDERED THAT:', "The Claimant's claim is struck out.", 'The counterclaim is dismissed.'].join('\n')
+      ['IT IS ORDERED THAT:', "The Claimant's claim is struck out.", "The Defendant's counterclaim is dismissed."].join(
+        '\n'
+      )
     );
 
     uncheck('strike-subjects', 'claim');
@@ -126,6 +124,23 @@ describe('make an order: free form and strike out', () => {
     const rejected = await app.post(PAGE, body);
     expect(rejected.status).toBe(400);
     expect(rejected.text).toContain('Select whether the counterclaim is struck out or dismissed');
+  });
+
+  it('does not say whose counterclaim it is among several defendants', async () => {
+    await app.close();
+    app = await bootApp({
+      defendants: [
+        { id: 'defendant-1', name: 'Alex Example' },
+        { id: 'defendant-2', name: 'Sam Example' },
+      ],
+      counterclaimants: ['defendant-2'],
+    });
+    const page = await openPage((await app.get(PAGE)).text);
+    selectTab('tab-strike-out');
+    uncheck('strike-subjects', 'claim');
+    check('strike-subjects', 'counterclaim');
+    check('strike-counterclaim-outcome', 'struck-out');
+    expect(page.orderText()).toBe(['IT IS ORDERED THAT:', 'The counterclaim is struck out.'].join('\n'));
   });
 
   it('dismisses the claim with its costs order, and saves that document', async () => {

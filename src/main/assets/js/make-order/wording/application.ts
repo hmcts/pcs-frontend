@@ -2,7 +2,7 @@ import { type DocBuilder, type OrderedListBuilder } from '@hmcts-cft/docweave';
 
 import { type OrderApplication, type OrderData } from '../data';
 
-import { partyReference, sentenceCase, value } from './common';
+import { partyRoleOf, sentenceCase, value } from './common';
 import { addListing } from './listing';
 import { addPaymentConditions } from './payment-conditions';
 
@@ -12,24 +12,20 @@ export function decidedApplications(data: OrderData): OrderApplication[] {
 }
 
 /**
- * "the First Claimant's application dated 3 October 2026": the
- * party by role, numbered only where the case has more than one of that role, and never the GA reference.
+ * "the First Claimant's application dated 3 October 2026": the party by role, numbered only where the case has more
+ * than one of that role, and never the GA reference. An applicant who is neither is named.
  */
 export function describeApplication(data: OrderData, application: OrderApplication): string {
   const dated = ` dated ${application.submittedOn}`;
-  const role = /\((Claimant|Defendant)(?: (\d+))?\)\s*$/.exec(application.applicant);
-  if (!role) {
-    return `the application of ${application.applicant}${dated}`;
-  }
-  const kind = role[1] === 'Claimant' ? 'claimant' : 'defendant';
-  return `${partyReference(data, kind, Number(role[2] ?? 1) - 1)}'s application${dated}`;
+  const role = partyRoleOf(data, application.applicantPartyId);
+  return role ? `${role}'s application${dated}` : `the application of ${application.applicant}${dated}`;
 }
 
 /** Adjourning the hearing an application to adjourn asks about: to a further hearing, or generally. */
 function addHearingAdjournment(list: OrderedListBuilder, data: OrderData, prefix: string): void {
   const adjournment = value(data, `${prefix}-adjourn-type`);
   if (adjournment === 'further-hearing') {
-    addListing(list, data, `${prefix}-adjourn`, `${prefix}-adjourn`, 'The hearing is adjourned to');
+    addListing(list, data, `${prefix}-adjourn`, `${prefix}-adjourn`, 'The hearing is adjourned to ');
   } else if (adjournment === 'generally') {
     list.item(
       `${prefix}-adjourn-generally`,
@@ -40,7 +36,8 @@ function addHearingAdjournment(list: OrderedListBuilder, data: OrderData, prefix
 
 /**
  * The clauses the decision on an application generates; none says it is granted, as the order says what it grants.
- * Freeform and applicant-wording decisions are written in the editor. Listing it for a new hearing says when, as an
+ * A freeform decision generates none, for the judge's own wording, nor does using the applicant's wording, which the
+ * judge inserts or writes themselves. Listing it for a new hearing says when, as an
  * adjournment does, and whether the other parties are given notice; listing it at one of the case's hearings says
  * which. Adjourning an application to adjourn adjourns the hearing as the adjournment tab adjourns the claim.
  * Suspending enforcement sets the suspension's conditions as a suspended possession order does.
@@ -71,7 +68,7 @@ function addApplicationClauses(list: OrderedListBuilder, data: OrderData, applic
     });
   } else if (decision === 'list') {
     const notice = application.listWithoutNotice ? 'without notice to the other parties' : 'on notice to all parties';
-    addListing(list, data, `${prefix}-list`, prefix, `${described} shall be listed for a hearing ${notice} on`);
+    addListing(list, data, `${prefix}-list`, prefix, `${described} shall be listed for a hearing ${notice} on `);
   }
 }
 

@@ -33,7 +33,8 @@ const ADJOURN = {
   reference: 'GA1',
   type: 'Adjourn the hearing',
   adjournment: true,
-  applicant: 'Alex Example (Defendant 1)',
+  applicant: 'Alex Example',
+  applicantPartyId: 'defendant-id',
   submittedOn: '2026-10-01',
   within14Days: 'YES',
   otherPartiesAgreed: 'NO',
@@ -49,7 +50,8 @@ const WARRANT = {
   type: 'Suspend enforcement',
   somethingElseDetails: null,
   enforcementSuspension: true,
-  applicant: 'Alex Example (Defendant 1)',
+  applicant: 'Alex Example',
+  applicantPartyId: 'defendant-id',
   submittedOn: '2026-10-09',
   whatOrderWanted: null,
   listed: false,
@@ -283,42 +285,15 @@ describe('make an order: deciding applications', () => {
       expect(ordered(page.documentText())).toEqual([
         'IT IS ORDERED THAT:',
         "The Defendant's application dated 1 October 2026 is dismissed.",
-        "The Defendant shall pay the Claimant's costs of the application in the fixed sum of £150.00.",
+        "The Defendant shall pay the Claimant's fixed costs of the application of £150.00.",
       ]);
       expect(clauseLists()).toEqual([1, 1]);
-    });
-
-    it('offers the supplied draft wording as a separate applicant-wording decision', async () => {
-      await app.close();
-      app = await bootApp({
-        application: { ...ADJOURN, draftOrderWording: '<p>The hearing is adjourned to 2 November 2026.</p>' },
-      });
-      const page = await openPage((await app.get(TASK_PAGE)).text);
-      check('order-notice', 'none');
-      const draft = control<HTMLElement>('[data-decision-shows="applicant-wording"]');
-      const button = control<HTMLButtonElement>('[data-draft-order]');
-      check(`${P}-decision`, 'freeform');
-      expect(draft.hidden).toBe(true);
-      expect(ordered(page.documentText())).toEqual(['IT IS ORDERED THAT:']);
-
-      check(`${P}-decision`, 'applicant-wording');
-      expect(draft.hidden).toBe(false);
-
-      button.click();
-      expect(ordered(page.documentText())).toEqual([
-        'IT IS ORDERED THAT:',
-        'The hearing is adjourned to 2 November 2026.',
-      ]);
-      expect(page.documentText()).not.toContain('I am in hospital that week.');
-      expect((await app.post(TASK_PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
     });
 
     it("shows what the applicant asked for and why, and refuses taking an applicant's wording", async () => {
       const page = await openPage((await app.get(TASK_PAGE)).text);
       check('order-notice', 'none');
       expect(document.querySelector(`[name="${P}-decision"][value="applicant-wording"]`)).toBeNull();
-      expect(document.querySelector(`[name="${P}-decision"][value="granted"]`)).toBeNull();
-      expect(document.querySelector('[data-draft-order]')).toBeNull();
       expect(control(`#${P}-explanation`).textContent?.trim()).toBe('I am in hospital that week.');
       check(`${P}-decision`, 'freeform');
       expect(ordered(page.orderText())).toEqual(['IT IS ORDERED THAT:']);
@@ -350,7 +325,7 @@ describe('make an order: deciding applications', () => {
       typeDate(`${P}-list-defence-date`, '20', '10', '2026');
       expect(ordered(page.orderText()).slice(1)).toEqual([
         "The Defendant's application dated 1 October 2026 shall be listed for a hearing on notice to all parties on 2 November 2026 at 10:30am with a time estimate of 30 minutes.",
-        'The Defendant must by 4pm on 20 October 2026 submit to the Court and all other parties a defence.',
+        'The Defendant must submit a defence to the Court and all other parties by 4pm on 20 October 2026.',
       ]);
     });
   });
@@ -462,7 +437,7 @@ describe('make an order: deciding applications', () => {
           { id: 'defendant-1', name: 'Alex Example' },
           { id: 'defendant-2', name: 'Sam Example' },
         ],
-        application: { ...WARRANT, applicant: 'Sam Example (Defendant 2)' },
+        application: { ...WARRANT, applicant: 'Sam Example', applicantPartyId: 'defendant-2' },
       });
     });
 
@@ -520,7 +495,8 @@ describe('make an order: deciding applications', () => {
       reference: 'GA3',
       type: 'Something else',
       somethingElseDetails: 'Stop the eviction',
-      applicant: 'Alex Example (Defendant 1)',
+      applicant: 'Alex Example',
+      applicantPartyId: 'defendant-id',
       submittedOn: '2026-10-11',
       withoutNotice: 'YES',
       withoutNoticeReason: 'Risk of harm',

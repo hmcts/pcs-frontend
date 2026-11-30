@@ -136,7 +136,8 @@ const APPLICATIONS = [
     reference: 'GA1',
     type: 'Something else',
     somethingElseDetails: 'Relief from sanctions',
-    applicant: 'Alex Example (Defendant 1)',
+    applicant: 'Alex Example',
+    applicantPartyId: 'defendant-id',
     submittedOn: '2026-10-19',
     whatOrderWanted: 'I missed the deadline through illness.',
     documents: [],
@@ -145,7 +146,8 @@ const APPLICATIONS = [
     id: 'gen-app-2',
     reference: 'GA2',
     type: 'Adjourn the hearing',
-    applicant: 'Example Housing (Claimant 1)',
+    applicant: 'Example Housing',
+    applicantPartyId: 'claimant-id',
     submittedOn: '2026-10-21',
     whatOrderWanted: null,
     documents: [],
@@ -395,8 +397,7 @@ describe('confirm order review', () => {
       );
       expect(editor.querySelector('.docweave-clause--modified')?.textContent).toContain('Wording the judge rewrote');
       expect(document.querySelector('input[name$="-attendance"]')).toBeNull();
-      // The judge replaced the whole attendance sentence, including its non-attendance wording.
-      expect(page.documentText()).not.toContain('the Defendant did not attend.');
+      expect(page.documentText()).toContain('to the Claimant immediately.');
       expect(page.documentText()).toContain('Wording the judge rewrote');
     });
 
@@ -1061,7 +1062,13 @@ describe('confirm order review', () => {
     const MIXED = [
       { ...APPLICATIONS[0], withoutNotice: 'YES' },
       { ...APPLICATIONS[1], withoutNotice: 'NO' },
-      { ...APPLICATIONS[1], id: 'gen-app-3', reference: 'GA3', withoutNotice: null },
+      {
+        ...APPLICATIONS[1],
+        id: 'gen-app-3',
+        reference: 'GA3',
+        withoutNotice: null,
+        draftOrderWording: '<p>The hearing is adjourned.</p>',
+      },
     ];
 
     function summary(html: string): string[][] {
@@ -1083,6 +1090,7 @@ describe('confirm order review', () => {
           decide: () => {
             check('app-gen-app-1-decision', 'freeform');
             check('app-gen-app-2-decision', 'dismiss');
+            check('app-gen-app-3-decision', 'applicant-wording');
             check('order-notice', 'without-notice');
             typeDate('without-notice-by', judgeDate.day, judgeDate.month, judgeDate.year);
           },
@@ -1113,6 +1121,7 @@ describe('confirm order review', () => {
           'Applications this order decides',
           'GA1: Something else – Freeform – Without notice requested',
           'GA2: Adjourn the hearing – Dismissed – Without notice not requested',
+          "GA3: Adjourn the hearing – Use the applicant's wording – Notice request not recorded",
         ],
         ['Message from the Judge', 'Serve the defendant by hand'],
       ];

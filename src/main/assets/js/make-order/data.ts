@@ -6,10 +6,9 @@ export interface OrderParty {
 }
 
 export interface AttendanceEntry {
-  sourceId: string;
-  rowIndex: number;
   partyKind: 'claimant' | 'defendant';
-  partyId: string;
+  /** The party's place among those of its kind, from 0, which the order names it by when there are several. */
+  partyIndex: number;
   choice: string;
   representativeName: string;
 }
@@ -18,6 +17,8 @@ export interface AttendanceEntry {
 export interface OrderApplication {
   /** What its answers on the form start with: `app-<id>`. */
   prefix: string;
+  /** The party who made it, by id, and their name. */
+  applicantPartyId: string;
   applicant: string;
   submittedOn: string;
   /** An application to suspend enforcement, which an order can suspend on conditions. */
@@ -83,20 +84,22 @@ export function readOrderData(form: HTMLFormElement): OrderData {
 
   // No one attends an order made without a hearing.
   const attendance: AttendanceEntry[] = [];
-  form.querySelectorAll<HTMLElement>(hearing ? '[data-attendance-row]' : ':not(*)').forEach((row, rowIndex) => {
+  const counted = { claimant: 0, defendant: 0 };
+  form.querySelectorAll<HTMLElement>(hearing ? '[data-attendance-row]' : ':not(*)').forEach(row => {
     const partyKind = row.dataset.partyKind === 'claimant' ? 'claimant' : 'defendant';
+    const partyIndex = counted[partyKind]++;
 
     const choice = row.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.value;
     if (!choice) {
       return;
     }
+    // A party who attended in person, by letter or not at all has no representative, whose name the form disables.
+    const name = row.querySelector<HTMLInputElement>('input[type="text"]:enabled');
     attendance.push({
-      sourceId: row.id,
-      rowIndex,
       partyKind,
-      partyId: row.dataset.partyId ?? '',
+      partyIndex,
       choice,
-      representativeName: row.querySelector<HTMLInputElement>('input[type="text"]')?.value.trim() ?? '',
+      representativeName: name?.value.trim() ?? '',
     });
   });
 

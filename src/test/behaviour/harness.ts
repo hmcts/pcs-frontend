@@ -331,14 +331,14 @@ export async function bootApp(
     caseworker?: boolean;
     makeOrderEnabled?: boolean;
     defendants?: { id: string; name: string }[];
-    /** Whether the case has an open counterclaim or application. */
-    openCounterclaim?: boolean;
+    /** The parties, by id, whose counterclaims are open; none by default. */
+    counterclaimants?: string[];
     /** The order pcs-api starts the event with, over a blank one. */
     order?: Partial<Envelope['order']>;
     /** The case's open applications, any of which the order can decide. */
     applications?: (Record<string, unknown> & { id: string })[];
     /** The draft orders the parties have filed, newest first, as pcs-api sends them; none when not given. */
-    drafts?: { id: string; party: string; submittedAt: string; wording: string }[];
+    drafts?: { id: string; partyId: string; party: string; submittedAt: string; wording: string }[];
     /** The application the judge's task, from court staff's message, asks them to decide, without a hearing. */
     application?: Record<string, unknown> & { id: string };
     /** The hearing pcs-api starts the event for, over the default one, or null for an order made without one. */
@@ -367,7 +367,7 @@ export async function bootApp(
   if (options.defendants) {
     envelope.caseContext.defendants = options.defendants;
   }
-  envelope.caseContext.openCounterclaim = options.openCounterclaim ?? false;
+  envelope.caseContext.counterclaimants = options.counterclaimants ?? [];
   envelope.order = { ...envelope.order, ...options.order };
   if (envelope.order.id && !options.caseworker) {
     // An order the judge's link opens is their draft, or one a caseworker returned to them with a query.
@@ -502,9 +502,7 @@ export interface Page {
 
 /** An order's text after its opening line, "This order is made by …", which the clauses' tests leave to make-order-before's. */
 function withoutOpening(text: string): string {
-  return text.startsWith('This order is made by ') || text.startsWith('Before ')
-    ? text.slice(text.indexOf('\n') + 1)
-    : text;
+  return text.startsWith('This order is made by ') ? text.slice(text.indexOf('\n') + 1) : text;
 }
 
 /**

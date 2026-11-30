@@ -27,13 +27,14 @@ describe('make an order: adjournment', () => {
 
     await app.close();
     app = await bootApp({
-      openCounterclaim: true,
+      counterclaimants: ['defendant-id'],
       applications: [
         {
           id: 'gen-app-1',
           reference: 'GA1',
           type: 'Adjourn the hearing',
-          applicant: 'Alex Example (Defendant 1)',
+          applicant: 'Alex Example',
+          applicantPartyId: 'defendant-id',
           submittedOn: '2026-10-01',
           documents: [],
         },
@@ -81,7 +82,7 @@ describe('make an order: adjournment', () => {
       [
         'IT IS ORDERED THAT:',
         'The hearing is adjourned to 1 October 2026 at 10:30am with a time estimate of 3 days, 4 hours and 30 minutes. The hearing will be in person.',
-        'The Defendant must by 4pm on 15 September 2026 submit to the Court and all other parties a defence.',
+        'The Defendant must submit a defence to the Court and all other parties by 4pm on 15 September 2026.',
       ].join('\n')
     );
 

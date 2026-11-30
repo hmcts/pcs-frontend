@@ -9,7 +9,7 @@ import { WITHOUT_HEARING, parseMoney, workingDayOnOrAfter } from '../../utils/ma
 import { type MakeOrderType as OrderType } from '../../utils/makeOrderValidation';
 
 import { chosenMadeAt, readOrderContext, readOrderData } from './make-order/data';
-import { SAME_TERMS_COSTS } from './make-order/wording/common';
+import { SAME_TERMS_COSTS, UNREPRESENTED_ATTENDANCE } from './make-order/wording/common';
 import { buildOrder } from './make-order/wording/order';
 
 type DateParts = [HTMLInputElement, HTMLInputElement, HTMLInputElement];
@@ -205,25 +205,6 @@ export function initCaseFactDefaults(form: HTMLFormElement): void {
   });
 }
 
-/** Attendance the order names no one for, so the name of whoever attended is not asked. */
-const UNNAMED_ATTENDANCE = new Set(['litigant-in-person', 'letter-only', 'not-present']);
-
-/** Takes the representative's name out of a party's attendance when what they chose names no one. */
-export function initAttendanceNames(form: HTMLFormElement): void {
-  form.querySelectorAll<HTMLElement>('[data-attendance-row]').forEach(row => {
-    const name = row.querySelector<HTMLInputElement>('input[type="text"]');
-    if (!name) {
-      return;
-    }
-    const sync = (): void => {
-      const choice = row.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.value ?? '';
-      name.disabled = UNNAMED_ATTENDANCE.has(choice);
-    };
-    row.addEventListener('change', sync);
-    sync();
-  });
-}
-
 /** A money judgment and an adjourned money claim are alternatives; same terms only applies to a judgment. */
 export function initSuspendedMoneyOptions(form: HTMLFormElement): void {
   const option = (value: string): HTMLInputElement | null =>
@@ -276,6 +257,22 @@ export function initEnforcementTransfer(form: HTMLFormElement): void {
   transfer?.addEventListener('change', () => {
     if (!transfer.checked && limitCosts) {
       limitCosts.checked = false;
+    }
+  });
+}
+
+/**
+ * A party's representative is named only when someone acted for them: the name field is disabled for a litigant in
+ * person, a party who only sent a letter and one who did not attend, keeping what was typed for choosing a
+ * representative again.
+ */
+export function initAttendanceNames(form: HTMLFormElement): void {
+  form.addEventListener('change', ({ target }) => {
+    const row =
+      target instanceof HTMLInputElement && target.type === 'radio' && target.closest('[data-attendance-row]');
+    const name = row && row.querySelector<HTMLInputElement>('[data-representative-name]');
+    if (name) {
+      name.disabled = UNREPRESENTED_ATTENDANCE.has(target.value);
     }
   });
 }
@@ -349,8 +346,8 @@ export function initMakeOrder(): void {
   initCaseFactsToggle(form);
   initCaseFactDefaults(form);
   initSuspendedMoneyOptions(form);
-  initAttendanceNames(form);
   initEnforcementTransfer(form);
+  initAttendanceNames(form);
   const suspendedBy = dateParts(form, 'suspended-by-date');
   if (suspendedBy && !suspendedBy.some(part => part.value)) {
     setDate(suspendedBy, daysFromToday(14));

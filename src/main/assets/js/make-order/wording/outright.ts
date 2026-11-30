@@ -5,7 +5,6 @@ import { type OrderData } from '../data';
 
 import {
   AMOUNT_NOT_PROVIDED,
-  type CostsWording,
   addCosts,
   addPaymentTerm,
   addPossessionDeadline,
@@ -23,7 +22,7 @@ import {
 export function addOutrightClauses(list: OrderedListBuilder, data: OrderData): void {
   const address = data.propertyAddress || '[property address not provided]';
   const { claimant, defendant } = partyLabels(data);
-  const costs: CostsWording = { ...caseManCosts(claimant, defendant), missing: '[costs order not provided]' };
+  const costs = caseManCosts(claimant, defendant);
   const options = values(data, 'outright-options');
   const sections = options.includes('money-judgment') ? values(data, 'outright-mj-sections') : [];
   const plans = sections.includes('payment-plan') ? values(data, 'outright-mj-plan') : [];
@@ -77,10 +76,7 @@ export function addOutrightClauses(list: OrderedListBuilder, data: OrderData): v
   if (options.includes('use-occupation')) {
     list.item('use-occupation', content => {
       content
-        .fact('defendants', sentenceCase(defendant))
-        .text(' must pay to ')
-        .fact('claimants', claimant)
-        .text(' £')
+        .text(`${sentenceCase(defendant)} must pay to ${claimant} £`)
         .fact('rate', money(value(data, 'outright-use-occupation-rate')), {
           sourceId: 'outright-use-occupation-rate',
         })

@@ -4,13 +4,15 @@
 #}
 {% import "make-order/_compact.njk" as compact with context %}
 
-{% macro applyBy(choice) %}
-  {# Keep a saved selection without a date blank. #}
-  {% set prefix = choice + "-by" %}
+{#
+  Either choice starts with 10 days to apply by, to the next working day, which the judge may change or clear. Either
+  date filled in quickly is a working day.
+#}
+{% macro applyBy(prefix) %}
   {{ compact.date({
     id: prefix,
     legend: "Application to be made by 4pm on",
-    default: noticeApplyBy if draftValue("order-notice") != choice,
+    default: applyByDefault,
     pills: [10, 14, 28],
     workingDays: true
   }) }}
@@ -23,8 +25,8 @@
   classes: "govuk-radios--small",
   default: orderNoticeDefault,
   items: [
-    { value: "own-initiative", text: "Order on court's own initiative", conditional: { html: applyBy("own-initiative") } },
-    { value: "without-notice", text: "Order without notice", conditional: { html: applyBy("without-notice") } },
+    { value: "own-initiative", text: "Order on court's own initiative", conditional: { html: applyBy("own-initiative-by") } },
+    { value: "without-notice", text: "Order without notice", conditional: { html: applyBy("without-notice-by") } },
     { value: "none", text: "Neither" }
   ]
 }) }}

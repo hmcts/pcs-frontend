@@ -433,7 +433,7 @@ function atOrderEditor(message: string): ValidationIssue {
 
 /**
  * What stops the edited order being issued: the judge's answers were checked when they sent it, so only what time
- * has overtaken since, and wording the selected application decisions need.
+ * has overtaken since, and wording a freeform decision needs.
  */
 function orderIssues(review: OrderReviewSession): ValidationIssue[] {
   const { formData } = review.order;
