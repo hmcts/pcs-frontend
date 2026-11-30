@@ -103,6 +103,7 @@ describe('submitErrorItems', () => {
     ['REQUIRED:submission.statementOfTruthFullName', '#statementOfTruthFullName'],
     ['TOO_LONG:claimant.address.AddressLine1', claimPage('claimant-address')],
     ['TOO_LONG:defendants[1].address.PostCode', `${claimPage('defendant-address')}?index=1`],
+    ['REQUIRED:rentArrears.rentFrequency', claimPage('rent-frequency')],
     ['TOO_LONG:rentArrears.otherFrequencyDetails', claimPage('rent-frequency')],
     ['TOO_LONG:rentArrears.recoverySteps', claimPage('recovery-steps')],
     ['REQUIRED:notice.noticeTypeOther', claimPage('notice-type')],

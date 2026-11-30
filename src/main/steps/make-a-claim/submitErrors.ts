@@ -54,6 +54,7 @@ const STEP_FOR_PATH: [pattern: RegExp, step: string][] = [
   [/^rentArrears\.rentStatementDocuments(\[\d+\])?$/, 'upload-rent-statement'],
   [/^rentArrears\.rentHistoryTable\[\d+\]\.(datePaid|amountPaid)$/, 'rent-statement-payment'],
   [/^rentArrears\.rentHistoryTable(\[\d+\](\.[A-Za-z]+)?)?$/, 'rent-statement'],
+  [/^rentArrears\.rentFrequency$/, 'rent-frequency'],
   [/^rentArrears\.otherFrequencyDetails$/, 'rent-frequency'],
   [/^rentArrears\.recoverySteps$/, 'recovery-steps'],
   [/^notice\.(noticeServed|noNoticeReason)$/, 'notice-served'],
