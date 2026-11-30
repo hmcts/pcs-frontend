@@ -159,12 +159,16 @@ function validateCosts(formData: Record<string, unknown>, suspended: boolean): M
 }
 
 /** How a suspension's payments are made, asked with ids that start with the prefix. */
-function validatePaymentTerms(formData: Record<string, unknown>, prefix: string): MakeOrderValidationIssue[] {
+function validatePaymentTerms(
+  formData: Record<string, unknown>,
+  prefix: string,
+  { required = false } = {}
+): MakeOrderValidationIssue[] {
   const { issues, add, money, date, frequency } = validation(formData);
   const terms = values(formData, `${prefix}-payment-terms`);
 
   add(
-    terms.includes('one-off') || terms.includes('instalments'),
+    !required || terms.includes('one-off') || terms.includes('instalments'),
     `${prefix}-payment-terms`,
     'Select a one-off payment or instalments'
   );
@@ -184,7 +188,7 @@ function validatePaymentTerms(formData: Record<string, unknown>, prefix: string)
 function validatePaymentConditions(formData: Record<string, unknown>, prefix: string): MakeOrderValidationIssue[] {
   const { issues, money } = validation(formData);
   money(`${prefix}-arrears`, 'Enter valid arrears');
-  return [...issues, ...validatePaymentTerms(formData, prefix)];
+  return [...issues, ...validatePaymentTerms(formData, prefix, { required: true })];
 }
 
 /** The time possession is ordered by, which the judge may leave blank. */

@@ -13,10 +13,12 @@ import {
 } from './harness';
 
 const PAGE = `/case/${CASE_REFERENCE}/make-order`;
+const PAYMENT_ALLOCATION =
+  'Any payments made by the Defendant in addition to the current rent will first reduce the rent arrears and then any costs order suspended on those terms.';
 const PAYMENT_CONDITION =
-  'The Claimant may not enforce the possession order or any money judgment or costs order suspended on the same terms for as long as the Defendant pays the current rent when it is due and makes the following payments towards the arrears and any sums suspended on those terms:';
-const PAID_IN_FULL =
-  'Any payments made by the Defendant in addition to the current rent will first reduce the rent arrears and then any costs order suspended on those terms. Once the Defendant has paid all the sums ordered, the Claimant may no longer enforce this order.';
+  'The Claimant may not enforce the possession order or any money judgment or costs order suspended on the same terms for as long as the Defendant pays the current rent when it is due and makes the payments listed below towards the arrears and any sums suspended on those terms. ' +
+  PAYMENT_ALLOCATION;
+const PAID_IN_FULL = 'Once the Defendant has paid all the sums ordered, the Claimant may no longer enforce this order.';
 
 describe('make an order: suspended possession', () => {
   let app: TestApp;
@@ -25,14 +27,26 @@ describe('make an order: suspended possession', () => {
   });
   afterEach(() => app.close());
 
-  it('links an unchosen payment term to the payment term choices', async () => {
-    await openPage((await app.get(PAGE)).text);
+  it('keeps the standard clauses and allows review without a one-off payment or instalments', async () => {
+    const page = await openPage((await app.get(PAGE)).text);
     selectTab('tab-suspended');
-    const missing = [...document.querySelectorAll<HTMLElement>('[data-generated-text]')].find(
-      fact => fact.textContent === '[select a payment term]'
-    )!;
-    missing.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-    expect(document.activeElement).toBe(control('[name="suspended-payment-terms"][value="one-off"]'));
+    typeDate('suspended-by-date', '1', '12', '2026');
+    recordAttendance();
+
+    check('suspended-payment-terms', 'one-off');
+    type('suspended-oneoff-amount', '500');
+    typeDate('suspended-oneoff-date', '1', '10', '2026');
+    expect(page.documentText()).toContain('payment of £500.00 to the Claimant by 1 October 2026;');
+    expect(page.documentText()).not.toContain('and the balance by');
+    check('suspended-payment-terms', 'one-off', false);
+
+    expect(page.documentText().split('IT IS ORDERED THAT:\n')[1].split('\n').slice(1)).toEqual([
+      'The Claimant may not enforce the possession order or any money judgment or costs order suspended on the same terms for as long as the Defendant pays the current rent when it is due and pays any money judgment or costs order suspended on those terms. ' +
+        PAYMENT_ALLOCATION,
+      PAID_IN_FULL,
+    ]);
+    const submitted = await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'));
+    expect(submitted.location).toBe(`${PAGE}/sent-for-review`);
   });
 
   it('suspends possession, the money judgment and costs on payment terms', async () => {
@@ -88,11 +102,11 @@ describe('make an order: suspended possession', () => {
     check('suspended-payment-terms', 'one-off');
     type('suspended-oneoff-amount', '500');
     typeDate('suspended-oneoff-date', '1', '10', '2026');
-    expect(page.orderText()).toContain(
+    expect(page.documentText()).toContain(
       [
         PAYMENT_CONDITION,
         'payment of £500.00 to the Claimant by 1 October 2026;',
-        'payments of £100.00 to the Claimant every month, the first instalment to be paid on or before 1 November 2026;',
+        'and the balance by payments of £100.00 to the Claimant every month, the first instalment to be paid on or before 1 November 2026;',
       ].join('\n')
     );
 

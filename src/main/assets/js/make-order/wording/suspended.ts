@@ -15,7 +15,7 @@ import {
   value,
   values,
 } from './common';
-import { addPaymentTermsList } from './payment-conditions';
+import { addSuspendedPaymentConditions } from './payment-conditions';
 
 export function addSuspendedClauses(list: OrderedListBuilder, data: OrderData): void {
   const address = data.propertyAddress || '[property address not provided]';
@@ -48,17 +48,10 @@ export function addSuspendedClauses(list: OrderedListBuilder, data: OrderData): 
     });
   }
 
-  addPaymentTermsList(
-    list,
-    data,
-    'suspended',
-    `${sentenceCase(claimant)} may not enforce the possession order or any money judgment or costs order suspended on the same terms for as long as ` +
-      `${defendant} ${defendantVerb('pays', 'pay')} the current rent when it is due and ${defendantVerb('makes', 'make')} the following payments towards the arrears and any sums suspended on those terms:`
-  );
+  addSuspendedPaymentConditions(list, data);
   list.item(
     'suspended-paid-in-full',
-    `Any payments made by ${defendant} in addition to the current rent will first reduce the rent arrears and then any costs order suspended on those terms. ` +
-      `Once ${defendant} ${defendantVerb('has', 'have')} paid all the sums ordered, ${claimant} may no longer enforce this order.`
+    `Once ${defendant} ${defendantVerb('has', 'have')} paid all the sums ordered, ${claimant} may no longer enforce this order.`
   );
 
   if (hasCosts(data, costs)) {

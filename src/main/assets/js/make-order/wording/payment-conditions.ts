@@ -2,7 +2,7 @@ import { type InlineBuilder, type OrderedListBuilder } from '@hmcts-cft/docweave
 
 import { type OrderData } from '../data';
 
-import { type PaymentTerm, addPaymentTerm, money, partyLabels, value, values } from './common';
+import { type PaymentTerm, addPaymentTerm, money, partyLabels, sentenceCase, value, values } from './common';
 
 const TERM_ORDER = ['one-off', 'instalments'];
 
@@ -34,17 +34,21 @@ function chosenTerms(data: OrderData, prefix: string): PaymentTerm[] {
 }
 
 /** A clause introducing the payments a suspension is conditional on, then each payment as a sub-item. */
-export function addPaymentTermsList(
+function addPaymentTermsList(
   list: OrderedListBuilder,
   data: OrderData,
   prefix: string,
-  introduction: string | ((content: InlineBuilder) => void)
+  introduction: string | ((content: InlineBuilder) => void),
+  terms: readonly PaymentTerm[],
+  linkBalance = false
 ): void {
-  const terms = chosenTerms(data, prefix);
   list.item(`${prefix}-condition`, introduction, item => {
     item.orderedList(`${prefix}-payment-terms`, subList => {
       for (const term of terms) {
         subList.item(`${prefix}-${term.kind}`, content => {
+          if (linkBalance && term.kind === 'instalments') {
+            content.text('and the balance by ');
+          }
           addPaymentTerm(content, data, term);
           content.text(';');
         });
@@ -56,6 +60,24 @@ export function addPaymentTermsList(
       }
     });
   });
+}
+
+export function addSuspendedPaymentConditions(list: OrderedListBuilder, data: OrderData): void {
+  const { claimant, defendant, defendantVerb } = partyLabels(data);
+  const terms = chosenTerms(data, 'suspended');
+  const payments = terms.length
+    ? `and ${defendantVerb('makes', 'make')} the payments listed below towards the arrears and any sums suspended on those terms.`
+    : `and ${defendantVerb('pays', 'pay')} any money judgment or costs order suspended on those terms.`;
+  const condition =
+    `${sentenceCase(claimant)} may not enforce the possession order or any money judgment or costs order suspended on the same terms for as long as ` +
+    `${defendant} ${defendantVerb('pays', 'pay')} the current rent when it is due ${payments} ` +
+    `Any payments made by ${defendant} in addition to the current rent will first reduce the rent arrears and then any costs order suspended on those terms.`;
+
+  if (terms.length) {
+    addPaymentTermsList(list, data, 'suspended', condition, terms, terms.length === 2);
+  } else {
+    list.item('suspended-condition', condition);
+  }
 }
 
 /**
@@ -87,7 +109,7 @@ export function addPaymentConditions(
       content.text('.');
     });
   } else {
-    addPaymentTermsList(list, data, prefix, content => condition(content, ' by:'));
+    addPaymentTermsList(list, data, prefix, content => condition(content, ' by:'), terms);
   }
   list.item(
     `${prefix}-payment-priority`,
