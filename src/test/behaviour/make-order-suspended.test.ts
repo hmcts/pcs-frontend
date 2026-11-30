@@ -123,7 +123,12 @@ describe('make an order: suspended possession', () => {
   it('takes instalments every week, fortnight or month', async () => {
     const page = await openPage((await app.get(PAGE)).text);
     selectTab('tab-suspended');
-    type('suspended-arrears', '1200');
+    const arrears = control<HTMLInputElement>('#suspended-arrears');
+    expect(arrears.closest('fieldset')?.querySelector('legend')?.textContent).toContain('Suspended on condition of');
+    expect(arrears.disabled).toBe(false);
+    type('hearing-1-arrears-today', '1200');
+    expect(arrears.value).toBe('1200');
+    type('suspended-arrears', '1500');
     check('suspended-payment-terms', 'instalments');
     type('suspended-instalment-amount', '100');
     typeDate('suspended-instalment-date', '1', '11', '2026');
@@ -132,10 +137,13 @@ describe('make an order: suspended possession', () => {
     ).toEqual(['Weekly', 'Fortnightly', 'Monthly']);
 
     type('suspended-instalment-frequency', 'fortnightly');
-    expect(page.orderText()).toContain(PAYMENT_CONDITION);
+    expect(page.documentText()).toContain(
+      PAYMENT_CONDITION.replace('towards the arrears', 'towards the arrears of £1,500.00')
+    );
     expect(page.orderText()).toContain('payments of £100.00 to the Claimant every fortnight, the first instalment');
     expect(page.orderText()).toContain(PAID_IN_FULL);
     expect(page.orderText()).not.toContain('£1,200.00');
+    expect(page.orderText()).not.toContain('Judgment is entered');
 
     recordAttendance();
     const body = page.body();

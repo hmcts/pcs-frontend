@@ -201,7 +201,7 @@ function validateSuspended(formData: Record<string, unknown>): MakeOrderValidati
   const { issues, date, money, optionalMoney } = validation(formData);
   date('suspended-by-date', 'Enter a valid possession date');
   issues.push(...possessionTime(formData, 'suspended-by-time'), ...validatePaymentTerms(formData, 'suspended'));
-  // The arrears are the money judgment's, asked with it.
+  // The arrears figure can be left blank unless it supplies a money judgment.
   const ordersMoneyJudgment = values(formData, 'suspended-options').includes('money-judgment-arrears');
   (ordersMoneyJudgment ? money : optionalMoney)('suspended-arrears', 'Enter valid arrears');
   return [...issues, ...validateCosts(formData, true)];

@@ -1,5 +1,6 @@
 import { type InlineBuilder, type OrderedListBuilder } from '@hmcts-cft/docweave';
 
+import { formatMoney, parseMoney } from '../../../../utils/makeOrderFormat';
 import { type OrderData } from '../data';
 
 import { type PaymentTerm, addPaymentTerm, money, partyLabels, sentenceCase, value, values } from './common';
@@ -65,13 +66,26 @@ function addPaymentTermsList(
 export function addSuspendedPaymentConditions(list: OrderedListBuilder, data: OrderData): void {
   const { claimant, defendant, defendantVerb } = partyLabels(data);
   const terms = chosenTerms(data, 'suspended');
-  const payments = terms.length
-    ? `and ${defendantVerb('makes', 'make')} the payments listed below towards the arrears and any sums suspended on those terms.`
-    : `and ${defendantVerb('pays', 'pay')} any money judgment or costs order suspended on those terms.`;
-  const condition =
-    `${sentenceCase(claimant)} may not enforce the possession order or any money judgment or costs order suspended on the same terms for as long as ` +
-    `${defendant} ${defendantVerb('pays', 'pay')} the current rent when it is due ${payments} ` +
-    `Any payments made by ${defendant} in addition to the current rent will first reduce the rent arrears and then any costs order suspended on those terms.`;
+  const arrears = parseMoney(value(data, 'suspended-arrears'));
+  const ordersMoneyJudgment = values(data, 'suspended-options').includes('money-judgment-arrears');
+  const condition = (content: InlineBuilder): void => {
+    content.text(
+      `${sentenceCase(claimant)} may not enforce the possession order or any money judgment or costs order suspended on the same terms for as long as ` +
+        `${defendant} ${defendantVerb('pays', 'pay')} the current rent when it is due`
+    );
+    if (terms.length) {
+      content.text(` and ${defendantVerb('makes', 'make')} the payments listed below towards the arrears`);
+      if (!ordersMoneyJudgment && arrears !== undefined) {
+        content.text(' of £').fact('suspended-arrears', formatMoney(arrears), { sourceId: 'suspended-arrears' });
+      }
+      content.text(' and any sums suspended on those terms.');
+    } else {
+      content.text(` and ${defendantVerb('pays', 'pay')} any money judgment or costs order suspended on those terms.`);
+    }
+    content.text(
+      ` Any payments made by ${defendant} in addition to the current rent will first reduce the rent arrears and then any costs order suspended on those terms.`
+    );
+  };
 
   if (terms.length) {
     addPaymentTermsList(list, data, 'suspended', condition, terms, terms.length === 2);
