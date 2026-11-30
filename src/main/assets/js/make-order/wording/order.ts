@@ -1,4 +1,4 @@
-import { type DocBuilder, type DocWeaveDocument, type OrderedListBuilder, buildDoc } from '@hmcts-cft/docweave';
+import { type DocWeaveDocument, type OrderedListBuilder, buildDoc } from '@hmcts-cft/docweave';
 
 import { type MakeOrderType } from '../../../../utils/makeOrderValidation';
 import { type OrderData } from '../data';
@@ -23,21 +23,12 @@ const CLAIM_CLAUSES: Record<MakeOrderType, (list: OrderedListBuilder, data: Orde
   NO_ORDER_ON_CLAIM: () => undefined,
 };
 
-/**
- * What an order type orders before the claim's clauses, as lists and paragraphs of its own: a suspended possession
- * order's suspension, which an unnumbered paragraph follows before the claim's clauses number on.
- */
-const CLAIM_OPENING: Partial<Record<MakeOrderType, (order: DocBuilder, data: OrderData) => void>> = {
-  SUSPENDED_POSSESSION: addSuspendedOpening,
-};
-
 const OWN_COSTS: readonly MakeOrderType[] = ['OUTRIGHT_POSSESSION', 'SUSPENDED_POSSESSION'];
 
 /**
- * The order the form's answers make, one document whatever its type: the preamble, any opening of the order type's
- * own, the claim's clauses, then each application's. The claim's clauses are always one list, so switching type
- * changes the clauses within it and keeps whatever the judge wrote around them. An order that leaves the claim as it is orders the costs of the application,
- * after the decisions. Any order ends with what a party may do about it if it was made on the court's own initiative
+ * The order the form's answers make, one document whatever its type: the preamble, a suspended possession order's
+ * suspension, the claim's clauses, then each application's. An order that leaves the claim as it is orders the costs
+ * of the application, after the decisions. Any order ends with what a party may do about it if it was made on the court's own initiative
  * or without notice.
  */
 export function buildOrder(type: MakeOrderType, data: OrderData): DocWeaveDocument {
@@ -48,7 +39,9 @@ export function buildOrder(type: MakeOrderType, data: OrderData): DocWeaveDocume
 
   return buildDoc(order => {
     addPreamble(order, data);
-    CLAIM_OPENING[type]?.(order, data);
+    if (type === 'SUSPENDED_POSSESSION') {
+      addSuspendedOpening(order, data);
+    }
     order.orderedList('claim-clauses', list => {
       CLAIM_CLAUSES[type](list, data);
       addEnforcementTransfer(list, data);
