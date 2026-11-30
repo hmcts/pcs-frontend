@@ -104,4 +104,42 @@ export const {
   writtenTerms,
   yourCircumstances,
   yourHouseholdAndCircumstances,
+
+  // Court hearings
+  viewHearingDocuments,
+
+  // Documents
+  startEvidenceUpload,
+  confirmIfTheseDocumentsRelateToAnApplication,
+  uploadYourDocuments,
+  viewDocuments,
+  checkYourAnswers,
+  documentsUploaded,
+
+  // Orders and notices from court
+  viewOrdersAndNotices,
+
+  // The claim
+  viewTheClaim,
+
+  // General applications
+  chooseAnApplication,
+  checkYourAnswersGenApps,
+  applicationSubmitted,
+  askToAdjournTheCourtHearing,
+  doYouNeedHelpPayingTheFee,
+  doYouWantToUploadDocumentsToSupportYourApplication,
+  haveTheOtherPartiesAgreedToThisApplication,
+  haveYouAlreadyAppliedForHelpWithFees,
+  isTheCourtHearingInTheNext14Days,
+  uploadDocumentsToSupportYourApplication,
+  whatOrderDoYouWantTheCourtToMakeAndWhy,
+  whichLanguageDidYouUseToCompleteThisService,
+  askTheCourtToSetAsideTheOrder,
+  askTheCourtToMakeAnOrder,
+  areThereAnyReasonsThatThisApplicationShouldNotBeShared,
+  youNeedToApplyForHelpWithYourApplicationFee,
+  viewAllApplications,
+  payForYourApplication,
+  confirmYourPayment,
 } = data;
