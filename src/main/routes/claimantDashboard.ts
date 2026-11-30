@@ -7,9 +7,8 @@ import { oidcMiddleware } from '../middleware/oidc';
 import { taskListPath } from '../steps/make-a-claim/flow.config';
 
 import { getTranslationFunction } from '@modules/i18n';
-import { ccdCaseService } from '@services/ccdCaseService';
 import { formatCaseReferenceForDisplay } from '@utils/caseReference';
-import { findClaimantClaim, formatClaimantPropertyAddress, isDraftClaim } from '@utils/claimantClaims';
+import { findClaimantClaim, formatClaimantPropertyAddress, isDraftClaim, sessionUserId } from '@utils/claimantClaims';
 
 /** The states in which the claim is made and the court has yet to schedule a hearing. */
 const AWAITING_HEARING_STATES = ['PENDING_CASE_ISSUED', 'CASE_ISSUED'];
@@ -27,9 +26,9 @@ const HELP_AND_SUPPORT_LINKS = [
 ] as const;
 
 /**
- * The claimant's dashboard for a submitted claim. Only the citizen who created the case may open it: pcs-api
- * lists the cases a citizen created as claimant, and any other case, including one they are a defendant in, is
- * shown as not found.
+ * The claimant's dashboard for a submitted claim. Only the citizen who created the case may open it: they hold
+ * CCD's [CREATOR] case role on it, and any other case, including one they are a defendant in, is shown as not
+ * found.
  */
 export default function claimantDashboardRoutes(app: Application): void {
   app.get(CLAIMANT_DASHBOARD_ROUTE, oidcMiddleware, async (req: Request, res: Response, next: NextFunction) => {
@@ -41,7 +40,7 @@ export default function claimantDashboardRoutes(app: Application): void {
     }
 
     try {
-      const claim = await findClaimantClaim(accessToken, caseReference);
+      const claim = await findClaimantClaim(accessToken, sessionUserId(req), caseReference);
       if (!claim) {
         return next(new HTTPError('Case not found', 404));
       }
@@ -51,8 +50,7 @@ export default function claimantDashboardRoutes(app: Application): void {
 
       await req.i18n?.loadNamespaces(['claimantDashboard']);
       const t = getTranslationFunction(req, ['claimantDashboard', 'common']);
-      const ccdCase = await ccdCaseService.getCaseById(accessToken, caseReference);
-      const feePaid = ccdCase.data.citizenPossessionClaim?.submission?.paymentStatus === 'PAID';
+      const feePaid = claim.paymentStatus === 'PAID';
       const viewDocumentsUrl = makeAClaimPath(VIEW_DOCUMENTS_ROUTE, caseReference);
       const available = { text: t('claimantDashboard:tags.available'), classes: 'govuk-tag--blue' };
 

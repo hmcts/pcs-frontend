@@ -39,9 +39,11 @@ export const ccd = {
   searchFails: false,
   /** The claims made against the signed-in citizen, as pcs-api lists them. */
   claimsAgainst: [] as Record<string, unknown>[],
-  /** Whether pcs-api fails listing the claims the citizen made. */
-  asClaimantFails: false,
-  /** Whether the stored case is one the signed-in citizen created as claimant. */
+  /** The bodies CCD was sent when asked which case roles the citizen holds. */
+  roleSearches: [] as Record<string, unknown>[],
+  /** Whether CCD fails reporting the citizen's case roles. */
+  caseRolesFail: false,
+  /** Whether the stored case is one the signed-in citizen created as claimant, rather than defends. */
   storedCaseIsTheirs: true,
   /** What Your Support (cui-ra) was asked, and what it returns for a payload id. */
   cuiRaRequests: [] as Record<string, unknown>[],
@@ -80,29 +82,20 @@ function ccdStub(): Express {
   stub.get('/cases/citizen-claims', (_req: Request, res: Response) => {
     res.json(ccd.claimsAgainst);
   });
-  stub.get('/cases/citizen-claims/as-claimant', (_req: Request, res: Response) => {
-    if (ccd.asClaimantFails) {
+  stub.post('/case-users/search', (req: Request, res: Response) => {
+    ccd.roleSearches.push(req.body);
+    if (ccd.caseRolesFail) {
       return res.status(500).json({ message: 'Unavailable' });
     }
-    const address = ccd.stored?.citizenPossessionClaim?.propertyAddress as Record<string, string> | undefined;
-    res.json(
-      ccd.stored && ccd.storedCaseIsTheirs
-        ? [
-            {
-              caseReference: CASE_REFERENCE,
-              state: ccd.stored.state,
-              paymentStatus:
-                (ccd.stored.citizenPossessionClaim?.submission as Record<string, string> | undefined)?.paymentStatus ??
-                null,
-              propertyAddress: address && {
-                addressLine1: address.AddressLine1,
-                postTown: address.PostTown,
-                postcode: address.PostCode,
-              },
-            },
-          ]
-        : []
-    );
+    const userId = req.body.user_ids?.[0];
+    const caseRole = ccd.storedCaseIsTheirs ? '[CREATOR]' : '[DEFENDANT]';
+    res.json({
+      case_users: ccd.stored
+        ? (req.body.case_ids as string[])
+            .filter(id => id === CASE_REFERENCE)
+            .map(id => ({ case_id: id, user_id: userId, case_role: caseRole }))
+        : [],
+    });
   });
   stub.get('/case-types/:caseType/event-triggers/citizenCreatePossessionClaim', (_req, res) => {
     res.json({ token: 'create-token' });
@@ -113,8 +106,8 @@ function ccdStub(): Express {
       return res.status(500).json({ message: 'Search unavailable' });
     }
     const state = req.body?.query?.bool?.filter?.[0]?.match?.state;
-    const cases =
-      ccd.stored && ccd.stored.state === state ? [{ id: Number(CASE_REFERENCE), state: ccd.stored.state }] : [];
+    const inQuery = !state || ccd.stored?.state === state;
+    const cases = ccd.stored && inQuery ? [{ id: Number(CASE_REFERENCE), state: ccd.stored.state }] : [];
     res.json({ total: cases.length, cases });
   });
   stub.post('/case-types/:caseType/cases', (req: Request, res: Response) => {
@@ -276,7 +269,8 @@ export async function bootMakeAClaim(
   ccd.searchFails = false;
   ccd.claimsAgainst = [];
   ccd.storedCaseIsTheirs = true;
-  ccd.asClaimantFails = false;
+  ccd.caseRolesFail = false;
+  ccd.roleSearches = [];
   ccd.cuiRaRequests = [];
   ccd.cuiRaPayload = undefined;
   ccd.pcqStatus = 'UP';

@@ -7,8 +7,8 @@ import { isLegalRepresentativeUser, isStaffUser } from '../steps/utils/userRole'
 
 import { getTranslationFunction } from '@modules/i18n';
 import { Logger } from '@modules/logger';
-import { getCitizenClaims, getClaimantClaims } from '@services/pcsApi/pcsApiService';
-import { isDraftClaim } from '@utils/claimantClaims';
+import { getCitizenClaims } from '@services/pcsApi/pcsApiService';
+import { getClaimantClaims, isDraftClaim, sessionUserId } from '@utils/claimantClaims';
 import { isMakeAClaimEnabled } from '@utils/makeAClaimFlags';
 
 const logger = Logger.getLogger('claimList');
@@ -38,7 +38,7 @@ export default function claimListRoutes(app: Application): void {
       const claimantAccount = await showsClaimantAccount(req);
       const [claimsAgainstResult, claimsMadeResult] = await Promise.allSettled([
         getCitizenClaims(accessToken),
-        claimantAccount ? getClaimantClaims(accessToken) : Promise.resolve([]),
+        claimantAccount ? getClaimantClaims(accessToken, sessionUserId(req)) : Promise.resolve([]),
       ]);
       if (claimsAgainstResult.status === 'rejected') {
         throw claimsAgainstResult.reason;

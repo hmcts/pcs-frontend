@@ -1,7 +1,8 @@
 import type { Application, NextFunction, Request, RequestHandler, Response } from 'express';
 
 import claimListRoutes, { CLAIM_LIST_ROUTE } from '@routes/claimList';
-import { getCitizenClaims, getClaimantClaims } from '@services/pcsApi/pcsApiService';
+import { getCitizenClaims } from '@services/pcsApi/pcsApiService';
+import { getClaimantClaims } from '@utils/claimantClaims';
 import { isMakeAClaimEnabled } from '@utils/makeAClaimFlags';
 
 jest.mock('../../../main/middleware', () => ({
@@ -14,6 +15,10 @@ jest.mock('@modules/i18n', () => ({
 
 jest.mock('@services/pcsApi/pcsApiService', () => ({
   getCitizenClaims: jest.fn(),
+}));
+
+jest.mock('@utils/claimantClaims', () => ({
+  ...jest.requireActual('@utils/claimantClaims'),
   getClaimantClaims: jest.fn(),
 }));
 
@@ -214,7 +219,7 @@ describe('claimList route', () => {
     async function renderPage(roles: string[] = ['citizen']): Promise<Record<string, unknown>> {
       const app = buildApp();
       claimListRoutes(app);
-      const req = buildReq({ user: { accessToken: 'test-token', roles } });
+      const req = buildReq({ user: { accessToken: 'test-token', uid: 'user-1', roles } });
       const res = buildRes();
       await getHandler(app)(req, res, next);
       return (res.render as jest.Mock).mock.calls[0][1];
@@ -224,7 +229,7 @@ describe('claimList route', () => {
       const view = await renderPage();
 
       expect(view.claimantAccount).toBe(true);
-      expect(getClaimantClaims).toHaveBeenCalledWith('test-token');
+      expect(getClaimantClaims).toHaveBeenCalledWith('test-token', 'user-1');
       expect(view.claimsMadeRows).toEqual([
         [
           {

@@ -1,15 +1,18 @@
 import type { Request } from 'express';
 
-import { getClaimantClaims } from '@services/pcsApi/pcsApiService';
+import { ccdCaseService } from '@services/ccdCaseService';
 import {
   findClaimantClaim,
   formatClaimantPropertyAddress,
+  getClaimantClaims,
   isClaimantOfCase,
   isDraftClaim,
 } from '@utils/claimantClaims';
 import { isMakeAClaimEnabled } from '@utils/makeAClaimFlags';
 
-jest.mock('@services/pcsApi/pcsApiService', () => ({ getClaimantClaims: jest.fn() }));
+jest.mock('@services/ccdCaseService', () => ({
+  ccdCaseService: { searchOwnCases: jest.fn(), filterCasesCreatedBy: jest.fn(), getCaseById: jest.fn() },
+}));
 jest.mock('@utils/makeAClaimFlags', () => ({ isMakeAClaimEnabled: jest.fn() }));
 jest.mock('@modules/logger', () => ({
   Logger: { getLogger: jest.fn(() => ({ warn: jest.fn(), error: jest.fn(), info: jest.fn() })) },
@@ -18,14 +21,27 @@ jest.mock('@modules/logger', () => ({
 const CASE = '1234567890123456';
 
 function reqWithRoles(roles: string[], accessToken: string | null = 'token'): Request {
-  return { session: { user: { accessToken, roles } } } as unknown as Request;
+  return { session: { user: { accessToken, uid: 'user-1', roles } } } as unknown as Request;
 }
 
 describe('claimantClaims', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (isMakeAClaimEnabled as jest.Mock).mockResolvedValue(true);
-    (getClaimantClaims as jest.Mock).mockResolvedValue([{ caseReference: CASE, state: 'CASE_ISSUED' }]);
+    (ccdCaseService.searchOwnCases as jest.Mock).mockResolvedValue([CASE]);
+    (ccdCaseService.filterCasesCreatedBy as jest.Mock).mockImplementation(
+      async (_token: string, _user: string, ids: string[]) => ids.filter(id => id === CASE)
+    );
+    (ccdCaseService.getCaseById as jest.Mock).mockImplementation(async (_token: string, id: string) => ({
+      id,
+      state: 'CASE_ISSUED',
+      data: {
+        citizenPossessionClaim: {
+          submission: { paymentStatus: 'PAID' },
+          propertyAddress: { AddressLine1: '15 Garden Drive', PostTown: 'Luton', PostCode: 'LU1 1AB' },
+        },
+      },
+    }));
   });
 
   describe('isDraftClaim', () => {
@@ -47,14 +63,79 @@ describe('claimantClaims', () => {
     });
   });
 
-  describe('findClaimantClaim', () => {
-    it('finds the claim by case reference', async () => {
-      expect(await findClaimantClaim('token', CASE)).toEqual({ caseReference: CASE, state: 'CASE_ISSUED' });
-      expect(getClaimantClaims).toHaveBeenCalledWith('token');
+  describe('getClaimantClaims', () => {
+    const OTHER = '6543210987654321';
+
+    it('reads the state, payment status and address of each case the citizen created, in search order', async () => {
+      (ccdCaseService.searchOwnCases as jest.Mock).mockResolvedValue([OTHER, CASE]);
+      (ccdCaseService.filterCasesCreatedBy as jest.Mock).mockResolvedValue([OTHER, CASE]);
+
+      expect(await getClaimantClaims('token', 'user-1')).toEqual([
+        expect.objectContaining({ caseReference: OTHER }),
+        {
+          caseReference: CASE,
+          state: 'CASE_ISSUED',
+          paymentStatus: 'PAID',
+          propertyAddress: expect.objectContaining({
+            addressLine1: '15 Garden Drive',
+            postTown: 'Luton',
+            postcode: 'LU1 1AB',
+          }),
+        },
+      ]);
+      expect(ccdCaseService.filterCasesCreatedBy).toHaveBeenCalledWith('token', 'user-1', [OTHER, CASE]);
     });
 
-    it('is undefined for a case the citizen did not create', async () => {
-      expect(await findClaimantClaim('token', '9999999999999999')).toBeUndefined();
+    it('drops cases the citizen holds only as a defendant, without reading them', async () => {
+      (ccdCaseService.searchOwnCases as jest.Mock).mockResolvedValue([OTHER, CASE]);
+
+      const claims = await getClaimantClaims('token', 'user-1');
+
+      expect(claims.map(claim => claim.caseReference)).toEqual([CASE]);
+      expect(ccdCaseService.getCaseById).toHaveBeenCalledTimes(1);
+      expect(ccdCaseService.getCaseById).not.toHaveBeenCalledWith('token', OTHER);
+    });
+
+    it('has a null payment status and no address for a draft with neither', async () => {
+      (ccdCaseService.getCaseById as jest.Mock).mockResolvedValue({
+        id: CASE,
+        state: 'AWAITING_SUBMISSION_TO_HMCTS',
+        data: { citizenPossessionClaim: {} },
+      });
+
+      expect(await getClaimantClaims('token', 'user-1')).toEqual([
+        { caseReference: CASE, state: 'AWAITING_SUBMISSION_TO_HMCTS', paymentStatus: null, propertyAddress: undefined },
+      ]);
+    });
+
+    it('fails when the search fails', async () => {
+      (ccdCaseService.searchOwnCases as jest.Mock).mockRejectedValue(new Error('search down'));
+      await expect(getClaimantClaims('token', 'user-1')).rejects.toThrow('search down');
+    });
+
+    it('fails when reading a created case fails', async () => {
+      (ccdCaseService.getCaseById as jest.Mock).mockRejectedValue(new Error('read down'));
+      await expect(getClaimantClaims('token', 'user-1')).rejects.toThrow('read down');
+    });
+  });
+
+  describe('findClaimantClaim', () => {
+    it('finds the claim by asking for the citizen’s role on that case alone', async () => {
+      expect(await findClaimantClaim('token', 'user-1', CASE)).toEqual(
+        expect.objectContaining({ caseReference: CASE, state: 'CASE_ISSUED' })
+      );
+      expect(ccdCaseService.filterCasesCreatedBy).toHaveBeenCalledWith('token', 'user-1', [CASE]);
+      expect(ccdCaseService.searchOwnCases).not.toHaveBeenCalled();
+    });
+
+    it('is undefined for a case the citizen did not create, and does not read it', async () => {
+      expect(await findClaimantClaim('token', 'user-1', '9999999999999999')).toBeUndefined();
+      expect(ccdCaseService.getCaseById).not.toHaveBeenCalled();
+    });
+
+    it('is undefined for a reference that is not a case reference, without asking CCD', async () => {
+      expect(await findClaimantClaim('token', 'user-1', '../etc')).toBeUndefined();
+      expect(ccdCaseService.filterCasesCreatedBy).not.toHaveBeenCalled();
     });
   });
 
@@ -73,16 +154,21 @@ describe('claimantClaims', () => {
     });
 
     it.each([['caseworker-pcs-solicitor'], ['caseworker']])(
-      'is false for the %s role, without asking pcs-api',
+      'is false for the %s role, without asking CCD',
       async role => {
         expect(await isClaimantOfCase(reqWithRoles([role]), CASE)).toBe(false);
-        expect(getClaimantClaims).not.toHaveBeenCalled();
+        expect(ccdCaseService.filterCasesCreatedBy).not.toHaveBeenCalled();
       }
     );
 
-    it('is false when pcs-api fails', async () => {
-      (getClaimantClaims as jest.Mock).mockRejectedValue(new Error('down'));
+    it('is false when CCD fails', async () => {
+      (ccdCaseService.filterCasesCreatedBy as jest.Mock).mockRejectedValue(new Error('down'));
       expect(await isClaimantOfCase(reqWithRoles(['citizen']), CASE)).toBe(false);
+    });
+
+    it('is false without a user id in the session', async () => {
+      const req = { session: { user: { accessToken: 'token', roles: ['citizen'] } } } as unknown as Request;
+      expect(await isClaimantOfCase(req, CASE)).toBe(false);
     });
 
     it('is false when signed out', async () => {

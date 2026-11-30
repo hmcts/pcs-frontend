@@ -33,6 +33,27 @@ describe('your property possession account', () => {
     expect(page.querySelector('tbody')?.textContent).toContain(CASE_REFERENCE);
   });
 
+  it('finds the claims through CCD, asking for the citizen’s own case roles', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({});
+
+    await pageOf('/claims');
+
+    expect(ccd.searches).toEqual([expect.objectContaining({ query: { match_all: {} }, size: 100 })]);
+    expect(ccd.roleSearches).toEqual([{ case_ids: [CASE_REFERENCE], user_ids: ['landlord-uid'] }]);
+  });
+
+  it('does not list a case the citizen is a defendant in', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({});
+    ccd.storedCaseIsTheirs = false;
+
+    const page = await pageOf('/claims');
+
+    expect(linkNamed(page, 'Draft claim')).toBeUndefined();
+    expect(page.querySelector('main')?.textContent).toContain('You have not made any claims.');
+  });
+
   it('lists a submitted claim linking to its dashboard', async () => {
     app = await bootMakeAClaim();
     givenClaim(PAID, 'CASE_ISSUED');
@@ -60,7 +81,7 @@ describe('your property possession account', () => {
     app = await bootMakeAClaim();
     givenClaim({});
     ccd.claimsAgainst = [{ caseReference: '1111222233334444', claimantName: 'Acme Ltd', propertyPostcode: 'SW1A 1AA' }];
-    ccd.asClaimantFails = true;
+    ccd.caseRolesFail = true;
 
     const response = await app.get('/claims');
     const page = new JSDOM(response.text).window.document;

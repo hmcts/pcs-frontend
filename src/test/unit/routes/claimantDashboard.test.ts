@@ -1,12 +1,10 @@
 import type { Application, NextFunction, Request, RequestHandler, Response } from 'express';
 
 import claimantDashboardRoutes from '@routes/claimantDashboard';
-import { ccdCaseService } from '@services/ccdCaseService';
 import { findClaimantClaim } from '@utils/claimantClaims';
 
 jest.mock('../../../main/middleware/oidc', () => ({ oidcMiddleware: jest.fn() }));
 jest.mock('@modules/i18n', () => ({ getTranslationFunction: jest.fn(() => (key: string) => key) }));
-jest.mock('@services/ccdCaseService', () => ({ ccdCaseService: { getCaseById: jest.fn() } }));
 jest.mock('@utils/claimantClaims', () => ({
   ...jest.requireActual('@utils/claimantClaims'),
   findClaimantClaim: jest.fn(),
@@ -24,7 +22,7 @@ function handler(): RequestHandler {
 function req(accessToken: string | null = 'token'): Request {
   return {
     params: { caseReference: CASE },
-    session: { user: accessToken ? { accessToken } : undefined },
+    session: { user: accessToken ? { accessToken, uid: 'user-1' } : undefined },
     i18n: { loadNamespaces: jest.fn().mockResolvedValue(undefined) },
   } as unknown as Request;
 }
@@ -38,9 +36,6 @@ describe('claimantDashboard route', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (ccdCaseService.getCaseById as jest.Mock).mockResolvedValue({
-      data: { citizenPossessionClaim: { submission: { paymentStatus: 'NOT_PAID' } } },
-    });
   });
 
   it('registers the claimant dashboard path', () => {
@@ -64,10 +59,9 @@ describe('claimantDashboard route', () => {
 
     await handler()(req(), response, next);
 
-    expect(findClaimantClaim).toHaveBeenCalledWith('token', CASE);
+    expect(findClaimantClaim).toHaveBeenCalledWith('token', 'user-1', CASE);
     expect(next).toHaveBeenCalledWith(expect.objectContaining({ status: 404 }));
     expect(response.render).not.toHaveBeenCalled();
-    expect(ccdCaseService.getCaseById).not.toHaveBeenCalled();
   });
 
   it('sends a draft claim to its task list', async () => {
@@ -117,9 +111,10 @@ describe('claimantDashboard route', () => {
   });
 
   it('offers no payment and no general application once the fee is paid', async () => {
-    (findClaimantClaim as jest.Mock).mockResolvedValue({ caseReference: CASE, state: 'CASE_ISSUED' });
-    (ccdCaseService.getCaseById as jest.Mock).mockResolvedValue({
-      data: { citizenPossessionClaim: { submission: { paymentStatus: 'PAID' } } },
+    (findClaimantClaim as jest.Mock).mockResolvedValue({
+      caseReference: CASE,
+      state: 'CASE_ISSUED',
+      paymentStatus: 'PAID',
     });
     const response = res();
 
@@ -142,7 +137,7 @@ describe('claimantDashboard route', () => {
   });
 
   it('passes a failure to next', async () => {
-    const error = new Error('pcs-api down');
+    const error = new Error('CCD down');
     (findClaimantClaim as jest.Mock).mockRejectedValue(error);
 
     await handler()(req(), res(), next);

@@ -4,11 +4,18 @@ import { AWAITING_SUBMISSION } from '../steps/make-a-claim/submittedClaim';
 import { isLegalRepresentativeUser, isStaffUser } from '../steps/utils/userRole';
 
 import { Logger } from '@modules/logger';
-import type { ClaimantClaimSummary } from '@services/ccdCase.interface';
-import { getClaimantClaims } from '@services/pcsApi/pcsApiService';
+import type { CcdCase, ClaimantClaimSummary } from '@services/ccdCase.interface';
+import { ccdCaseService } from '@services/ccdCaseService';
+import { sanitiseCaseReference } from '@utils/caseReference';
 import { isMakeAClaimEnabled } from '@utils/makeAClaimFlags';
 
 const logger = Logger.getLogger('claimantClaims');
+
+/** The signed-in user's IDAM id, which the case roles CCD holds for them are keyed by. */
+export function sessionUserId(req: Request): string {
+  const uid = req.session?.user?.uid;
+  return typeof uid === 'string' ? uid : '';
+}
 
 export function isDraftClaim(claim: ClaimantClaimSummary): boolean {
   return claim.state === AWAITING_SUBMISSION;
@@ -30,16 +37,56 @@ export function formatClaimantPropertyAddress(address: ClaimantClaimSummary['pro
     .join(', ');
 }
 
+function toClaimantClaim(ccdCase: CcdCase): ClaimantClaimSummary {
+  const claim = ccdCase.data.citizenPossessionClaim;
+  const address = claim?.propertyAddress;
+  return {
+    caseReference: ccdCase.id,
+    state: ccdCase.state,
+    paymentStatus: claim?.submission?.paymentStatus ?? null,
+    propertyAddress: address && {
+      addressLine1: address.AddressLine1,
+      addressLine2: address.AddressLine2,
+      addressLine3: address.AddressLine3,
+      postTown: address.PostTown,
+      county: address.County,
+      postcode: address.PostCode,
+    },
+  };
+}
+
 /**
- * The claim the signed-in citizen created as claimant, or undefined when the case is not one of theirs. pcs-api
- * lists only cases the citizen created and CCD still shows them, so this is also the claimant gate.
+ * The claims the citizen created as claimant, newest first. CCD's case search returns every case the citizen holds
+ * a role on, including those they defend, so the ones they hold [CREATOR] on are picked out. The search result is
+ * not relied on for the row's fields: a decentralised case's data lives in pcs-api, so each created case is read
+ * singly, which a claimant has few of.
+ */
+export async function getClaimantClaims(accessToken: string, userId: string): Promise<ClaimantClaimSummary[]> {
+  const ownCases = await ccdCaseService.searchOwnCases(accessToken);
+  const created = await ccdCaseService.filterCasesCreatedBy(accessToken, userId, ownCases);
+  const cases = await Promise.all(created.map(caseId => ccdCaseService.getCaseById(accessToken, caseId)));
+  return cases.map(toClaimantClaim);
+}
+
+/**
+ * The claim the citizen created as claimant, or undefined when the case is not one of theirs. This is the claimant
+ * gate: it asks CCD for the citizen's role on this one case rather than going through the search, whose index can
+ * lag a newly created case.
  */
 export async function findClaimantClaim(
   accessToken: string,
+  userId: string,
   caseReference: string
 ): Promise<ClaimantClaimSummary | undefined> {
-  const claims = await getClaimantClaims(accessToken);
-  return claims.find(claim => claim.caseReference === caseReference);
+  const safeCaseReference = sanitiseCaseReference(caseReference);
+  if (!safeCaseReference) {
+    return undefined;
+  }
+  const [created] = await ccdCaseService.filterCasesCreatedBy(accessToken, userId, [safeCaseReference]);
+  if (created !== safeCaseReference) {
+    return undefined;
+  }
+  return toClaimantClaim(await ccdCaseService.getCaseById(accessToken, safeCaseReference));
 }
 
 /**
@@ -48,11 +95,12 @@ export async function findClaimantClaim(
  */
 export async function isClaimantOfCase(req: Request, caseReference: string): Promise<boolean> {
   const accessToken = req.session?.user?.accessToken;
-  if (!accessToken || isLegalRepresentativeUser(req) || isStaffUser(req)) {
+  const userId = sessionUserId(req);
+  if (!accessToken || !userId || isLegalRepresentativeUser(req) || isStaffUser(req)) {
     return false;
   }
   try {
-    return (await isMakeAClaimEnabled(req)) && Boolean(await findClaimantClaim(accessToken, caseReference));
+    return (await isMakeAClaimEnabled(req)) && Boolean(await findClaimantClaim(accessToken, userId, caseReference));
   } catch (error) {
     logger.warn('Could not tell whether the user is the claimant of the case', error);
     return false;
