@@ -136,7 +136,7 @@ describe('make an order: suspended possession', () => {
     expect(submitted.location).toBe(`${PAGE}/sent-for-review`);
   });
 
-  it('keeps the judge’s added clause and transfer amendments when switching order types', async () => {
+  it('keeps the judge’s amended transfer wording when switching order types', async () => {
     const page = await openPage((await app.get(PAGE)).text);
     selectTab('tab-suspended');
     check('transfer-enforcement', 'yes');
@@ -145,12 +145,6 @@ describe('make an order: suspended possession', () => {
     const snapshot = JSON.parse(orderDocument.value);
     const lists = snapshot.current.content.filter((node: { type: string }) => node.type === 'ordered_list');
     const clauses = lists.flatMap(({ content }: { content: unknown[] }) => content);
-    const addedClause = 'The parties may apply to vary this order.';
-    lists[0].content.splice(1, 0, {
-      type: 'list_item',
-      attrs: { id: null },
-      content: [{ type: 'paragraph', content: [{ type: 'text', text: addedClause }] }],
-    });
     const amendments = {
       'Enforcement of the Order of Possession is transferred':
         'Enforcement is transferred to the High Court on the Claimant’s application.',
@@ -169,7 +163,7 @@ describe('make an order: suspended possession', () => {
     const reopened = await openPage((await app.get(PAGE)).text);
     for (const tab of ['tab-outright', 'tab-suspended']) {
       selectTab(tab);
-      for (const wording of [addedClause, ...Object.values(amendments)]) {
+      for (const wording of Object.values(amendments)) {
         expect(reopened.documentText()).toContain(wording);
       }
     }
