@@ -103,8 +103,9 @@ export function partyLabels(data: OrderData): {
   };
 }
 
-/** How a party attended by someone acting for them, as in "Counsel for the Claimant". */
-const REPRESENTATIVES: Record<string, (parties: string) => string> = {
+/** Who the Court heard from for a party, as in "Counsel for the Claimant" or "the Defendant in person". */
+const HEARD_FROM: Record<string, (parties: string) => string> = {
+  'litigant-in-person': parties => `${parties} in person`,
   counsel: parties => `Counsel for ${parties}`,
   solicitor: parties => `the solicitor for ${parties}`,
   'solicitor-agent': parties => `the solicitor's agent for ${parties}`,
@@ -127,18 +128,13 @@ function attendanceSentence(data: OrderData): string {
       letters.push(party);
     } else if (entry.choice === 'not-present') {
       absent.push(party);
-    } else if (entry.choice === 'litigant-in-person') {
-      heard.set(`in-person-${index}`, {
-        representative: '',
-        role: parties => `${parties} in person`,
-        parties: [party],
-      });
-    } else if (entry.choice in REPRESENTATIVES) {
-      // Only a named representative is known to be the same one for several parties.
-      const key = entry.representativeName ? `${entry.choice}|${entry.representativeName}` : `unnamed-${index}`;
+    } else if (entry.choice in HEARD_FROM) {
+      // Only a named representative is known to be the same one for several parties; no one is named for a party in
+      // person, who is heard from alone.
+      const key = entry.representativeName ? `${entry.choice}|${entry.representativeName}` : `${index}`;
       const group = heard.get(key) ?? {
         representative: entry.representativeName,
-        role: REPRESENTATIVES[entry.choice],
+        role: HEARD_FROM[entry.choice],
         parties: [],
       };
       group.parties.push(party);
@@ -146,23 +142,21 @@ function attendanceSentence(data: OrderData): string {
     }
   });
 
-  const court = [
-    ...(heard.size
-      ? [
-          `heard from ${joinList(
-            [...heard.values()].map(({ representative, role, parties }) => {
-              const acting = role(joinList(parties));
-              return representative ? `${representative}, ${acting}` : acting;
-            })
-          )}`,
-        ]
-      : []),
-    ...(letters.length ? [`read ${letters.length > 1 ? 'letters' : 'a letter'} from ${joinList(letters)}`] : []),
-  ];
-  const parts = [
-    ...(court.length ? [`The Court ${court[0]}`, ...court.slice(1)] : []),
-    ...(absent.length ? [`${joinList(absent)} did not attend`] : []),
-  ];
+  const parts: string[] = [];
+  if (heard.size) {
+    const from = [...heard.values()].map(({ representative, role, parties }) =>
+      representative ? `${representative}, ${role(joinList(parties))}` : role(joinList(parties))
+    );
+    parts.push(`The Court heard from ${joinList(from)}`);
+  }
+  if (letters.length) {
+    parts.push(
+      `${parts.length ? '' : 'The Court '}read ${letters.length > 1 ? 'letters' : 'a letter'} from ${joinList(letters)}`
+    );
+  }
+  if (absent.length) {
+    parts.push(`${joinList(absent)} did not attend`);
+  }
   return parts.length ? `${sentenceCase(joinList(parts))}.` : '';
 }
 
