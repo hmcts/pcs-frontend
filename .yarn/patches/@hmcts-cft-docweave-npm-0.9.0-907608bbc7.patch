@@ -1,0 +1,26 @@
+diff --git a/dist/lib/reconciliation.js b/dist/lib/reconciliation.js
+index 65572fe2f73b0fe0a42e5f0c0626e0d19f5fec1b..4c032c90b49cd4ac15bcf958a8861021e9156ce8 100644
+--- a/dist/lib/reconciliation.js
++++ b/dist/lib/reconciliation.js
+@@ -90,7 +90,7 @@ function addNestedList(transaction, parentPosition, target) {
+         transaction.insert(position, child.node);
+     }
+ }
+-function removeNestedList(transaction, previous) {
++function removeManagedList(transaction, previous) {
+     const liveList = requireManagedNode(transaction, previous.attrs.id);
+     const hasUserAuthoredChildren = liveList.node.children.some((child) => typeof child.attrs.id !== "string");
+     if (!hasUserAuthoredChildren) {
+@@ -195,9 +195,9 @@ function reconcileParent(transaction, parentPosition, previousParent, targetPare
+                 reconcileModified(transaction, change);
+                 break;
+             case "removed": {
+-                if (previousParent.type.name === "list_item" &&
+-                    isList(change.previous)) {
+-                    removeNestedList(transaction, change.previous);
++                if (isList(change.previous) &&
++                    (parentPosition === null || previousParent.type.name === "list_item")) {
++                    removeManagedList(transaction, change.previous);
+                     break;
+                 }
+                 const live = requireManagedNode(transaction, change.id);
