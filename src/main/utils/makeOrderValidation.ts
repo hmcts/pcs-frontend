@@ -408,13 +408,6 @@ export const APPLICATION_DECISIONS = [
   'applicant-wording',
 ] as const;
 
-/** The decisions that generate no wording, leaving the judge to write or insert it. */
-const WORDING_LEFT_TO_JUDGE: Record<string, (reference: string) => string> = {
-  freeform: reference => `Write the decision on application ${reference} in the order`,
-  'applicant-wording': reference =>
-    `Insert the applicant's wording or write the decision on application ${reference} in the order`,
-};
-
 /** An open application the order can decide, whose answers start with `app-<id>`. */
 export interface ApplicationToDecide {
   id: string;
@@ -505,9 +498,8 @@ function validateApplications(
 }
 
 /**
- * A freeform decision, or one to use the applicant's wording, generates no wording, leaving the judge to write or
- * insert it: an order deciding an application that way needs a clause someone wrote, or it would dispose of the
- * application without saying how.
+ * A freeform decision generates no wording, leaving the judge to write it: an order deciding an application that way
+ * needs a clause someone wrote, or it would dispose of the application without saying how.
  */
 export function validateFreeformWording(
   formData: Record<string, unknown>,
@@ -517,12 +509,12 @@ export function validateFreeformWording(
   if (!snapshot || describeChanges(snapshot).inserted > 0) {
     return [];
   }
-  return applications.flatMap(application => {
-    const message = WORDING_LEFT_TO_JUDGE[value(formData, `${applicationPrefix(application)}-decision`)];
-    return message
-      ? [{ id: `${applicationPrefix(application)}-decision`, message: message(application.reference) }]
-      : [];
-  });
+  return applications
+    .filter(application => value(formData, `${applicationPrefix(application)}-decision`) === 'freeform')
+    .map(application => ({
+      id: `${applicationPrefix(application)}-decision`,
+      message: `Write the decision on application ${application.reference} in the order`,
+    }));
 }
 
 /**

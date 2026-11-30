@@ -8,7 +8,7 @@ import {
   addCosts,
   addPaymentTerm,
   addPossessionDeadline,
-  costsWording,
+  caseManCosts,
   hasCosts,
   money,
   partyLabels,
@@ -135,7 +135,7 @@ export function addSuspendedOpening(order: DocBuilder, data: OrderData): void {
 /** The claim's clauses after the suspension's: when enforcement ends, then any costs and warrant on notice. */
 export function addSuspendedClauses(list: OrderedListBuilder, data: OrderData): void {
   const { claimant, defendant, defendantVerb } = partyLabels(data);
-  const costs = costsWording(data);
+  const costs = caseManCosts(claimant, defendant);
   list.item(
     'suspended-paid-in-full',
     `Once ${defendant} ${defendantVerb('has', 'have')} paid all the sums ordered, ${claimant} may no longer enforce this order.`

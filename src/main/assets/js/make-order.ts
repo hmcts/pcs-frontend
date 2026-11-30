@@ -444,7 +444,7 @@ export function initMakeOrder(): void {
       const reference = button.closest<HTMLElement>('[data-application]')?.dataset.applicationReference;
       form.querySelector('#order-editor [role="status"]')!.textContent = filed
         ? `The draft from ${filed.dataset.party} is added.`
-        : `The applicant's wording from application ${reference} is added.`;
+        : `The draft order from application ${reference} is added.`;
     }
   });
   selectOrderType(orderingOnClaim() ? (tabType() ?? (orderTypeField.value as OrderType)) : 'NO_ORDER_ON_CLAIM');

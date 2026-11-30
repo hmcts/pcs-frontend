@@ -101,25 +101,9 @@ export function caseBundleModel(
 
 const lines = (text: string): string => `<p>${escapeHtml(text).replace(/\r?\n/g, '<br>')}</p>`;
 
-/** Wording a party supplied for the order, with only the formatting the order can hold. */
-function draftWording(wording?: string | null): string {
-  return draftWordingFilter.process(wording ?? '');
-}
-
-/** Whether a party's wording for the order says anything, once only its formatting is left. */
-function hasWording(wording: string): boolean {
-  return stripHtmlTags(wording).trim() !== '';
-}
-
-/**
- * What the applicant asked the court for and why, as its lines, which a paper application has none of, and any
- * wording they supplied for the order.
- */
-function requestedWording({ whatOrderWanted, draftOrderWording }: OrderApplication) {
-  return {
-    explanationHtml: whatOrderWanted ? lines(whatOrderWanted) : '',
-    draftOrderWording: draftWording(draftOrderWording),
-  };
+/** What the applicant asked the court for and why, as its lines. A paper application has none. */
+function requestedWording({ whatOrderWanted }: OrderApplication) {
+  return { explanationHtml: whatOrderWanted ? lines(whatOrderWanted) : '' };
 }
 
 /** A party as the order pages show who made an application or filed a draft: "Jane Doe (Defendant 1)". */
@@ -398,7 +382,7 @@ export function applicationsToDecide({
   return caseContext.applications.map(application => ({
     ...application,
     required: application.id === taskGenAppId,
-    applicantWording: hasWording(draftWording(application.draftOrderWording)),
+    applicantWording: Boolean(application.draftOrderWording?.trim()),
   }));
 }
 

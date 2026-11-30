@@ -5,7 +5,7 @@ import { type OrderData } from '../data';
 
 import { addAdjournmentClauses } from './adjournment';
 import { addApplicationDecisions } from './application';
-import { addCosts, addPreamble, costsWording, hasCosts } from './common';
+import { addCosts, addPreamble, caseManCosts, hasCosts, partyLabels } from './common';
 import { addEnforcementTransfer } from './enforcement-transfer';
 import { addFreeFormClauses } from './free-form';
 import { addNoticeStatement } from './notice';
@@ -41,8 +41,9 @@ const OWN_COSTS: readonly MakeOrderType[] = ['OUTRIGHT_POSSESSION', 'SUSPENDED_P
  * or without notice.
  */
 export function buildOrder(type: MakeOrderType, data: OrderData): DocWeaveDocument {
+  const { claimant, defendant } = partyLabels(data);
   const onClaim = type !== 'NO_ORDER_ON_CLAIM';
-  const costs = costsWording(data, onClaim ? 'claim' : 'application');
+  const costs = caseManCosts(claimant, defendant, onClaim ? 'claim' : 'application');
   const ordersCosts = !OWN_COSTS.includes(type) && hasCosts(data, costs);
 
   return buildDoc(order => {

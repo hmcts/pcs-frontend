@@ -8,7 +8,7 @@ import {
   addCosts,
   addPaymentTerm,
   addPossessionDeadline,
-  costsWording,
+  caseManCosts,
   date,
   hasCosts,
   money,
@@ -22,7 +22,7 @@ import {
 export function addOutrightClauses(list: OrderedListBuilder, data: OrderData): void {
   const address = data.propertyAddress || '[property address not provided]';
   const { claimant, defendant } = partyLabels(data);
-  const costs = costsWording(data);
+  const costs = caseManCosts(claimant, defendant);
   const options = values(data, 'outright-options');
   const sections = options.includes('money-judgment') ? values(data, 'outright-mj-sections') : [];
   const plans = sections.includes('payment-plan') ? values(data, 'outright-mj-plan') : [];
@@ -68,7 +68,7 @@ export function addOutrightClauses(list: OrderedListBuilder, data: OrderData): v
           ? formatMoney(arrears + (interest ?? 0))
           : AMOUNT_NOT_PROVIDED;
       content
-        .text(`There is judgment for ${claimant} against ${defendant} in the ${interestText ? 'total ' : ''}sum of £`)
+        .text(`There is judgment for ${claimant} against ${defendant} in the sum of £`)
         .fact('amount', total, { sourceId: 'outright-mj-amounts' })
         .text('.');
     });

@@ -64,18 +64,11 @@ describe("make an order: the applicant's draft order", () => {
     expect(reveal.hidden).toBe(false);
   });
 
-  it("needs the order to word a decision to use the applicant's wording, and an application with some", async () => {
+  it("sends a decision to use the applicant's wording only on an application with some", async () => {
     const page = await openPage((await app.get(PAGE)).text);
     recordAttendance();
     check(`${P}-decision`, 'applicant-wording');
 
-    const unworded = await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'));
-    expect(unworded.status).toBe(400);
-    expect(unworded.text).toContain(
-      'Insert the applicant&#39;s wording or write the decision on application GA1 in the order'
-    );
-
-    control<HTMLButtonElement>(`[data-application-prefix="${P}"] [data-draft-order]`).click();
     const refused = page.body('SUBMIT_FOR_REVIEW');
     refused.set('app-gen-app-2-decision', 'applicant-wording');
     const noWording = await app.post(PAGE, refused);
@@ -105,9 +98,7 @@ describe("make an order: the applicant's draft order", () => {
     );
     const textbox = control<HTMLElement>('#order-editor [role="textbox"]');
     expect(document.activeElement).toBe(textbox);
-    expect(control('#order-editor [role="status"]').textContent).toBe(
-      "The applicant's wording from application GA1 is added."
-    );
+    expect(control('#order-editor [role="status"]').textContent).toBe('The draft order from application GA1 is added.');
 
     textbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }));
 

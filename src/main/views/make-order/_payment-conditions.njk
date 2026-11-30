@@ -43,7 +43,7 @@
 
       {# A single payment and instalments may both apply. #}
       {{ compact.checkboxes(prefix + "-payment-terms", {
-        legend: "Arrears to be paid by (optional)" if optional else "Arrears to be paid by",
+        legend: "Arrears to be paid by",
         classes: "pcs-divided-options",
         formGroup: { classes: "govuk-!-margin-bottom-0" },
         items: [

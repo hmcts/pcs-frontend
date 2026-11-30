@@ -90,24 +90,16 @@ export function partyRoleOf(data: OrderData, partyId: string): string | undefine
   return undefined;
 }
 
-export interface PartyLabels {
-  /** "the Claimant", or "the Claimants" for a group. */
+export function partyLabels(data: OrderData): {
   claimant: string;
   defendant: string;
-  /** The verb that agrees with the claimants or defendants: `verb.defendant('pays', 'pay')`. */
-  claimantVerb: (singular: string, plural: string) => string;
   defendantVerb: (singular: string, plural: string) => string;
-}
-
-/** The parties by role, as the order names them: a group of claimants or defendants in the plural. */
-export function partyLabels(data: OrderData): PartyLabels {
-  const several = (kind: PartyKind) => partiesOf(data, kind).length > 1;
-  const agree = (kind: PartyKind) => (singular: string, plural: string) => (several(kind) ? plural : singular);
+} {
+  const multipleDefendants = data.defendants.length > 1;
   return {
-    claimant: several('claimant') ? 'the Claimants' : 'the Claimant',
-    defendant: several('defendant') ? 'the Defendants' : 'the Defendant',
-    claimantVerb: agree('claimant'),
-    defendantVerb: agree('defendant'),
+    claimant: data.claimants.length > 1 ? 'the Claimants' : 'the Claimant',
+    defendant: multipleDefendants ? 'the Defendants' : 'the Defendant',
+    defendantVerb: (singular, plural) => (multipleDefendants ? plural : singular),
   };
 }
 
@@ -227,7 +219,7 @@ export interface PaymentTerm {
   kind: 'one-off' | 'instalments';
   /** Text before the amount, for example "payment of £". */
   lead: string;
-  /** Text between the amount and the date or frequency, for example " to the Claimant". */
+  /** Text between the amount and the date or frequency, for example " to the claimant". */
   afterAmount?: string;
   /** Form field id prefix: `${prefix}-amount`, `${prefix}-date` and `${prefix}-frequency`. */
   fields: { amount: string; date: string; frequency?: string };
@@ -235,7 +227,7 @@ export interface PaymentTerm {
   facts: string;
 }
 
-/** "payment of £X [to the Claimant] by DATE" or "payments of £X every week, the first instalment to be paid on or before DATE". */
+/** "payment of £X [to the claimant] by DATE" or "payments of £X every week, the first instalment to be paid on or before DATE". */
 export function addPaymentTerm(content: InlineBuilder, data: OrderData, term: PaymentTerm): void {
   content
     .text(term.lead)
@@ -266,12 +258,10 @@ export interface CostsWording {
 }
 
 /**
- * The costs wording every order type shares, with the parties by role. Fixed and summarily assessed costs are of the
- * claim, or of the application an order on the applications alone decides. Costs on the same terms as a suspension
- * are those of a suspended possession order, which says so after them (see addCosts).
+ * The costs wording every order type uses. Fixed and summarily assessed costs are of the claim, or of the application
+ * an order decides. Costs on the same terms as a suspension say so after them (see addCosts).
  */
-export function costsWording(data: OrderData, of: 'claim' | 'application' = 'claim'): CostsWording {
-  const { claimant, defendant } = partyLabels(data);
+export function caseManCosts(claimant: string, defendant: string, of: 'claim' | 'application' = 'claim'): CostsWording {
   const pays = (payer: string, payee: string) => `${sentenceCase(payer)} shall pay ${possessive(payee)}`;
   const ofApplication = of === 'application' ? 'of the application ' : '';
   const fixed = `${pays(defendant, claimant)} fixed costs ${ofApplication}of £`;

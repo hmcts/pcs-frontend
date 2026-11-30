@@ -65,7 +65,7 @@ describe('make an order: outright possession', () => {
     type('outright-mj-arrears', '500');
     type('outright-mj-interest', '2,000,000,000');
     expect(page.orderText()).toContain(
-      'There is judgment for the Claimant against the Defendant in the total sum of £[amount not provided].'
+      'There is judgment for the Claimant against the Defendant in the sum of £[amount not provided].'
     );
     type('outright-mj-interest', '');
     expect(page.orderText()).toContain(
@@ -209,7 +209,7 @@ describe('make an order: outright possession', () => {
         'IT IS ORDERED THAT:',
         'The Defendant must leave and give up possession of 10 Test Street, Bristol, BS1 1AA to the Claimant on or before 4pm on 1 October 2026.',
         'This order for possession was made on mandatory grounds, namely Ground 8.',
-        'There is judgment for the Claimant against the Defendant in the total sum of £2,500.00.',
+        'There is judgment for the Claimant against the Defendant in the sum of £2,500.00.',
         "The Defendant shall pay the Claimant's fixed costs of £300.00.",
         'The sums ordered above are to be paid by the Defendant to the Claimant by instalment payments of £50.00 every week, the first instalment to be paid on or before 8 October 2026.',
       ].join('\n')
