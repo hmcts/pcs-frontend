@@ -57,7 +57,7 @@ export function evictionDateTime({ day, month, year, hour, minute }: EvictionAns
   const dateTime = DateTime.fromFormat(`${day}/${month}/${year} ${hour}:${minute}`, 'd/M/yyyy H:m', {
     zone: 'Europe/London',
   });
-  // Luxon accepts 24 as midnight the next day, so hours above 23 are rejected.
+  
   if (!dateTime.isValid || Number(hour) > 23) {
     return undefined;
   }
