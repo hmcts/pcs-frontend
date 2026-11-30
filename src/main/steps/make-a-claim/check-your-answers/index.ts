@@ -24,10 +24,10 @@ import { allCards } from '../summary';
 
 import { Logger } from '@modules/logger';
 import { getTranslationFunction } from '@modules/steps';
-import { getStepUrl } from '@modules/steps/flow';
+import { getStepUrl, isStepVisible } from '@modules/steps/flow';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 import { persistPaymentSessionState } from '@services/paymentSessionService';
-import { getAllSectionStatuses, getFirstVisibleStep, isStepVisible, safeIsAnswered } from '@services/sectionStatus';
+import { getAllSectionStatuses, getFirstVisibleStep, safeIsAnswered } from '@services/sectionStatus';
 
 const CHECK_AND_SUBMIT = 'checkAndSubmit';
 
@@ -48,7 +48,7 @@ async function firstUnfinishedQuestion(req: Request): Promise<string | undefined
   const unansweredIn = (stepNames: readonly string[]) =>
     stepNames.find(stepName => {
       const step = stepRegistry[stepName];
-      return step?.isAnswered !== undefined && isStepVisible(stepName, flowConfig, req) && !safeIsAnswered(step, req);
+      return step?.isAnswered !== undefined && isStepVisible(flowConfig, stepName, req) && !safeIsAnswered(step, req);
     });
   if (statuses.get(CHECK_AND_SUBMIT) !== 'NOT_AVAILABLE_YET') {
     const finalQuestion = unansweredIn(
