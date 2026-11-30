@@ -4,7 +4,7 @@ import config from 'config';
 import type { NextFunction, Request, Response } from 'express';
 
 import { CallbackRejectedError, HTTPError } from '../HttpError';
-import { linkSignOutToLogout } from '../middleware/legalRepresentativeHeaders';
+import { linkSignOutToLogout } from '../middleware';
 import { getUserRoles } from '../steps/utils';
 import { caseNumberFormatter } from '../steps/utils/caseNumberFormatter';
 
