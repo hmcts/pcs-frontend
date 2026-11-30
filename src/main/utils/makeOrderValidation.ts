@@ -158,17 +158,10 @@ function validateCosts(formData: Record<string, unknown>, suspended: boolean): M
   return error ? [{ id, message: error }] : [];
 }
 
-/** The arrears a suspension is conditional on and how they are paid, asked with ids that start with the prefix. */
-function validatePaymentConditions(formData: Record<string, unknown>, prefix: string): MakeOrderValidationIssue[] {
-  const { issues, add, money, date, frequency } = validation(formData);
+/** The details of each payment chosen of a suspension's conditions, asked with ids that start with the prefix. */
+function validatePaymentTerms(formData: Record<string, unknown>, prefix: string): MakeOrderValidationIssue[] {
+  const { issues, money, date, frequency } = validation(formData);
   const terms = values(formData, `${prefix}-payment-terms`);
-
-  money(`${prefix}-arrears`, 'Enter valid arrears');
-  add(
-    terms.includes('one-off') || terms.includes('instalments'),
-    `${prefix}-payment-terms`,
-    'Select a one-off payment or instalments'
-  );
   if (terms.includes('one-off')) {
     money(`${prefix}-oneoff-amount`, 'Enter a valid one-off payment amount');
     date(`${prefix}-oneoff-date`, 'Enter a valid one-off payment date');
@@ -181,17 +174,49 @@ function validatePaymentConditions(formData: Record<string, unknown>, prefix: st
   return issues;
 }
 
+/**
+ * The conditions an application to suspend enforcement is suspended on: the arrears, and at least one payment towards
+ * them.
+ */
+function validatePaymentConditions(formData: Record<string, unknown>, prefix: string): MakeOrderValidationIssue[] {
+  const { issues, add, money } = validation(formData);
+  const terms = values(formData, `${prefix}-payment-terms`);
+  money(`${prefix}-arrears`, 'Enter valid arrears');
+  add(
+    terms.includes('one-off') || terms.includes('instalments'),
+    `${prefix}-payment-terms`,
+    'Select a one-off payment or instalments'
+  );
+  return [...issues, ...validatePaymentTerms(formData, prefix)];
+}
+
 /** The time possession is ordered by, which the judge may leave blank. */
 function possessionTime(formData: Record<string, unknown>, id: string): MakeOrderValidationIssue[] {
   const time = value(formData, id);
   return time && !parseTime(time) ? [{ id, message: 'Enter a valid time possession is ordered by, like 16:00' }] : [];
 }
 
+/**
+ * A suspended possession order may be conditional on a one-off payment, instalments, both or neither. The arrears
+ * are needed for a money judgment for them, and otherwise need only be valid if given.
+ */
 function validateSuspended(formData: Record<string, unknown>): MakeOrderValidationIssue[] {
-  const { issues, date } = validation(formData);
+  const { issues, add, date, money, optionalMoney } = validation(formData);
+  const options = values(formData, 'suspended-options');
+  const judgment = options.includes('money-judgment-arrears');
   date('suspended-by-date', 'Enter a valid possession date');
   issues.push(...possessionTime(formData, 'suspended-by-time'));
-  return [...issues, ...validatePaymentConditions(formData, 'suspended'), ...validateCosts(formData, true)];
+  if (judgment) {
+    money('suspended-arrears', 'Enter valid arrears for the money judgment');
+  } else {
+    optionalMoney('suspended-arrears', 'Enter valid arrears');
+  }
+  add(
+    !(judgment && options.includes('money-claim-adjourned')),
+    'suspended-options',
+    'Select either a money judgment or the money claim adjourned, not both'
+  );
+  return [...issues, ...validatePaymentTerms(formData, 'suspended'), ...validateCosts(formData, true)];
 }
 
 function validateOutright(formData: Record<string, unknown>): MakeOrderValidationIssue[] {
@@ -380,7 +405,15 @@ export const APPLICATION_DECISIONS = [
   'strike-out',
   'list',
   'freeform',
+  'applicant-wording',
 ] as const;
+
+/** The decisions that generate no wording, leaving the judge to write or insert it. */
+const WORDING_LEFT_TO_JUDGE: Record<string, (reference: string) => string> = {
+  freeform: reference => `Write the decision on application ${reference} in the order`,
+  'applicant-wording': reference =>
+    `Insert the applicant's wording or write the decision on application ${reference} in the order`,
+};
 
 /** An open application the order can decide, whose answers start with `app-<id>`. */
 export interface ApplicationToDecide {
@@ -390,6 +423,8 @@ export interface ApplicationToDecide {
   adjournment?: boolean;
   /** The application the judge's task asked them to decide, which the order may not leave as it is. */
   required?: boolean;
+  /** Whether the applicant supplied wording for the order, which the judge may decide to use. */
+  applicantWording?: boolean;
 }
 
 /** The prefix of an application's answers on the make order form. */
@@ -436,6 +471,7 @@ function validateApplications(
       // Only enforcement is suspended on conditions, and only a hearing adjourned on an application to adjourn it.
       !(decision === 'suspend' && !application.enforcementSuspension) &&
       !(decision === 'adjourn' && !application.adjournment) &&
+      !(decision === 'applicant-wording' && !application.applicantWording) &&
       // Striking out is a decision on the papers, and never one on an application to suspend enforcement.
       !(decision === 'strike-out' && (!withoutHearing || application.enforcementSuspension));
     add(allowed, `${prefix}-decision`, `Select what you decide about application ${application.reference}`);
@@ -469,8 +505,9 @@ function validateApplications(
 }
 
 /**
- * A freeform decision generates no wording, leaving the judge to write it: an order deciding an application that way
- * needs a clause someone wrote, or it would dispose of the application without saying how.
+ * A freeform decision, or one to use the applicant's wording, generates no wording, leaving the judge to write or
+ * insert it: an order deciding an application that way needs a clause someone wrote, or it would dispose of the
+ * application without saying how.
  */
 export function validateFreeformWording(
   formData: Record<string, unknown>,
@@ -480,12 +517,12 @@ export function validateFreeformWording(
   if (!snapshot || describeChanges(snapshot).inserted > 0) {
     return [];
   }
-  return applications
-    .filter(application => value(formData, `${applicationPrefix(application)}-decision`) === 'freeform')
-    .map(application => ({
-      id: `${applicationPrefix(application)}-decision`,
-      message: `Write the decision on application ${application.reference} in the order`,
-    }));
+  return applications.flatMap(application => {
+    const message = WORDING_LEFT_TO_JUDGE[value(formData, `${applicationPrefix(application)}-decision`)];
+    return message
+      ? [{ id: `${applicationPrefix(application)}-decision`, message: message(application.reference) }]
+      : [];
+  });
 }
 
 /**

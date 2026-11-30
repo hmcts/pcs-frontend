@@ -1,11 +1,12 @@
 {#
   What a suspension is conditional on: the arrears, paid with the rent, and how they are paid. A suspended
   possession order and a suspended enforcement ask it alike, with ids that start with the prefix. The conditions are
-  one question, each payment row named for assistive technology.
+  one question, each payment row named for assistive technology. A suspended possession order needs the arrears only
+  for a money judgment, and may ask for no payments, so passes optional.
 #}
 {% import "make-order/_compact.njk" as compact with context %}
 
-{% macro paymentConditions(prefix, legend) %}
+{% macro paymentConditions(prefix, legend, optional=false) %}
   {% set oneOffHtml %}
     {% call compact.row({ groupLabel: "One-off payment" }) %}
       {{ compact.money({ id: prefix + "-oneoff-amount", label: "One-off payment amount", labelHidden: true }) }}
@@ -35,13 +36,14 @@
           id: prefix + "-arrears",
           label: "Arrears",
           labelHidden: true,
+          optional: optional,
           formGroupClasses: "govuk-!-margin-bottom-0"
         }) }}
       {% endcall %}
 
       {# A single payment and instalments may both apply. #}
       {{ compact.checkboxes(prefix + "-payment-terms", {
-        legend: "Arrears to be paid by",
+        legend: "Arrears to be paid by (optional)" if optional else "Arrears to be paid by",
         classes: "pcs-divided-options",
         formGroup: { classes: "govuk-!-margin-bottom-0" },
         items: [

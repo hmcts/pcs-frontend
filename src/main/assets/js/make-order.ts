@@ -9,7 +9,7 @@ import { WITHOUT_HEARING, parseMoney, workingDayOnOrAfter } from '../../utils/ma
 import { type MakeOrderType as OrderType } from '../../utils/makeOrderValidation';
 
 import { chosenMadeAt, readOrderContext, readOrderData } from './make-order/data';
-import { SAME_TERMS_COSTS } from './make-order/wording/common';
+import { SAME_TERMS_COSTS, UNREPRESENTED_ATTENDANCE } from './make-order/wording/common';
 import { buildOrder } from './make-order/wording/order';
 
 type DateParts = [HTMLInputElement, HTMLInputElement, HTMLInputElement];
@@ -261,6 +261,22 @@ export function initEnforcementTransfer(form: HTMLFormElement): void {
   });
 }
 
+/**
+ * A party's representative is named only when someone acted for them: the name field is disabled for a litigant in
+ * person, a party who only sent a letter and one who did not attend, keeping what was typed for choosing a
+ * representative again.
+ */
+export function initAttendanceNames(form: HTMLFormElement): void {
+  form.addEventListener('change', ({ target }) => {
+    const row =
+      target instanceof HTMLInputElement && target.type === 'radio' && target.closest('[data-attendance-row]');
+    const name = row && row.querySelector<HTMLInputElement>('[data-representative-name]');
+    if (name) {
+      name.disabled = UNREPRESENTED_ATTENDANCE.has(target.value);
+    }
+  });
+}
+
 /** What follows a decision on an application, shown in its row while that decision is chosen. */
 export function initApplicationDecisions(form: HTMLFormElement): void {
   form.addEventListener('change', ({ target }) => {
@@ -331,6 +347,7 @@ export function initMakeOrder(): void {
   initCaseFactDefaults(form);
   initSuspendedMoneyOptions(form);
   initEnforcementTransfer(form);
+  initAttendanceNames(form);
   const suspendedBy = dateParts(form, 'suspended-by-date');
   if (suspendedBy && !suspendedBy.some(part => part.value)) {
     setDate(suspendedBy, daysFromToday(14));
@@ -427,7 +444,7 @@ export function initMakeOrder(): void {
       const reference = button.closest<HTMLElement>('[data-application]')?.dataset.applicationReference;
       form.querySelector('#order-editor [role="status"]')!.textContent = filed
         ? `The draft from ${filed.dataset.party} is added.`
-        : `The draft order from application ${reference} is added.`;
+        : `The applicant's wording from application ${reference} is added.`;
     }
   });
   selectOrderType(orderingOnClaim() ? (tabType() ?? (orderTypeField.value as OrderType)) : 'NO_ORDER_ON_CLAIM');

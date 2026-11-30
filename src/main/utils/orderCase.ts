@@ -25,7 +25,8 @@ export interface OrderCaseContext {
   propertyAddress?: Record<string, string | undefined>;
   claimants: OrderParty[];
   defendants: OrderParty[];
-  openCounterclaim: boolean;
+  /** The parties, by id, whose counterclaims are open; none when the case has none. */
+  counterclaimants: string[];
   /** The case's open applications, any of which the order can decide, oldest first. */
   applications: OrderApplication[];
   /** The draft orders the parties have filed, newest first; none from a pcs-api that does not send them. */
@@ -56,6 +57,8 @@ export interface OrderApplication {
   reference: string;
   type: string;
   somethingElseDetails?: string | null;
+  /** The party who made it, one of the claimants or defendants, by id, and their name. */
+  applicantPartyId: string;
   applicant: string;
   submittedOn: string;
   within14Days?: 'YES' | 'NO' | null;
@@ -71,7 +74,8 @@ export interface OrderApplication {
 /** A draft order a party filed: the order they propose, as rich text (HTML) cleaned by pcs-api when stored. */
 export interface OrderDraft {
   id: string;
-  /** Who filed it, as "Jane Doe (Defendant 1)". */
+  /** Who filed it, one of the claimants or defendants, by id, and their name. */
+  partyId: string;
   party: string;
   /** When it was filed (ISO instant). */
   submittedAt: string;

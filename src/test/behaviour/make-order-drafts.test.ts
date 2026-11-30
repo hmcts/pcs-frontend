@@ -17,13 +17,15 @@ const PAGE = `/case/${CASE_REFERENCE}/make-order`;
 const DRAFTS = [
   {
     id: '7d1c9a52-0000-4000-8000-000000000002',
-    party: 'Jane Doe (Defendant 1)',
+    partyId: 'defendant-id',
+    party: 'Jane Doe',
     submittedAt: '2026-06-20T23:30:00Z',
     wording: '<p>The claim is <strong>dismissed</strong>.</p><ol><li>No order as to costs.</li></ol>',
   },
   {
     id: '7d1c9a52-0000-4000-8000-000000000001',
-    party: 'Example Housing (Claimant)',
+    partyId: 'claimant-id',
+    party: 'Example Housing',
     submittedAt: '2026-05-02T10:00:00Z',
     wording: '<p>The defendant gives up possession.</p>',
   },
@@ -63,7 +65,7 @@ describe("make an order: the parties' drafts", () => {
       const drafts = [...document.querySelectorAll<HTMLElement>('#tab-drafts [data-filed-draft]')];
       expect(drafts.map(draft => draft.querySelector('h4')?.textContent)).toEqual([
         'Jane Doe (Defendant 1)',
-        'Example Housing (Claimant)',
+        'Example Housing (Claimant 1)',
       ]);
       // A filing late in the evening in British Summer Time is dated by the day in London.
       expect(drafts.map(draft => draft.querySelector('p')?.textContent)).toEqual([
@@ -74,7 +76,7 @@ describe("make an order: the parties' drafts", () => {
       expect(drafts[0].querySelector('[data-draft-wording] li')?.textContent).toBe('No order as to costs.');
       expect(drafts.map(draft => draft.querySelector('button')?.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
         'Add this draft to the order from Jane Doe (Defendant 1), filed on 21 June 2026',
-        'Add this draft to the order from Example Housing (Claimant), filed on 2 May 2026',
+        'Add this draft to the order from Example Housing (Claimant 1), filed on 2 May 2026',
       ]);
     });
 

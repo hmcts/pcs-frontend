@@ -17,6 +17,8 @@
   {# A labelled ARIA group allows the party name to occupy the first grid column. It takes focus
      from the error summary, which then announces the party and the error. #}
   {% set attendanceError = validationErrors[party.id + "-attendance"] %}
+  {# No one acts for a litigant in person, a party who only sent a letter or one who did not attend. #}
+  {% set unrepresented = draft[party.id + "-attendance"] in ["litigant-in-person", "letter-only", "not-present"] %}
   <div id="{{ party.id }}-attendance" class="pcs-attendance__row{% if attendanceError %} govuk-form-group--error{% endif %}"
        role="group" aria-labelledby="{{ party.id }}-label" tabindex="-1"
        {%- if attendanceError %} aria-describedby="{{ party.id }}-attendance-error"{% endif %}
@@ -63,6 +65,8 @@
       },
       classes: "govuk-input--width-20",
       value: draft[party.id + "-name"],
+      disabled: unrepresented,
+      attributes: { "data-representative-name": "" },
       errorMessage: validationErrors[party.id + "-name"]
     }) }}
   </div>
