@@ -32,10 +32,6 @@ const UNTRANSLATED_ALLOWLIST = new Set([
   'respondToClaim/legalrep/tenancyDateDetails.json::question',
   'respondToClaim/legalrep/tenancyTypeDetails.json::tenancyTypeOther',
 
-  // Restricted upload messages, awaiting the Welsh Language Unit
-  'common.json::errors.documentUpload.restrictedFileType',
-  'common.json::errors.documentUpload.restrictedFileTooLarge',
-
   // HDPI-8858 - waiting on translations for these pages
   'footer/cookies.json::pageTitle',
   'footer/cookies.json::cookies.title',

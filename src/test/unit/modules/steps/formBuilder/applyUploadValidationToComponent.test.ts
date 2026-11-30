@@ -74,15 +74,15 @@ describe('applyUploadValidationToComponent', () => {
             { extension: 'docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
           ],
           maxBytes: 20 * MB,
-          wrongTypeKey: 'errors.documentUpload.restrictedFileType',
-          tooLargeKey: 'errors.documentUpload.restrictedFileTooLarge',
+          wrongTypeKey: 'testRestriction.wrongType',
+          tooLargeKey: 'testRestriction.tooLarge',
         },
       },
       t
     );
     expect(component.allowedExtensions).toBe('pdf,docx');
     expect(component.maxFileSize).toBe(20);
-    expect(component.errorWrongType).toBe('common:errors.documentUpload.restrictedFileType');
-    expect(component.errorFileTooLarge).toBe('common:errors.documentUpload.restrictedFileTooLarge(maxSize=20MB)');
+    expect(component.errorWrongType).toBe('common:testRestriction.wrongType');
+    expect(component.errorFileTooLarge).toBe('common:testRestriction.tooLarge(maxSize=20MB)');
   });
 });
