@@ -112,9 +112,6 @@ const REPRESENTATIVES: Record<string, (parties: string) => string> = {
   'duty-adviser': parties => `the duty adviser on behalf of ${parties}`,
 };
 
-/** The attendance choices with no one acting for the party, whose representative name the form disables. */
-export const UNREPRESENTED_ATTENDANCE = new Set(['litigant-in-person', 'letter-only', 'not-present']);
-
 /**
  * Who the Court heard from, whose letters it read and who did not attend, in one sentence: "The Court heard from
  * Counsel for the Claimant and the Defendant did not attend." Parties are named by role. A representative named for

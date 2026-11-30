@@ -16,6 +16,7 @@ import {
   type ApplicationToDecide,
   type AttendanceParty,
   type MakeOrderType,
+  UNREPRESENTED_ATTENDANCE,
   applicationPrefix,
 } from '@utils/makeOrderValidation';
 import type {
@@ -491,6 +492,7 @@ export function orderFormModel(start: OrderStart, submission?: OrderFormSubmissi
     draftSelect: (items: Record<string, unknown>[], name: string, defaultValue?: string) =>
       items.map(item => ({ ...item, selected: item.value === (draft[name] ?? defaultValue) })),
     attendanceParties: attendanceParties(start),
+    unrepresentedAttendance: UNREPRESENTED_ATTENDANCE,
     openCounterclaim: caseContext.counterclaimants.length > 0,
     // The form puts the one the judge's task asks them to decide first.
     applications: [...applications.filter(a => a.required), ...applications.filter(a => !a.required)].map(application =>

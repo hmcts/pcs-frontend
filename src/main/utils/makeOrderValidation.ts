@@ -35,6 +35,9 @@ export interface AttendanceParty {
   type: 'claimant' | 'defendant';
 }
 
+/** The attendance choices with no one acting for the party, whose representative name the form disables. */
+export const UNREPRESENTED_ATTENDANCE: readonly string[] = ['litigant-in-person', 'letter-only', 'not-present'];
+
 const ATTENDANCE_CHOICES: Record<AttendanceParty['type'], readonly string[]> = {
   claimant: [
     'counsel',

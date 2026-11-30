@@ -6,10 +6,10 @@ import {
 } from '@hmcts-cft/docweave';
 
 import { WITHOUT_HEARING, parseMoney, workingDayOnOrAfter } from '../../utils/makeOrderFormat';
-import { type MakeOrderType as OrderType } from '../../utils/makeOrderValidation';
+import { type MakeOrderType as OrderType, UNREPRESENTED_ATTENDANCE } from '../../utils/makeOrderValidation';
 
 import { chosenMadeAt, readOrderContext, readOrderData } from './make-order/data';
-import { SAME_TERMS_COSTS, UNREPRESENTED_ATTENDANCE } from './make-order/wording/common';
+import { SAME_TERMS_COSTS } from './make-order/wording/common';
 import { buildOrder } from './make-order/wording/order';
 
 type DateParts = [HTMLInputElement, HTMLInputElement, HTMLInputElement];
@@ -272,7 +272,7 @@ export function initAttendanceNames(form: HTMLFormElement): void {
       target instanceof HTMLInputElement && target.type === 'radio' && target.closest('[data-attendance-row]');
     const name = row && row.querySelector<HTMLInputElement>('[data-representative-name]');
     if (name) {
-      name.disabled = UNREPRESENTED_ATTENDANCE.has(target.value);
+      name.disabled = UNREPRESENTED_ATTENDANCE.includes(target.value);
     }
   });
 }
