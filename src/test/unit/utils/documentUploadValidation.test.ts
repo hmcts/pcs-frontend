@@ -420,8 +420,8 @@ describe('documentUploadValidation', () => {
         { extension: '.xlsx', mimeType: XLSX },
       ],
       maxBytes: 20 * MB,
-      wrongTypeKey: 'errors.documentUpload.restrictedFileType',
-      tooLargeKey: 'errors.documentUpload.restrictedFileTooLarge',
+      wrongTypeKey: 'testRestriction.wrongType',
+      tooLargeKey: 'testRestriction.tooLarge',
     };
 
     it.each([
@@ -482,10 +482,10 @@ describe('documentUploadValidation', () => {
 
     it('uses the restriction messages and its own size', () => {
       expect(getUploadErrorKey({ kind: 'invalid_type' }, restriction)).toEqual({
-        key: 'errors.documentUpload.restrictedFileType',
+        key: 'testRestriction.wrongType',
       });
       expect(getUploadErrorKey({ kind: 'file_too_large', maxBytes: 20 * MB }, restriction)).toEqual({
-        key: 'errors.documentUpload.restrictedFileTooLarge',
+        key: 'testRestriction.tooLarge',
         params: { maxSize: '20MB' },
       });
     });

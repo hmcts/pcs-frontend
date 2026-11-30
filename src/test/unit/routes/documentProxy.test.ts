@@ -236,8 +236,8 @@ describe('documentProxyRoutes', () => {
       const restriction = {
         types: [{ extension: '.pdf', mimeType: 'application/pdf' }],
         maxBytes: 20 * 1024 * 1024,
-        wrongTypeKey: 'errors.documentUpload.restrictedFileType',
-        tooLargeKey: 'errors.documentUpload.restrictedFileTooLarge',
+        wrongTypeKey: 'testRestriction.wrongType',
+        tooLargeKey: 'testRestriction.tooLarge',
       };
       const req = { uploadValidation: { restriction } } as unknown as Request;
       const refused = jest.fn();

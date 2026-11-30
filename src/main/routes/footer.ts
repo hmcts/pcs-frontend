@@ -1,6 +1,6 @@
 import type { Application, Request, Response } from 'express';
 
-import { legalRepresentativeHeaderMiddleware } from '../middleware';
+import { xuiUserHeaderMiddleware } from '../middleware';
 
 const footerPages = [
   {
@@ -33,7 +33,7 @@ const footerPages = [
 export default function footerPagesRoutes(app: Application): void {
   app.use(
     footerPages.map(page => page.path),
-    legalRepresentativeHeaderMiddleware
+    xuiUserHeaderMiddleware
   );
 
   footerPages.forEach(page => {

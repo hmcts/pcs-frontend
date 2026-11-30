@@ -1,5 +1,6 @@
 import type { Request } from 'express';
 
+import { isStepVisible } from '../modules/steps/flow';
 import type { JourneyFlowConfig, SectionConfig, SectionStatus } from '../modules/steps/stepFlow.interface';
 import type { StepDefinition } from '../modules/steps/stepFormData.interface';
 import {
@@ -42,7 +43,7 @@ export function getFirstVisibleStep(
   flowConfig: JourneyFlowConfig,
   req: Request
 ): string | undefined {
-  return section.steps.find(stepName => isStepVisible(stepName, flowConfig, req));
+  return section.steps.find(stepName => isStepVisible(flowConfig, stepName, req));
 }
 
 export async function getAllSectionStatuses(
@@ -87,8 +88,7 @@ export async function getSectionStatus(
   }
 
   // Edits revoke confirmation (respond to a claim: clearSectionCompletionOnEdit in
-  // buildDraftDefendantResponse; make a claim: confirmationsAfterSave), so the section drops back
-  // to whatever scoreAnsweredness reports.
+  // buildDraftDefendantResponse), so the section drops back to whatever scoreAnsweredness reports.
   const hasCya = confirmation.hasCya(section);
   const confirmed = hasCya && confirmation.isConfirmed(section, req);
   if (confirmed && confirmation.confirmationCompletes) {
@@ -190,7 +190,7 @@ function visibleQuestionSteps(
     .map(stepName => ({ stepName, step: stepRegistry[stepName] }))
     .filter((entry): entry is RegisteredStep => entry.step !== undefined)
     .filter(({ step }) => step.isAnswered !== undefined)
-    .filter(({ stepName }) => isStepVisible(stepName, flowConfig, req));
+    .filter(({ stepName }) => isStepVisible(flowConfig, stepName, req));
 }
 
 function scoreAnsweredness(questionSteps: RegisteredStep[], req: Request): SectionStatus {
@@ -202,14 +202,6 @@ function scoreAnsweredness(questionSteps: RegisteredStep[], req: Request): Secti
     return 'IN_PROGRESS';
   }
   return 'DONE';
-}
-
-export function isStepVisible(stepName: string, flowConfig: JourneyFlowConfig, req: Request): boolean {
-  const stepConfig = flowConfig.steps[stepName];
-  if (!stepConfig?.showCondition) {
-    return true;
-  }
-  return stepConfig.showCondition(req);
 }
 
 // A thrown isAnswered must not crash the task-list — treat as unanswered.

@@ -3,7 +3,7 @@ export * from './caseReference';
 export * from './requireEventAccess';
 export * from './legalRepresentativeAccess';
 export * from './pageTrackingUrl';
-export * from './legalRepresentativeHeaders';
+export * from './xuiUserHeaders';
 export * from './respondToClaimFeatureMiddleware';
 export * from './cuiYourSupportFeatureMiddleware';
 export * from './handleRespondToClaimDisabled';

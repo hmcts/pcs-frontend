@@ -1,11 +1,13 @@
 import type { NextFunction, Request, Response } from 'express';
 
-import { legalRepresentativeHeaderMiddleware } from '../../../main/middleware/legalRepresentativeHeaders';
+import { xuiUserHeaderMiddleware } from '../../../main/middleware';
 
 const mockIsLegalRepresentativeUser = jest.fn();
+const mockIsStaffUser = jest.fn();
 
 jest.mock('../../../main/steps/utils', () => ({
   isLegalRepresentativeUser: (...args: unknown[]) => mockIsLegalRepresentativeUser(...args),
+  isStaffUser: (...args: unknown[]) => mockIsStaffUser(...args),
 }));
 
 const mockBuildHeaderModel = jest.fn();
@@ -16,17 +18,15 @@ jest.mock('@hmcts-cft/cft-ui-component-lib', () => ({
   buildFooterModel: () => mockBuildFooterModel(),
 }));
 
-describe('legalRepresentativeHeaderMiddleware', () => {
+describe('xuiUserHeaderMiddleware', () => {
   let res: Partial<Response>;
   let next: NextFunction;
   const invokeMiddleware = (req: Request): void => {
-    (
-      legalRepresentativeHeaderMiddleware as unknown as (
-        request: Request,
-        response: Response,
-        nextFn: NextFunction
-      ) => void
-    )(req, res as Response, next);
+    (xuiUserHeaderMiddleware as unknown as (request: Request, response: Response, nextFn: NextFunction) => void)(
+      req,
+      res as Response,
+      next
+    );
   };
 
   beforeEach(() => {
@@ -37,19 +37,24 @@ describe('legalRepresentativeHeaderMiddleware', () => {
     next = jest.fn();
   });
 
-  it('sets citizen header mode for non-legalrep users', () => {
+  it('sets citizen header mode for non-xui users', () => {
     mockIsLegalRepresentativeUser.mockReturnValue(false);
+    mockIsStaffUser.mockReturnValue(false);
     const req = {} as unknown as Request;
 
     invokeMiddleware(req);
 
     expect(next).toHaveBeenCalled();
     expect(res.locals?.isLegalRepresentative).toBe(false);
+    expect(res.locals?.isStaff).toBe(false);
     expect(res.locals?.headerModel).toBeUndefined();
     expect(res.locals?.footerModel).toBeUndefined();
   });
 
-  it('sets legalrep header mode and transforms sign-out action into /logout link for legalrep users', () => {
+  it.each([
+    { isLegalRep: true, isStaff: false },
+    { isLegalRep: false, isStaff: true },
+  ])('sets xui header mode and transforms sign-out action into /logout link for xui users: %s', params => {
     const headerModel = {
       name: 'header',
       assetsPath: '',
@@ -61,7 +66,8 @@ describe('legalRepresentativeHeaderMiddleware', () => {
       },
     };
     const footerModel = { name: 'footer' };
-    mockIsLegalRepresentativeUser.mockReturnValue(true);
+    mockIsLegalRepresentativeUser.mockReturnValue(params.isLegalRep);
+    mockIsStaffUser.mockReturnValue(params.isStaff);
     mockBuildHeaderModel.mockReturnValue(headerModel);
     mockBuildFooterModel.mockReturnValue(footerModel);
     const req = {} as unknown as Request;
@@ -69,7 +75,8 @@ describe('legalRepresentativeHeaderMiddleware', () => {
     invokeMiddleware(req);
 
     expect(next).toHaveBeenCalled();
-    expect(res.locals?.isLegalRepresentative).toBe(true);
+    expect(res.locals?.isLegalRepresentative).toBe(params.isLegalRep);
+    expect(res.locals?.isStaff).toBe(params.isStaff);
     expect(res.locals?.headerModel).toEqual({
       name: 'header',
       assetsPath: '/assets/ui-component-lib',
