@@ -22,34 +22,30 @@ import {
 function paymentTerms(data: OrderData, claimant: string): PaymentTerm[] {
   const chosen = values(data, 'suspended-payment-terms');
   const oneOff = chosen.includes('one-off');
-  return [
-    ...(oneOff
-      ? [
-          {
-            kind: 'one-off' as const,
-            lead: 'payment of £',
-            afterAmount: ` to ${claimant}`,
-            fields: { amount: 'suspended-oneoff-amount', date: 'suspended-oneoff-date' },
-            facts: 'suspended-one-off',
-          },
-        ]
-      : []),
-    ...(chosen.includes('instalments')
-      ? [
-          {
-            kind: 'instalments' as const,
-            lead: `${oneOff ? 'and the balance by ' : ''}payments of £`,
-            afterAmount: ` to ${claimant}`,
-            fields: {
-              amount: 'suspended-instalment-amount',
-              frequency: 'suspended-instalment-frequency',
-              date: 'suspended-instalment-date',
-            },
-            facts: 'suspended-instalment',
-          },
-        ]
-      : []),
-  ];
+  const terms: PaymentTerm[] = [];
+  if (oneOff) {
+    terms.push({
+      kind: 'one-off',
+      lead: 'payment of £',
+      afterAmount: ` to ${claimant}`,
+      fields: { amount: 'suspended-oneoff-amount', date: 'suspended-oneoff-date' },
+      facts: 'suspended-one-off',
+    });
+  }
+  if (chosen.includes('instalments')) {
+    terms.push({
+      kind: 'instalments',
+      lead: `${oneOff ? 'and the balance by ' : ''}payments of £`,
+      afterAmount: ` to ${claimant}`,
+      fields: {
+        amount: 'suspended-instalment-amount',
+        frequency: 'suspended-instalment-frequency',
+        date: 'suspended-instalment-date',
+      },
+      facts: 'suspended-instalment',
+    });
+  }
+  return terms;
 }
 
 /**
