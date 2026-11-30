@@ -3,12 +3,12 @@ import nodePath from 'path';
 import type { Application, Request, RequestHandler, Response } from 'express';
 import nunjucks from 'nunjucks';
 
-import { legalRepresentativeHeaderMiddleware } from '../../../main/middleware';
+import { xuiUserHeaderMiddleware } from '../../../main/middleware';
 
 import footerPagesRoutes from '@routes/footer';
 
 jest.mock('../../../main/middleware', () => ({
-  legalRepresentativeHeaderMiddleware: jest.fn(),
+  xuiUserHeaderMiddleware: jest.fn(),
 }));
 
 const footerPages = [
@@ -50,7 +50,7 @@ describe('footer page routes', () => {
 
     expect(app.use).toHaveBeenCalledWith(
       footerPages.map(([path]) => path),
-      legalRepresentativeHeaderMiddleware
+      xuiUserHeaderMiddleware
     );
   });
 
@@ -85,7 +85,7 @@ describe('footer page routes', () => {
     const res = { locals: {}, render: jest.fn() } as unknown as Response;
     const next = jest.fn();
 
-    (legalRepresentativeHeaderMiddleware as jest.Mock).mockImplementationOnce((_req, response, nextHandler) => {
+    (xuiUserHeaderMiddleware as jest.Mock).mockImplementationOnce((_req, response, nextHandler) => {
       response.locals.isLegalRepresentative = false;
       nextHandler();
     });
@@ -115,7 +115,7 @@ describe('footer page routes', () => {
     } as unknown as Response;
     const next = jest.fn();
 
-    (legalRepresentativeHeaderMiddleware as jest.Mock).mockImplementationOnce((_req, response, nextHandler) => {
+    (xuiUserHeaderMiddleware as jest.Mock).mockImplementationOnce((_req, response, nextHandler) => {
       response.locals.isLegalRepresentative = true;
       response.locals.footerModel = legalRepresentativeFooterModel;
       nextHandler();
