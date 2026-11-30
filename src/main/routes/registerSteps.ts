@@ -4,11 +4,11 @@ import type { RequestHandler } from 'express';
 import {
   caseReferenceParamMiddleware,
   citizenOnlyStepsAccessMiddleware,
-  legalRepresentativeHeaderMiddleware,
   legalRepresentativeSpecificStepsAccessMiddleware,
   oidcMiddleware,
   requireEventAccess,
   respondToClaimFeatureMiddleware,
+  xuiUserHeaderMiddleware,
 } from '../middleware';
 
 import { Logger } from '@modules/logger';
@@ -62,7 +62,7 @@ function buildGetMiddleware(
         ...stepMiddleware,
         legalRepresentativeSpecificStepsAccessMiddleware,
         citizenOnlyStepsAccessMiddleware,
-        legalRepresentativeHeaderMiddleware,
+        xuiUserHeaderMiddleware,
         featureMiddleware,
       ]
     : [
@@ -71,7 +71,7 @@ function buildGetMiddleware(
         dependencyCheck,
         legalRepresentativeSpecificStepsAccessMiddleware,
         citizenOnlyStepsAccessMiddleware,
-        legalRepresentativeHeaderMiddleware,
+        xuiUserHeaderMiddleware,
         featureMiddleware,
       ];
 }
@@ -138,7 +138,7 @@ function registerStepRoutes(
       ...authMiddlewares,
       legalRepresentativeSpecificStepsAccessMiddleware,
       citizenOnlyStepsAccessMiddleware,
-      legalRepresentativeHeaderMiddleware,
+      xuiUserHeaderMiddleware,
       featureMiddleware,
       (req, res, next) => {
         const resolvedStep = getStepForJourney(journeyName, step.name, req) || step;
