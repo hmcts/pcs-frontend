@@ -24,7 +24,7 @@ import {
 } from '@utils/makeOrderForm';
 import {
   type MakeOrderValidationIssue,
-  validateApplicationWording,
+  validateFreeformWording,
   validateHearingRecord,
   validateMakeOrder,
 } from '@utils/makeOrderValidation';
@@ -242,7 +242,7 @@ export default function makeOrderRoutes(app: Application): void {
             )
           : []),
         ...(action === 'SUBMIT_FOR_REVIEW'
-          ? validateApplicationWording(answers, applicationsToDecide(started.envelope), postedSnapshot(orderDocument))
+          ? validateFreeformWording(answers, applicationsToDecide(started.envelope), postedSnapshot(orderDocument))
           : []),
       ];
       if (validationIssues.length) {

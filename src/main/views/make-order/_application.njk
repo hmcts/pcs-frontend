@@ -105,8 +105,6 @@
   }) }}
   {% if applicantWording %}
     <div data-decision-shows="applicant-wording" {%- if not draftChecked(name, "applicant-wording") %} hidden{% endif %}>
-      <input type="hidden" name="{{ prefix }}-applicant-wording-inserted"
-             value="{{ 'yes' if draftChecked(prefix + '-applicant-wording-inserted', 'yes') else '' }}">
       {{ govukButton({
         html: "Insert the applicant’s wording<span class=\"govuk-visually-hidden\"> from application " + (application.reference | escape) + "</span>",
         type: "button",

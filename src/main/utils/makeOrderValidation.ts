@@ -480,34 +480,24 @@ function validateApplications(
   return issues;
 }
 
-/** Decisions that rely on wording in the editor must have that wording before review or issue. */
-export function validateApplicationWording(
+/**
+ * A freeform decision generates no wording, leaving the judge to write it: an order deciding an application that way
+ * needs a clause someone wrote, or it would dispose of the application without saying how.
+ */
+export function validateFreeformWording(
   formData: Record<string, unknown>,
   applications: readonly ApplicationToDecide[],
   snapshot: DocWeaveSnapshot | null
 ): MakeOrderValidationIssue[] {
-  if (!snapshot) {
+  if (!snapshot || describeChanges(snapshot).inserted > 0) {
     return [];
   }
-  const hasInsertedWording = describeChanges(snapshot).inserted > 0;
-  return applications.flatMap(application => {
-    const prefix = applicationPrefix(application);
-    const id = `${prefix}-decision`;
-    const decision = value(formData, id);
-    if (
-      decision === 'applicant-wording' &&
-      application.draftOrderWording?.trim() &&
-      (!hasInsertedWording || value(formData, `${prefix}-applicant-wording-inserted`) !== 'yes')
-    ) {
-      return [
-        { id, message: `Insert the applicant’s wording for application ${application.reference} into the order` },
-      ];
-    }
-    if (decision === 'freeform' && !hasInsertedWording) {
-      return [{ id, message: `Write the decision on application ${application.reference} in the order` }];
-    }
-    return [];
-  });
+  return applications
+    .filter(application => value(formData, `${applicationPrefix(application)}-decision`) === 'freeform')
+    .map(application => ({
+      id: `${applicationPrefix(application)}-decision`,
+      message: `Write the decision on application ${application.reference} in the order`,
+    }));
 }
 
 /**

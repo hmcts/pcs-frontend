@@ -8,7 +8,7 @@ import { makeOrderFeatureMiddleware, oidcMiddleware } from '../middleware';
 
 import { ccdCaseService } from '@services/ccdCaseService';
 import { applicationsToDecide, caseBundleModel, upcomingHearings } from '@utils/makeOrderForm';
-import { validateApplicationWording, validateStillCurrent } from '@utils/makeOrderValidation';
+import { validateFreeformWording, validateStillCurrent } from '@utils/makeOrderValidation';
 import {
   COSTS,
   FREQUENCIES,
@@ -452,7 +452,7 @@ function orderIssues(review: OrderReviewSession): ValidationIssue[] {
       applications,
       upcomingHearings(review).map(({ id }) => id)
     ).map(({ message }) => atOrderEditor(`${message}. ${RETURN_FOR_CORRECTION}`)),
-    ...validateApplicationWording(formData, applications, postedSnapshot(orderDocumentJson)).map(({ message }) =>
+    ...validateFreeformWording(formData, applications, postedSnapshot(orderDocumentJson)).map(({ message }) =>
       atOrderEditor(message)
     ),
   ];

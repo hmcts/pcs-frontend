@@ -288,7 +288,7 @@ describe('make an order: deciding applications', () => {
       expect(clauseLists()).toEqual([1, 1]);
     });
 
-    it('requires the supplied draft wording for the separate applicant-wording decision', async () => {
+    it('offers the supplied draft wording as a separate applicant-wording decision', async () => {
       await app.close();
       app = await bootApp({
         application: { ...ADJOURN, draftOrderWording: '<p>The hearing is adjourned to 2 November 2026.</p>' },
@@ -303,9 +303,6 @@ describe('make an order: deciding applications', () => {
 
       check(`${P}-decision`, 'applicant-wording');
       expect(draft.hidden).toBe(false);
-      const rejected = await app.post(TASK_PAGE, page.body('SUBMIT_FOR_REVIEW'));
-      expect(rejected.status).toBe(400);
-      expect(rejected.text).toContain('Insert the applicant’s wording for application GA1 into the order');
 
       button.click();
       expect(ordered(page.documentText())).toEqual([
