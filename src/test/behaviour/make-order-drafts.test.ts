@@ -128,4 +128,14 @@ describe("make an order: the parties' drafts", () => {
     await openPage((await app.get(PAGE)).text);
     expect(document.querySelector('a[href="#tab-drafts"]')).toBeNull();
   });
+
+  it('keeps only the supported formatting in both the preview and the wording offered to the editor', async () => {
+    const wording = '<p title="extra" align="center">A <strong>draft</strong> with <span>formatting</span>.</p>';
+    app = await bootApp({ drafts: [{ ...DRAFTS[0], wording }] });
+    await openPage((await app.get(PAGE)).text);
+
+    const expected = '<p align="center">A <strong>draft</strong> with formatting.</p>';
+    expect(control('[data-draft-wording]').innerHTML).toBe(expected);
+    expect(control('[data-filed-draft] button').dataset.draftOrder).toBe(expected);
+  });
 });

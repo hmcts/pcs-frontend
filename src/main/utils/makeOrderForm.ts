@@ -1,5 +1,8 @@
 import escapeHtml from 'escape-html';
 import { DateTime } from 'luxon';
+import { FilterXSS } from 'xss';
+
+import { stripHtmlTags } from '../steps/utils/fieldValidators';
 
 import {
   NOTICE_DATE_PREFIXES,
@@ -30,6 +33,18 @@ const WITHOUT_HEARING_ORDER_TYPE: MakeOrderType = 'FREE_FORM';
 const NO_CLAIM_ORDER_TYPE: MakeOrderType = 'NO_ORDER_ON_CLAIM';
 
 const YES_NO: Record<string, string> = { YES: 'Yes', NO: 'No' };
+
+const DRAFT_FORMATTING_TAGS = 'b blockquote br em h1 h2 h3 h4 h5 h6 hr i li ol p s strike strong u ul'.split(' ');
+const DRAFT_FORMATTING_ATTRIBUTES = ['align', 'data-indent'];
+const draftWordingFilter = new FilterXSS({
+  whiteList: {
+    ...Object.fromEntries(DRAFT_FORMATTING_TAGS.map(tag => [tag, DRAFT_FORMATTING_ATTRIBUTES])),
+    ol: [...DRAFT_FORMATTING_ATTRIBUTES, 'start', 'type'],
+    li: [...DRAFT_FORMATTING_ATTRIBUTES, 'value'],
+  },
+  stripIgnoreTag: true,
+  stripIgnoreTagBody: ['script', 'style'],
+});
 
 /**
  * Whether the applicant asked for the application to be made without notice, as they recorded it when making it. It
@@ -473,7 +488,8 @@ export function orderFormModel(start: OrderStart, submission?: OrderFormSubmissi
     ownInitiativeApplyBy: daysFromToday(OWN_INITIATIVE_APPLY_BY_DAYS, DateTime.now(), start.bankHolidays),
     // A draft with no wording has nothing to add to the order.
     drafts: (caseContext.drafts ?? [])
-      .filter(filed => filed.wording.replace(/<[^>]*>/g, '').trim())
+      .map(filed => ({ ...filed, wording: draftWordingFilter.process(filed.wording) }))
+      .filter(filed => stripHtmlTags(filed.wording).trim())
       .map(filed => ({ ...filed, submittedAtDisplay: displayDate(filed.submittedAt) })),
     hearingRecords: recording.map(choice => hearingModel(choice, choice === hearing)),
     caseBundle: caseContext.caseBundle ? caseBundleModel(caseContext.caseBundle, caseContext.caseReference) : undefined,

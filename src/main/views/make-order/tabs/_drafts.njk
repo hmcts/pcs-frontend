@@ -8,7 +8,7 @@
   <section class="govuk-!-margin-bottom-6" aria-labelledby="draft-{{ draft.id }}-heading" data-filed-draft data-party="{{ draft.party }}">
     <h4 class="govuk-heading-s govuk-!-margin-bottom-1" id="draft-{{ draft.id }}-heading">{{ draft.party }}</h4>
     <p class="govuk-body-s govuk-!-margin-bottom-2">Filed on {{ draft.submittedAtDisplay }}</p>
-    {# Cleaned by pcs-api when filed. #}
+    {# Restricted to draft formatting by orderFormModel. #}
     <div class="govuk-inset-text govuk-!-margin-top-0" data-draft-wording>{{ draft.wording | safe }}</div>
     {{ govukButton({
       html: "Add this draft to the order<span class=\"govuk-visually-hidden\"> from " + (draft.party | escape) + ", filed on " + draft.submittedAtDisplay + "</span>",
