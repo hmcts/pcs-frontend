@@ -58,26 +58,46 @@ export const noticeServed = (req: Request): boolean => readClaim(req).notice?.no
 export const hasNoticeCopy = (req: Request): boolean =>
   noticeServed(req) && readClaim(req).notice?.noticeAvailable === 'YES';
 
-const proofTypeOf = (req: Request) => readClaim(req).rentArrears?.proofType;
+const rentArrearsOf = (req: Request) => readClaim(req).rentArrears;
 
-export const uploadsRentStatement = (req: Request): boolean => proofTypeOf(req) === 'UPLOAD_STATEMENT';
+const proofTypeOf = (req: Request) => rentArrearsOf(req)?.proofType;
 
-/** Whether a rent statement can be created in rent periods: not for rent paid at some other frequency. */
+/** Rent paid at some other frequency is proved by an uploaded statement only. */
+export const asksRentPaymentPattern = (req: Request): boolean => rentArrearsOf(req)?.rentFrequency === 'OTHER';
+
+/**
+ * Whether a rent statement can be created in rent periods: not for rent paid at some other frequency. Rent paid
+ * at fixed intervals will be able to once the interval question is designed (pending UCD); until then it is
+ * upload only, like an informal arrangement.
+ */
 const canUseTable = (req: Request): boolean => {
-  const frequency = readClaim(req).rentArrears?.rentFrequency;
+  const frequency = rentArrearsOf(req)?.rentFrequency;
   return frequency !== undefined && TABLE_FREQUENCIES.includes(frequency);
 };
 
+/** The upload or create page is only asked when the claimant has a choice. */
+export const asksProofType = canUseTable;
+
+export const uploadsRentStatement = (req: Request): boolean =>
+  asksRentPaymentPattern(req) || (proofTypeOf(req) === 'UPLOAD_STATEMENT' && canUseTable(req));
+
+/** Whether the upload page has to give the guidelines itself, as the upload or create page that does is skipped. */
+export const uploadShowsGuidelines = asksRentPaymentPattern;
+
 export const usesTable = (req: Request): boolean => proofTypeOf(req) === 'TABLE' && canUseTable(req);
 
-/** Upload a rent statement, or create one, which needs rent paid weekly, fortnightly or monthly. */
+/** Upload a rent statement, or create one, which needs rent paid weekly or monthly. */
 export function offeredProofTypes(req: Request): ProofType[] {
   return canUseTable(req) ? ['UPLOAD_STATEMENT', 'TABLE'] : ['UPLOAD_STATEMENT'];
 }
 
 /** The rent due day is asked only to lay a created rent statement out in months. */
 export const asksRentDueDay = (req: Request): boolean =>
-  usesTable(req) && readClaim(req).rentArrears?.rentFrequency === 'MONTHLY';
+  usesTable(req) && rentArrearsOf(req)?.rentFrequency === 'MONTHLY';
+
+/** The rent due weekday is asked only to lay a created rent statement out in weeks. */
+export const asksRentDueWeekday = (req: Request): boolean =>
+  usesTable(req) && rentArrearsOf(req)?.rentFrequency === 'WEEKLY';
 
 export const needsGroundReasons = (req: Request): boolean =>
   asksOtherGrounds(req) && groundsNeedingReasons(readClaim(req)).length > 0;

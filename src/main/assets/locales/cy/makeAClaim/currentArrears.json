@@ -1,7 +1,7 @@
 {
-  "pageTitle": "cyWhat are the rent arrears today?",
+  "pageTitle": "cyHow much are the rent arrears on today’s date?",
   "question": "cyHow much are the rent arrears on today’s date?",
-  "hint": "cyYou should give the total amount of rent owed by the defendants on today’s date.",
+  "hint": "cyEnter the total amount owed to you by the defendants",
   "errors": {
     "currentArrears": "cyEnter the rent arrears today",
     "currentArrearsInvalid": "cyEnter the arrears as an amount of money, like 3000 or 3000.50"

@@ -137,11 +137,45 @@ describe('normaliseClaim', () => {
     expect(Object.keys(rentArrears).filter(key => key.startsWith('rent') && key !== 'rentFrequency')).toEqual([kept]);
   });
 
-  it('drops a rent statement table for rent paid at another frequency, which cannot have one', () => {
+  it('drops a rent statement table for rent paid at another frequency, which can only be proved by upload', () => {
     expect(
       normaliseClaim({ rentArrears: { rentFrequency: 'OTHER', proofType: 'TABLE', rentHistoryTable: [{ value: {} }] } })
         .rentArrears
-    ).toEqual({ rentFrequency: 'OTHER' });
+    ).toEqual({ rentFrequency: 'OTHER', proofType: 'UPLOAD_STATEMENT' });
+  });
+
+  it('never writes the other frequency details that are no longer asked', () => {
+    expect(
+      normaliseClaim({ rentArrears: { rentFrequency: 'OTHER', otherFrequencyDetails: 'Every 3 weeks' } }).rentArrears
+    ).not.toHaveProperty('otherFrequencyDetails');
+  });
+
+  it('keeps how they pay rent only for rent paid at another frequency', () => {
+    expect(
+      normaliseClaim({ rentArrears: { rentFrequency: 'OTHER', rentPaymentPattern: 'INFORMAL' } }).rentArrears
+    ).toHaveProperty('rentPaymentPattern', 'INFORMAL');
+    expect(
+      normaliseClaim({ rentArrears: { rentFrequency: 'WEEKLY', rentPaymentPattern: 'INFORMAL' } }).rentArrears
+    ).not.toHaveProperty('rentPaymentPattern');
+  });
+
+  it('keeps the due day only for monthly rent and the due weekday only for weekly rent that is created', () => {
+    const created = { proofType: 'TABLE' as const, rentDueDay: 5, rentDueWeekday: 'FRIDAY' as const };
+    expect(normaliseClaim({ rentArrears: { ...created, rentFrequency: 'MONTHLY' } }).rentArrears).toEqual({
+      ...created,
+      rentFrequency: 'MONTHLY',
+      rentDueWeekday: undefined,
+    });
+    expect(normaliseClaim({ rentArrears: { ...created, rentFrequency: 'WEEKLY' } }).rentArrears).toEqual({
+      ...created,
+      rentFrequency: 'WEEKLY',
+      rentDueDay: undefined,
+    });
+    const uploaded = normaliseClaim({
+      rentArrears: { ...created, proofType: 'UPLOAD_STATEMENT', rentFrequency: 'WEEKLY' },
+    }).rentArrears;
+    expect(uploaded).not.toHaveProperty('rentDueWeekday');
+    expect(uploaded).not.toHaveProperty('rentDueDay');
   });
 
   it('drops grounds the claimant said no to', () => {

@@ -5,6 +5,6 @@
   "errors": {
     "rentDueDay": "cyEnter the date of the month rent is due",
     "rentDueDayInvalid": "cyEnter a date of the month from 1 to 31",
-    "tooManyPeriods": "cyThe rent statement would then cover more than {{limit}} rent periods. Change the statement period to a shorter one first"
+    "tooManyPeriods": "cyThe rent statement would then cover more than {{limit}} rent periods. Change the start date to a later one first"
   }
 }

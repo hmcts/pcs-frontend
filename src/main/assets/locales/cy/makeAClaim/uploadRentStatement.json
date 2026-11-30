@@ -1,35 +1,54 @@
 {
   "pageTitle": "cyUpload rent statement",
   "heading": "cyUpload rent statement",
+  "paragraphs": ["cyYou must upload a document that follows the guidelines given on the previous page."],
   "contentBlocks": [
     {
-      "text": "cyYou must upload a rent statement so the court and the defendant can see the amount of rent arrears you are claiming"
+      "heading": "cyBefore you upload your files"
     },
     {
-      "text": "cyThe rent statement must show:"
-    },
-    {
-      "bullets": ["cythe dates and amounts of all missed payments", "cya running total of the rent arrears"]
-    },
-    {
-      "text": "cyYou must upload 2 rent statements"
-    },
-    {
-      "text": "<strong>cy1. Upload your rent statement now:</strong> cyUpload the rent statement that is up to date today."
-    },
-    {
-      "text": "<strong>cy2. Upload an updated statement:</strong> cyYou must upload an updated rent statement the day before the hearing. It must include any new payments or arrears that have happened since your first statement."
-    },
-    {
-      "text": "cyThe court will use your updated statement to make sure it has the most up to date information about the rent arrears you are claiming."
-    },
-    {
-      "heading": "cyBefore you upload your documents"
-    },
-    {
-      "text": "cyGive your document a name that explains what it is. For example, ‘Rent statement up to 16 May 2025’."
+      "text": "cyGive your file a name that explains what it is. For example, ‘Rent statement for 15 Garden Drive’"
     }
   ],
+  "guidelines": {
+    "paragraphs": [
+      "cyUpload a document to provide proof of how rent arrears have built up over time. This document must follow the guidelines below."
+    ],
+    "contentBlocks": [
+      {
+        "heading": "cyGuidelines for uploading a rent statement"
+      },
+      {
+        "text": "cyYour rent statement must show:"
+      },
+      {
+        "bullets": [
+          "cyevery date when a payment was supposed to be made",
+          "cythe amount that was due on each of those dates",
+          "cythe actual payments that were made, and when they were made",
+          "cythe running total of rent arrears"
+        ]
+      },
+      {
+        "text": "cyIt must cover the time period of either:"
+      },
+      {
+        "bullets": [
+          "cyfrom the first date the defendants missed a payment",
+          "cythe last two years of payments, if the first date of their missed payment was more than two years ago"
+        ]
+      },
+      {
+        "text": "cyA bank statement will not be accepted."
+      },
+      {
+        "heading": "cyBefore you upload your files"
+      },
+      {
+        "text": "cyGive your file a name that explains what it is. For example, ‘Rent statement for 15 Garden Drive’"
+      }
+    ]
+  },
   "uploadLabel": "cyUpload rent statement",
   "uploadHint": "cyYou can upload a PDF, Word (DOCX) or Excel (XLSX) file. Each file must be smaller than 20MB.",
   "uploadButton": "cyUpload file",

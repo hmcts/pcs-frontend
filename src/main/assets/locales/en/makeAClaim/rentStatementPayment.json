@@ -1,11 +1,10 @@
 {
   "heading": "Add a payment in this period ({{periodStart}} to {{periodEnd}})",
-  "changeHeading": "Change a payment in this period ({{periodStart}} to {{periodEnd}})",
+  "changeHeading": "Change a payment received in this period ({{periodStart}} to {{periodEnd}})",
   "labels": {
     "datePaid": "Date paid",
     "amountPaid": "Amount paid",
-    "addAnotherPayment": "Do you want to add another payment in this period?",
-    "removePayment": "Do you want to remove this payment from the rent statement?"
+    "addAnotherPayment": "Do you want to add another payment in this period?"
   },
   "hints": {
     "datePaid": "For example, 27 9 2022"
@@ -13,7 +12,6 @@
   "errors": {
     "amountPaid": "Enter the amount paid",
     "addAnotherPayment": "Select whether you want to add another payment in this period",
-    "removePayment": "Select whether you want to remove this payment from the rent statement",
     "amountPaidInvalid": "Enter the amount paid as an amount of money, like 500 or 500.50",
     "date": {
       "required": "Enter the date the payment was made",

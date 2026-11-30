@@ -166,7 +166,15 @@ export const NOTICE_METHOD_DETAILS: Record<NoticeMethod, { date: string; details
   OTHER: { date: 'otherMethodDate', details: 'otherMethodDetails' },
 };
 
+/** FORTNIGHTLY is no longer offered but is kept so drafts that chose it still read. */
 export type RentFrequency = 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'OTHER';
+
+/** How rent is paid when it is not weekly or monthly: at fixed intervals, or by an informal arrangement. */
+export type RentPaymentPattern = 'FIXED_INTERVALS' | 'INFORMAL';
+
+export const RENT_WEEKDAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] as const;
+
+export type RentWeekday = (typeof RENT_WEEKDAYS)[number];
 
 export type ProofType = 'UPLOAD_STATEMENT' | 'TABLE';
 
@@ -312,8 +320,11 @@ export interface CitizenPossessionClaim {
   rentArrears?: {
     rentAmount?: string;
     rentFrequency?: RentFrequency;
+    /** No longer asked or written; kept so drafts that hold it still read. */
     otherFrequencyDetails?: string;
+    rentPaymentPattern?: RentPaymentPattern;
     rentDueDay?: number;
+    rentDueWeekday?: RentWeekday;
     arrearsAtNoticeDate?: string;
     currentArrears?: string;
     currentArrearsDate?: string;

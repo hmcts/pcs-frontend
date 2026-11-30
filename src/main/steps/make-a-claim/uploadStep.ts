@@ -19,7 +19,8 @@ export function createUploadStep(
   get: (claim: CitizenPossessionClaim) => ClaimDocuments | undefined,
   set: (claim: CitizenPossessionClaim, documents: ClaimDocuments) => void,
   required: boolean,
-  resolveRedirectAfterPost?: (req: Request) => Promise<string | undefined>
+  resolveRedirectAfterPost?: (req: Request) => Promise<string | undefined>,
+  extendGetContent?: (req: Request) => Record<string, unknown>
 ): StepDefinition {
   const documentStorage = claimDocumentStorage(stepName, get, set);
   return createMakeAClaimStep({
@@ -31,5 +32,6 @@ export function createUploadStep(
     uploadValidation: { restriction: MAKE_A_CLAIM_UPLOAD },
     getInitialFormData: async req => ({ documents: toDisplayDocuments(await documentStorage.read(req)) }),
     ...(resolveRedirectAfterPost ? { resolveRedirectAfterPost } : {}),
+    ...(extendGetContent ? { extendGetContent } : {}),
   });
 }

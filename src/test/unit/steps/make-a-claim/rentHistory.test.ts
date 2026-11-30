@@ -1,5 +1,6 @@
 import {
   addRentTablePayment,
+  changeRentTableDue,
   exceedsRentPeriodLimit,
   formatPence,
   generateRentPeriods,
@@ -7,8 +8,10 @@ import {
   removeRentTablePayment,
   rentPeriodEnd,
   rentPeriodsWithinLimit,
+  rentStatementPeriods,
+  rentStatementTotal,
   rentTableWithArrears,
-  statementRangeOf,
+  statementStartOf,
 } from '../../../../main/steps/make-a-claim/rentHistory';
 
 describe('generateRentPeriods', () => {
@@ -79,6 +82,37 @@ describe('generateRentPeriods', () => {
       '2026-06-29',
     ]);
     expect(dueDates({ ...range, rentFrequency: 'FORTNIGHTLY' })).toEqual(['2026-06-01', '2026-06-15', '2026-06-29']);
+  });
+
+  describe('weekly rent with a due weekday', () => {
+    const weekly = { rentAmount: '15000', rentFrequency: 'WEEKLY' as const, statementEnd: '2026-06-30' };
+
+    it('starts on the first due weekday on or after the start date', () => {
+      expect(dueDates({ ...weekly, rentDueWeekday: 'MONDAY', statementStart: '2026-06-03' })).toEqual([
+        '2026-06-08',
+        '2026-06-15',
+        '2026-06-22',
+        '2026-06-29',
+      ]);
+    });
+
+    it('starts on the start date when it falls on the due weekday', () => {
+      expect(dueDates({ ...weekly, rentDueWeekday: 'MONDAY', statementStart: '2026-06-01' })[0]).toBe('2026-06-01');
+    });
+
+    it.each([
+      ['TUESDAY', '2026-06-02'],
+      ['SUNDAY', '2026-06-07'],
+      ['SATURDAY', '2026-06-06'],
+    ] as const)('finds the first %s', (rentDueWeekday, first) => {
+      expect(dueDates({ ...weekly, rentDueWeekday, statementStart: '2026-06-01' })[0]).toBe(first);
+    });
+
+    it('gives no period when the first due weekday is after the end', () => {
+      expect(
+        dueDates({ ...weekly, rentDueWeekday: 'SUNDAY', statementStart: '2026-06-01', statementEnd: '2026-06-05' })
+      ).toEqual([]);
+    });
   });
 
   it('gives each period the rent due', () => {
@@ -169,23 +203,72 @@ describe('mergeRentPeriods', () => {
   });
 });
 
-describe('statementRangeOf', () => {
-  const rows = ['2026-06-01', '2026-07-01', '2026-08-01'].map(periodStart => ({ value: { periodStart } }));
-
-  it('covers up to the day before the next monthly due date', () => {
-    expect(statementRangeOf(rows, { rentFrequency: 'MONTHLY', rentDueDay: 1 })).toEqual({
-      statementStart: '2026-06-01',
-      statementEnd: '2026-08-31',
-    });
+describe('statementStartOf', () => {
+  it('is the first period', () => {
+    const rows = ['2026-07-01', '2026-06-01'].map(periodStart => ({ value: { periodStart } }));
+    expect(statementStartOf(rows)).toBe('2026-06-01');
   });
 
-  it('covers the last week or fortnight', () => {
-    expect(statementRangeOf(rows, { rentFrequency: 'WEEKLY' })?.statementEnd).toBe('2026-08-07');
-    expect(statementRangeOf(rows, { rentFrequency: 'FORTNIGHTLY' })?.statementEnd).toBe('2026-08-14');
+  it('has no start without periods', () => {
+    expect(statementStartOf([])).toBeUndefined();
+    expect(statementStartOf(undefined)).toBeUndefined();
+  });
+});
+
+describe('rentStatementPeriods', () => {
+  const rows = [
+    { value: { periodStart: '2026-06-01', dateDue: '2026-06-01', amountDue: '100000' } },
+    {
+      value: {
+        periodStart: '2026-07-01',
+        dateDue: '2026-07-01',
+        amountDue: '100000',
+        datePaid: '2026-07-06',
+        amountPaid: '5000',
+      },
+    },
+    { value: { periodStart: '2026-07-01', datePaid: '2026-07-15', amountPaid: '5000' } },
+  ];
+
+  it('numbers each period and its payments, with the arrears of that period alone', () => {
+    const periods = rentStatementPeriods(rows);
+    expect(periods.map(period => [period.number, period.periodStart, period.arrears])).toEqual([
+      [1, '2026-06-01', 100000],
+      [2, '2026-07-01', 90000],
+    ]);
+    expect(periods[1].dueRowIndex).toBe(1);
+    expect(periods[1].payments).toEqual([
+      { number: 1, rowIndex: 1, datePaid: '2026-07-06', amountPaid: 5000 },
+      { number: 2, rowIndex: 2, datePaid: '2026-07-15', amountPaid: 5000 },
+    ]);
   });
 
-  it('has no range without periods', () => {
-    expect(statementRangeOf([], { rentFrequency: 'MONTHLY' })).toBeUndefined();
+  it('totals the arrears over every period', () => {
+    expect(rentStatementTotal(rows)).toBe(190000);
+    expect(rentStatementTotal([])).toBe(0);
+  });
+});
+
+describe('changeRentTableDue', () => {
+  it('changes the rent due on the period’s own row only', () => {
+    const rows = [
+      {
+        value: {
+          periodStart: '2026-07-01',
+          dateDue: '2026-07-01',
+          amountDue: '100000',
+          datePaid: '2026-07-06',
+          amountPaid: '500',
+        },
+      },
+      { value: { periodStart: '2026-07-01', datePaid: '2026-07-15', amountPaid: '500' } },
+      { value: { periodStart: '2026-08-01', dateDue: '2026-08-01', amountDue: '100000' } },
+    ];
+    expect(changeRentTableDue(rows, '2026-07-01', { amountDue: '150000', dateDue: '2026-07-03' })).toEqual([
+      { value: { ...rows[0].value, amountDue: '150000', dateDue: '2026-07-03' } },
+      rows[1],
+      rows[2],
+    ]);
   });
 });
 

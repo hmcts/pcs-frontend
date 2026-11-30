@@ -7,7 +7,7 @@ import type { SummaryCard } from './summary';
  * The summary pages a Change link can return to. `?returnTo=` names one of these steps, never a URL, so it cannot
  * send the claimant anywhere outside the journey.
  */
-const RETURN_TO_STEPS = [...SECTION_SUMMARY_STEPS, 'check-your-answers'] as const;
+const RETURN_TO_STEPS = [...SECTION_SUMMARY_STEPS, 'rent-summary', 'check-your-answers'] as const;
 
 export type ReturnToStep = (typeof RETURN_TO_STEPS)[number];
 
@@ -35,7 +35,7 @@ export function stepNameOfUrl(url: string): string {
   return url.split(/[?#]/, 1)[0].split('/').pop() ?? '';
 }
 
-/** The summary cards with every row action and table link sending the claimant back to `summaryStep`. */
+/** The summary cards with every row action sending the claimant back to `summaryStep`. */
 export function cardsReturningTo(cards: SummaryCard[], summaryStep: ReturnToStep): SummaryCard[] {
   return cards.map(card => ({
     ...card,
@@ -49,8 +49,5 @@ export function cardsReturningTo(cards: SummaryCard[], summaryStep: ReturnToStep
           }
         : row
     ),
-    ...(card.tableChange
-      ? { tableChange: { ...card.tableChange, href: withReturnTo(card.tableChange.href, summaryStep) } }
-      : {}),
   }));
 }

@@ -196,15 +196,24 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   if (notice?.noticeAvailable === 'YES') {
     delete notice.noticeUnavailableReason;
   }
-  if (rentArrears?.rentFrequency && rentArrears.rentFrequency !== 'OTHER') {
+  if (rentArrears) {
     delete rentArrears.otherFrequencyDetails;
+  }
+  if (rentArrears?.rentFrequency && rentArrears.rentFrequency !== 'OTHER') {
+    delete rentArrears.rentPaymentPattern;
   }
   if (rentArrears?.rentFrequency && rentArrears.rentFrequency !== 'MONTHLY') {
     delete rentArrears.rentDueDay;
   }
-  if (rentArrears?.rentFrequency === 'OTHER' && rentArrears.proofType === 'TABLE') {
-    delete rentArrears.proofType;
-    delete rentArrears.rentHistoryTable;
+  if (rentArrears?.rentFrequency && rentArrears.rentFrequency !== 'WEEKLY') {
+    delete rentArrears.rentDueWeekday;
+  }
+  if (rentArrears?.rentFrequency === 'OTHER') {
+    rentArrears.proofType = 'UPLOAD_STATEMENT';
+  }
+  if (rentArrears && rentArrears.proofType !== 'TABLE') {
+    delete rentArrears.rentDueDay;
+    delete rentArrears.rentDueWeekday;
   }
   if (rentArrears?.proofType) {
     keepOnlyProof(rentArrears);

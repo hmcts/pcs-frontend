@@ -61,9 +61,14 @@ import { step as rentArrears } from './rent-arrears';
 import { step as rentArrearsClaim } from './rent-arrears-claim';
 import { step as rentArrearsGrounds } from './rent-arrears-grounds';
 import { step as rentDueDay } from './rent-due-day';
+import { step as rentDueWeekday } from './rent-due-weekday';
 import { step as rentFrequency } from './rent-frequency';
+import { step as rentPaymentPattern } from './rent-payment-pattern';
 import { step as rentStatement } from './rent-statement';
+import { step as rentStatementDue } from './rent-statement-due';
 import { step as rentStatementPayment } from './rent-statement-payment';
+import { step as rentStatementRemovePayment } from './rent-statement-remove-payment';
+import { step as rentSummary } from './rent-summary';
 import { step as situationCya } from './situation-cya';
 import { step as statementPeriod } from './statement-period';
 import { step as taskList } from './task-list';
@@ -145,7 +150,10 @@ export const stepRegistry: Record<string, StepDefinition> = {
   'rent-arrears': rentArrears,
   'rent-amount': rentAmount,
   'rent-frequency': rentFrequency,
+  'rent-payment-pattern': rentPaymentPattern,
   'rent-due-day': rentDueDay,
+  'rent-due-weekday': rentDueWeekday,
+  'rent-summary': rentSummary,
   'arrears-at-notice': arrearsAtNotice,
   'current-arrears': currentArrears,
   'arrears-proof': arrearsProof,
@@ -153,6 +161,8 @@ export const stepRegistry: Record<string, StepDefinition> = {
   'statement-period': statementPeriod,
   'rent-statement': rentStatement,
   'rent-statement-payment': rentStatementPayment,
+  'rent-statement-due': rentStatementDue,
+  'rent-statement-remove-payment': rentStatementRemovePayment,
   'money-judgment': moneyJudgment,
   'recovery-steps': recoverySteps,
   'arrears-cya': arrearsCya,

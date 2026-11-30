@@ -1,7 +1,7 @@
 import { readClaim } from '../claimDraft';
 import { PERIOD_NOT_FOUND } from '../claimMapping';
 import { createMakeAClaimStep } from '../formStep';
-import { rentStatementTable } from '../rentTables';
+import { rentStatementView } from '../rentTables';
 
 import { getTranslationFunction } from '@modules/steps';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
@@ -15,7 +15,7 @@ export const step: StepDefinition = createMakeAClaimStep({
     const t = getTranslationFunction(req, ['makeAClaim', 'common']);
     const stepT = getTranslationFunction(req);
     return {
-      rentTable: readClaim(req).rentArrears?.rentHistoryTable?.length ? rentStatementTable(req, true) : undefined,
+      rentStatement: readClaim(req).rentArrears?.rentHistoryTable?.length ? rentStatementView(req) : undefined,
       ...(req.query?.problem === PERIOD_NOT_FOUND && !formContent.errorSummary
         ? {
             errorSummary: {

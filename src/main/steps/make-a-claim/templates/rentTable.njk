@@ -1,10 +1,19 @@
 {% extends "make-a-claim/templates/question.njk" %}
-{% from "govuk/components/table/macro.njk" import govukTable %}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+{% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
 
 {% block beforeForm %}
-  {% if rentTable %}
-    <div id="rent-statement">{{ govukTable(rentTable) }}</div>
-  {% else %}
-    <p class="govuk-body">{{ emptyTable }}</p>
-  {% endif %}
+  <div id="rent-statement">
+    {% if rentStatement and rentStatement.cards.length %}
+      {% for period in rentStatement.cards %}
+        {{ govukSummaryList({ card: period.card, rows: period.rows }) }}
+      {% endfor %}
+      {% call govukInsetText() %}
+        <h2 class="govuk-heading-s govuk-!-margin-bottom-1">{{ rentStatement.calculatedHeading }}</h2>
+        <p class="govuk-body govuk-!-margin-bottom-0">{{ rentStatement.calculated }}</p>
+      {% endcall %}
+    {% else %}
+      <p class="govuk-body">{{ emptyTable }}</p>
+    {% endif %}
+  </div>
 {% endblock %}

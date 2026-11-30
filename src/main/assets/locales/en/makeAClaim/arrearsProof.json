@@ -1,9 +1,19 @@
 {
-  "pageTitle": "Providing proof of rent arrears",
-  "heading": "Providing proof of rent arrears",
-  "paragraphs": ["You must provide proof of how rent arrears have built up over time. You can either:"],
-  "bullets": ["upload a rent statement that follows the guidelines below", "create a rent statement now"],
+  "pageTitle": "Upload or create a rent statement",
+  "heading": "Upload or create a rent statement",
+  "paragraphs": ["You must provide 2 rent statements to prove how rent arrears have built up over time:"],
+  "bullets": [
+    "upload the first rent statement today showing the arrears from when the issues started to where you stand today",
+    "you’ll need to provide the second statement 2 days before the hearing to show how the arrears have changed"
+  ],
+  "afterBullets": ["You can either:"],
   "contentBlocks": [
+    {
+      "bullets": ["upload a rent statement following the guidelines below", "create a rent statement"]
+    },
+    {
+      "text": "You’ll need to provide both statements in the same way. For example, if you upload the first statement today, the second statement will also have to be uploaded."
+    },
     {
       "heading": "Guidelines for uploading a rent statement"
     },
@@ -19,18 +29,15 @@
       ]
     },
     {
-      "text": "It must cover the time period of either:"
+      "text": "It must cover the period from the first date the defendant failed to pay their rent in full and on time, up to today."
     },
     {
-      "bullets": [
-        "from the first date the defendants missed a payment",
-        "the last two years of payments, if the first date of their missed payment was more than two years ago"
-      ]
+      "text": "If the arrears started more than 2 years ago, you only need to provide a rent statement covering the last 2 years."
     }
   ],
   "question": "How do you want to provide proof of rent arrears?",
   "options": {
-    "UPLOAD_STATEMENT": "Upload a rent statement that follows the guidelines",
+    "UPLOAD_STATEMENT": "Upload a rent statement that follows the guidelines above",
     "TABLE": "Create a rent statement"
   },
   "errors": {

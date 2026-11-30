@@ -1,11 +1,10 @@
 {
   "heading": "cyAdd a payment in this period ({{periodStart}} to {{periodEnd}})",
-  "changeHeading": "cyChange a payment in this period ({{periodStart}} to {{periodEnd}})",
+  "changeHeading": "cyChange a payment received in this period ({{periodStart}} to {{periodEnd}})",
   "labels": {
     "datePaid": "cyDate paid",
     "amountPaid": "cyAmount paid",
-    "addAnotherPayment": "cyDo you want to add another payment in this period?",
-    "removePayment": "cyDo you want to remove this payment from the rent statement?"
+    "addAnotherPayment": "cyDo you want to add another payment in this period?"
   },
   "hints": {
     "datePaid": "cyFor example, 27 9 2022"
@@ -13,7 +12,6 @@
   "errors": {
     "amountPaid": "cyEnter the amount paid",
     "addAnotherPayment": "cySelect whether you want to add another payment in this period",
-    "removePayment": "cySelect whether you want to remove this payment from the rent statement",
     "amountPaidInvalid": "cyEnter the amount paid as an amount of money, like 500 or 500.50",
     "date": {
       "required": "cyEnter the date the payment was made",

@@ -46,8 +46,8 @@ interface CustomSessionData extends SessionData {
   ordersSentForReview?: Record<string, { caseReference: string; propertyAddress: string; caseName: string }>;
   orderReviews?: Record<string, import('../main/utils/orderReview').OrderReviewSession>;
   payment?: PaymentSessionState;
-  // The period each private landlord claim's rent statement covers, keyed by case reference.
-  rentStatementPeriods?: Record<string, { statementStart: string; statementEnd: string }>;
+  // The date each private landlord claim's rent statement starts, which the claim has no field for, keyed by case reference.
+  rentStatementPeriods?: Record<string, { statementStart: string }>;
   // The last card payment started for each private landlord claim's fee, keyed by case reference.
   claimFeePayments?: Record<string, string>;
   // The groups of the other grounds page "Others" was last ticked in, keyed by case reference.

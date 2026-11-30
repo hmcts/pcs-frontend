@@ -118,8 +118,8 @@
       "OTHER": "cyOther"
     },
     "proofType": {
-      "UPLOAD_STATEMENT": "cyUpload a rent statement",
-      "TABLE": "cyCreate a rent statement"
+      "UPLOAD_STATEMENT": "cyUpload",
+      "TABLE": "cyCreate"
     },
     "languageUsed": {
       "ENGLISH": "cyEnglish",
@@ -130,6 +130,19 @@
       "STANDARD_CONTRACT": "cyStandard contract",
       "SECURE_CONTRACT": "cySecure contract",
       "OTHER": "cyOther"
+    },
+    "rentPaymentPattern": {
+      "FIXED_INTERVALS": "cyThey pay rent at fixed intervals",
+      "INFORMAL": "cyWe have an informal arrangement where they pay at different intervals"
+    },
+    "rentDueWeekday": {
+      "MONDAY": "cyMonday",
+      "TUESDAY": "cyTuesday",
+      "WEDNESDAY": "cyWednesday",
+      "THURSDAY": "cyThursday",
+      "FRIDAY": "cyFriday",
+      "SATURDAY": "cySaturday",
+      "SUNDAY": "cySunday"
     }
   },
   "taskList": {
@@ -182,14 +195,16 @@
       "defendants": "cyAbout the defendants",
       "tenancy": "cyAbout the tenancy and your grounds for possession",
       "notice": "cyAbout the notice you served",
-      "rentArrears": "cyProof of rent arrears",
       "circumstances": "cyCircumstances",
       "uploadDocuments": "cyUpload documents",
       "languageUsed": "cyLanguage used",
       "otherInformation": "cyOther information",
       "additionalClaimant": "cyAdditional claimant {{number}}",
       "yourSupport": "cyYour support",
-      "equality": "cyEquality and diversity questions"
+      "equality": "cyEquality and diversity questions",
+      "rentSummary": "cyRent arrears summary",
+      "rentStatement": "cyRent statement",
+      "proofOfRentArrears": "cyProof of rent arrears"
     },
     "labels": {
       "individualOrOrganisation": "cyAre you claiming as an individual or a registered company?",
@@ -233,13 +248,13 @@
       "otherElectronicDate": "cyWhen was the notice sent?",
       "otherMethodDetails": "cyHow did you serve the notice?",
       "otherMethodDate": "cyWhen was the notice served?",
-      "rentAmount": "cyHow much is the rent?",
-      "rentFrequency": "cyHow frequently should the rent be paid?",
+      "rentAmount": "cyHow much is the current rent?",
+      "rentFrequency": "cyHow often should rent be paid?",
       "rentDueDay": "cyWhich date of the month is rent due?",
-      "arrearsAtNoticeDate": "cyWhat were the rent arrears on the date you served the notice?",
-      "currentArrears": "cyWhat are the rent arrears on today’s date?",
-      "proofType": "cyHow do you want to provide proof of rent arrears?",
-      "rentStatementDocuments": "cyUpload rent statement",
+      "arrearsAtNoticeDate": "cyHow much were the rent arrears on the date you served notice?",
+      "currentArrears": "cyHow much are the rent arrears on today’s date?",
+      "proofType": "cyUpload or create a rent statement",
+      "rentStatementDocuments": "cyUpload files",
       "moneyJudgmentWanted": "cyDo you want the court to make a money judgment for the outstanding rent arrears?",
       "recoverySteps": "cyWhat steps have you already taken to recover any arrears?",
       "defendantCircumstances": "cyProvide information about the defendants’ circumstances (optional)",
@@ -266,7 +281,10 @@
       "hasGasSafetyReport": "cyCan you upload a copy of the current gas safety report?",
       "gasSafetyReportDocuments": "cyUpload gas safety report",
       "hasElectricalInstallationConditionReport": "cyCan you upload a copy of the Electrical Installation Condition Report (EICR)?",
-      "electricalInstallationDocuments": "cyUpload Electrical Installation Condition Report (EICR)"
+      "electricalInstallationDocuments": "cyUpload Electrical Installation Condition Report (EICR)",
+      "rentPaymentPattern": "cyHow do they pay their rent?",
+      "rentDueWeekday": "cyWhich day of the week is rent due?",
+      "statementStart": "cyWhen does your rent statement start?"
     },
     "notProvided": "cyNot provided",
     "provided": "cyProvided",
@@ -282,19 +300,17 @@
     }
   },
   "rentTable": {
-    "caption": "cyRent statement",
-    "period": "cyPeriod",
-    "periodRange": "cy{{start}} to {{end}}",
-    "dateDue": "cyDate due",
-    "amountDue": "cyAmount due",
-    "datePaid": "cyDate paid",
-    "amountPaid": "cyAmount paid",
-    "arrears": "cyTotal arrears",
-    "actions": "cyActions",
+    "period": "cyPeriod {{number}}",
+    "dueThisPeriod": "cyDue this period",
+    "dueRow": "cyDue period {{number}}",
+    "payment": "cyPayment {{number}}",
+    "arrearsThisPeriod": "cyArrears this period",
+    "totalArrears": "cyTotal arrears on statement",
+    "addPayment": "cyAdd payment",
     "change": "cyChange",
-    "addPayment": "cyAdd a payment",
-    "paymentIn": "cyin {{period}}",
-    "paymentPaidOn": "cypayment in {{period}} paid on {{datePaid}}"
+    "remove": "cyRemove",
+    "calculatedHeading": "cyWhat has been calculated",
+    "calculated": "cyThe defendant owes {{amount}} in rent arrears for {{start}} to {{end}}."
   },
   "submitErrors": {
     "required": "cyAnswer the question on ‘{{page}}’",
@@ -321,10 +337,10 @@
       "rent-arrears-claim": "cyAre you claiming possession because you’re owed rent?",
       "other-grounds": "cyWhat are your grounds for possession?",
       "rent-arrears-grounds": "cyWhat are your rent arrears grounds for possession?",
-      "rent-frequency": "cyHow often should the rent be paid?",
-      "recovery-steps": "cyWhat steps have you already taken to recover the arrears?",
+      "rent-frequency": "cyHow often should rent be paid?",
+      "recovery-steps": "cyWhat steps have you already taken to recover any arrears?",
       "ground-reason": "cyWhy are you making a claim on this ground?",
-      "current-arrears": "cyWhat are the rent arrears today?",
+      "current-arrears": "cyHow much are the rent arrears on today’s date?",
       "notice-served": "cyHave you served notice?",
       "notice-type": "cyWhich type of notice did you serve?",
       "notice-available": "cyCan you upload a copy of the notice you served?",
@@ -334,8 +350,8 @@
       "language-used": "cyWhich language did you use to complete this claim?",
       "other-reasons": "cyIs there any other information you want to provide about your reasons for possession?",
       "check-your-answers": "cyStatement of truth",
-      "rent-amount": "cyHow much is the rent?",
-      "arrears-at-notice": "cyWhat were the rent arrears on the date you served notice?",
+      "rent-amount": "cyHow much is the current rent?",
+      "arrears-at-notice": "cyHow much were the rent arrears on the date you served notice?",
       "rent-statement": "cyRent statement",
       "rent-statement-payment": "cyAdd a payment",
       "upload-tenancy-agreement": "cyUpload tenancy or licence agreement",
@@ -360,7 +376,10 @@
       "gas-safety-available": "cyCan you upload a copy of the current gas safety report?",
       "upload-gas-safety": "cyUpload gas safety report",
       "eicr-available": "cyCan you upload a copy of the Electrical Installation Condition Report (EICR)?",
-      "upload-eicr": "cyUpload Electrical Installation Condition Report (EICR)"
+      "upload-eicr": "cyUpload Electrical Installation Condition Report (EICR)",
+      "rent-payment-pattern": "cyHow do they pay their rent?",
+      "rent-due-day": "cyWhich date of the month is rent due?",
+      "rent-due-weekday": "cyWhich day of the week is rent due?"
     },
     "rentArrearsGroundNotAllowed": "cyChoose only rent arrears grounds on the rent arrears grounds question"
   },

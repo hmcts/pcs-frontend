@@ -27,12 +27,13 @@ import {
   type RentPeriodsInput,
   type StatementRange,
   addRentTablePayment,
+  changeRentTableDue,
   exceedsRentPeriodLimit,
   mergeRentPeriods,
   removeRentTablePayment,
   rentPeriodEnd,
   rentPeriodsWithinLimit,
-  statementRangeOf,
+  statementStartOf,
 } from './rentHistory';
 
 import type { CcdCaseAddress, CcdCollectionItem } from '@services/ccdCase.interface';
@@ -51,9 +52,12 @@ import {
   type OtherGround,
   type ProofType,
   RENT_ARREARS_GROUNDS,
+  RENT_WEEKDAYS,
   type RentArrearsGround,
   type RentFrequency,
+  type RentPaymentPattern,
   type RentTableRow,
+  type RentWeekday,
   WALES_DISCRETIONARY_GROUNDS,
   WALES_MANDATORY_GROUNDS,
   WALES_RENT_ARREARS_GROUNDS,
@@ -108,7 +112,9 @@ interface StepMapping {
 export const TENANCY_TYPES = ['ASSURED', 'EXCLUDED', 'REGULATED', 'OTHER'] as const;
 export const OCCUPATION_CONTRACT_TYPES = ['STANDARD_CONTRACT', 'SECURE_CONTRACT', 'OTHER'] as const;
 export const NOTICE_TYPES = ['NOTICE_SEEKING_POSSESSION', 'NOTICE_TO_QUIT', 'OTHER'] as const;
-export const RENT_FREQUENCIES: readonly RentFrequency[] = ['WEEKLY', 'FORTNIGHTLY', 'MONTHLY', 'OTHER'];
+export const RENT_FREQUENCIES: readonly RentFrequency[] = ['WEEKLY', 'MONTHLY', 'OTHER'];
+export const RENT_PAYMENT_PATTERNS: readonly RentPaymentPattern[] = ['FIXED_INTERVALS', 'INFORMAL'];
+export const RENT_WEEKDAY_VALUES: readonly RentWeekday[] = RENT_WEEKDAYS;
 export const PROOF_TYPES: readonly ProofType[] = ['UPLOAD_STATEMENT', 'TABLE'];
 export const LANGUAGES = ['ENGLISH', 'WELSH', 'ENGLISH_AND_WELSH'] as const;
 export const ORGANISATION_TYPES = ['INDIVIDUAL', 'ORGANISATION'] as const;
@@ -258,25 +264,24 @@ function moneyStep(field: 'rentAmount' | 'arrearsAtNoticeDate' | 'currentArrears
   };
 }
 
-/** The period the rent statement covers: the dates the claimant gave, or else as its rows show it. */
+/** The period the rent statement covers: from the date the claimant gave, or else as its rows show it, to today. */
 export function rentStatementRange(claim: CitizenPossessionClaim, req: Request): StatementRange | undefined {
   const caseId = req.res?.locals.validatedCase?.id;
-  const given = caseId ? req.session?.rentStatementPeriods?.[caseId] : undefined;
-  if (given) {
-    return given;
-  }
-  return statementRangeOf(claim.rentArrears?.rentHistoryTable, claim.rentArrears ?? {});
+  const statementStart =
+    (caseId ? req.session?.rentStatementPeriods?.[caseId]?.statementStart : undefined) ??
+    statementStartOf(claim.rentArrears?.rentHistoryTable);
+  return statementStart ? { statementStart, statementEnd: todayInLondon() } : undefined;
 }
 
 export const defendantAddressAnswered = (defendant: CitizenDefendant | undefined): boolean =>
   defendant?.addressKnown !== undefined &&
   (defendant.addressKnown === 'NO' || defendant.addressSameAsProperty !== undefined);
 
-/** Remembers the period the claimant gave for this claim's rent statement, which the claim itself has no field for. */
-function rememberStatementPeriod(req: Request, range: StatementRange): void {
+/** Remembers the date the claimant gave for this claim's rent statement to start, which the claim itself has no field for. */
+function rememberStatementStart(req: Request, statementStart: string): void {
   const caseId = req.res?.locals.validatedCase?.id;
   if (caseId && req.session) {
-    req.session.rentStatementPeriods = { ...req.session.rentStatementPeriods, [caseId]: range };
+    req.session.rentStatementPeriods = { ...req.session.rentStatementPeriods, [caseId]: { statementStart } };
   }
 }
 
@@ -300,6 +305,7 @@ function regenerationInput(
     rentAmount: rentArrears.rentAmount,
     rentFrequency: rentArrears.rentFrequency,
     rentDueDay: rentArrears.rentDueDay,
+    rentDueWeekday: rentArrears.rentDueWeekday,
     ...range,
   };
 }
@@ -339,7 +345,7 @@ function changeRent(claim: CitizenPossessionClaim, req: Request, change: () => v
 export function rentChangeExceedsLimit(
   claim: CitizenPossessionClaim,
   req: Request,
-  change: Pick<RentArrears, 'rentFrequency'> | Pick<RentArrears, 'rentDueDay'>
+  change: Pick<RentArrears, 'rentFrequency'> | Pick<RentArrears, 'rentDueDay'> | Pick<RentArrears, 'rentDueWeekday'>
 ): boolean {
   const input = regenerationInput({ ...claim.rentArrears, ...change }, rentStatementRange(claim, req));
   return input !== undefined && exceedsRentPeriodLimit(input);
@@ -899,19 +905,27 @@ export const claimMappings: Record<string, StepMapping> = {
   },
 
   'rent-frequency': {
-    toForm: claim => ({
-      rentFrequency: claim.rentArrears?.rentFrequency,
-      'rentFrequency.otherFrequencyDetails': claim.rentArrears?.otherFrequencyDetails,
-    }),
+    toForm: claim => ({ rentFrequency: claim.rentArrears?.rentFrequency }),
     fromForm: (claim, body, req) =>
       changeRent(claim, req, () =>
         setNested(claim, 'rentArrears', rentArrears => {
+          const before = rentArrears.rentFrequency;
           rentArrears.rentFrequency = oneOf(body.rentFrequency, RENT_FREQUENCIES);
-          rentArrears.otherFrequencyDetails =
-            rentArrears.rentFrequency === 'OTHER' ? text(body['rentFrequency.otherFrequencyDetails']) : undefined;
+          if (before === 'OTHER' && rentArrears.rentFrequency !== 'OTHER') {
+            delete rentArrears.proofType;
+          }
         })
       ),
     isAnswered: claim => claim.rentArrears?.rentFrequency !== undefined,
+  },
+
+  'rent-payment-pattern': {
+    toForm: claim => ({ rentPaymentPattern: claim.rentArrears?.rentPaymentPattern }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'rentArrears', rentArrears => {
+        rentArrears.rentPaymentPattern = oneOf(body.rentPaymentPattern, RENT_PAYMENT_PATTERNS);
+      }),
+    isAnswered: claim => claim.rentArrears?.rentPaymentPattern !== undefined,
   },
 
   'rent-due-day': {
@@ -925,6 +939,17 @@ export const claimMappings: Record<string, StepMapping> = {
         })
       ),
     isAnswered: claim => claim.rentArrears?.rentDueDay !== undefined,
+  },
+
+  'rent-due-weekday': {
+    toForm: claim => ({ rentDueWeekday: claim.rentArrears?.rentDueWeekday }),
+    fromForm: (claim, body, req) =>
+      changeRent(claim, req, () =>
+        setNested(claim, 'rentArrears', rentArrears => {
+          rentArrears.rentDueWeekday = oneOf(body.rentDueWeekday, RENT_WEEKDAY_VALUES);
+        })
+      ),
+    isAnswered: claim => claim.rentArrears?.rentDueWeekday !== undefined,
   },
 
   'arrears-at-notice': moneyStep('arrearsAtNoticeDate'),
@@ -955,24 +980,21 @@ export const claimMappings: Record<string, StepMapping> = {
   },
 
   'statement-period': {
-    toForm: (claim, req) => {
-      const range = rentStatementRange(claim, req);
-      return { statementStart: toDateParts(range?.statementStart), statementEnd: toDateParts(range?.statementEnd) };
-    },
+    toForm: (claim, req) => ({ statementStart: toDateParts(rentStatementRange(claim, req)?.statementStart) }),
     fromForm: (claim, body, req) => {
       const statementStart = dateFromBody(body, 'statementStart');
-      const statementEnd = dateFromBody(body, 'statementEnd');
-      if (!statementStart || !statementEnd || statementEnd < statementStart) {
+      if (!statementStart) {
         return;
       }
-      const { rentAmount, rentFrequency, rentDueDay } = claim.rentArrears ?? {};
+      const { rentAmount, rentFrequency, rentDueDay, rentDueWeekday } = claim.rentArrears ?? {};
       if (rentAmount && rentFrequency) {
         const generated = rentPeriodsWithinLimit({
           rentAmount,
           rentFrequency,
           rentDueDay,
+          rentDueWeekday,
           statementStart,
-          statementEnd,
+          statementEnd: todayInLondon(),
         });
         if (!generated) {
           return;
@@ -981,7 +1003,7 @@ export const claimMappings: Record<string, StepMapping> = {
           rentArrears.rentHistoryTable = mergeRentPeriods(generated, rentArrears.rentHistoryTable);
         });
       }
-      rememberStatementPeriod(req, { statementStart, statementEnd });
+      rememberStatementStart(req, statementStart);
     },
     isAnswered: claim => Boolean(claim.rentArrears?.rentHistoryTable?.length),
   },
@@ -997,14 +1019,6 @@ export const claimMappings: Record<string, StepMapping> = {
     },
     fromForm: (claim, body, req) => {
       const rowIndex = rentStatementRowOf(req, claim);
-      if (rowIndex !== undefined && body.removePayment === 'yes') {
-        if (claim.rentArrears?.rentHistoryTable?.[rowIndex]?.value.amountPaid) {
-          setNested(claim, 'rentArrears', rentArrears => {
-            rentArrears.rentHistoryTable = removeRentTablePayment(rentArrears.rentHistoryTable ?? [], rowIndex);
-          });
-        }
-        return;
-      }
       const datePaid = dateFromBody(body, 'datePaid');
       const amountPaid = strictPoundsToPence(body.amountPaid);
       if (!datePaid || !amountPaid) {
@@ -1022,6 +1036,40 @@ export const claimMappings: Record<string, StepMapping> = {
         if (periodStart) {
           rentArrears.rentHistoryTable = addRentTablePayment(rows, periodStart, { datePaid, amountPaid });
         }
+      });
+    },
+  },
+
+  'rent-statement-due': {
+    toForm: (claim, req) => {
+      const period = rentPaymentPeriodOf(req, claim);
+      return period ? { amountDue: penceToPounds(period.amountDue), dateDue: toDateParts(period.dateDue) } : {};
+    },
+    fromForm: (claim, body, req) => {
+      const periodStart = rentStatementPeriodOf(req, claim);
+      const dateDue = dateFromBody(body, 'dateDue');
+      const amountDue = strictPoundsToPence(body.amountDue);
+      if (!periodStart || !dateDue || !amountDue) {
+        return;
+      }
+      setNested(claim, 'rentArrears', rentArrears => {
+        rentArrears.rentHistoryTable = changeRentTableDue(rentArrears.rentHistoryTable ?? [], periodStart, {
+          amountDue,
+          dateDue,
+        });
+      });
+    },
+  },
+
+  'rent-statement-remove-payment': {
+    fromForm: (claim, body, req) => {
+      const rowIndex = rentStatementRowOf(req, claim);
+      const row = rowIndex === undefined ? undefined : claim.rentArrears?.rentHistoryTable?.[rowIndex]?.value;
+      if (rowIndex === undefined || !row?.amountPaid || !isShownPayment(row, body)) {
+        return;
+      }
+      setNested(claim, 'rentArrears', rentArrears => {
+        rentArrears.rentHistoryTable = removeRentTablePayment(rentArrears.rentHistoryTable ?? [], rowIndex);
       });
     },
   },
@@ -1129,6 +1177,15 @@ export const claimMappings: Record<string, StepMapping> = {
     isAnswered: claim => claim.submission?.statementOfTruthAgreed === 'YES',
   },
 };
+
+/** Whether a rent statement row still holds the payment the remove page was showing, so a repeated request removes nothing. */
+function isShownPayment(row: RentTableRow, body: FormBody): boolean {
+  return (
+    body.removePeriod === (row.periodStart ?? '') &&
+    body.removeDatePaid === (row.datePaid ?? '') &&
+    body.removeAmountPaid === (row.amountPaid ?? '')
+  );
+}
 
 /** The rent period a payment page adds to: ?period=yyyy-MM-dd, when it is one of the statement's periods. */
 export function rentStatementPeriodOf(req: Request, claim: CitizenPossessionClaim): string | undefined {

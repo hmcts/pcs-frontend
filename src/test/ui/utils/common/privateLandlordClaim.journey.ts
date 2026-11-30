@@ -316,17 +316,20 @@ export async function completeNotice(page: Page): Promise<void> {
   await expectTaskStatus(page, 'About the notice you served', 'Done');
 }
 
-/** The arrears on the notice date and today come before the rent and how often it is due. */
+/** The rent and how often it is due come first, then the arrears today and on the notice date, which are checked together. */
 async function startRentArrears(page: Page): Promise<void> {
   await openTask(page, 'Proof of rent arrears');
   await continueOn(page);
-  await page.getByLabel('How much were the rent arrears on the date you served notice?').fill('3000');
-  await saveAndContinue(page);
-  await page.getByLabel('How much are the rent arrears on today’s date?').fill('2880');
-  await saveAndContinue(page);
-  await page.getByLabel('How much is the rent?').fill('1000');
+  await page.getByLabel('How much is the current rent?').fill('1000');
   await saveAndContinue(page);
   await answer(page, 'Monthly');
+  await page.getByLabel('How much are the rent arrears on today’s date?').fill('2880');
+  await saveAndContinue(page);
+  await page.getByLabel('How much were the rent arrears on the date you served notice?').fill('3000');
+  await saveAndContinue(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Check your answers' })).toBeVisible();
+  await expect(page.locator('.govuk-summary-card__title')).toHaveText('Rent arrears summary');
+  await saveAndContinue(page);
 }
 
 async function finishRentArrears(page: Page): Promise<void> {
@@ -341,15 +344,35 @@ async function finishRentArrears(page: Page): Promise<void> {
 /** The claimant uploads a rent statement of their own. */
 export async function completeRentArrearsWithUpload(page: Page): Promise<void> {
   await startRentArrears(page);
-  await answer(page, 'Upload a rent statement that follows the guidelines');
+  await answer(page, 'Upload a rent statement that follows the guidelines above');
   await performAction('uploadFile', 'NoticeServiceJurisdiction.docx');
   await saveAndContinue(page);
   await finishRentArrears(page);
 }
 
-async function addPayment(page: Page, day: string, amount: string, addAnother: 'Yes' | 'No'): Promise<void> {
-  await fillDate(page, 'datePaid', day, '6', '2026');
+/** The first day of the month two months ago in the UK, so a statement from it holds three monthly periods to today. */
+function statementStartTwoMonthsAgo(): { month: string; year: string; monthName: string } {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: 'numeric' })
+    .formatToParts(new Date())
+    .reduce<Record<string, number>>((found, part) => ({ ...found, [part.type]: Number(part.value) }), {});
+  const start = new Date(Date.UTC(parts.year, parts.month - 3, 1));
+  return {
+    month: String(start.getUTCMonth() + 1),
+    year: String(start.getUTCFullYear()),
+    monthName: start.toLocaleString('en-GB', { timeZone: 'UTC', month: 'long' }),
+  };
+}
+
+async function addPayment(
+  page: Page,
+  day: string,
+  month: string,
+  year: string,
+  amount: string,
+  addAnother: 'Yes' | 'No'
+) {
   await page.getByLabel('Amount paid').fill(amount);
+  await fillDate(page, 'datePaid', day, month, year);
   await page
     .getByRole('group', { name: 'Do you want to add another payment in this period?' })
     .getByRole('radio', { name: addAnother })
@@ -364,30 +387,29 @@ export async function completeRentArrearsWithTable(page: Page): Promise<void> {
   await page.getByLabel('Which date of the month is rent due?').fill('1');
   await saveAndContinue(page);
 
-  await fillDate(page, 'statementStart', '1', '6', '2026');
-  await fillDate(page, 'statementEnd', '31', '8', '2026');
+  const { month, year } = statementStartTwoMonthsAgo();
+  await fillDate(page, 'statementStart', '1', month, year);
   await saveAndContinue(page);
-  const rows = page.locator('table tbody tr');
-  await expect(rows).toHaveCount(3);
-  await expect(rows.last()).toContainText('£3,000.00');
+  const periods = page.locator('.govuk-summary-card');
+  const calculated = page.locator('.govuk-inset-text');
+  await expect(periods).toHaveCount(3);
+  await expect(calculated).toContainText('The defendant owes £3,000.00 in rent arrears');
 
-  await page.getByRole('link', { name: 'Add a payment in June 2026' }).click();
+  await page.getByRole('link', { name: 'Add payment (Period 1)' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Add a payment in this period (1 June 2026 to 30 June 2026)' })
+    page.getByRole('heading', { level: 1, name: /^Add a payment in this period \(1 \w+ \d{4} to \d+ \w+ \d{4}\)$/ })
   ).toBeVisible();
-  await addPayment(page, '5', '120', 'Yes');
-  await addPayment(page, '15', '200', 'No');
-  await expect(rows).toHaveCount(4);
-  await expect(rows.last()).toContainText('£2,680.00');
+  await addPayment(page, '5', month, year, '120', 'Yes');
+  await addPayment(page, '15', month, year, '200', 'No');
+  await expect(calculated).toContainText('The defendant owes £2,680.00 in rent arrears');
 
-  await page.getByRole('link', { name: 'Change payment in June 2026 paid on 15/6/2026' }).click();
-  await page
-    .getByRole('group', { name: 'Do you want to remove this payment from the rent statement?' })
-    .getByRole('radio', { name: 'Yes' })
-    .check();
-  await saveAndContinue(page);
-  await expect(rows).toHaveCount(3);
-  await expect(rows.last()).toContainText('£2,880.00');
+  await page.getByRole('link', { name: 'Remove Payment 2 (Period 1)' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Are you sure you want to remove this payment?' })
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Yes, remove it', exact: true }).click();
+  await expect(periods).toHaveCount(3);
+  await expect(calculated).toContainText('The defendant owes £2,880.00 in rent arrears');
   await saveAndContinue(page);
   await finishRentArrears(page);
 }

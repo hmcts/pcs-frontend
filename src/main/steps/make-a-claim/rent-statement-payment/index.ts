@@ -19,7 +19,6 @@ import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 
-const REMOVE_PAYMENT = 'removePayment';
 const ADD_ANOTHER = 'addAnotherPayment';
 
 const paymentUrl = (req: Request) =>
@@ -30,9 +29,6 @@ const rentStatementUrl = (req: Request) => getStepUrl('rent-statement', flowConf
 /** Whether the page changes a payment already on the statement (?row=), rather than adding one (?period=). */
 const isChange = (req?: Request): boolean => req !== undefined && rentStatementRowOf(req, readClaim(req)) !== undefined;
 
-const removing = (formData: Record<string, unknown>, req?: Request): boolean =>
-  isChange(req) && (formData[REMOVE_PAYMENT] ?? req?.body?.[REMOVE_PAYMENT]) === 'yes';
-
 function periodDates(req: Request): { periodStart: string; periodEnd: string } {
   const claim = readClaim(req);
   const period = rentPaymentPeriodOf(req, claim);
@@ -40,15 +36,17 @@ function periodDates(req: Request): { periodStart: string; periodEnd: string } {
   return { periodStart: formatClaimDate(period?.periodStart, req), periodEnd: formatClaimDate(end, req) };
 }
 
+const addsAnother = (req: Request): boolean => !isChange(req) && req.body?.[ADD_ANOTHER] === 'yes';
+
 export const step: StepDefinition = createMakeAClaimStep({
   stepName: 'rent-statement-payment',
   stepDir: __dirname,
   fields: [
+    moneyField('amountPaid'),
     dateField('datePaid', {
-      required: (formData, _allData, req) => !removing(formData, req),
       validate: (_value, formData, _allData, req) => {
         const datePaid = dateFromBody(formData, 'datePaid');
-        if (!req || !datePaid || removing(formData, req)) {
+        if (!req || !datePaid) {
           return undefined;
         }
         const t = getTranslationFunction(req);
@@ -62,40 +60,35 @@ export const step: StepDefinition = createMakeAClaimStep({
         return undefined;
       },
     }),
-    moneyField('amountPaid', { required: (formData, _allData, req) => !removing(formData, req) }),
     yesNoQuestion(ADD_ANOTHER, {
       required: (_formData, _allData, req) => !isChange(req),
       isPageHeading: false,
       legendClasses: 'govuk-fieldset__legend--m',
       translationKey: { label: `labels.${ADD_ANOTHER}` },
     }),
-    yesNoQuestion(REMOVE_PAYMENT, {
-      required: (_formData, _allData, req) => isChange(req),
-      isPageHeading: false,
-      legendClasses: 'govuk-fieldset__legend--m',
-      translationKey: { label: `labels.${REMOVE_PAYMENT}` },
-    }),
   ],
   redirectWhen: req =>
     rentPaymentPeriodOf(req, readClaim(req)) ? undefined : `${rentStatementUrl(req)}?problem=${PERIOD_NOT_FOUND}`,
+  keepsOwnRedirectOnReturn: addsAnother,
   extendGetContent: (req, formContent) => {
     const t = getTranslationFunction(req);
     const dates = periodDates(req);
     const change = isChange(req);
     const heading = t(change ? 'changeHeading' : 'heading', dates);
-    const notAsked = change ? ADD_ANOTHER : REMOVE_PAYMENT;
+    const named = (name: string) => formContent.fields?.find(field => field.name === name);
+    const fields = change
+      ? [named('datePaid'), named('amountPaid')].filter(field => field !== undefined)
+      : formContent.fields;
     return {
       ...dates,
       pageTitle: heading,
       heading,
       backUrl: rentStatementUrl(req),
-      ...(formContent.fields?.length ? { fields: formContent.fields.filter(field => field.name !== notAsked) } : {}),
+      ...(formContent.fields?.length ? { fields } : {}),
     };
   },
   resolveRedirectAfterPost: async req => {
     const periodStart = rentStatementPeriodOf(req, readClaim(req));
-    return !isChange(req) && req.body?.[ADD_ANOTHER] === 'yes' && periodStart
-      ? `${paymentUrl(req)}?period=${periodStart}`
-      : rentStatementUrl(req);
+    return addsAnother(req) && periodStart ? `${paymentUrl(req)}?period=${periodStart}` : rentStatementUrl(req);
   },
 });

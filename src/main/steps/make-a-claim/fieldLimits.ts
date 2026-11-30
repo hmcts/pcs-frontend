@@ -34,7 +34,6 @@ export const FIELD_LIMITS = {
   emailedTo: SHORT_TEXT,
   otherElectronicDetails: SHORT_TEXT,
   otherMethodDetails: SHORT_TEXT,
-  otherFrequencyDetails: NAME,
   recoverySteps: REASON,
   defendantCircumstances: CIRCUMSTANCES,
   claimantCircumstances: CIRCUMSTANCES,

@@ -5,14 +5,15 @@ import type { TFunction } from 'i18next';
 import { formatCcdAddress, formatCcdAddressLines } from '../utils/ccdAddress';
 
 import { readClaim } from './claimDraft';
-import { accountEmailOf, propertyAddressOf, usableAccountEmailOf } from './claimMapping';
+import { accountEmailOf, propertyAddressOf, rentStatementRange, usableAccountEmailOf } from './claimMapping';
 import { usesTable } from './conditions';
 import { formatClaimDate } from './dates';
 import { flowConfig } from './flow.config';
 import { formatPence } from './rentHistory';
-import { rentStatementTable } from './rentTables';
+import { rentStatementRows } from './rentTables';
 import { makeAClaimSections } from './sections.config';
 
+import { getRequestLanguage } from '@modules/i18n';
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
 import type { CcdCaseAddress } from '@services/ccdCase.interface';
@@ -42,8 +43,6 @@ export interface SummaryCard {
   id: string;
   title: string;
   rows: SummaryRow[];
-  table?: Record<string, unknown>;
-  tableChange?: { href: string; text: string };
 }
 
 export function defendantDisplayName(defendant: CitizenDefendant | undefined, req: Request): string {
@@ -84,6 +83,12 @@ class CardBuilder {
       value: Array.isArray(value) ? { html: value.length ? linesHtml(value) : empty } : { text: value || empty },
       actions: { items: [{ href, text: this.t('makeAClaim:summary.change'), visuallyHiddenText: text }] },
     });
+    return this;
+  }
+
+  /** Adds rows already built, such as the rent statement's, which carry their own actions. */
+  addRows(rows: SummaryRow[]): this {
+    this.rows.push(...rows);
     return this;
   }
 
@@ -460,36 +465,53 @@ export function noticeCard(req: Request): SummaryCard {
   return { id: 'notice', title: t('makeAClaim:summary.cards.notice'), rows };
 }
 
-export function rentArrearsCard(req: Request): SummaryCard {
+/** The day of the month in words, as in 1st, for English; the number alone otherwise. */
+function dayOfMonth(day: number | undefined, req: Request): string | undefined {
+  if (day === undefined) {
+    return undefined;
+  }
+  if (getRequestLanguage(req) === 'cy') {
+    return String(day);
+  }
+  const suffix =
+    day % 100 >= 11 && day % 100 <= 13
+      ? 'th'
+      : (({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[day % 10] ?? 'th');
+  return `${day}${suffix}`;
+}
+
+/** What is asked about the rent and the arrears before the rent statement. */
+export function rentSummaryCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const rentArrears = readClaim(req).rentArrears ?? {};
   const rows = new CardBuilder(req, t)
-    .add('arrears-at-notice', 'arrearsAtNoticeDate', money(rentArrears.arrearsAtNoticeDate))
-    .add('current-arrears', 'currentArrears', money(rentArrears.currentArrears))
     .add('rent-amount', 'rentAmount', money(rentArrears.rentAmount))
-    .add(
-      'rent-frequency',
-      'rentFrequency',
-      rentArrears.rentFrequency === 'OTHER'
-        ? [valueOf(t, 'rentFrequency', 'OTHER') ?? '', rentArrears.otherFrequencyDetails ?? '']
-        : valueOf(t, 'rentFrequency', rentArrears.rentFrequency)
-    )
-    .add('rent-due-day', 'rentDueDay', rentArrears.rentDueDay?.toString())
+    .add('rent-frequency', 'rentFrequency', valueOf(t, 'rentFrequency', rentArrears.rentFrequency))
+    .add('rent-payment-pattern', 'rentPaymentPattern', valueOf(t, 'rentPaymentPattern', rentArrears.rentPaymentPattern))
+    .add('current-arrears', 'currentArrears', money(rentArrears.currentArrears))
+    .add('arrears-at-notice', 'arrearsAtNoticeDate', money(rentArrears.arrearsAtNoticeDate))
+    .build();
+  return { id: 'rentSummary', title: t('makeAClaim:summary.cards.rentSummary'), rows };
+}
+
+/** The proof of the arrears: the rent statement as created, or the files uploaded, and what is asked after it. */
+export function rentStatementCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const rentArrears = readClaim(req).rentArrears ?? {};
+  const creates = usesTable(req);
+  const range = rentStatementRange(readClaim(req), req);
+  const rows = new CardBuilder(req, t)
     .add('arrears-proof', 'proofType', valueOf(t, 'proofType', rentArrears.proofType))
+    .add('rent-due-day', 'rentDueDay', dayOfMonth(rentArrears.rentDueDay, req))
+    .add('rent-due-weekday', 'rentDueWeekday', valueOf(t, 'rentDueWeekday', rentArrears.rentDueWeekday))
+    .add('statement-period', 'statementStart', formatClaimDate(range?.statementStart, req))
+    .addRows(creates ? rentStatementRows(req) : [])
     .add('upload-rent-statement', 'rentStatementDocuments', documents(rentArrears.rentStatementDocuments))
     .add('money-judgment', 'moneyJudgmentWanted', yesNo(t, rentArrears.moneyJudgmentWanted))
     .add('recovery-steps', 'recoverySteps', rentArrears.recoverySteps)
     .build();
-  const caseId = req.res?.locals.validatedCase?.id;
-  const card: SummaryCard = { id: 'rentArrears', title: t('makeAClaim:summary.cards.rentArrears'), rows };
-  if (usesTable(req) && rentArrears.rentHistoryTable?.length) {
-    card.table = rentStatementTable(req, false);
-    card.tableChange = {
-      href: getStepUrl('rent-statement', flowConfig, caseId),
-      text: t('makeAClaim:summary.changeStatement'),
-    };
-  }
-  return card;
+  const title = t(`makeAClaim:summary.cards.${creates ? 'rentStatement' : 'proofOfRentArrears'}`);
+  return { id: 'rentStatement', title, rows };
 }
 
 export function circumstancesCard(req: Request): SummaryCard {
@@ -589,7 +611,7 @@ const SECTION_CARDS: Record<string, readonly ((req: Request) => SummaryCard | Su
   defendants: [req => defendantsCard(req, true)],
   tenancyAndGrounds: [req => tenancyCard(req)],
   notice: [noticeCard],
-  rentArrears: [rentArrearsCard],
+  rentArrears: [rentSummaryCard, rentStatementCard],
   circumstances: [circumstancesCard],
   uploadDocuments: [uploadDocumentsCard],
   checkAndSubmit: [otherInformationCard, supportCard, equalityCard, languageUsedCard],

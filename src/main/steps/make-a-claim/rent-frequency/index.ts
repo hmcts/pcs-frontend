@@ -1,7 +1,6 @@
 import { readClaim } from '../claimDraft';
 import { RENT_FREQUENCIES, rentChangeExceedsLimit } from '../claimMapping';
-import { radioQuestion, textField } from '../fieldBuilders';
-import { FIELD_LIMITS } from '../fieldLimits';
+import { radioQuestion } from '../fieldBuilders';
 import { createMakeAClaimStep } from '../formStep';
 import { oneOf } from '../formValues';
 import { MAX_RENT_PERIODS } from '../rentHistory';
@@ -14,18 +13,12 @@ export const step: StepDefinition = createMakeAClaimStep({
   stepDir: __dirname,
   fields: [
     radioQuestion('rentFrequency', RENT_FREQUENCIES, {
+      validator: (value: unknown): boolean | string =>
+        !value || RENT_FREQUENCIES.includes(value as never) ? true : 'errors.rentFrequency',
       validate: (value, _formData, _allData, req) =>
         req && rentChangeExceedsLimit(readClaim(req), req, { rentFrequency: oneOf(value, RENT_FREQUENCIES) })
           ? getTranslationFunction(req)('errors.tooManyPeriods', { limit: MAX_RENT_PERIODS })
           : undefined,
-      subFields: {
-        OTHER: {
-          otherFrequencyDetails: textField('otherFrequencyDetails', {
-            maxLength: FIELD_LIMITS.otherFrequencyDetails,
-            errorMessage: 'errors.otherFrequencyDetails',
-          }),
-        },
-      },
     }),
   ],
 });

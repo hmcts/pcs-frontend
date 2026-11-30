@@ -1,90 +1,130 @@
+import escapeHtml from 'escape-html';
 import type { Request } from 'express';
-import { DateTime } from 'luxon';
 
 import { readClaim } from './claimDraft';
+import { rentStatementRange } from './claimMapping';
+import { formatClaimDate } from './dates';
 import { flowConfig } from './flow.config';
-import { type RentSchedule, formatPence, rentPeriodEnd, rentTableWithArrears } from './rentHistory';
+import { type RentStatementPeriod, formatPence, rentStatementPeriods, rentStatementTotal } from './rentHistory';
+import type { SummaryRow } from './summary';
 
-import { getRequestLanguage } from '@modules/i18n';
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
-import { toDateLocale } from '@utils/formatLocalisedDate';
 
-function actionLink(href: string, text: string, hidden: string): string {
-  return `<a class="govuk-link" href="${href}">${text}<span class="govuk-visually-hidden"> ${hidden}</span></a>`;
+interface ActionItem {
+  href: string;
+  text: string;
+  visuallyHiddenText: string;
 }
 
-function formatIso(isoDate: string | undefined, format: string, req: Request): string {
-  const date = isoDate ? DateTime.fromISO(isoDate, { zone: 'utc' }) : undefined;
-  return date?.isValid ? date.setLocale(toDateLocale(getRequestLanguage(req))).toFormat(format) : '';
+/** A rent period as a GOV.UK summary card: its rent due, each payment against it and what is still owed. */
+export interface RentStatementCard {
+  card: { title: { text: string }; actions: { items: ActionItem[] } };
+  rows: SummaryRow[];
 }
 
-/** A rent period's name in the statement: its month for monthly rent, otherwise the dates it runs between. */
-function periodName(periodStart: string | undefined, schedule: RentSchedule, req: Request): string {
-  if (schedule.rentFrequency === 'MONTHLY') {
-    return formatIso(periodStart, 'MMMM yyyy', req);
-  }
+export interface RentStatementView {
+  cards: RentStatementCard[];
+  calculatedHeading: string;
+  calculated: string;
+}
+
+const amountAndDate = (amount: number | string | undefined, date: string, req: Request): { html: string } => ({
+  html: [formatPence(amount), formatClaimDate(date, req)].map(part => escapeHtml(part)).join('<br>'),
+});
+
+function stepUrl(stepName: string, req: Request): string {
+  return getStepUrl(stepName, flowConfig, req.res?.locals.validatedCase?.id);
+}
+
+function periodLinks(period: RentStatementPeriod, req: Request, dueHidden: string) {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
-  return t('makeAClaim:rentTable.periodRange', {
-    start: formatIso(periodStart, 'd MMM', req),
-    end: formatIso(rentPeriodEnd(periodStart, schedule), 'd MMM yyyy', req),
+  const periodName = t('makeAClaim:rentTable.period', { number: period.number });
+  const link = (stepName: string, query: string, text: string, hidden: string): ActionItem => ({
+    href: `${stepUrl(stepName, req)}?${query}`,
+    text,
+    visuallyHiddenText: hidden,
   });
+  return {
+    add: link('rent-statement-payment', `period=${period.periodStart}`, t('makeAClaim:rentTable.addPayment'), ''),
+    changeDue: link('rent-statement-due', `period=${period.periodStart}`, t('makeAClaim:rentTable.change'), dueHidden),
+    paymentLinks: (rowIndex: number, number: number) => {
+      const hidden = t('makeAClaim:rentTable.payment', { number });
+      return {
+        remove: link('rent-statement-remove-payment', `row=${rowIndex}`, t('makeAClaim:rentTable.remove'), hidden),
+        change: link('rent-statement-payment', `row=${rowIndex}`, t('makeAClaim:rentTable.change'), hidden),
+      };
+    },
+    periodName,
+  };
 }
 
-export function rentStatementTable(req: Request, withActions: boolean): Record<string, unknown> {
+/** The rent statement page's content: a card for each rent period, and the arrears they come to. */
+export function rentStatementView(req: Request): RentStatementView {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
-  const paymentUrl = getStepUrl('rent-statement-payment', flowConfig, req.res?.locals.validatedCase?.id);
-  const rentArrears = readClaim(req).rentArrears;
-  const schedule: RentSchedule = { rentFrequency: rentArrears?.rentFrequency, rentDueDay: rentArrears?.rentDueDay };
-  const lines = rentTableWithArrears(rentArrears?.rentHistoryTable);
-  const numeric = (date: string | undefined) => formatIso(date, 'd/M/yyyy', req);
+  const rows = readClaim(req).rentArrears?.rentHistoryTable;
+  const cards = rentStatementPeriods(rows).map((period): RentStatementCard => {
+    const links = periodLinks(period, req, t('makeAClaim:rentTable.dueThisPeriod'));
+    return {
+      card: { title: { text: links.periodName }, actions: { items: [links.add] } },
+      rows: [
+        {
+          key: { text: t('makeAClaim:rentTable.dueThisPeriod') },
+          value: amountAndDate(period.amountDue, period.dateDue ?? period.periodStart, req),
+          actions: { items: [links.changeDue] },
+        },
+        ...period.payments.map(payment => {
+          const paymentLinks = links.paymentLinks(payment.rowIndex, payment.number);
+          return {
+            key: { text: t('makeAClaim:rentTable.payment', { number: payment.number }) },
+            value: amountAndDate(payment.amountPaid, payment.datePaid ?? '', req),
+            actions: { items: [paymentLinks.remove, paymentLinks.change] },
+          };
+        }),
+        { key: { text: t('makeAClaim:rentTable.arrearsThisPeriod') }, value: { text: formatPence(period.arrears) } },
+      ],
+    };
+  });
+  const range = rentStatementRange(readClaim(req), req);
   return {
-    caption: t('makeAClaim:rentTable.caption'),
-    captionClasses: 'govuk-visually-hidden',
-    firstCellIsHeader: true,
-    classes: 'govuk-table--small-text-until-tablet',
-    head: [
-      { text: t('makeAClaim:rentTable.period') },
-      { text: t('makeAClaim:rentTable.dateDue') },
-      { text: t('makeAClaim:rentTable.amountDue'), format: 'numeric' },
-      { text: t('makeAClaim:rentTable.datePaid') },
-      { text: t('makeAClaim:rentTable.amountPaid'), format: 'numeric' },
-      { text: t('makeAClaim:rentTable.arrears'), format: 'numeric' },
-      ...(withActions
-        ? [{ html: `<span class="govuk-visually-hidden">${t('makeAClaim:rentTable.actions')}</span>` }]
-        : []),
-    ],
-    rows: lines.map(line => {
-      const period = periodName(line.periodStart, schedule, req);
-      const actions = [
-        ...(line.amountPaid !== undefined
-          ? [
-              actionLink(
-                `${paymentUrl}?row=${line.rowIndex}`,
-                t('makeAClaim:rentTable.change'),
-                t('makeAClaim:rentTable.paymentPaidOn', { period, datePaid: numeric(line.datePaid) })
-              ),
-            ]
-          : []),
-        ...(!line.isAdditionalPayment
-          ? [
-              actionLink(
-                `${paymentUrl}?period=${line.periodStart}`,
-                t('makeAClaim:rentTable.addPayment'),
-                t('makeAClaim:rentTable.paymentIn', { period })
-              ),
-            ]
-          : []),
-      ];
-      return [
-        line.isAdditionalPayment ? { html: `<span class="govuk-visually-hidden">${period}</span>` } : { text: period },
-        { text: line.isAdditionalPayment ? '' : numeric(line.dateDue ?? line.periodStart) },
-        { text: line.amountDue !== undefined ? formatPence(line.amountDue) : '', format: 'numeric' },
-        { text: line.datePaid ? numeric(line.datePaid) : '–' },
-        { text: line.amountPaid !== undefined ? formatPence(line.amountPaid) : '–', format: 'numeric' },
-        { text: formatPence(line.arrears), format: 'numeric' },
-        ...(withActions ? [{ html: actions.join('<br>') }] : []),
-      ];
+    cards,
+    calculatedHeading: t('makeAClaim:rentTable.calculatedHeading'),
+    calculated: t('makeAClaim:rentTable.calculated', {
+      amount: formatPence(rentStatementTotal(rows)),
+      start: formatClaimDate(range?.statementStart, req),
+      end: formatClaimDate(range?.statementEnd, req),
     }),
   };
+}
+
+/** The rent statement as check your answers rows: each period's rent due and payments, then the total arrears. */
+export function rentStatementRows(req: Request): SummaryRow[] {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const rows = readClaim(req).rentArrears?.rentHistoryTable;
+  const periods = rentStatementPeriods(rows);
+  const summaryRows = periods.flatMap((period): SummaryRow[] => {
+    const links = periodLinks(period, req, t('makeAClaim:rentTable.dueRow', { number: period.number }));
+    return [
+      {
+        key: { text: t('makeAClaim:rentTable.dueRow', { number: period.number }) },
+        value: amountAndDate(period.amountDue, period.dateDue ?? period.periodStart, req),
+        actions: { items: [links.changeDue] },
+      },
+      ...period.payments.map(payment => ({
+        key: { text: t('makeAClaim:rentTable.payment', { number: payment.number }) },
+        value: amountAndDate(payment.amountPaid, payment.datePaid ?? '', req),
+        actions: { items: [links.paymentLinks(payment.rowIndex, payment.number).change] },
+      })),
+      { key: { text: t('makeAClaim:rentTable.arrearsThisPeriod') }, value: { text: formatPence(period.arrears) } },
+    ];
+  });
+  return periods.length
+    ? [
+        ...summaryRows,
+        {
+          key: { text: t('makeAClaim:rentTable.totalArrears') },
+          value: { text: formatPence(rentStatementTotal(rows)) },
+        },
+      ]
+    : [];
 }

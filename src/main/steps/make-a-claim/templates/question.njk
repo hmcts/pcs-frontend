@@ -84,6 +84,9 @@
         <p class="govuk-body"><a href="{{ dashboardUrl }}" class="govuk-link">{{ cancel }}</a></p>
       {% endif %}
     {% endblock %}
+    {% for hidden in hiddenFields %}
+      <input type="hidden" name="{{ hidden.name }}" value="{{ hidden.value }}">
+    {% endfor %}
     {% if draftVersion is defined and draftVersion !== null %}
       <input type="hidden" name="draftVersion" value="{{ draftVersion }}">
     {% endif %}

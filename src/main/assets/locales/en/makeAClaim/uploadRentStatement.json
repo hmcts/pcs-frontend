@@ -1,35 +1,54 @@
 {
   "pageTitle": "Upload rent statement",
   "heading": "Upload rent statement",
+  "paragraphs": ["You must upload a document that follows the guidelines given on the previous page."],
   "contentBlocks": [
     {
-      "text": "You must upload a rent statement so the court and the defendant can see the amount of rent arrears you are claiming"
+      "heading": "Before you upload your files"
     },
     {
-      "text": "The rent statement must show:"
-    },
-    {
-      "bullets": ["the dates and amounts of all missed payments", "a running total of the rent arrears"]
-    },
-    {
-      "text": "You must upload 2 rent statements"
-    },
-    {
-      "text": "<strong>1. Upload your rent statement now:</strong> Upload the rent statement that is up to date today."
-    },
-    {
-      "text": "<strong>2. Upload an updated statement:</strong> You must upload an updated rent statement the day before the hearing. It must include any new payments or arrears that have happened since your first statement."
-    },
-    {
-      "text": "The court will use your updated statement to make sure it has the most up to date information about the rent arrears you are claiming."
-    },
-    {
-      "heading": "Before you upload your documents"
-    },
-    {
-      "text": "Give your document a name that explains what it is. For example, ‘Rent statement up to 16 May 2025’."
+      "text": "Give your file a name that explains what it is. For example, ‘Rent statement for 15 Garden Drive’"
     }
   ],
+  "guidelines": {
+    "paragraphs": [
+      "Upload a document to provide proof of how rent arrears have built up over time. This document must follow the guidelines below."
+    ],
+    "contentBlocks": [
+      {
+        "heading": "Guidelines for uploading a rent statement"
+      },
+      {
+        "text": "Your rent statement must show:"
+      },
+      {
+        "bullets": [
+          "every date when a payment was supposed to be made",
+          "the amount that was due on each of those dates",
+          "the actual payments that were made, and when they were made",
+          "the running total of rent arrears"
+        ]
+      },
+      {
+        "text": "It must cover the time period of either:"
+      },
+      {
+        "bullets": [
+          "from the first date the defendants missed a payment",
+          "the last two years of payments, if the first date of their missed payment was more than two years ago"
+        ]
+      },
+      {
+        "text": "A bank statement will not be accepted."
+      },
+      {
+        "heading": "Before you upload your files"
+      },
+      {
+        "text": "Give your file a name that explains what it is. For example, ‘Rent statement for 15 Garden Drive’"
+      }
+    ]
+  },
   "uploadLabel": "Upload rent statement",
   "uploadHint": "You can upload a PDF, Word (DOCX) or Excel (XLSX) file. Each file must be smaller than 20MB.",
   "uploadButton": "Upload file",

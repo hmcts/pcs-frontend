@@ -1,5 +1,10 @@
 import type { CcdCollectionItem } from '@services/ccdCase.interface';
-import type { RentFrequency, RentTableRow } from '@services/citizenPossessionClaim.interface';
+import {
+  RENT_WEEKDAYS,
+  type RentFrequency,
+  type RentTableRow,
+  type RentWeekday,
+} from '@services/citizenPossessionClaim.interface';
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -22,6 +27,11 @@ function fromDayNumber(dayNumber: number): string {
   return new Date(dayNumber * 86_400_000).toISOString().slice(0, 10);
 }
 
+/** 0 for Monday to 6 for Sunday. The epoch, 1 January 1970, was a Thursday. */
+function weekdayOf(dayNumber: number): number {
+  return (((dayNumber + 3) % 7) + 7) % 7;
+}
+
 function daysInMonth(year: number, monthIndex: number): number {
   return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
 }
@@ -41,7 +51,7 @@ function toPence(value: string | undefined): number {
   return Number.isFinite(pence) ? pence : 0;
 }
 
-/** Frequencies the table design can lay out as regular periods. */
+/** Frequencies a rent statement can be laid out in regular periods for. FORTNIGHTLY is only for drafts that already chose it. */
 export const TABLE_FREQUENCIES: readonly RentFrequency[] = ['WEEKLY', 'FORTNIGHTLY', 'MONTHLY'];
 
 export const MAX_RENT_PERIODS = 260;
@@ -50,13 +60,15 @@ export interface RentPeriodsInput {
   rentAmount: string;
   rentFrequency: RentFrequency;
   rentDueDay?: number;
+  rentDueWeekday?: RentWeekday;
   statementStart: string;
   statementEnd: string;
 }
 
 /**
- * The rent due in each period between two dates (inclusive), one row per period. Weekly and fortnightly rent
- * is due every 7 or 14 days from the start date; monthly rent on the due day of each month, or that month's
+ * The rent due in each period between two dates (inclusive), one row per period. Weekly rent is due every 7 days
+ * from the first due weekday on or after the start date (from the start date itself when there is none), and
+ * fortnightly rent every 14 days from the start date; monthly rent on the due day of each month, or that month's
  * last day when it is shorter.
  */
 export function generateRentPeriods(input: RentPeriodsInput, limit = MAX_RENT_PERIODS): RentTableRow[] {
@@ -83,7 +95,11 @@ export function generateRentPeriods(input: RentPeriodsInput, limit = MAX_RENT_PE
     }
   } else {
     const step = input.rentFrequency === 'WEEKLY' ? 7 : 14;
-    for (let day = start; day <= end && dueDates.length < limit; day += step) {
+    const firstDay =
+      input.rentFrequency === 'WEEKLY' && input.rentDueWeekday
+        ? start + ((RENT_WEEKDAYS.indexOf(input.rentDueWeekday) - weekdayOf(start) + 7) % 7)
+        : start;
+    for (let day = firstDay; day <= end && dueDates.length < limit; day += step) {
       dueDates.push(fromDayNumber(day));
     }
   }
@@ -137,6 +153,7 @@ export function mergeRentPeriods(
   });
 }
 
+/** A rent statement runs from the date the claimant gave to today. */
 export interface StatementRange {
   statementStart: string;
   statementEnd: string;
@@ -177,25 +194,12 @@ export function rentPeriodEnd(dateDue: string | undefined, schedule: RentSchedul
   return next === undefined ? undefined : fromDayNumber(next - 1);
 }
 
-/**
- * The period a rent statement covers, read back from its rows when the dates the claimant gave are not to hand:
- * from the first period to the day before the period after the last one would have been due.
- */
-export function statementRangeOf(
-  rows: CcdCollectionItem<RentTableRow>[] | undefined,
-  schedule: RentSchedule
-): StatementRange | undefined {
-  const starts = (rows ?? [])
+/** The date a rent statement starts, read back from its rows when the date the claimant gave is not to hand. */
+export function statementStartOf(rows: CcdCollectionItem<RentTableRow>[] | undefined): string | undefined {
+  return (rows ?? [])
     .map(row => row.value.periodStart ?? '')
     .filter(start => toDayNumber(start) !== undefined)
-    .sort();
-  if (starts.length === 0) {
-    return undefined;
-  }
-  const last = starts[starts.length - 1];
-  const lastDay = toDayNumber(last) as number;
-  const nextDue = nextDueDayNumber(last, schedule) ?? lastDay + 1;
-  return { statementStart: starts[0], statementEnd: fromDayNumber(Math.max(lastDay, nextDue - 1)) };
+    .sort()[0];
 }
 
 interface RentTableLine {
@@ -295,4 +299,70 @@ export function formatPence(pence: number | string | undefined): string {
   }
   const value = typeof pence === 'string' ? toPence(pence) : pence;
   return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value / 100);
+}
+
+export interface RentStatementPayment {
+  number: number;
+  rowIndex: number;
+  datePaid?: string;
+  amountPaid?: number;
+}
+
+export interface RentStatementPeriod {
+  number: number;
+  periodStart: string;
+  /** The row that holds the period's rent due. */
+  dueRowIndex?: number;
+  dateDue?: string;
+  amountDue?: number;
+  payments: RentStatementPayment[];
+  arrears: number;
+}
+
+/** The rent statement a period at a time: what was due, each payment against it and what is still owed. */
+export function rentStatementPeriods(rows: CcdCollectionItem<RentTableRow>[] | undefined): RentStatementPeriod[] {
+  const periods: RentStatementPeriod[] = [];
+  let arrearsBefore = 0;
+  let runningTotal = 0;
+  for (const line of rentTableWithArrears(rows)) {
+    const periodStart = line.periodStart ?? '';
+    let period = periods[periods.length - 1];
+    if (!period || period.periodStart !== periodStart) {
+      arrearsBefore = runningTotal;
+      period = { number: periods.length + 1, periodStart, payments: [], arrears: 0 };
+      periods.push(period);
+    }
+    if (!line.isAdditionalPayment) {
+      period.dueRowIndex = line.rowIndex;
+      period.dateDue = line.dateDue ?? line.periodStart;
+      period.amountDue = line.amountDue;
+    }
+    if (line.amountPaid !== undefined) {
+      period.payments.push({
+        number: period.payments.length + 1,
+        rowIndex: line.rowIndex,
+        datePaid: line.datePaid,
+        amountPaid: line.amountPaid,
+      });
+    }
+    runningTotal = line.arrears;
+    period.arrears = runningTotal - arrearsBefore;
+  }
+  return periods;
+}
+
+/** The arrears the whole rent statement comes to, in pence. */
+export function rentStatementTotal(rows: CcdCollectionItem<RentTableRow>[] | undefined): number {
+  return rentStatementPeriods(rows).reduce((total, period) => total + period.arrears, 0);
+}
+
+/** Changes the rent due in a period, on the row that holds it. */
+export function changeRentTableDue(
+  rows: CcdCollectionItem<RentTableRow>[],
+  periodStart: string,
+  due: { amountDue: string; dateDue: string }
+): CcdCollectionItem<RentTableRow>[] {
+  return rows.map(row =>
+    row.value.periodStart === periodStart && row.value.amountDue ? { ...row, value: { ...row.value, ...due } } : row
+  );
 }

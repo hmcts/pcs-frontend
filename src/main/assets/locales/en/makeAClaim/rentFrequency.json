@@ -1,21 +1,13 @@
 {
-  "pageTitle": "How often should the rent be paid?",
-  "question": "How frequently should this amount be paid?",
+  "pageTitle": "How often should rent be paid?",
+  "question": "How often should rent be paid?",
   "options": {
     "WEEKLY": "Weekly",
-    "FORTNIGHTLY": "Fortnightly",
     "MONTHLY": "Monthly",
     "OTHER": "Other"
   },
-  "labels": {
-    "otherFrequencyDetails": "How often should the rent be paid?"
-  },
   "errors": {
-    "rentFrequency": "Select how often the rent should be paid",
-    "otherFrequencyDetails": "Enter how often the rent should be paid",
-    "tooManyPeriods": "The rent statement would then cover more than {{limit}} rent periods. Change the statement period to a shorter one first"
-  },
-  "fieldNames": {
-    "otherFrequencyDetails": "How often the rent should be paid"
+    "rentFrequency": "Select how often rent should be paid",
+    "tooManyPeriods": "The rent statement would then cover more than {{limit}} rent periods. Change the start date to a later one first"
   }
 }
