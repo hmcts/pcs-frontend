@@ -18,6 +18,9 @@ const PAYMENT_ALLOCATION =
 const PAYMENT_CONDITION =
   'The Claimant may not enforce the possession order or any money judgment or costs order suspended on the same terms for as long as the Defendant pays the current rent when it is due and makes the payments listed below towards the arrears and any sums suspended on those terms. ' +
   PAYMENT_ALLOCATION;
+const NO_PAYMENT_CONDITION =
+  'The Claimant may not enforce the possession order or any money judgment or costs order suspended on the same terms for as long as the Defendant pays the current rent when it is due and pays any money judgment or costs order suspended on those terms. ' +
+  PAYMENT_ALLOCATION;
 const PAID_IN_FULL = 'Once the Defendant has paid all the sums ordered, the Claimant may no longer enforce this order.';
 
 describe('make an order: suspended possession', () => {
@@ -41,8 +44,7 @@ describe('make an order: suspended possession', () => {
     check('suspended-payment-terms', 'one-off', false);
 
     expect(page.documentText().split('IT IS ORDERED THAT:\n')[1].split('\n').slice(1)).toEqual([
-      'The Claimant may not enforce the possession order or any money judgment or costs order suspended on the same terms for as long as the Defendant pays the current rent when it is due and pays any money judgment or costs order suspended on those terms. ' +
-        PAYMENT_ALLOCATION,
+      NO_PAYMENT_CONDITION,
       PAID_IN_FULL,
     ]);
     const submitted = await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'));
@@ -163,7 +165,7 @@ describe('make an order: suspended possession', () => {
     expect(sameTerms.disabled).toBe(true);
     expect(sameTerms.checked).toBe(false);
     expect(page.orderText()).toContain('The money claim is adjourned generally with liberty to restore.');
-    expect(page.orderText()).toContain(PAYMENT_CONDITION);
+    expect(page.orderText()).toContain(NO_PAYMENT_CONDITION);
     expect(page.orderText()).toContain(PAID_IN_FULL);
     expect(page.orderText()).not.toContain('Enforcement of the money judgment is suspended');
   });
