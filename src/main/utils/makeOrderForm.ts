@@ -16,12 +16,14 @@ import {
   type ApplicationToDecide,
   type AttendanceParty,
   type MakeOrderType,
+  UNREPRESENTED_ATTENDANCE,
   applicationPrefix,
 } from '@utils/makeOrderValidation';
 import type {
   FormData,
   OrderApplication,
   OrderCaseBundle,
+  OrderCaseContext,
   OrderHearing,
   OrderParty,
   OrderStart,
@@ -105,14 +107,30 @@ function requestedWording({ whatOrderWanted }: OrderApplication) {
   return { explanationHtml: whatOrderWanted ? lines(whatOrderWanted) : '' };
 }
 
+/** A party as the order pages show who made an application or filed a draft: "Jane Doe (Defendant 1)". */
+function partyLabel({ claimants, defendants }: OrderCaseContext, partyId: string, name: string): string {
+  for (const [role, parties] of [
+    ['Claimant', claimants],
+    ['Defendant', defendants],
+  ] as const) {
+    const rank = parties.findIndex(party => party.id === partyId);
+    if (rank >= 0) {
+      return `${name} (${role} ${rank + 1})`;
+    }
+  }
+  return name;
+}
+
 /**
  * The application as its row shows it: its answers in words, and its dates as the court writes them. Its answers on
  * the form start with its prefix, so each application the order can decide keeps its own.
  */
-function applicationModel(application: OrderApplication & ApplicationToDecide, caseReference: number) {
+function applicationModel(application: OrderApplication & ApplicationToDecide, caseContext: OrderCaseContext) {
+  const { caseReference } = caseContext;
   const href = (id: string): string => `/case/${caseReference}/view-documents/${encodeURIComponent(id)}`;
   return {
     ...application,
+    applicantLabel: partyLabel(caseContext, application.applicantPartyId, application.applicant),
     prefix: applicationPrefix(application),
     ...requestedWording(application),
     documents: application.documents.map(document => ({ ...document, href: href(document.id) })),
@@ -260,8 +278,11 @@ export function withoutUnchosenNoticeDates(formData: FormData): FormData {
   );
 }
 
-/** The days an order on the court's own initiative gives to apply to set it aside, vary or stay it, unless changed. */
-export const OWN_INITIATIVE_APPLY_BY_DAYS = 7;
+/**
+ * The days an order on the court's own initiative or without notice gives to apply to set it aside, vary or stay it,
+ * unless changed.
+ */
+export const APPLY_BY_DAYS = 10;
 
 /** A date some days from today in London, moved to the next working day, as the parts of a date input. */
 export function daysFromToday(
@@ -362,6 +383,7 @@ export function applicationsToDecide({
   return caseContext.applications.map(application => ({
     ...application,
     required: application.id === taskGenAppId,
+    applicantWording: Boolean(application.draftOrderWording?.trim()),
   }));
 }
 
@@ -395,6 +417,7 @@ export interface OrderContext {
   /** The applications the order can decide, in the order the page shows them. */
   applications: {
     prefix: string;
+    applicantPartyId: string;
     applicant: string;
     submittedOn: string;
     enforcementSuspension: boolean;
@@ -417,6 +440,7 @@ export function orderContext(start: OrderStart, formData: FormData = {}, now = D
     parties: attendanceParties(start).map(({ partyId, name, type }) => ({ id: partyId, name, kind: type })),
     applications: applicationsToDecide(start).map(application => ({
       prefix: applicationPrefix(application),
+      applicantPartyId: application.applicantPartyId,
       applicant: application.applicant,
       submittedOn: displayDate(application.submittedOn),
       enforcementSuspension: application.enforcementSuspension,
@@ -468,10 +492,11 @@ export function orderFormModel(start: OrderStart, submission?: OrderFormSubmissi
     draftSelect: (items: Record<string, unknown>[], name: string, defaultValue?: string) =>
       items.map(item => ({ ...item, selected: item.value === (draft[name] ?? defaultValue) })),
     attendanceParties: attendanceParties(start),
-    openCounterclaim: caseContext.openCounterclaim,
+    unrepresentedAttendance: UNREPRESENTED_ATTENDANCE,
+    openCounterclaim: caseContext.counterclaimants.length > 0,
     // The form puts the one the judge's task asks them to decide first.
     applications: [...applications.filter(a => a.required), ...applications.filter(a => !a.required)].map(application =>
-      applicationModel(application, caseContext.caseReference)
+      applicationModel(application, caseContext)
     ),
     upcomingHearings: upcomingHearings(start, listedAtHearings(draft)),
     orderContext: orderContext(start, draft),
@@ -485,12 +510,16 @@ export function orderFormModel(start: OrderStart, submission?: OrderFormSubmissi
           ? 'none'
           : 'without-notice',
     // A date to apply by is a working day, as are the page's quick dates for it.
-    ownInitiativeApplyBy: daysFromToday(OWN_INITIATIVE_APPLY_BY_DAYS, DateTime.now(), start.bankHolidays),
+    applyByDefault: daysFromToday(APPLY_BY_DAYS, DateTime.now(), start.bankHolidays),
     // A draft with no wording has nothing to add to the order.
     drafts: (caseContext.drafts ?? [])
       .map(filed => ({ ...filed, wording: draftWordingFilter.process(filed.wording) }))
       .filter(filed => stripHtmlTags(filed.wording).trim())
-      .map(filed => ({ ...filed, submittedAtDisplay: displayDate(filed.submittedAt) })),
+      .map(filed => ({
+        ...filed,
+        party: partyLabel(caseContext, filed.partyId, filed.party),
+        submittedAtDisplay: displayDate(filed.submittedAt),
+      })),
     hearingRecords: recording.map(choice => hearingModel(choice, choice === hearing)),
     caseBundle: caseContext.caseBundle ? caseBundleModel(caseContext.caseBundle, caseContext.caseReference) : undefined,
   };
