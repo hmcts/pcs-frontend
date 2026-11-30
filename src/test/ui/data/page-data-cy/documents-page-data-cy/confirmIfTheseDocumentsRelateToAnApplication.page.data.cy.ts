@@ -1,0 +1,17 @@
+export const confirmIfTheseDocumentsRelateToAnApplication = {
+  mainHeader: `Cadarnhau a yw'r dogfennau hyn yn ymwneud â chais sy'n bodoli eisoes`,
+  weUsuallyParagraph: `Fel arfer, rydym yn rhannu unrhyw beth rydych yn ei uwchlwytho â'r parti arall, er enghraifft eich landlord, eich cymdeithas dai neu eich darparwr morgais.`,
+  ifYourApplicationParagraph: `Os yw eich cais yn ‘heb rybudd’ (lle rydych wedi gofyn i ni ystyried eich cais heb roi gwybod i'r parti arall), ni fyddwn yn rhannu unrhyw beth â nhw.`,
+  doTheseDocumentsQuestion: `A yw'r dogfennau hyn yn ymwneud â chais sy'n bodoli eisoes?`,
+  relatedToAdjournRadioOptionHidden: `Ydy, mae'r dogfennau rwy'n eu huwchlwytho yn ymwneud â'r cais i ohirio'r gwrandawiad - a gyflwynwyd ar`,
+  relatedToSetAsideRadioOptionHidden: `Ydy, mae'r dogfennau rwy'n eu huwchlwytho yn ymwneud â'r cais i ddiddymu'r gorchymyn - a gyflwynwyd ar`,
+  relatedToApplicationRadioOptionHidden: `Ydy, mae'r dogfennau rwy'n eu huwchlwytho yn ymwneud â'r cais a gyflwynwyd ar `,
+  noCounterClaimHiddenRadioOption: `Nac ydy, mae'r dogfennau rwy'n eu huwchlwytho yn ymwneud â'r gwrth-hawliad`,
+  noMainClaimRadioOption: `Nac ydy, mae'r dogfennau rwy'n eu huwchlwytho yn ymwneud â'r prif hawliad`,
+  continueButton: `Parhau`,
+  cymraegLink: `Cymraeg`,
+  backLink: `Yn ôl`,
+  feedbackLink: `adborth (yn agor mewn tab newydd)`,
+  confirmIfTheseErrorMessage: `Cadarnhewch a yw'r dogfennau hyn yn ymwneud â chais sy'n bodoli eisoes`,
+  thereIsAProblemErrorMessageHeader: `Mae problem`,
+};
