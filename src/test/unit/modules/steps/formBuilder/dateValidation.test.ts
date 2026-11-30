@@ -317,6 +317,20 @@ describe('dateValidation', () => {
         expect(result?.message).toBe('Custom future date error');
       });
 
+      describe('around midnight in London', () => {
+        afterEach(() => {
+          jest.useRealTimers();
+        });
+
+        it('treats 21 June as today at 00:30 BST, when UTC is still 20 June', () => {
+          jest.useFakeTimers({ now: new Date('2024-06-20T23:30:00Z') });
+          const today = validateDateField('21', '6', '2024', true, undefined, true, false);
+          const tomorrow = validateDateField('22', '6', '2024', true, undefined, true, false);
+          expect(today).toBeNull();
+          expect(tomorrow).not.toBeNull();
+        });
+      });
+
       describe('noFutureDate without noCurrentDate (today or past)', () => {
         it('should accept todays date when noFutureDate is true and noCurrentDate is false', () => {
           const today = new Date();
