@@ -136,6 +136,39 @@ describe('make an order: suspended possession', () => {
     expect(submitted.location).toBe(`${PAGE}/sent-for-review`);
   });
 
+  it('keeps the judge’s amended transfer wording when switching order types', async () => {
+    const page = await openPage((await app.get(PAGE)).text);
+    selectTab('tab-suspended');
+    check('transfer-enforcement', 'yes');
+    check('transfer-enforcement-costs', 'bailiff');
+    const orderDocument = control<HTMLTextAreaElement>('#order-document');
+    const snapshot = JSON.parse(orderDocument.value);
+    const lists = snapshot.current.content.filter((node: { type: string }) => node.type === 'ordered_list');
+    const clauses = lists.flatMap(({ content }: { content: unknown[] }) => content);
+    const amendments = {
+      'Enforcement of the Order of Possession is transferred':
+        'Enforcement is transferred to the High Court on the Claimant’s application.',
+      'But the Claimant shall not be entitled':
+        'Recoverable enforcement costs are limited to the County Court bailiff’s fees.',
+    };
+    for (const [opening, text] of Object.entries(amendments)) {
+      const clause = clauses.find(({ content }: { content: { content: { text?: string }[] }[] }) =>
+        content[0].content[0]?.text?.startsWith(opening)
+      );
+      clause.content[0].content = [{ type: 'text', text }];
+    }
+    orderDocument.value = JSON.stringify(snapshot);
+    expect((await app.post(PAGE, page.body('SAVE_DRAFT'))).status).toBe(302);
+
+    const reopened = await openPage((await app.get(PAGE)).text);
+    for (const tab of ['tab-outright', 'tab-suspended']) {
+      selectTab(tab);
+      for (const wording of Object.values(amendments)) {
+        expect(reopened.documentText()).toContain(wording);
+      }
+    }
+  });
+
   it('takes instalments every week, fortnight or month', async () => {
     const page = await openPage((await app.get(PAGE)).text);
     selectTab('tab-suspended');

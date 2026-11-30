@@ -41,12 +41,12 @@ function addPaymentTermsList(
   prefix: string,
   introduction: string | ((content: InlineBuilder) => void),
   terms: readonly PaymentTerm[],
-  linkBalance = false
+  { linkBalance = false, clausePrefix = prefix } = {}
 ): void {
-  list.item(`${prefix}-condition`, introduction, item => {
-    item.orderedList(`${prefix}-payment-terms`, subList => {
+  list.item(`${clausePrefix}-condition`, introduction, item => {
+    item.orderedList(`${clausePrefix}-payment-terms`, subList => {
       for (const term of terms) {
-        subList.item(`${prefix}-${term.kind}`, content => {
+        subList.item(`${clausePrefix}-${term.kind}`, content => {
           if (linkBalance && term.kind === 'instalments') {
             content.text('and the balance by ');
           }
@@ -55,7 +55,7 @@ function addPaymentTermsList(
         });
       }
       if (!terms.length) {
-        subList.item(`${prefix}-missing-payment-term`, content => {
+        subList.item(`${clausePrefix}-missing-payment-term`, content => {
           content.fact('missing', '[select a payment term]', { sourceId: `${prefix}-payment-terms` }).text(';');
         });
       }
@@ -85,9 +85,12 @@ export function addSuspendedPaymentConditions(list: OrderedListBuilder, data: Or
   };
 
   if (terms.length) {
-    addPaymentTermsList(list, data, 'suspended', condition, terms, terms.length === 2);
+    addPaymentTermsList(list, data, 'suspended', condition, terms, {
+      linkBalance: terms.length === 2,
+      clausePrefix: 'suspended-repayment',
+    });
   } else {
-    list.item('suspended-condition', condition);
+    list.item('suspended-repayment-condition', condition);
   }
 }
 

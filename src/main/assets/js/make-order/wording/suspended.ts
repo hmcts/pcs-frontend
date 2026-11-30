@@ -24,8 +24,8 @@ export function addSuspendedClauses(order: DocBuilder, data: OrderData): void {
   const options = values(data, 'suspended-options');
   const costs = caseManCosts(claimant, defendant);
 
-  order.orderedList('claim-clauses', list => {
-    list.item('suspended-possession', content => {
+  order.orderedList('suspended-opening-clauses', list => {
+    list.item('suspended-opening-possession', content => {
       content
         .text(`${sentenceCase(defendant)} must leave and give up possession of `)
         .fact('suspended-address', address)
@@ -35,9 +35,12 @@ export function addSuspendedClauses(order: DocBuilder, data: OrderData): void {
     });
 
     if (options.includes('money-claim-adjourned')) {
-      list.item('suspended-money-claim-adjourned', 'The money claim is adjourned generally with liberty to restore.');
+      list.item(
+        'suspended-opening-money-claim-adjourned',
+        'The money claim is adjourned generally with liberty to restore.'
+      );
     } else if (options.includes('money-judgment-arrears')) {
-      list.item('suspended-money-judgment', content => {
+      list.item('suspended-opening-money-judgment', content => {
         content
           .text(`Judgment is entered for ${claimant} against ${defendant} in the sum of £`)
           .fact('suspended-money-judgment-amount', money(value(data, 'suspended-arrears')), {
@@ -58,16 +61,16 @@ export function addSuspendedClauses(order: DocBuilder, data: OrderData): void {
     `Any payments made by ${defendant} in addition to the current rent will first reduce the rent arrears and then any costs order suspended on those terms.`
   );
 
-  // DocWeave continues the numbering across the unnumbered allocation paragraph. The ending clauses have
-  // their own IDs so DocWeave can remove the former list items without trying to move them to a new parent.
-  order.orderedList('suspended-ending-clauses', list => {
+  // Keep transfer of enforcement in its usual list so edits to it survive switching the order type.
+  // DocWeave continues the numbering across the unnumbered allocation paragraph.
+  order.orderedList('claim-clauses', list => {
     list.item(
-      'suspended-ending-paid-in-full',
+      'suspended-paid-in-full',
       `Once ${defendant} ${defendantVerb('has', 'have')} paid all the sums ordered, ${claimant} may no longer enforce this order.`
     );
 
     if (hasCosts(data, costs)) {
-      list.item('suspended-ending-costs', content => {
+      list.item('suspended-costs', content => {
         addCosts(content, data, costs);
         if (SAME_TERMS_COSTS.has(value(data, 'costs-choice'))) {
           content.text(' Enforcement of this costs order is suspended on the same terms as the possession order.');
@@ -76,10 +79,10 @@ export function addSuspendedClauses(order: DocBuilder, data: OrderData): void {
     }
     if (options.includes('warrant-on-notice')) {
       list.item(
-        'suspended-ending-warrant-on-notice',
+        'suspended-warrant-on-notice',
         'Any application for a warrant of possession must be heard on notice to all parties unless the Court orders otherwise.'
       );
     }
-    addEnforcementTransfer(list, data, 'suspended-');
+    addEnforcementTransfer(list, data);
   });
 }
