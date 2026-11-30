@@ -3,7 +3,7 @@ import config from 'config';
 import type { NextFunction, Request, Response } from 'express';
 
 import { CallbackRejectedError, HTTPError } from '../HttpError';
-import { linkSignOutToLogout } from '../middleware/legalRepresentativeHeaders';
+import { linkSignOutToLogout } from '../middleware/xuiUserHeaders';
 import { getUserRoles } from '../steps/utils';
 
 import { buildManageCaseDetailsRedirect } from '@utils/manageCaseRedirect';
