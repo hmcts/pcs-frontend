@@ -1,7 +1,7 @@
 {% extends "xui-layout.njk" %}
 
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
-{% from "macros/caseDetailsHeader.njk" import caseDetailsHeader %}
+{% from "macros/caseTitle.njk" import caseTitle %}
 
 {% block content %}
   <div class="govuk-grid-row">
@@ -10,7 +10,7 @@
         {{ govukErrorSummary(errorSummary) }}
       {% endif %}
 
-      {{ caseDetailsHeader({
+      {{ caseTitle({
         heading: pageHeading,
         caseNumber: caseNumber,
         propertyAddress: propertyAddress,
