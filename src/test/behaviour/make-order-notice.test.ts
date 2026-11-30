@@ -202,7 +202,7 @@ describe("make an order: made on the court's own initiative or without notice", 
     // A date the judge asks for with a quick date button is theirs.
     check('order-notice', 'without-notice');
     control<HTMLButtonElement>('#without-notice-by-pills [data-date-pill-days="14"]').click();
-    expect(dateValues('without-notice-by')).toEqual(Object.values(futureDate(14)));
+    expect(dateValues('without-notice-by')).toEqual(Object.values(workingDate(14)));
   });
 
   it('leaves a date the judge cleared blank when it asks for one, rather than fill it in again', async () => {
