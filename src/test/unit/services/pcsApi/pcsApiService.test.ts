@@ -3,6 +3,7 @@ import config from 'config';
 import {
   getCitizenClaims,
   getClaimIssueFee,
+  getPropertyEligibility,
   getRootGreeting,
   validateAccessCode,
 } from '@services/pcsApi/pcsApiService';
@@ -122,6 +123,72 @@ describe('pcsApiService', () => {
     test('throws when response data is not an array', async () => {
       mockHttp.get.mockResolvedValue({ data: null });
       await expect(getCitizenClaims(accessToken)).rejects.toThrow('Unexpected response from citizen-claims endpoint');
+    });
+  });
+
+  describe('getPropertyEligibility', () => {
+    test('asks about the postcode as the citizen, with the country when given', async () => {
+      mockHttp.get.mockResolvedValue({ data: { status: 'NOT_ENGLAND_OR_WALES' } });
+      await expect(getPropertyEligibility('token', 'LU1 1AB', 'England')).resolves.toEqual({
+        status: 'NOT_ENGLAND_OR_WALES',
+      });
+      expect(mockHttp.get).toHaveBeenCalledWith(`${testApiBase}/cases/citizen-claims/property-eligibility`, {
+        headers: { Authorization: 'Bearer token' },
+        params: { postcode: 'LU1 1AB', legislativeCountry: 'England' },
+      });
+    });
+
+    test('sends only the postcode when no country is given', async () => {
+      mockHttp.get.mockResolvedValue({ data: { status: 'ELIGIBLE', legislativeCountry: 'England' } });
+      await getPropertyEligibility('token', 'LU1 1AB');
+      expect(mockHttp.get.mock.calls[0][1].params).toEqual({ postcode: 'LU1 1AB' });
+    });
+
+    test.each(['England', 'Wales'])('gives the country an eligible property is in: %s', async country => {
+      mockHttp.get.mockResolvedValue({ data: { status: 'ELIGIBLE', legislativeCountry: country } });
+      await expect(getPropertyEligibility('token', 'LU1 1AB')).resolves.toEqual({
+        status: 'ELIGIBLE',
+        legislativeCountry: country,
+      });
+    });
+
+    test('gives the countries to choose between, in the order pcs-api gave them', async () => {
+      mockHttp.get.mockResolvedValue({
+        data: { status: 'LEGISLATIVE_COUNTRY_REQUIRED', legislativeCountries: ['England', 'Scotland'] },
+      });
+      await expect(getPropertyEligibility('token', 'LU1 1AB')).resolves.toEqual({
+        status: 'LEGISLATIVE_COUNTRY_REQUIRED',
+        legislativeCountries: ['England', 'Scotland'],
+      });
+    });
+
+    test.each([[undefined], [[]], [['England', 5]], ['England']])('ignores the countries %j', async countries => {
+      mockHttp.get.mockResolvedValue({
+        data: { status: 'LEGISLATIVE_COUNTRY_REQUIRED', legislativeCountries: countries },
+      });
+      await expect(getPropertyEligibility('token', 'LU1 1AB')).resolves.toEqual({
+        status: 'LEGISLATIVE_COUNTRY_REQUIRED',
+      });
+    });
+
+    test('sends the country the claimant chose, whichever it is', async () => {
+      mockHttp.get.mockResolvedValue({ data: { status: 'NOT_ENGLAND_OR_WALES' } });
+      await getPropertyEligibility('token', 'LU1 1AB', 'Scotland');
+      expect(mockHttp.get.mock.calls[0][1].params).toEqual({ postcode: 'LU1 1AB', legislativeCountry: 'Scotland' });
+    });
+
+    test('throws on an eligible property without a country it knows', async () => {
+      mockHttp.get.mockResolvedValue({ data: { status: 'ELIGIBLE', legislativeCountry: 'Scotland' } });
+      await expect(getPropertyEligibility('token', 'LU1 1AB')).rejects.toThrow(
+        'Unexpected response from property-eligibility endpoint'
+      );
+    });
+
+    test('throws on a status it does not know', async () => {
+      mockHttp.get.mockResolvedValue({ data: { status: 'MAYBE' } });
+      await expect(getPropertyEligibility('token', 'LU1 1AB')).rejects.toThrow(
+        'Unexpected response from property-eligibility endpoint'
+      );
     });
   });
 
