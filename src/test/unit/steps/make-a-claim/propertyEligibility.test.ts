@@ -106,11 +106,15 @@ describe('propertyEligibilityRedirect', () => {
 });
 
 describe('propertyCountry', () => {
-  it('takes the country chosen for a cross-border postcode over the check', () => {
+  it('takes the country the check found over the answer, so a direct visit cannot change it', () => {
     const req = request({
-      'property-country': { legislativeCountry: 'Wales' },
-      'property-eligibility': { legislativeCountry: 'England' },
+      'property-country': { legislativeCountry: 'England' },
+      'property-eligibility': { legislativeCountry: 'Wales' },
     });
     expect(propertyCountry(req)).toBe('Wales');
+  });
+
+  it('falls back to the answer when the check has no country', () => {
+    expect(propertyCountry(request({ 'property-country': { legislativeCountry: 'Wales' } }))).toBe('Wales');
   });
 });

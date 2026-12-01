@@ -14,9 +14,9 @@ export function offeredCountries(req: Request): string[] {
   return Array.isArray(offered) && offered.length > 0 ? (offered as string[]) : DEFAULT_COUNTRIES;
 }
 
-/** The country the property is in, as the claimant chose it or the property check found it. */
+/** The country the property is in, as the property check found it, or as the claimant chose it. */
 export function propertyCountry(req: Request): LegislativeCountry | undefined {
   const answers = getAllFormData(req);
-  return (answers['property-country']?.legislativeCountry ?? answers[PROPERTY_CHECK]?.legislativeCountry) as
+  return (answers[PROPERTY_CHECK]?.legislativeCountry ?? answers['property-country']?.legislativeCountry) as
     LegislativeCountry | undefined;
 }

@@ -117,7 +117,9 @@ describe('before a claim exists', () => {
     app = await bootMakeAClaim();
     await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
     await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
+    ccd.propertyEligibility = { status: 'LEGISLATIVE_COUNTRY_REQUIRED', legislativeCountries: ['England', 'Wales'] };
     await app.post('/make-a-claim/property-address', PROPERTY);
+    ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'Wales' };
     expect((await app.post('/make-a-claim/property-country', { legislativeCountry: 'Wales' })).location).toBe(
       '/make-a-claim/wales-claimant-type'
     );
@@ -193,6 +195,18 @@ describe('before a claim exists', () => {
       expect(ccd.eligibilityChecks).toEqual([{ postcode: 'LU1 1AB' }]);
     });
 
+    it('has an empty, hidden error summary for the address finder to show its errors in', async () => {
+      app = await bootMakeAClaim();
+      await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
+      await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
+      const summary = new JSDOM((await app.get('/make-a-claim/property-address')).text).window.document.querySelector(
+        '.govuk-error-summary'
+      );
+      expect(summary?.hasAttribute('hidden')).toBe(true);
+      expect(summary?.querySelector('.govuk-error-summary__title')?.textContent?.trim()).toBe('There is a problem');
+      expect(summary?.querySelectorAll('.govuk-error-summary__list li')).toHaveLength(0);
+    });
+
     it('stops the claimant on the error page when the check fails', async () => {
       app = await bootMakeAClaim();
       ccd.propertyEligibility = 503;
@@ -256,6 +270,23 @@ describe('before a claim exists', () => {
           'Is the property in Wales, England or Scotland?'
         );
         expect(radios(html)).toEqual(['Wales', 'England', 'Scotland']);
+      });
+
+      it('follows the country pcs-api finds, not the answer, for a postcode that is not on a border', async () => {
+        app = await bootMakeAClaim();
+        ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'Wales' };
+        expect(await giveProperty()).toBe('/make-a-claim/wales-claimant-type');
+        expect((await app.post(country, { legislativeCountry: 'England' })).location).toBe(
+          '/make-a-claim/wales-claimant-type'
+        );
+      });
+
+      it('keeps the countries to choose between when the check fails', async () => {
+        app = await bootMakeAClaim();
+        await givenCountries(['England', 'Scotland']);
+        ccd.propertyEligibility = 503;
+        expect((await app.post(country, { legislativeCountry: 'England' })).status).toBeGreaterThanOrEqual(500);
+        expect(radios((await app.get(country)).text)).toEqual(['England', 'Scotland']);
       });
 
       it('asks for England or Wales when pcs-api gives no list', async () => {

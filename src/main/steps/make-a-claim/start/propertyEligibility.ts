@@ -30,12 +30,13 @@ export async function propertyEligibilityRedirect(
   legislativeCountry?: string
 ): Promise<string | undefined> {
   const offeredBefore = getAllFormData(req)[PROPERTY_CHECK]?.legislativeCountries;
-  delete getAllFormData(req)[PROPERTY_CHECK];
   const postcode = addressFromBody(getFormData(req, 'property-address'), 'property')?.PostCode;
   if (!postcode) {
+    delete getAllFormData(req)[PROPERTY_CHECK];
     return undefined;
   }
   const eligibility = await getPropertyEligibility(getUserToken(req), postcode, legislativeCountry);
+  delete getAllFormData(req)[PROPERTY_CHECK];
   // Asked again with the claimant's choice, the check no longer lists the countries, but going back to the question must.
   const legislativeCountries = eligibility.legislativeCountries ?? (legislativeCountry ? offeredBefore : undefined);
   if (eligibility.legislativeCountry || legislativeCountries) {
