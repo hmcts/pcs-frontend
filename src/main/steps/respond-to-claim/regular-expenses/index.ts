@@ -1,12 +1,13 @@
 import type { Request } from 'express';
 
 import { validateAmount } from '../../../constants/validation';
-import { fromYesNoEnum, penceToPounds, poundsToPence, toYesNoEnum } from '../../utils';
+import { fromYesNoEnum, isLegalRepresentativeUser, penceToPounds, poundsToPence, toYesNoEnum } from '../../utils';
 import { buildDraftDefendantResponse, saveDraftDefendantResponse } from '../../utils/buildDraftDefendantResponse';
 import { createRespondToClaimFormStep } from '../formStep';
 
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 import type { FrequencyValue, HouseholdCircumstances, IncomeExpenseDetails } from '@services/ccdCase.interface';
+import { release14RadioWording } from '@utils/featureFlags';
 
 const regularExpenseKeys = [
   'householdBills',
@@ -47,6 +48,7 @@ export const step: StepDefinition = createRespondToClaimFormStep({
         {
           value: 'householdBills',
           translationKey: 'options.householdBills',
+          subFieldsLegendKey: 'subFieldsLegend.householdBills',
           subFields: {
             householdBillsAmount: {
               name: 'householdBillsAmount',
@@ -76,8 +78,9 @@ export const step: StepDefinition = createRespondToClaimFormStep({
               type: 'radio',
               required: true,
               errorMessage: 'errors.householdBillsFrequency.required',
+              legendClasses: 'govuk-visually-hidden',
               translationKey: {
-                label: 'subFields.frequency',
+                label: 'frequencyLegend.householdBills',
               },
               options: [
                 { value: 'WEEKLY', translationKey: 'frequency.week' },
@@ -89,6 +92,7 @@ export const step: StepDefinition = createRespondToClaimFormStep({
         {
           value: 'loanPayments',
           translationKey: 'options.loanPayments',
+          subFieldsLegendKey: 'subFieldsLegend.loanPayments',
           subFields: {
             loanPaymentsAmount: {
               name: 'loanPaymentsAmount',
@@ -118,8 +122,9 @@ export const step: StepDefinition = createRespondToClaimFormStep({
               type: 'radio',
               required: true,
               errorMessage: 'errors.loanPaymentsFrequency.required',
+              legendClasses: 'govuk-visually-hidden',
               translationKey: {
-                label: 'subFields.frequency',
+                label: 'frequencyLegend.loanPayments',
               },
               options: [
                 { value: 'WEEKLY', translationKey: 'frequency.week' },
@@ -131,6 +136,7 @@ export const step: StepDefinition = createRespondToClaimFormStep({
         {
           value: 'childSpousalMaintenance',
           translationKey: 'options.childSpousalMaintenance',
+          subFieldsLegendKey: 'subFieldsLegend.childSpousalMaintenance',
           subFields: {
             childSpousalMaintenanceAmount: {
               name: 'childSpousalMaintenanceAmount',
@@ -160,8 +166,9 @@ export const step: StepDefinition = createRespondToClaimFormStep({
               type: 'radio',
               required: true,
               errorMessage: 'errors.childSpousalMaintenanceFrequency.required',
+              legendClasses: 'govuk-visually-hidden',
               translationKey: {
-                label: 'subFields.frequency',
+                label: 'frequencyLegend.childSpousalMaintenance',
               },
               options: [
                 { value: 'WEEKLY', translationKey: 'frequency.week' },
@@ -173,6 +180,7 @@ export const step: StepDefinition = createRespondToClaimFormStep({
         {
           value: 'mobilePhone',
           translationKey: 'options.mobilePhone',
+          subFieldsLegendKey: 'subFieldsLegend.mobilePhone',
           subFields: {
             mobilePhoneAmount: {
               name: 'mobilePhoneAmount',
@@ -202,8 +210,9 @@ export const step: StepDefinition = createRespondToClaimFormStep({
               type: 'radio',
               required: true,
               errorMessage: 'errors.mobilePhoneFrequency.required',
+              legendClasses: 'govuk-visually-hidden',
               translationKey: {
-                label: 'subFields.frequency',
+                label: 'frequencyLegend.mobilePhone',
               },
               options: [
                 { value: 'WEEKLY', translationKey: 'frequency.week' },
@@ -215,6 +224,7 @@ export const step: StepDefinition = createRespondToClaimFormStep({
         {
           value: 'groceryShopping',
           translationKey: 'options.groceryShopping',
+          subFieldsLegendKey: 'subFieldsLegend.groceryShopping',
           subFields: {
             groceryShoppingAmount: {
               name: 'groceryShoppingAmount',
@@ -244,8 +254,9 @@ export const step: StepDefinition = createRespondToClaimFormStep({
               type: 'radio',
               required: true,
               errorMessage: 'errors.groceryShoppingFrequency.required',
+              legendClasses: 'govuk-visually-hidden',
               translationKey: {
-                label: 'subFields.frequency',
+                label: 'frequencyLegend.groceryShopping',
               },
               options: [
                 { value: 'WEEKLY', translationKey: 'frequency.week' },
@@ -257,6 +268,7 @@ export const step: StepDefinition = createRespondToClaimFormStep({
         {
           value: 'fuelParkingTransport',
           translationKey: 'options.fuelParkingTransport',
+          subFieldsLegendKey: 'subFieldsLegend.fuelParkingTransport',
           subFields: {
             fuelParkingTransportAmount: {
               name: 'fuelParkingTransportAmount',
@@ -286,8 +298,9 @@ export const step: StepDefinition = createRespondToClaimFormStep({
               type: 'radio',
               required: true,
               errorMessage: 'errors.fuelParkingTransportFrequency.required',
+              legendClasses: 'govuk-visually-hidden',
               translationKey: {
-                label: 'subFields.frequency',
+                label: 'frequencyLegend.fuelParkingTransport',
               },
               options: [
                 { value: 'WEEKLY', translationKey: 'frequency.week' },
@@ -299,6 +312,7 @@ export const step: StepDefinition = createRespondToClaimFormStep({
         {
           value: 'schoolCosts',
           translationKey: 'options.schoolCosts',
+          subFieldsLegendKey: 'subFieldsLegend.schoolCosts',
           subFields: {
             schoolCostsAmount: {
               name: 'schoolCostsAmount',
@@ -328,8 +342,9 @@ export const step: StepDefinition = createRespondToClaimFormStep({
               type: 'radio',
               required: true,
               errorMessage: 'errors.schoolCostsFrequency.required',
+              legendClasses: 'govuk-visually-hidden',
               translationKey: {
-                label: 'subFields.frequency',
+                label: 'frequencyLegend.schoolCosts',
               },
               options: [
                 { value: 'WEEKLY', translationKey: 'frequency.week' },
@@ -341,6 +356,7 @@ export const step: StepDefinition = createRespondToClaimFormStep({
         {
           value: 'clothing',
           translationKey: 'options.clothing',
+          subFieldsLegendKey: 'subFieldsLegend.clothing',
           subFields: {
             clothingAmount: {
               name: 'clothingAmount',
@@ -370,8 +386,9 @@ export const step: StepDefinition = createRespondToClaimFormStep({
               type: 'radio',
               required: true,
               errorMessage: 'errors.clothingFrequency.required',
+              legendClasses: 'govuk-visually-hidden',
               translationKey: {
-                label: 'subFields.frequency',
+                label: 'frequencyLegend.clothing',
               },
               options: [
                 { value: 'WEEKLY', translationKey: 'frequency.week' },
@@ -383,6 +400,7 @@ export const step: StepDefinition = createRespondToClaimFormStep({
         {
           value: 'otherExpenses',
           translationKey: 'options.otherExpenses',
+          subFieldsLegendKey: 'subFieldsLegend.otherExpenses',
           subFields: {
             otherExpensesAmount: {
               name: 'otherExpensesAmount',
@@ -412,8 +430,9 @@ export const step: StepDefinition = createRespondToClaimFormStep({
               type: 'radio',
               required: true,
               errorMessage: 'errors.otherExpensesFrequency.required',
+              legendClasses: 'govuk-visually-hidden',
               translationKey: {
-                label: 'subFields.frequency',
+                label: 'frequencyLegend.otherExpenses',
               },
               options: [
                 { value: 'WEEKLY', translationKey: 'frequency.week' },
@@ -425,6 +444,23 @@ export const step: StepDefinition = createRespondToClaimFormStep({
       ],
     },
   ],
+  // Show the question as the legend heading for citizens so screen readers read it with the checkboxes.
+  // No change for legal reps
+  extendGetContent: (req, formContent) => {
+    const wording = release14RadioWording(req);
+    const checkboxField = formContent.fields.find(f => f.componentType === 'checkboxes');
+    if (isLegalRepresentativeUser(req) || !checkboxField?.component) {
+      return wording;
+    }
+    checkboxField.component.fieldset = {
+      legend: {
+        text: formContent.heading,
+        isPageHeading: true,
+        classes: 'govuk-fieldset__legend--l govuk-!-margin-bottom-6',
+      },
+    };
+    return { ...wording, heading: '' };
+  },
   getInitialFormData: (req: Request) => {
     const caseData = req.res?.locals.validatedCase?.data;
     const draftHc = caseData?.possessionClaimResponse?.defendantResponses?.householdCircumstances as

@@ -1,4 +1,6 @@
-export const whatOtherRegularExpensesDoYouHave = {
+import { RELEASE_1_4_ENABLED, whenLdFlagPageData } from '../../utils/actions/custom-actions/launchDarkly.action';
+
+const whatOtherRegularExpensesDoYouHaveDefault = {
   mainHeader: `What other regular expenses do you have? (Optional)`,
   selectAllThatApplyHintText: `Select all that apply. Enter total amount in pounds and pence, for example £148 or £148.50. The information you provide must be truthful and accurate.`,
 
@@ -6,9 +8,8 @@ export const whatOtherRegularExpensesDoYouHave = {
   householdBillsParagraph: `Household bills (for example, council tax, gas, electricity, water, internet)`,
   householdBillsAmountPaidHiddenLabel: `Amount paid`,
   householdBillsTotalAmountInput: `450.00`,
-  householdBillsPaidEveryHiddenLabel: `Paid every:`,
-  householdBillsWeekHiddenRadioOption: `Week`,
-  householdBillsMonthHiddenRadioOption: `Month`,
+  householdBillsWeekHiddenRadioOption: `Paid every week`,
+  householdBillsMonthHiddenRadioOption: `Paid every month`,
   amountReceivedHiddenTextLabel: 'Amount paid',
 
   // Loan Payments
@@ -16,66 +17,58 @@ export const whatOtherRegularExpensesDoYouHave = {
   loanPaymentsAmountPaidHiddenLabel: `Amount paid`,
   loanPaymentsTotalAmountInput: `200.00`,
   loanPaymentsTotalAmountTextInput: `200`,
-  loanPaymentsPaidEveryHiddenLabel: `Paid every:`,
-  loanPaymentsWeekHiddenRadioOption: `Week`,
-  loanPaymentsMonthHiddenRadioOption: `Month`,
+  loanPaymentsWeekHiddenRadioOption: `Paid every week`,
+  loanPaymentsMonthHiddenRadioOption: `Paid every month`,
 
   // Child or Spousal Maintenance
   childSpousalMaintenanceParagraph: `Child or spousal maintenance`,
   childSpousalMaintenanceAmountHiddenPaidLabel: `Amount paid`,
   childSpousalMaintenanceTotalAmountInput: `150.00`,
-  childSpousalMaintenancePaidHiddenEveryLabel: `Paid every:`,
-  childSpousalMaintenanceWeekHiddenRadioOption: `Week`,
-  childSpousalMaintenanceMonthHiddenRadioOption: `Month`,
+  childSpousalMaintenanceWeekHiddenRadioOption: `Paid every week`,
+  childSpousalMaintenanceMonthHiddenRadioOption: `Paid every month`,
 
   // Mobile Phone
   mobilePhoneParagraph: `Mobile phone`,
   mobilePhoneAmountPaidHiddenLabel: `Amount paid`,
   mobilePhoneTotalAmountInput: `50.00`,
-  mobilePhonePaidEveryHiddenLabel: `Paid every:`,
-  mobilePhoneWeekHiddenRadioOption: `Week`,
-  mobilePhoneMonthHiddenRadioOption: `Month`,
+  mobilePhoneWeekHiddenRadioOption: `Paid every week`,
+  mobilePhoneMonthHiddenRadioOption: `Paid every month`,
 
   // Grocery Shopping
   groceryShoppingParagraph: `Grocery shopping`,
   groceryShoppingAmountPaidHiddenLabel: `Amount paid`,
   groceryShoppingTotalAmountInput: `300.00`,
   groceryShoppingTotalAmountTextInput: `300`,
-  groceryShoppingPaidEveryHiddenLabel: `Paid every:`,
-  groceryShoppingWeekHiddenRadioOption: `Week`,
-  groceryShoppingMonthHiddenRadioOption: `Month`,
+  groceryShoppingWeekHiddenRadioOption: `Paid every week`,
+  groceryShoppingMonthHiddenRadioOption: `Paid every month`,
 
   // Fuel, Parking and Transport
   fuelParkingTransportParagraph: `Fuel, parking and transport`,
   fuelParkingTransportAmountPaidHiddenLabel: `Amount paid`,
   fuelParkingTransportTotalAmountInput: `250.00`,
-  fuelParkingTransportPaidEveryHiddenLabel: `Paid every:`,
-  fuelParkingTransportWeekHiddenRadioOption: `Week`,
-  fuelParkingTransportMonthHiddenRadioOption: `Month`,
+  fuelParkingTransportWeekHiddenRadioOption: `Paid every week`,
+  fuelParkingTransportMonthHiddenRadioOption: `Paid every month`,
 
   // School Costs
   schoolCostsParagraph: `School costs (for example, uniform and school dinners)`,
   schoolCostsAmountPaidHiddenLabel: `Amount paid`,
   schoolCostsTotalAmountInput: `180.00`,
-  schoolCostsPaidEveryHiddenLabel: `Paid every:`,
-  schoolCostsWeekHiddenRadioOption: `Week`,
-  schoolCostsMonthHiddenRadioOption: `Month`,
+  schoolCostsWeekHiddenRadioOption: `Paid every week`,
+  schoolCostsMonthHiddenRadioOption: `Paid every month`,
 
   // Clothing
   clothingParagraph: `Clothing`,
   clothingAmountPaidHiddenLabel: `Amount paid`,
   clothingTotalAmountInput: `100.00`,
-  clothingPaidEveryHiddenLabel: `Paid every:`,
-  clothingWeekHiddenRadioOption: `Week`,
-  clothingMonthHiddenRadioOption: `Month`,
+  clothingWeekHiddenRadioOption: `Paid every week`,
+  clothingMonthHiddenRadioOption: `Paid every month`,
 
   // Other
   otherExpensesParagraph: `Other`,
   otherExpensesAmountPaidHiddenLabel: `Amount paid`,
   otherExpensesTotalAmountInput: `75.00`,
-  otherExpensesPaidEveryHiddenLabel: `Paid every:`,
-  otherExpensesWeekHiddenRadioOption: `Week`,
-  otherExpensesMonthHiddenRadioOption: `Month`,
+  otherExpensesWeekHiddenRadioOption: `Paid every week`,
+  otherExpensesMonthHiddenRadioOption: `Paid every month`,
 
   errorValidationHeader: `There is a problem`,
   // Mandatory Field Errors - Amount Missing
@@ -134,3 +127,30 @@ export const whatOtherRegularExpensesDoYouHave = {
   feedbackLink: `feedback (opens in new tab)`,
   pageSlug: `what-regular-income-do-you-receive`,
 };
+
+const whatOtherRegularExpensesDoYouHaveLegacy = {
+  ...whatOtherRegularExpensesDoYouHaveDefault,
+  householdBillsWeekHiddenRadioOption: `Week`,
+  householdBillsMonthHiddenRadioOption: `Month`,
+  loanPaymentsWeekHiddenRadioOption: `Week`,
+  loanPaymentsMonthHiddenRadioOption: `Month`,
+  childSpousalMaintenanceWeekHiddenRadioOption: `Week`,
+  childSpousalMaintenanceMonthHiddenRadioOption: `Month`,
+  mobilePhoneWeekHiddenRadioOption: `Week`,
+  mobilePhoneMonthHiddenRadioOption: `Month`,
+  groceryShoppingWeekHiddenRadioOption: `Week`,
+  groceryShoppingMonthHiddenRadioOption: `Month`,
+  fuelParkingTransportWeekHiddenRadioOption: `Week`,
+  fuelParkingTransportMonthHiddenRadioOption: `Month`,
+  schoolCostsWeekHiddenRadioOption: `Week`,
+  schoolCostsMonthHiddenRadioOption: `Month`,
+  clothingWeekHiddenRadioOption: `Week`,
+  clothingMonthHiddenRadioOption: `Month`,
+  otherExpensesWeekHiddenRadioOption: `Week`,
+  otherExpensesMonthHiddenRadioOption: `Month`,
+};
+
+export const whatOtherRegularExpensesDoYouHave = whenLdFlagPageData(RELEASE_1_4_ENABLED, {
+  on: whatOtherRegularExpensesDoYouHaveDefault,
+  off: whatOtherRegularExpensesDoYouHaveLegacy,
+});

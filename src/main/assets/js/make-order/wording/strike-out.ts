@@ -1,43 +1,35 @@
-import { type DocWeaveDocument, buildDoc } from '@hmcts-cft/docweave';
+import { type OrderedListBuilder } from '@hmcts-cft/docweave';
 
 import { type OrderData } from '../data';
 
-import { addCosts, addPreamble, caseManCosts, hasCosts, partyLabels, selectedControlId, value, values } from './common';
+import { partyLabels, possessive, selectedControlId, sentenceCase, value, values } from './common';
 
 const OUTCOMES: Record<string, string> = {
   'struck-out': 'struck out',
   dismissed: 'dismissed',
 };
 
-export function buildStrikeOutDismissalOrder(data: OrderData): DocWeaveDocument {
+/**
+ * "The Claimant's claim is struck out." A counterclaim is the Defendant's where there is one; with several, the order
+ * says "The counterclaim", as the spec has it.
+ */
+export function addStrikeOutDismissalClauses(list: OrderedListBuilder, data: OrderData): void {
+  const { claimant, defendant } = partyLabels(data);
+  const owners: Record<string, string> = {
+    claim: `${sentenceCase(possessive(claimant))} claim is`,
+    counterclaim:
+      data.defendants.length > 1 ? 'The counterclaim is' : `${sentenceCase(possessive(defendant))} counterclaim is`,
+  };
   const subjects = values(data, 'strike-subjects');
   const outcomes = ['claim', 'counterclaim']
     .filter(subject => subjects.includes(subject) && OUTCOMES[value(data, `strike-${subject}-outcome`)])
     .map(subject => ({ subject, field: `strike-${subject}-outcome` }));
-  const applicationDismissed = subjects.includes('application');
-  const { claimant, defendant } = partyLabels(data);
-  const costs = caseManCosts(claimant, defendant);
 
-  return buildDoc(order => {
-    addPreamble(order, data);
-    if (!outcomes.length && !applicationDismissed) {
-      return;
-    }
-    order.orderedList('strike-out-clauses', list => {
-      for (const { subject, field } of outcomes) {
-        // The claim's clause keeps the id saved orders gave it.
-        list.item(subject === 'claim' ? 'outcome' : `${subject}-outcome`, content => {
-          content.fact('outcome', `The ${subject} is ${OUTCOMES[value(data, field)]}.`, {
-            sourceId: selectedControlId(data, field),
-          });
-        });
-      }
-      if (applicationDismissed) {
-        list.item('application-outcome', 'The application is dismissed.');
-      }
-      if (hasCosts(data, costs)) {
-        list.item('strike-out-costs', content => addCosts(content, data, costs));
-      }
+  for (const { subject, field } of outcomes) {
+    list.item(`${subject}-outcome`, content => {
+      content.fact('outcome', `${owners[subject]} ${OUTCOMES[value(data, field)]}.`, {
+        sourceId: selectedControlId(data, field),
+      });
     });
-  });
+  }
 }

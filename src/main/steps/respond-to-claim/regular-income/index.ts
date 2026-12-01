@@ -1,12 +1,13 @@
 import type { Request } from 'express';
 
 import { validateAmount } from '../../../constants/validation';
-import { fromYesNoEnum, penceToPounds, poundsToPence, toYesNoEnum } from '../../utils';
+import { fromYesNoEnum, isLegalRepresentativeUser, penceToPounds, poundsToPence, toYesNoEnum } from '../../utils';
 import { buildDraftDefendantResponse, saveDraftDefendantResponse } from '../../utils/buildDraftDefendantResponse';
 import { noEmojiValidator } from '../../utils/fieldValidators';
 import { createRespondToClaimFormStep } from '../formStep';
 
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
+import { release14RadioWording } from '@utils/featureFlags';
 
 const validateMoneyFromElsewhereDetails = noEmojiValidator('errors.moneyFromElsewhereDetails.invalidCharacters');
 
@@ -15,6 +16,24 @@ export const step: StepDefinition = createRespondToClaimFormStep({
   isAnswered: () => true,
   stepDir: __dirname,
   showCancelButton: false,
+
+  // Show the question as the legend heading for citizens so screen readers read it with the checkboxes.
+  // Legal reps: no change.
+  extendGetContent: (req, formContent) => {
+    const wording = release14RadioWording(req);
+    const checkboxField = formContent.fields.find(f => f.componentType === 'checkboxes');
+    if (isLegalRepresentativeUser(req) || !checkboxField?.component) {
+      return wording;
+    }
+    checkboxField.component.fieldset = {
+      legend: {
+        text: formContent.heading,
+        isPageHeading: true,
+        classes: 'govuk-fieldset__legend--l govuk-!-margin-bottom-6',
+      },
+    };
+    return { ...wording, heading: '' };
+  },
 
   getInitialFormData: (req: Request) => {
     const caseData = req.res?.locals.validatedCase?.data;
@@ -200,6 +219,7 @@ export const step: StepDefinition = createRespondToClaimFormStep({
         {
           value: 'incomeFromJobs',
           translationKey: 'options.incomeFromJobs',
+          subFieldsLegendKey: 'subFieldsLegend.incomeFromJobs',
           subFields: {
             incomeFromJobsAmount: {
               name: 'incomeFromJobsAmount',
@@ -229,8 +249,9 @@ export const step: StepDefinition = createRespondToClaimFormStep({
               type: 'radio',
               required: true,
               errorMessage: 'errors.incomeFromJobsFrequency.required',
+              legendClasses: 'govuk-visually-hidden',
               translationKey: {
-                label: 'subFields.frequency',
+                label: 'frequencyLegend.incomeFromJobs',
               },
               options: [
                 { value: 'WEEKLY', translationKey: 'frequency.week' },
@@ -243,6 +264,7 @@ export const step: StepDefinition = createRespondToClaimFormStep({
         {
           value: 'pension',
           translationKey: 'options.pension',
+          subFieldsLegendKey: 'subFieldsLegend.pension',
           subFields: {
             pensionAmount: {
               name: 'pensionAmount',
@@ -272,8 +294,9 @@ export const step: StepDefinition = createRespondToClaimFormStep({
               type: 'radio',
               required: true,
               errorMessage: 'errors.pensionFrequency.required',
+              legendClasses: 'govuk-visually-hidden',
               translationKey: {
-                label: 'subFields.frequency',
+                label: 'frequencyLegend.pension',
               },
               options: [
                 { value: 'WEEKLY', translationKey: 'frequency.week' },
@@ -286,6 +309,7 @@ export const step: StepDefinition = createRespondToClaimFormStep({
         {
           value: 'universalCredit',
           translationKey: 'options.universalCredit',
+          subFieldsLegendKey: 'subFieldsLegend.universalCredit',
           subFields: {
             universalCreditAmount: {
               name: 'universalCreditAmount',
@@ -315,8 +339,9 @@ export const step: StepDefinition = createRespondToClaimFormStep({
               type: 'radio',
               required: true,
               errorMessage: 'errors.universalCreditFrequency.required',
+              legendClasses: 'govuk-visually-hidden',
               translationKey: {
-                label: 'subFields.frequency',
+                label: 'frequencyLegend.universalCredit',
               },
               options: [
                 { value: 'WEEKLY', translationKey: 'frequency.week' },
@@ -329,6 +354,7 @@ export const step: StepDefinition = createRespondToClaimFormStep({
         {
           value: 'otherBenefits',
           translationKey: 'options.otherBenefits',
+          subFieldsLegendKey: 'subFieldsLegend.otherBenefits',
           subFields: {
             otherBenefitsAmount: {
               name: 'otherBenefitsAmount',
@@ -358,8 +384,9 @@ export const step: StepDefinition = createRespondToClaimFormStep({
               type: 'radio',
               required: true,
               errorMessage: 'errors.otherBenefitsFrequency.required',
+              legendClasses: 'govuk-visually-hidden',
               translationKey: {
-                label: 'subFields.frequency',
+                label: 'frequencyLegend.otherBenefits',
               },
               options: [
                 { value: 'WEEKLY', translationKey: 'frequency.week' },
@@ -372,6 +399,7 @@ export const step: StepDefinition = createRespondToClaimFormStep({
         {
           value: 'moneyFromElsewhere',
           translationKey: 'options.moneyFromElsewhere',
+          subFieldsLegendKey: 'subFieldsLegend.moneyFromElsewhere',
           subFields: {
             moneyFromElsewhereDetails: {
               name: 'moneyFromElsewhereDetails',
