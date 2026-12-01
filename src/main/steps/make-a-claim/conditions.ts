@@ -11,11 +11,6 @@ export const isIndividual = (req: Request): boolean =>
 export const isOrganisation = (req: Request): boolean =>
   readClaim(req).claimant?.individualOrOrganisation === 'ORGANISATION';
 
-export const hasPhoneNumber = (req: Request): boolean => {
-  const claimant = readClaim(req).claimant;
-  return claimant?.contactByPhone === 'YES' && Boolean(claimant.phoneNumber);
-};
-
 /** Whether the claim is for a property in Wales, which asks about the occupation contract instead of the tenancy. */
 export const isWalesClaim = (req: Request): boolean => readClaim(req).eligibility?.legislativeCountry === 'Wales';
 

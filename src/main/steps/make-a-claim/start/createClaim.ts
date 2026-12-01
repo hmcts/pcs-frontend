@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 
 import { CallbackRejectedError } from '../../../HttpError';
-import { PROPERTY_INELIGIBLE_URL } from '../../../constants/makeAClaimRoutes';
+import { PROPERTY_INELIGIBLE_URL, PROPERTY_NO_COURT_URL } from '../../../constants/makeAClaimRoutes';
 import { getUserToken } from '../../utils/userRole';
 import { flowConfig, taskListPath } from '../flow.config';
 import { addressFromBody } from '../formValues';
@@ -16,7 +16,7 @@ import { getStepUrl } from '@modules/steps/flow';
 import { ccdCaseService } from '@services/ccdCaseService';
 import type { LegislativeCountry } from '@services/citizenPossessionClaim.interface';
 
-export { PROPERTY_INELIGIBLE_URL };
+export { PROPERTY_INELIGIBLE_URL, PROPERTY_NO_COURT_URL };
 export const PROPERTY_COUNTRY_URL = `${MAKE_A_CLAIM_START_ROUTE}/property-country`;
 export const WALES_CLAIMANT_TYPE_URL = `${MAKE_A_CLAIM_START_ROUTE}/wales-claimant-type`;
 export const WHO_IS_CLAIMING_URL = `${MAKE_A_CLAIM_START_ROUTE}/who-is-claiming`;
@@ -42,7 +42,7 @@ async function existingDraftClaim(req: Request): Promise<string | undefined> {
 const REFUSAL_REDIRECTS: [reason: string, redirect: string][] = [
   ['PROPERTY_NOT_IN_ENGLAND_OR_WALES', PROPERTY_INELIGIBLE_URL],
   ['LEGISLATIVE_COUNTRY_REQUIRED', PROPERTY_COUNTRY_URL],
-  ['POSTCODE_NOT_ASSIGNED_TO_COURT', PROPERTY_INELIGIBLE_URL],
+  ['POSTCODE_NOT_ASSIGNED_TO_COURT', PROPERTY_NO_COURT_URL],
 ];
 
 /** Where to send a claimant whose claim pcs-api refused to create, or undefined when the refusal is unexpected. */

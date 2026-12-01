@@ -4,9 +4,10 @@ import { getPropertyEligibility } from '../../../../main/services/pcsApi/pcsApiS
 import {
   PROPERTY_COUNTRY_URL,
   PROPERTY_INELIGIBLE_URL,
+  PROPERTY_NO_COURT_URL,
   WALES_CLAIMANT_TYPE_URL,
 } from '../../../../main/steps/make-a-claim/start/createClaim';
-import { propertyCountry } from '../../../../main/steps/make-a-claim/start/propertyCountry';
+import { offeredCountries, propertyCountry } from '../../../../main/steps/make-a-claim/start/propertyCountry';
 import { propertyEligibilityRedirect } from '../../../../main/steps/make-a-claim/start/propertyEligibility';
 
 jest.mock('../../../../main/services/pcsApi/pcsApiService', () => ({ getPropertyEligibility: jest.fn() }));
@@ -14,7 +15,7 @@ jest.mock('../../../../main/services/ccdCaseService', () => ({ ccdCaseService: {
 
 const check = getPropertyEligibility as jest.Mock;
 
-function request(answers: Record<string, Record<string, string>> = {}): Request {
+function request(answers: Record<string, Record<string, string | string[]>> = {}): Request {
   return {
     session: {
       user: { accessToken: 'token' },
@@ -33,7 +34,7 @@ describe('propertyEligibilityRedirect', () => {
     [{ status: 'ELIGIBLE', legislativeCountry: 'England' }, undefined],
     [{ status: 'ELIGIBLE', legislativeCountry: 'Wales' }, WALES_CLAIMANT_TYPE_URL],
     [{ status: 'NOT_ENGLAND_OR_WALES' }, PROPERTY_INELIGIBLE_URL],
-    [{ status: 'NO_COURT' }, PROPERTY_INELIGIBLE_URL],
+    [{ status: 'NO_COURT' }, PROPERTY_NO_COURT_URL],
     [{ status: 'LEGISLATIVE_COUNTRY_REQUIRED' }, PROPERTY_COUNTRY_URL],
   ])('sends a property pcs-api finds %o to %s', async (eligibility, redirect) => {
     check.mockResolvedValue(eligibility);
@@ -52,6 +53,35 @@ describe('propertyEligibilityRedirect', () => {
     check.mockResolvedValue({ status: 'NOT_ENGLAND_OR_WALES' });
     await expect(propertyEligibilityRedirect(request(), country)).resolves.toBe(PROPERTY_INELIGIBLE_URL);
     expect(check).toHaveBeenCalledWith('token', 'LU1 1AB', country);
+  });
+
+  it('keeps the countries to choose between, in the order given', async () => {
+    const req = request();
+    check.mockResolvedValue({ status: 'LEGISLATIVE_COUNTRY_REQUIRED', legislativeCountries: ['England', 'Scotland'] });
+    await expect(propertyEligibilityRedirect(req)).resolves.toBe(PROPERTY_COUNTRY_URL);
+    expect(offeredCountries(req)).toEqual(['England', 'Scotland']);
+  });
+
+  it('offers England and Wales when pcs-api gives no countries', async () => {
+    const req = request();
+    check.mockResolvedValue({ status: 'LEGISLATIVE_COUNTRY_REQUIRED' });
+    await propertyEligibilityRedirect(req);
+    expect(offeredCountries(req)).toEqual(['England', 'Wales']);
+  });
+
+  it('keeps the countries offered when the claimant has chosen one', async () => {
+    const req = request({ 'property-eligibility': { legislativeCountries: ['England', 'Scotland'] } });
+    check.mockResolvedValue({ status: 'NOT_ENGLAND_OR_WALES' });
+    await expect(propertyEligibilityRedirect(req, 'Scotland')).resolves.toBe(PROPERTY_INELIGIBLE_URL);
+    expect(check).toHaveBeenCalledWith('token', 'LU1 1AB', 'Scotland');
+    expect(offeredCountries(req)).toEqual(['England', 'Scotland']);
+  });
+
+  it('forgets the countries offered for an earlier address', async () => {
+    const req = request({ 'property-eligibility': { legislativeCountries: ['England', 'Scotland'] } });
+    check.mockResolvedValue({ status: 'ELIGIBLE', legislativeCountry: 'England' });
+    await propertyEligibilityRedirect(req);
+    expect(offeredCountries(req)).toEqual(['England', 'Wales']);
   });
 
   it('forgets the country an earlier address was in', async () => {

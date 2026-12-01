@@ -443,12 +443,12 @@ export const claimMappings: Record<string, StepMapping> = {
     fromForm: (claim, body) =>
       setNested(claim, 'claimant', claimant => {
         claimant.contactByText = toYesNo(body.contactByText);
-        const number = claimant.contactByText === 'YES' ? text(body['contactByText.textMessageNumber']) : undefined;
-        claimant.textMessageNumber = number && number !== claimant.phoneNumber ? number : undefined;
+        claimant.textMessageNumber =
+          claimant.contactByText === 'YES' ? text(body['contactByText.textMessageNumber']) : undefined;
       }),
     isAnswered: claim => {
-      const { contactByText, phoneNumber, textMessageNumber } = claim.claimant ?? {};
-      return contactByText === 'NO' || (contactByText === 'YES' && Boolean(phoneNumber || textMessageNumber));
+      const { contactByText, textMessageNumber } = claim.claimant ?? {};
+      return contactByText === 'NO' || (contactByText === 'YES' && Boolean(textMessageNumber));
     },
   },
 

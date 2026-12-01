@@ -182,12 +182,12 @@ describe('before a claim exists', () => {
     expect(text((await app.get('/make-a-claim')).text)).toContain('It costs £404.50 to make a claim.');
   });
 
-  it('asks the fees register once for the following visits', async () => {
+  it('asks the fees register on every visit', async () => {
     app = await bootMakeAClaim({ signedIn: false });
     await app.get('/make-a-claim');
     ccd.claimIssueFee = { amount: '500.00', code: 'FEE0412', version: 5 };
-    expect(text((await app.get('/make-a-claim')).text)).toContain('It costs £404 to make a claim.');
-    expect(ccd.claimIssueFeeRequests).toHaveLength(1);
+    expect(text((await app.get('/make-a-claim')).text)).toContain('It costs £500 to make a claim.');
+    expect(ccd.claimIssueFeeRequests).toHaveLength(2);
   });
 
   it('shows no amount, and still the page, when the fee cannot be looked up', async () => {
@@ -394,21 +394,38 @@ describe('before a claim exists', () => {
     expect(ccd.createRequests).toEqual([]);
   });
 
-  it.each(['PROPERTY_NOT_IN_ENGLAND_OR_WALES', 'POSTCODE_NOT_ASSIGNED_TO_COURT'])(
-    'sends a property pcs-api refuses with %s to the property ineligible page',
-    async refusal => {
-      app = await bootMakeAClaim();
-      ccd.refuseCreate = refusal;
-      ccd.propertyEligibility = 503;
-      await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
-      await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
-      await app.post('/make-a-claim/property-address', { ...PROPERTY, 'property-postcode': 'AB10 1XG' });
+  it.each([
+    ['PROPERTY_NOT_IN_ENGLAND_OR_WALES', '/make-a-claim/property-ineligible'],
+    ['POSTCODE_NOT_ASSIGNED_TO_COURT', '/make-a-claim/property-no-court'],
+  ])('sends a property pcs-api refuses with %s to %s', async (refusal, page) => {
+    app = await bootMakeAClaim();
+    ccd.refuseCreate = refusal;
+    ccd.propertyEligibility = 503;
+    await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
+    await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
+    await app.post('/make-a-claim/property-address', { ...PROPERTY, 'property-postcode': 'AB10 1XG' });
 
-      const refused = await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+    const refused = await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
 
-      expect(refused.location).toBe('/make-a-claim/property-ineligible');
-    }
-  );
+    expect(refused.location).toBe(page);
+  });
+
+  it('explains that no court was found for the postcode', async () => {
+    app = await bootMakeAClaim();
+    const page = new JSDOM((await app.get('/make-a-claim/property-no-court')).text).window.document;
+
+    expect(page.title).toMatch(/^You cannot use this service –/);
+    expect(page.querySelector('h1')?.textContent?.trim()).toBe('You cannot use this service');
+    expect(
+      [...page.querySelectorAll('main p.govuk-body')].slice(0, 2).map(p => p.textContent?.replace(/\s+/g, ' ').trim())
+    ).toEqual([
+      'We cannot find the court that deals with claims for this property’s postcode.',
+      'Check the postcode you entered is correct. If it is, contact us for help.',
+    ]);
+    const exit = page.querySelector('main a.govuk-button');
+    expect(exit?.textContent?.trim()).toBe('Close and return to the GOV.UK homepage');
+    expect(exit?.getAttribute('href')).toBe('https://www.gov.uk');
+  });
 
   it('explains that only a property in England or Wales can be claimed for', async () => {
     app = await bootMakeAClaim();
@@ -445,7 +462,7 @@ describe('before a claim exists', () => {
       [{ status: 'ELIGIBLE', legislativeCountry: 'England' }, '/make-a-claim/who-is-claiming'],
       [{ status: 'ELIGIBLE', legislativeCountry: 'Wales' }, '/make-a-claim/wales-claimant-type'],
       [{ status: 'NOT_ENGLAND_OR_WALES' }, '/make-a-claim/property-ineligible'],
-      [{ status: 'NO_COURT' }, '/make-a-claim/property-ineligible'],
+      [{ status: 'NO_COURT' }, '/make-a-claim/property-no-court'],
       [{ status: 'LEGISLATIVE_COUNTRY_REQUIRED' }, '/make-a-claim/property-country'],
     ])('sends a property pcs-api finds %j to %s', async (eligibility, page) => {
       app = await bootMakeAClaim();
@@ -472,7 +489,7 @@ describe('before a claim exists', () => {
       await giveProperty();
       ccd.propertyEligibility = { status: 'NO_COURT' };
       expect((await app.post('/make-a-claim/property-country', { legislativeCountry: 'England' })).location).toBe(
-        '/make-a-claim/property-ineligible'
+        '/make-a-claim/property-no-court'
       );
       expect(ccd.eligibilityChecks[1]).toEqual({ postcode: 'LU1 1AB', legislativeCountry: 'England' });
       expect(ccd.createRequests).toEqual([]);
@@ -492,6 +509,84 @@ describe('before a claim exists', () => {
         claimPath('eligible')
       );
       expect(ccd.createRequests[0].data.citizenPossessionClaim.eligibility.legislativeCountry).toBe('England');
+    });
+
+    describe('a cross-border property that pcs-api lists the countries of', () => {
+      const country = '/make-a-claim/property-country';
+      const givenCountries = async (legislativeCountries: string[]) => {
+        ccd.propertyEligibility = { status: 'LEGISLATIVE_COUNTRY_REQUIRED', legislativeCountries };
+        expect(await giveProperty()).toBe(country);
+      };
+      const radios = (html: string) =>
+        [...new JSDOM(html).window.document.querySelectorAll('input[name="legislativeCountry"]')].map(
+          input => (input as HTMLInputElement).value
+        );
+
+      it('asks for those countries, in that order', async () => {
+        app = await bootMakeAClaim();
+        await givenCountries(['England', 'Scotland']);
+        const html = (await app.get(country)).text;
+        const document = new JSDOM(html).window.document;
+        expect(document.title).toMatch(/^Is the property in England or Scotland\? –/);
+        expect(document.querySelector('h1')?.textContent?.trim()).toBe('Is the property in England or Scotland?');
+        expect(text(html)).toContain('The postcode you gave covers an area on both sides of the border');
+        expect(radios(html)).toEqual(['England', 'Scotland']);
+        expect(text(html)).toContain('Scotland');
+      });
+
+      it('lists more than two as A, B or C', async () => {
+        app = await bootMakeAClaim();
+        await givenCountries(['Wales', 'England', 'Scotland']);
+        const html = (await app.get(country)).text;
+        expect(new JSDOM(html).window.document.querySelector('h1')?.textContent?.trim()).toBe(
+          'Is the property in Wales, England or Scotland?'
+        );
+        expect(radios(html)).toEqual(['Wales', 'England', 'Scotland']);
+      });
+
+      it('asks for England or Wales when pcs-api gives no list', async () => {
+        app = await bootMakeAClaim();
+        ccd.propertyEligibility = { status: 'LEGISLATIVE_COUNTRY_REQUIRED' };
+        await giveProperty();
+        const html = (await app.get(country)).text;
+        expect(new JSDOM(html).window.document.querySelector('h1')?.textContent?.trim()).toBe(
+          'Is the property in England or Wales?'
+        );
+        expect(radios(html)).toEqual(['England', 'Wales']);
+      });
+
+      it('asks for an answer, and for one of the countries offered', async () => {
+        app = await bootMakeAClaim();
+        await givenCountries(['England', 'Scotland']);
+        const unanswered = await app.post(country, {});
+        expect(text(unanswered.text)).toContain('Select which country the property is in');
+        const notOffered = await app.post(country, { legislativeCountry: 'Wales' });
+        expect(notOffered.location).toBeUndefined();
+        expect(text(notOffered.text)).toContain('Select which country the property is in');
+        expect(radios(notOffered.text)).toEqual(['England', 'Scotland']);
+        expect(ccd.eligibilityChecks).toHaveLength(1);
+      });
+
+      it('sends a choice outside England and Wales to the property ineligible page', async () => {
+        app = await bootMakeAClaim();
+        await givenCountries(['England', 'Scotland']);
+        ccd.propertyEligibility = { status: 'NOT_ENGLAND_OR_WALES' };
+        expect((await app.post(country, { legislativeCountry: 'Scotland' })).location).toBe(
+          '/make-a-claim/property-ineligible'
+        );
+        expect(ccd.eligibilityChecks[1]).toEqual({ postcode: 'LU1 1AB', legislativeCountry: 'Scotland' });
+        expect(ccd.createRequests).toEqual([]);
+      });
+
+      it('carries on for England', async () => {
+        app = await bootMakeAClaim();
+        await givenCountries(['England', 'Scotland']);
+        ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'England' };
+        expect((await app.post(country, { legislativeCountry: 'England' })).location).toBe(
+          '/make-a-claim/who-is-claiming'
+        );
+        expect(ccd.eligibilityChecks[1]).toEqual({ postcode: 'LU1 1AB', legislativeCountry: 'England' });
+      });
     });
 
     it('checks a cross-border property again in Wales, then asks the Wales claimant type', async () => {
@@ -1089,39 +1184,65 @@ describe('answering questions', () => {
   });
 
   describe('the text message number', () => {
-    const page = async (): Promise<string> => text((await app.get(claimPath('claimant-text-message'))).text);
+    const post = (body: Record<string, string>) => app.post(claimPath('claimant-text-message'), body);
 
-    it('is optional when the claimant gave a phone number', async () => {
+    it('asks as the respond to claim journey does', async () => {
       app = await bootMakeAClaim();
       givenClaim({ claimant: { contactByPhone: 'YES', phoneNumber: '07700900982' } });
-      expect(await page()).toContain('Mobile phone number, if different from the number you gave (optional)');
-      const saved = await app.post(claimPath('claimant-text-message'), { contactByText: 'yes' });
-      expect(saved.status).toBe(303);
-      expect(storedClaim().claimant).toMatchObject({ contactByText: 'YES', phoneNumber: '07700900982' });
+      const document = new JSDOM((await app.get(claimPath('claimant-text-message'))).text).window.document;
+      expect(document.title).toMatch(/^Contact by text message –/);
+      expect(document.querySelector('h1')?.textContent?.trim()).toBe('Contact by text message');
+      expect(document.querySelector('main p.govuk-body')?.textContent?.trim()).toBe(
+        'We might also send updates about your case by text message.'
+      );
+      const shown = text(document.body.innerHTML);
+      expect(shown).toContain('Are you happy to be contacted by text message?');
+      expect(shown).toContain('UK mobile number');
+      expect(shown).not.toContain('if different');
     });
 
-    it('is required when the claimant does not want calls', async () => {
+    it('is required when Yes is chosen, even when the claimant gave a phone number', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ claimant: { contactByPhone: 'YES', phoneNumber: '07700900982' } });
+      const refused = await post({ contactByText: 'yes' });
+      expect(text(refused.text)).toContain('Enter a UK mobile number');
+      expect(storedClaim().claimant).toEqual({ contactByPhone: 'YES', phoneNumber: '07700900982' });
+    });
+
+    it('asks for an answer', async () => {
       app = await bootMakeAClaim();
       givenClaim({ claimant: { contactByPhone: 'NO' } });
-      const noPhonePage = await page();
-      expect(noPhonePage).toContain('We might also send you updates about your case by text message');
-      expect(noPhonePage).not.toContain('to this number');
-      expect(noPhonePage).not.toContain('to the number you gave');
-      expect(noPhonePage).not.toContain('if different');
+      expect(text((await post({})).text)).toContain('Select if you want to be contacted by text message.');
+    });
 
-      const refused = await app.post(claimPath('claimant-text-message'), { contactByText: 'yes' });
-      expect(text(refused.text)).toContain('Enter a mobile phone number');
-      expect(storedClaim().claimant).toEqual({ contactByPhone: 'NO' });
+    it.each(['07700 90098', '01632 960 001', '+447700900982', 'abc'])(
+      'refuses %s as a UK mobile number',
+      async number => {
+        app = await bootMakeAClaim();
+        givenClaim({ claimant: { contactByPhone: 'NO' } });
+        const refused = await post({ contactByText: 'yes', 'contactByText.textMessageNumber': number });
+        expect(text(refused.text)).toContain('Enter a UK mobile number, like 07700 900 982');
+        expect(storedClaim().claimant).toEqual({ contactByPhone: 'NO' });
+      }
+    );
 
-      await app.post(claimPath('claimant-text-message'), {
-        contactByText: 'yes',
-        'contactByText.textMessageNumber': '07700900111',
-      });
+    it('saves a UK mobile number, even when it is the same as the phone number', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ claimant: { contactByPhone: 'YES', phoneNumber: '07700900982' } });
+      await post({ contactByText: 'yes', 'contactByText.textMessageNumber': '07700900982' });
       expect(storedClaim().claimant).toEqual({
-        contactByPhone: 'NO',
+        contactByPhone: 'YES',
+        phoneNumber: '07700900982',
         contactByText: 'YES',
-        textMessageNumber: '07700900111',
+        textMessageNumber: '07700900982',
       });
+    });
+
+    it('needs no number for No', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ claimant: { contactByPhone: 'NO' } });
+      expect((await post({ contactByText: 'no' })).status).toBe(303);
+      expect(storedClaim().claimant).toEqual({ contactByPhone: 'NO', contactByText: 'NO' });
     });
   });
 

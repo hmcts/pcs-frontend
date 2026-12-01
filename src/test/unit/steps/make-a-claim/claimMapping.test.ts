@@ -280,7 +280,7 @@ describe('claim mappings', () => {
     });
   });
 
-  it('keeps a text message number only when it differs from the phone number', () => {
+  it('keeps the text message number even when it is the phone number', () => {
     const phone: CitizenPossessionClaim = { claimant: { phoneNumber: '07700900982' } };
     expect(
       roundTrip(
@@ -288,14 +288,15 @@ describe('claim mappings', () => {
         { contactByText: 'yes', 'contactByText.textMessageNumber': '07700900982' },
         phone
       ).saved.claimant?.textMessageNumber
-    ).toBeUndefined();
-    expect(
-      roundTrip(
-        'claimant-text-message',
-        { contactByText: 'yes', 'contactByText.textMessageNumber': '07700900111' },
-        phone
-      ).saved.claimant?.textMessageNumber
-    ).toBe('07700900111');
+    ).toBe('07700900982');
+  });
+
+  it('counts a Yes to text messages unanswered until a mobile number is kept', () => {
+    const answered = (claimant: CitizenPossessionClaim['claimant']) =>
+      claimMappings['claimant-text-message'].isAnswered!({ claimant }, {} as Request);
+    expect(answered({ contactByText: 'YES', phoneNumber: '07700900982' })).toBe(false);
+    expect(answered({ contactByText: 'YES', textMessageNumber: '07700900111' })).toBe(true);
+    expect(answered({ contactByText: 'NO' })).toBe(true);
   });
 
   it('drops the phone number when the claimant does not want calls', () => {

@@ -31,6 +31,7 @@ export const startFlowConfig: JourneyFlowConfig = {
     'trespass-ineligible',
     'property-address',
     'property-ineligible',
+    'property-no-court',
     'wales-claimant-type',
     'who-is-claiming',
     'not-litigant-in-person',
@@ -62,6 +63,7 @@ export const startFlowConfig: JourneyFlowConfig = {
     'trespass-ineligible': { previousStep: 'trespass' },
     'property-address': { dependencies: ['trespass'], previousStep: 'trespass', defaultNext: 'who-is-claiming' },
     'property-ineligible': { previousStep: 'property-address' },
+    'property-no-court': { previousStep: 'property-address' },
     'wales-claimant-type': {
       dependencies: ['property-address'],
       previousStep: (req: Request) =>

@@ -385,6 +385,7 @@ const AWAITING_TRANSLATION = new Set<string>([
   'makeAClaim/propertyAddress.json',
   'makeAClaim/propertyCountry.json',
   'makeAClaim/propertyIneligible.json',
+  'makeAClaim/propertyNoCourt.json',
   'makeAClaim/walesClaimantType.json',
   'makeAClaim/whoIsClaiming.json',
   'makeAClaim/notLitigantInPerson.json',

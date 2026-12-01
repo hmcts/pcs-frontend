@@ -78,6 +78,8 @@ export interface PropertyEligibility {
   status: PropertyEligibilityStatus;
   /** The country an eligible property is in. */
   legislativeCountry?: LegislativeCountry;
+  /** The countries a cross-border postcode covers, in the order to offer them, when the country must be chosen. */
+  legislativeCountries?: string[];
 }
 
 const LEGISLATIVE_COUNTRIES: LegislativeCountry[] = ['England', 'Wales'];
@@ -85,15 +87,16 @@ const LEGISLATIVE_COUNTRIES: LegislativeCountry[] = ['England', 'Wales'];
 export const getPropertyEligibility = async (
   accessToken: string,
   postcode: string,
-  legislativeCountry?: LegislativeCountry
+  legislativeCountry?: string
 ): Promise<PropertyEligibility> => {
-  const response = await http.get<{ status?: PropertyEligibilityStatus; legislativeCountry?: LegislativeCountry }>(
-    `${getBaseUrl()}/cases/citizen-claims/property-eligibility`,
-    {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      params: { postcode, ...(legislativeCountry ? { legislativeCountry } : {}) },
-    }
-  );
+  const response = await http.get<{
+    status?: PropertyEligibilityStatus;
+    legislativeCountry?: LegislativeCountry;
+    legislativeCountries?: unknown;
+  }>(`${getBaseUrl()}/cases/citizen-claims/property-eligibility`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    params: { postcode, ...(legislativeCountry ? { legislativeCountry } : {}) },
+  });
   const status = response.data?.status;
   const country = response.data?.legislativeCountry;
   if (
@@ -103,7 +106,19 @@ export const getPropertyEligibility = async (
   ) {
     throw new Error('Unexpected response from property-eligibility endpoint');
   }
-  return status === 'ELIGIBLE' ? { status, legislativeCountry: country } : { status };
+  if (status === 'ELIGIBLE') {
+    return { status, legislativeCountry: country };
+  }
+  const countries = response.data?.legislativeCountries;
+  if (
+    status === 'LEGISLATIVE_COUNTRY_REQUIRED' &&
+    Array.isArray(countries) &&
+    countries.length > 0 &&
+    countries.every(name => typeof name === 'string' && name.trim() !== '')
+  ) {
+    return { status, legislativeCountries: countries };
+  }
+  return { status };
 };
 
 export const getCitizenClaims = async (accessToken: string): Promise<ClaimSummary[]> => {

@@ -1,12 +1,14 @@
 {
-  "pageTitle": "cyIs the property in England or Wales?",
-  "question": "cyIs the property in England or Wales?",
+  "pageTitle": "cyIs the property in {{countries}}?",
+  "question": "cyIs the property in {{countries}}?",
+  "conjunction": "cyor",
   "hint": "cyThe postcode you gave covers an area on both sides of the border",
   "options": {
     "England": "cyEngland",
-    "Wales": "cyWales"
+    "Wales": "cyWales",
+    "Scotland": "cyScotland"
   },
   "errors": {
-    "legislativeCountry": "cySelect whether the property is in England or Wales"
+    "legislativeCountry": "cySelect which country the property is in"
   }
 }

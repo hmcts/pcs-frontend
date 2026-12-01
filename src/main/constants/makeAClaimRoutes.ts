@@ -3,6 +3,8 @@ export const MAKE_A_CLAIM_START_ROUTE = '/make-a-claim';
 
 export const PROPERTY_INELIGIBLE_URL = `${MAKE_A_CLAIM_START_ROUTE}/property-ineligible`;
 
+export const PROPERTY_NO_COURT_URL = `${MAKE_A_CLAIM_START_ROUTE}/property-no-court`;
+
 export const MAKE_A_CLAIM_ROUTE = '/case/:caseReference/make-a-claim';
 
 export const PAY_CLAIM_FEE_ROUTE = '/case/:caseReference/pay-claim-fee';

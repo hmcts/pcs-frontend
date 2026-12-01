@@ -5,6 +5,7 @@ import { ccdCaseService } from '../../../../main/services/ccdCaseService';
 import {
   PROPERTY_COUNTRY_URL,
   PROPERTY_INELIGIBLE_URL,
+  PROPERTY_NO_COURT_URL,
   WALES_CLAIMANT_TYPE_URL,
   createClaimFromStartAnswers,
   refusedClaimRedirect,
@@ -39,7 +40,7 @@ describe('refusedClaimRedirect', () => {
   it.each([
     ['PROPERTY_NOT_IN_ENGLAND_OR_WALES', PROPERTY_INELIGIBLE_URL],
     ['LEGISLATIVE_COUNTRY_REQUIRED', PROPERTY_COUNTRY_URL],
-    ['POSTCODE_NOT_ASSIGNED_TO_COURT', PROPERTY_INELIGIBLE_URL],
+    ['POSTCODE_NOT_ASSIGNED_TO_COURT', PROPERTY_NO_COURT_URL],
   ])('sends %s to %s', (reason, url) => {
     expect(refusedClaimRedirect(new CallbackRejectedError([reason], 422))).toBe(url);
   });
@@ -86,13 +87,13 @@ describe('createClaimFromStartAnswers', () => {
     });
   });
 
-  it.each(['PROPERTY_NOT_IN_ENGLAND_OR_WALES', 'POSTCODE_NOT_ASSIGNED_TO_COURT'])(
-    'maps the %s refusal to the property ineligible page',
-    async reason => {
-      create.mockRejectedValue(new CallbackRejectedError([reason], 422));
-      await expect(createClaimFromStartAnswers(request(ELIGIBLE))).resolves.toBe(PROPERTY_INELIGIBLE_URL);
-    }
-  );
+  it.each([
+    ['PROPERTY_NOT_IN_ENGLAND_OR_WALES', PROPERTY_INELIGIBLE_URL],
+    ['POSTCODE_NOT_ASSIGNED_TO_COURT', PROPERTY_NO_COURT_URL],
+  ])('maps the %s refusal to %s', async (reason, url) => {
+    create.mockRejectedValue(new CallbackRejectedError([reason], 422));
+    await expect(createClaimFromStartAnswers(request(ELIGIBLE))).resolves.toBe(url);
+  });
 
   it('says the property is in Wales when the claimant has said so for a cross-border postcode', async () => {
     create.mockResolvedValue({ id: 1777027600017761, data: {} });

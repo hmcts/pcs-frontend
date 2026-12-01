@@ -28,7 +28,8 @@ export const ccd = {
   changeDraftBeforeNextSave: false,
   cardPaymentStatus: 'Success',
   /** pcs-api's answer to the property eligibility check, or an HTTP error code it fails with. */
-  propertyEligibility: { status: 'ELIGIBLE', legislativeCountry: 'England' } as Record<string, string> | number,
+  propertyEligibility: { status: 'ELIGIBLE', legislativeCountry: 'England' } as
+    Record<string, string | string[]> | number,
   eligibilityChecks: [] as Record<string, unknown>[],
   /** pcs-api's answer to the claim issue fee lookup, or an HTTP error code it fails with. */
   claimIssueFee: { amount: '404.00', code: 'FEE0412', version: 4 } as Record<string, unknown> | number,
@@ -298,7 +299,6 @@ export async function bootMakeAClaim(
     { default: viewDocumentsRoutes },
     { default: reasonableAdjustmentsCallbackRoutes },
     middleware,
-    { clearClaimIssueFeeCache },
   ] = await Promise.all([
     import('../../main/modules/nunjucks'),
     import('../../main/modules/i18n'),
@@ -313,9 +313,7 @@ export async function bootMakeAClaim(
     import('../../main/routes/viewDocuments'),
     import('../../main/routes/makeAClaimReasonableAdjustmentsCallback'),
     import('../../main/middleware'),
-    import('../../main/steps/make-a-claim/start/claimFee'),
   ]);
-  clearClaimIssueFeeCache();
   httpService.setToken('s2s-token', Date.now() + 60 * 60 * 1000);
 
   const app = express();

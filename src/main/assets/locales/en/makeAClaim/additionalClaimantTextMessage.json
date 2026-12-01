@@ -1,12 +1,14 @@
 {
-  "pageTitle": "Do they want to be contacted by text message?",
-  "question": "Do they want to be contacted by text message?",
-  "hint": "We might also send them updates about their case by text message",
+  "pageTitle": "Contact by text message",
+  "heading": "Contact by text message",
+  "paragraphs": ["We might also send updates about the case by text message."],
+  "question": "Are they happy to be contacted by text message?",
   "labels": {
-    "textMessageNumber": "Mobile phone number"
+    "textMessageNumber": "UK mobile number"
   },
   "errors": {
-    "contactByText": "Select whether they want to be contacted by text message",
-    "textMessageNumber": "Enter a mobile phone number"
+    "contactByText": "Select if they want to be contacted by text message.",
+    "textMessageNumber": "Enter a UK mobile number",
+    "textMessageNumberInvalid": "Enter a UK mobile number, like 07700 900 982"
   }
 }
