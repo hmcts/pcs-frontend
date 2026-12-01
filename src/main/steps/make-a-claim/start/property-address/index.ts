@@ -2,7 +2,6 @@ import { ADDRESS_TEMPLATE, addressContent, addressFields } from '../../addressFi
 import { propertyEligibilityRedirect } from '../propertyEligibility';
 import { createStartStep } from '../startStep';
 
-import { getTranslationFunction } from '@modules/steps';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 
 export const step: StepDefinition = createStartStep({
@@ -17,15 +16,5 @@ export const step: StepDefinition = createStartStep({
       req.res?.redirect(303, redirect);
     }
   },
-  extendGetContent: (req, formContent) => ({
-    ...addressContent(req, 'property', formContent),
-    ...(req.query?.problem === 'tooLong' && !formContent.errorSummary
-      ? {
-          errorSummary: {
-            titleText: getTranslationFunction(req)('errors.title'),
-            errorList: [{ text: getTranslationFunction(req)('errors.tooLong'), href: '#property-addressLine1' }],
-          },
-        }
-      : {}),
-  }),
+  extendGetContent: (req, formContent) => addressContent(req, 'property', formContent),
 });

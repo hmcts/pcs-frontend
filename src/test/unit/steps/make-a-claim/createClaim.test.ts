@@ -44,12 +44,6 @@ describe('refusedClaimRedirect', () => {
     expect(refusedClaimRedirect(new CallbackRejectedError([reason], 422))).toBe(url);
   });
 
-  it('sends an address pcs-api found too long back to the address page', () => {
-    expect(refusedClaimRedirect(new CallbackRejectedError(['TOO_LONG:propertyAddress.AddressLine1'], 422))).toBe(
-      '/make-a-claim/property-address?problem=tooLong'
-    );
-  });
-
   it('finds the reason among several', () => {
     expect(refusedClaimRedirect(new CallbackRejectedError(['X', 'PROPERTY_NOT_IN_ENGLAND_OR_WALES'], 422))).toBe(
       PROPERTY_INELIGIBLE_URL

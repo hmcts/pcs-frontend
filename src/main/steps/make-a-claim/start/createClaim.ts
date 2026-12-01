@@ -20,7 +20,6 @@ export { PROPERTY_INELIGIBLE_URL };
 export const PROPERTY_COUNTRY_URL = `${MAKE_A_CLAIM_START_ROUTE}/property-country`;
 export const WALES_CLAIMANT_TYPE_URL = `${MAKE_A_CLAIM_START_ROUTE}/wales-claimant-type`;
 export const WHO_IS_CLAIMING_URL = `${MAKE_A_CLAIM_START_ROUTE}/who-is-claiming`;
-const PROPERTY_ADDRESS_TOO_LONG_URL = `${MAKE_A_CLAIM_START_ROUTE}/property-address?problem=tooLong`;
 
 const logger = Logger.getLogger('makeAClaimCreateClaim');
 
@@ -50,9 +49,6 @@ const REFUSAL_REDIRECTS: [reason: string, redirect: string][] = [
 export function refusedClaimRedirect(error: unknown): string | undefined {
   if (!(error instanceof CallbackRejectedError)) {
     return undefined;
-  }
-  if (error.reasons.some(reason => reason.startsWith('TOO_LONG:propertyAddress'))) {
-    return PROPERTY_ADDRESS_TOO_LONG_URL;
   }
   return REFUSAL_REDIRECTS.find(([reason]) => error.reasons.includes(reason))?.[1];
 }
