@@ -5,8 +5,8 @@
     "title": "Important",
     "heading": "Check your claim number and access code",
     "intro": "You can find both in the letter, email or pack the court sent you. Do not use a reference number from your landlord or their solicitor.",
-    "claimNumber": "Enter your claim number exactly as it appears, for example 1234-5678-9012-3456. You can leave out the hyphens, but do not add spaces.",
-    "accessCode": "Enter your access code in capital letters, for example ABCD2345EFGH. Do not add spaces or hyphens."
+    "claimNumber": "Enter your claim number exactly as it appears, for example 1234-5678-9012-3456",
+    "accessCode": "Enter your access code in capital letters, for example ABCD2345EFGH"
   },
   "claimNumber": {
     "label": "Enter your claim number",
