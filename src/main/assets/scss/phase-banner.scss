@@ -1,7 +1,44 @@
+@use 'govuk-frontend' as *;
+
 .govuk-phase-banner__text {
   width: 100%;
 
   .language {
     float: right;
   }
+}
+
+.pcs-phase-banner-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 1px solid $govuk-border-colour;
+  margin-bottom: govuk-spacing(4);
+
+  .govuk-phase-banner {
+    border-bottom: 0;
+    margin-bottom: 0;
+  }
+}
+
+.pcs-phase-banner-row__banner {
+  flex: 1 1 auto;
+}
+
+.pcs-phase-banner-row__language {
+  flex: 0 0 auto;
+  padding-bottom: govuk-spacing(2);
+  @include govuk-font($size: 19);
+
+  @include govuk-media-query($until: tablet) {
+    flex-basis: 100%;
+    text-align: left;
+  }
+}
+
+.pcs-phase-banner-row .govuk-phase-banner.govuk-width-container {
+  margin-right: 0;
+  margin-left: 0;
+  max-width: none;
 }
