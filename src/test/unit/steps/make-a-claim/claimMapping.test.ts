@@ -781,6 +781,86 @@ describe('claim mappings', () => {
     expect(roundTrip('rent-payment-pattern', {}).answered).toBe(false);
   });
 
+  it('asks the proof type again when rent paid at fixed intervals replaces an informal arrangement', () => {
+    const informal: CitizenPossessionClaim = {
+      rentArrears: { rentFrequency: 'OTHER', rentPaymentPattern: 'INFORMAL', proofType: 'UPLOAD_STATEMENT' },
+    };
+    expect(
+      roundTrip('rent-payment-pattern', { rentPaymentPattern: 'FIXED_INTERVALS' }, informal).saved.rentArrears
+        ?.proofType
+    ).toBeUndefined();
+  });
+
+  describe('the rent interval', () => {
+    const fixed: CitizenPossessionClaim = {
+      rentArrears: {
+        rentAmount: '300000',
+        rentFrequency: 'OTHER',
+        rentPaymentPattern: 'FIXED_INTERVALS',
+        proofType: 'TABLE',
+      },
+    };
+
+    it('saves a whole number and a unit, and shows them again', () => {
+      const { saved, form, answered } = roundTrip(
+        'rent-interval',
+        { rentIntervalCount: '3', rentIntervalUnit: 'MONTHS' },
+        fixed
+      );
+      expect(saved.rentArrears).toMatchObject({ rentIntervalCount: 3, rentIntervalUnit: 'MONTHS' });
+      expect(form).toEqual({ rentIntervalCount: '3', rentIntervalUnit: 'MONTHS' });
+      expect(answered).toBe(true);
+    });
+
+    it('is unanswered without both, and drops a unit that is not one of the four', () => {
+      expect(roundTrip('rent-interval', { rentIntervalCount: '3' }, fixed).answered).toBe(false);
+      expect(
+        roundTrip('rent-interval', { rentIntervalCount: '3', rentIntervalUnit: 'DECADES' }, fixed).saved.rentArrears
+          ?.rentIntervalUnit
+      ).toBeUndefined();
+    });
+
+    it('marks a count that cannot be read, so a save for later keeps the saved one', () => {
+      expect(
+        roundTrip('rent-interval', { rentIntervalCount: 'abc', rentIntervalUnit: 'DAYS' }, fixed).saved.rentArrears
+          ?.rentIntervalCount
+      ).toBe(UNREADABLE);
+    });
+
+    it('lays the statement out again, keeping payments, when the interval changes', () => {
+      const req = request();
+      const { saved: every3Months } = roundTrip(
+        'rent-interval',
+        { rentIntervalCount: '3', rentIntervalUnit: 'MONTHS' },
+        fixed,
+        req
+      );
+      const { saved: started } = roundTrip(
+        'statement-period',
+        { statementStart: { day: '1', month: '3', year: '2026' } },
+        every3Months,
+        req
+      );
+      const dueDates = (claim: CitizenPossessionClaim) =>
+        claim.rentArrears?.rentHistoryTable?.filter(row => row.value.amountDue).map(row => row.value.dateDue);
+      expect(dueDates(started)).toEqual(['2026-03-01', '2026-06-01']);
+      const { saved: monthly } = roundTrip(
+        'rent-interval',
+        { rentIntervalCount: '1', rentIntervalUnit: 'MONTHS' },
+        started,
+        req
+      );
+      expect(dueDates(monthly)).toEqual([
+        '2026-03-01',
+        '2026-04-01',
+        '2026-05-01',
+        '2026-06-01',
+        '2026-07-01',
+        '2026-08-01',
+      ]);
+    });
+  });
+
   it('no longer offers fortnightly rent, and no longer writes the other frequency details', () => {
     expect(
       roundTrip('rent-frequency', { rentFrequency: 'FORTNIGHTLY' }).saved.rentArrears?.rentFrequency

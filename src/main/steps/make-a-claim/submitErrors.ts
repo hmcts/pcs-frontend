@@ -58,6 +58,8 @@ const STEP_FOR_PATH: [pattern: RegExp, step: string][] = [
   [/^rentArrears\.rentPaymentPattern$/, 'rent-payment-pattern'],
   [/^rentArrears\.rentDueDay$/, 'rent-due-day'],
   [/^rentArrears\.rentDueWeekday$/, 'rent-due-weekday'],
+  [/^rentArrears\.rentIntervalCount$/, 'rent-interval'],
+  [/^rentArrears\.rentIntervalUnit$/, 'rent-interval'],
   [/^rentArrears\.recoverySteps$/, 'recovery-steps'],
   [/^notice\.(noticeServed|noNoticeReason)$/, 'notice-served'],
   [/^notice\.(noticeType|noticeTypeOther)$/, 'notice-type'],

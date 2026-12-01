@@ -67,6 +67,8 @@ const ANSWERED_CLAIM = {
     arrearsAtNoticeDate: '300000',
     currentArrears: '300000',
     currentArrearsDate: '2026-11-06',
+    moneyJudgmentWanted: 'NO',
+    recoverySteps: 'Sent two letters',
   },
   circumstances: { defendantCircumstances: '', claimantCircumstances: '' },
   otherInformation: {
@@ -86,8 +88,6 @@ const COMPLETE_CLAIM = {
     ...ANSWERED_CLAIM.rentArrears,
     proofType: 'UPLOAD_STATEMENT',
     rentStatementDocuments: STATEMENT_DOCUMENTS,
-    moneyJudgmentWanted: 'NO',
-    recoverySteps: 'Sent two letters',
   },
 };
 
@@ -1352,6 +1352,12 @@ describe('proof of rent arrears', () => {
     const notice = text((await app.get(claimPath('arrears-at-notice'))).text);
     expect(notice).toContain('How much were the rent arrears on the date you served notice?');
     expect((await app.post(claimPath('arrears-at-notice'), { arrearsAtNoticeDate: '3600' })).location).toBe(
+      `${claimPath('money-judgment')}?nav=1`
+    );
+    expect((await app.post(claimPath('money-judgment'), { moneyJudgmentWanted: 'yes' })).location).toBe(
+      `${claimPath('recovery-steps')}?nav=1`
+    );
+    expect((await app.post(claimPath('recovery-steps'), { recoverySteps: 'Sent two letters' })).location).toBe(
       `${claimPath('rent-summary')}?nav=1`
     );
   });
@@ -1389,7 +1395,12 @@ describe('proof of rent arrears', () => {
       ...('rentPaymentPattern' in extra ? ['How do they pay their rent?'] : []),
       'How much are the rent arrears on today’s date?',
       'How much were the rent arrears on the date you served notice?',
+      'Do you want the court to make a money judgment for the outstanding rent arrears?',
+      'What steps have you already taken to recover any arrears?',
     ]);
+    expect(text(summary.body.innerHTML)).toContain(
+      'What steps have you already taken to recover any arrears? Sent two letters'
+    );
     expect(text(summary.body.innerHTML)).toContain(values[0]);
     expect(text(summary.body.innerHTML)).toContain(values[1]);
     const links = [...summary.querySelectorAll('.govuk-summary-list__actions a')].map(link =>
@@ -1446,8 +1457,8 @@ describe('proof of rent arrears', () => {
     expect(upload).not.toContain('Guidelines for uploading a rent statement');
   });
 
-  it.each(['INFORMAL', 'FIXED_INTERVALS'])(
-    'skips the upload or create page for other intervals (%s), and shows the guidelines on the upload page',
+  it.each(['INFORMAL'])(
+    'skips the upload or create page for an informal arrangement (%s), and shows the guidelines on the upload page',
     async rentPaymentPattern => {
       app = await bootMakeAClaim();
       givenClaim({
@@ -1470,6 +1481,63 @@ describe('proof of rent arrears', () => {
       expect(storedClaim().rentArrears.proofType).toBeUndefined();
     }
   );
+
+  it('offers rent paid at fixed intervals the upload or create page, and asks how often rent is due to create', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...ANSWERED_CLAIM,
+      rentArrears: {
+        ...ANSWERED_CLAIM.rentArrears,
+        rentAmount: '300000',
+        rentFrequency: 'OTHER',
+        rentPaymentPattern: 'FIXED_INTERVALS',
+      },
+    });
+    fixToday('2026-08-31');
+    expect((await app.post(claimPath('rent-summary'), {})).location).toBe(`${claimPath('arrears-proof')}?nav=1`);
+    const proof = text((await app.get(claimPath('arrears-proof'))).text);
+    expect(proof).toContain('Create a rent statement');
+    expect((await app.post(claimPath('arrears-proof'), { proofType: 'TABLE' })).location).toBe(
+      `${claimPath('rent-interval')}?nav=1`
+    );
+
+    const interval = await page(claimPath('rent-interval'));
+    expect(interval.querySelector('h1')?.textContent?.trim()).toBe('How often should the defendant pay rent?');
+    expect(text(interval.body.innerHTML)).toContain('Rent is due every');
+    expect(fieldNames(interval)).toContain('rentIntervalCount');
+    expect(
+      [...interval.querySelectorAll('select[name="rentIntervalUnit"] option')].map(option => option.textContent?.trim())
+    ).toEqual(['Choose interval', 'Days', 'Weeks', 'Months', 'Years']);
+
+    const empty = text((await app.post(claimPath('rent-interval'), {})).text);
+    expect(empty).toContain('Enter how often rent is due');
+    expect(empty).toContain('Select whether rent is due every number of days, weeks, months or years');
+    for (const rentIntervalCount of ['0', '1.5', 'abc', '1000']) {
+      expect(
+        text((await app.post(claimPath('rent-interval'), { rentIntervalCount, rentIntervalUnit: 'MONTHS' })).text)
+      ).toContain('Enter how often rent is due as a whole number from 1 to 999');
+    }
+    expect(
+      (await app.post(claimPath('rent-interval'), { rentIntervalCount: '3', rentIntervalUnit: 'MONTHS' })).location
+    ).toBe(`${claimPath('statement-period')}?nav=1`);
+    expect(storedClaim().rentArrears).toMatchObject({ rentIntervalCount: 3, rentIntervalUnit: 'MONTHS' });
+
+    await app.post(claimPath('statement-period'), {
+      'statementStart-day': '1',
+      'statementStart-month': '3',
+      'statementStart-year': '2026',
+    });
+    expect(
+      storedClaim().rentArrears.rentHistoryTable.map((row: { value: { dateDue: string } }) => row.value.dateDue)
+    ).toEqual(['2026-03-01', '2026-06-01']);
+    const statement = text((await page(claimPath('rent-statement'))).body.innerHTML);
+    expect(statement).toContain('Period 2 Add payment');
+    expect(statement).toContain('The defendant owes £6,000.00 in rent arrears for 1 March 2026 to 31 August 2026.');
+
+    const cya = text((await app.get(claimPath('arrears-cya'))).text);
+    expect(cya).toContain('How often should the defendant pay rent? Rent is due every 3 months');
+    expect(cya).toContain('What date should your rent statement start? 1 March 2026');
+  });
 
   it('offers only Upload for rent paid at some other frequency', async () => {
     app = await bootMakeAClaim();
@@ -1603,7 +1671,7 @@ describe('proof of rent arrears', () => {
     expect(change.querySelector('h1')?.textContent).toContain(
       'Change a payment received in this period (1 June 2026 to 30 June 2026)'
     );
-    expect(fieldNames(change)).toEqual(['datePaid-day', 'datePaid-month', 'datePaid-year', 'amountPaid']);
+    expect(fieldNames(change)).toEqual(['amountPaid', 'datePaid-day', 'datePaid-month', 'datePaid-year']);
     expect(text(change.body.innerHTML)).not.toContain('Do you want to remove this payment');
     expect(text(change.body.innerHTML)).not.toContain('Do you want to add another payment in this period?');
   });
@@ -1708,6 +1776,52 @@ describe('proof of rent arrears', () => {
     );
   });
 
+  it('returns to the Rent statement check your answers page after changing a period or a payment on it', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...ANSWERED_CLAIM,
+      rentArrears: {
+        ...ANSWERED_CLAIM.rentArrears,
+        rentDueDay: 1,
+        proofType: 'TABLE',
+        rentHistoryTable: [
+          {
+            value: {
+              periodStart: '2026-07-01',
+              dateDue: '2026-07-01',
+              amountDue: '100000',
+              datePaid: '2026-07-06',
+              amountPaid: '5000',
+            },
+          },
+        ],
+      },
+    });
+    fixToday();
+    const due = {
+      amountDue: '1500',
+      'dateDue-day': '3',
+      'dateDue-month': '7',
+      'dateDue-year': '2026',
+    };
+    expect(
+      (await app.post(`${claimPath('rent-statement-due')}?period=2026-07-01&returnTo=arrears-cya`, due)).location
+    ).toBe(claimPath('arrears-cya'));
+    const paid = {
+      amountPaid: '60',
+      'datePaid-day': '7',
+      'datePaid-month': '7',
+      'datePaid-year': '2026',
+    };
+    expect((await app.post(`${claimPath('rent-statement-payment')}?row=0&returnTo=arrears-cya`, paid)).location).toBe(
+      claimPath('arrears-cya')
+    );
+    expect(storedClaim().rentArrears.rentHistoryTable[0].value).toMatchObject({
+      dateDue: '2026-07-03',
+      amountPaid: '6000',
+    });
+  });
+
   it('confirms removing a payment on a page of its own, once only', async () => {
     app = await bootMakeAClaim();
     givenClaim({
@@ -1781,7 +1895,7 @@ describe('proof of rent arrears', () => {
     expect([...document.querySelectorAll('.govuk-summary-list__key')].map(key => key.textContent?.trim())).toEqual([
       'Upload or create a rent statement',
       'Which date of the month is rent due?',
-      'When does your rent statement start?',
+      'What date should your rent statement start?',
       'Due period 1',
       'Payment 1',
       'Payment 2',
@@ -1789,13 +1903,11 @@ describe('proof of rent arrears', () => {
       'Due period 2',
       'Arrears this period',
       'Total arrears on statement',
-      'Do you want the court to make a money judgment for the outstanding rent arrears?',
-      'What steps have you already taken to recover any arrears?',
     ]);
     const body = text(document.body.innerHTML);
     expect(body).toContain('Upload or create a rent statement Create');
     expect(body).toContain('Which date of the month is rent due? 1st');
-    expect(body).toContain('When does your rent statement start? 1 July 2026');
+    expect(body).toContain('What date should your rent statement start? 1 July 2026');
     expect(body).toContain('Due period 1 £1,000.001 July 2026');
     expect(body).toContain('Total arrears on statement £1,900.00');
     const hrefs = [...document.querySelectorAll('.govuk-summary-list__actions a')].map(link =>
@@ -1838,7 +1950,8 @@ describe('proof of rent arrears', () => {
     const body = text(document.body.innerHTML);
     expect(body).toContain('Upload or create a rent statement Upload');
     expect(body).toContain('Upload files rent_statement.pdf');
-    expect(body).toContain('Do you want the court to make a money judgment for the outstanding rent arrears?');
+    expect(body).not.toContain('money judgment');
+    expect(body).not.toContain('What steps have you already taken to recover any arrears?');
   });
 
   it('asks whether to add another payment, and keeps a payment inside its period', async () => {

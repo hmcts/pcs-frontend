@@ -480,6 +480,16 @@ function dayOfMonth(day: number | undefined, req: Request): string | undefined {
   return `${day}${suffix}`;
 }
 
+/** "Rent is due every 3 months", or undefined until the interval is given. */
+function rentIntervalValue(t: TFunction, rentArrears: NonNullable<CitizenPossessionClaim['rentArrears']>) {
+  const { rentIntervalCount: count, rentIntervalUnit: unit } = rentArrears;
+  if (!count || !unit) {
+    return undefined;
+  }
+  const units = count === 1 ? 'rentIntervalUnitSingular' : 'rentIntervalUnit';
+  return t('makeAClaim:values.rentInterval', { number: count, unit: t(`makeAClaim:values.${units}.${unit}`) });
+}
+
 /** What is asked about the rent and the arrears before the rent statement. */
 export function rentSummaryCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
@@ -490,6 +500,8 @@ export function rentSummaryCard(req: Request): SummaryCard {
     .add('rent-payment-pattern', 'rentPaymentPattern', valueOf(t, 'rentPaymentPattern', rentArrears.rentPaymentPattern))
     .add('current-arrears', 'currentArrears', money(rentArrears.currentArrears))
     .add('arrears-at-notice', 'arrearsAtNoticeDate', money(rentArrears.arrearsAtNoticeDate))
+    .add('money-judgment', 'moneyJudgmentWanted', yesNo(t, rentArrears.moneyJudgmentWanted))
+    .add('recovery-steps', 'recoverySteps', rentArrears.recoverySteps)
     .build();
   return { id: 'rentSummary', title: t('makeAClaim:summary.cards.rentSummary'), rows };
 }
@@ -504,11 +516,10 @@ export function rentStatementCard(req: Request): SummaryCard {
     .add('arrears-proof', 'proofType', valueOf(t, 'proofType', rentArrears.proofType))
     .add('rent-due-day', 'rentDueDay', dayOfMonth(rentArrears.rentDueDay, req))
     .add('rent-due-weekday', 'rentDueWeekday', valueOf(t, 'rentDueWeekday', rentArrears.rentDueWeekday))
+    .add('rent-interval', 'rentInterval', rentIntervalValue(t, rentArrears))
     .add('statement-period', 'statementStart', formatClaimDate(range?.statementStart, req))
     .addRows(creates ? rentStatementRows(req) : [])
     .add('upload-rent-statement', 'rentStatementDocuments', documents(rentArrears.rentStatementDocuments))
-    .add('money-judgment', 'moneyJudgmentWanted', yesNo(t, rentArrears.moneyJudgmentWanted))
-    .add('recovery-steps', 'recoverySteps', rentArrears.recoverySteps)
     .build();
   const title = t(`makeAClaim:summary.cards.${creates ? 'rentStatement' : 'proofOfRentArrears'}`);
   return { id: 'rentStatement', title, rows };

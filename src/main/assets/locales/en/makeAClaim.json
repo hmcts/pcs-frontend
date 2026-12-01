@@ -143,6 +143,19 @@
       "FRIDAY": "Friday",
       "SATURDAY": "Saturday",
       "SUNDAY": "Sunday"
+    },
+    "rentInterval": "Rent is due every {{number}} {{unit}}",
+    "rentIntervalUnit": {
+      "DAYS": "days",
+      "WEEKS": "weeks",
+      "MONTHS": "months",
+      "YEARS": "years"
+    },
+    "rentIntervalUnitSingular": {
+      "DAYS": "day",
+      "WEEKS": "week",
+      "MONTHS": "month",
+      "YEARS": "year"
     }
   },
   "taskList": {
@@ -284,7 +297,8 @@
       "electricalInstallationDocuments": "Upload Electrical Installation Condition Report (EICR)",
       "rentPaymentPattern": "How do they pay their rent?",
       "rentDueWeekday": "Which day of the week is rent due?",
-      "statementStart": "When does your rent statement start?"
+      "rentInterval": "How often should the defendant pay rent?",
+      "statementStart": "What date should your rent statement start?"
     },
     "notProvided": "Not provided",
     "provided": "Provided",
@@ -379,7 +393,8 @@
       "upload-eicr": "Upload Electrical Installation Condition Report (EICR)",
       "rent-payment-pattern": "How do they pay their rent?",
       "rent-due-day": "Which date of the month is rent due?",
-      "rent-due-weekday": "Which day of the week is rent due?"
+      "rent-due-weekday": "Which day of the week is rent due?",
+      "rent-interval": "How often should the defendant pay rent?"
     },
     "rentArrearsGroundNotAllowed": "Choose only rent arrears grounds on the rent arrears grounds question"
   },

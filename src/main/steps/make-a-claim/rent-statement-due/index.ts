@@ -65,4 +65,5 @@ export const step: StepDefinition = createMakeAClaimStep({
     return { pageTitle: heading, heading, backUrl: rentStatementUrl(req) };
   },
   resolveRedirectAfterPost: async req => rentStatementUrl(req),
+  keepsOwnRedirectOnReturn: () => false,
 });

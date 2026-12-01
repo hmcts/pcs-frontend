@@ -22,6 +22,8 @@ function tooManyPeriods(formData: FormBody, req: Request | undefined): string | 
     rentFrequency: rentArrears.rentFrequency,
     rentDueDay: rentArrears.rentDueDay,
     rentDueWeekday: rentArrears.rentDueWeekday,
+    rentIntervalCount: rentArrears.rentIntervalCount,
+    rentIntervalUnit: rentArrears.rentIntervalUnit,
     statementStart,
     statementEnd: todayInLondon(),
   });

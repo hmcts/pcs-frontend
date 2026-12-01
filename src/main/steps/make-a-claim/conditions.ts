@@ -65,24 +65,27 @@ const proofTypeOf = (req: Request) => rentArrearsOf(req)?.proofType;
 /** Rent paid at some other frequency is proved by an uploaded statement only. */
 export const asksRentPaymentPattern = (req: Request): boolean => rentArrearsOf(req)?.rentFrequency === 'OTHER';
 
-/**
- * Whether a rent statement can be created in rent periods: not for rent paid at some other frequency. Rent paid
- * at fixed intervals will be able to once the interval question is designed (pending UCD); until then it is
- * upload only, like an informal arrangement.
- */
+/** Whether a rent statement can be created in rent periods: not for an informal arrangement, which is upload only. */
 const canUseTable = (req: Request): boolean => {
-  const frequency = rentArrearsOf(req)?.rentFrequency;
-  return frequency !== undefined && TABLE_FREQUENCIES.includes(frequency);
+  const { rentFrequency, rentPaymentPattern } = rentArrearsOf(req) ?? {};
+  return (
+    rentFrequency !== undefined &&
+    (TABLE_FREQUENCIES.includes(rentFrequency) ||
+      (rentFrequency === 'OTHER' && rentPaymentPattern === 'FIXED_INTERVALS'))
+  );
 };
+
+/** Rent paid at some other frequency without fixed intervals, whose statement can only be uploaded. */
+const isUploadOnly = (req: Request): boolean => asksRentPaymentPattern(req) && !canUseTable(req);
 
 /** The upload or create page is only asked when the claimant has a choice. */
 export const asksProofType = canUseTable;
 
 export const uploadsRentStatement = (req: Request): boolean =>
-  asksRentPaymentPattern(req) || (proofTypeOf(req) === 'UPLOAD_STATEMENT' && canUseTable(req));
+  isUploadOnly(req) || (proofTypeOf(req) === 'UPLOAD_STATEMENT' && canUseTable(req));
 
 /** Whether the upload page has to give the guidelines itself, as the upload or create page that does is skipped. */
-export const uploadShowsGuidelines = asksRentPaymentPattern;
+export const uploadShowsGuidelines = isUploadOnly;
 
 export const usesTable = (req: Request): boolean => proofTypeOf(req) === 'TABLE' && canUseTable(req);
 
@@ -98,6 +101,10 @@ export const asksRentDueDay = (req: Request): boolean =>
 /** The rent due weekday is asked only to lay a created rent statement out in weeks. */
 export const asksRentDueWeekday = (req: Request): boolean =>
   usesTable(req) && rentArrearsOf(req)?.rentFrequency === 'WEEKLY';
+
+/** The interval rent is due every is asked only to lay a created rent statement out for rent paid at fixed intervals. */
+export const asksRentInterval = (req: Request): boolean =>
+  usesTable(req) && rentArrearsOf(req)?.rentFrequency === 'OTHER';
 
 export const needsGroundReasons = (req: Request): boolean =>
   asksOtherGrounds(req) && groundsNeedingReasons(readClaim(req)).length > 0;

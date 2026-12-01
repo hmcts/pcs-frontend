@@ -208,12 +208,16 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   if (rentArrears?.rentFrequency && rentArrears.rentFrequency !== 'WEEKLY') {
     delete rentArrears.rentDueWeekday;
   }
-  if (rentArrears?.rentFrequency === 'OTHER') {
+  if (rentArrears?.rentFrequency === 'OTHER' && rentArrears.rentPaymentPattern !== 'FIXED_INTERVALS') {
     rentArrears.proofType = 'UPLOAD_STATEMENT';
   }
   if (rentArrears && rentArrears.proofType !== 'TABLE') {
     delete rentArrears.rentDueDay;
     delete rentArrears.rentDueWeekday;
+  }
+  if (rentArrears && (rentArrears.proofType !== 'TABLE' || rentArrears.rentFrequency !== 'OTHER')) {
+    delete rentArrears.rentIntervalCount;
+    delete rentArrears.rentIntervalUnit;
   }
   if (rentArrears?.proofType) {
     keepOnlyProof(rentArrears);

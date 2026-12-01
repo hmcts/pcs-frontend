@@ -144,6 +144,30 @@ describe('normaliseClaim', () => {
     ).toEqual({ rentFrequency: 'OTHER', proofType: 'UPLOAD_STATEMENT' });
   });
 
+  it('keeps a rent statement table for rent paid at fixed intervals, but not for an informal arrangement', () => {
+    const table = { proofType: 'TABLE' as const, rentHistoryTable: [{ value: {} }] };
+    expect(
+      normaliseClaim({ rentArrears: { rentFrequency: 'OTHER', rentPaymentPattern: 'FIXED_INTERVALS', ...table } })
+        .rentArrears
+    ).toMatchObject({ proofType: 'TABLE', rentHistoryTable: [{ value: {} }] });
+    expect(
+      normaliseClaim({ rentArrears: { rentFrequency: 'OTHER', rentPaymentPattern: 'INFORMAL', ...table } }).rentArrears
+    ).toEqual({ rentFrequency: 'OTHER', rentPaymentPattern: 'INFORMAL', proofType: 'UPLOAD_STATEMENT' });
+  });
+
+  it('keeps the rent interval only for rent paid at fixed intervals that is created', () => {
+    const interval = { rentIntervalCount: 3, rentIntervalUnit: 'MONTHS' as const };
+    const fixed = { rentFrequency: 'OTHER' as const, rentPaymentPattern: 'FIXED_INTERVALS' as const, ...interval };
+    expect(normaliseClaim({ rentArrears: { ...fixed, proofType: 'TABLE' } }).rentArrears).toMatchObject(interval);
+    const uploaded = normaliseClaim({ rentArrears: { ...fixed, proofType: 'UPLOAD_STATEMENT' } }).rentArrears;
+    expect(uploaded).not.toHaveProperty('rentIntervalCount');
+    expect(uploaded).not.toHaveProperty('rentIntervalUnit');
+    const monthly = normaliseClaim({
+      rentArrears: { ...fixed, rentFrequency: 'MONTHLY', proofType: 'TABLE' },
+    }).rentArrears;
+    expect(monthly).not.toHaveProperty('rentIntervalCount');
+  });
+
   it('never writes the other frequency details that are no longer asked', () => {
     expect(
       normaliseClaim({ rentArrears: { rentFrequency: 'OTHER', otherFrequencyDetails: 'Every 3 weeks' } }).rentArrears

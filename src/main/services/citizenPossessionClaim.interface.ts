@@ -176,6 +176,11 @@ export const RENT_WEEKDAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRI
 
 export type RentWeekday = (typeof RENT_WEEKDAYS)[number];
 
+/** The unit of "every [n] [unit]" for rent paid at fixed intervals, as pcs-api's RentIntervalUnit names them. */
+export const RENT_INTERVAL_UNITS = ['DAYS', 'WEEKS', 'MONTHS', 'YEARS'] as const;
+
+export type RentIntervalUnit = (typeof RENT_INTERVAL_UNITS)[number];
+
 export type ProofType = 'UPLOAD_STATEMENT' | 'TABLE';
 
 /** The grounds on an excluded tenancy or licence, as pcs-api's IntroductoryDemotedOrOtherGrounds names them. */
@@ -325,6 +330,8 @@ export interface CitizenPossessionClaim {
     rentPaymentPattern?: RentPaymentPattern;
     rentDueDay?: number;
     rentDueWeekday?: RentWeekday;
+    rentIntervalCount?: number;
+    rentIntervalUnit?: RentIntervalUnit;
     arrearsAtNoticeDate?: string;
     currentArrears?: string;
     currentArrearsDate?: string;

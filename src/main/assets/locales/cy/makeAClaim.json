@@ -143,6 +143,19 @@
       "FRIDAY": "cyFriday",
       "SATURDAY": "cySaturday",
       "SUNDAY": "cySunday"
+    },
+    "rentInterval": "cyRent is due every {{number}} {{unit}}",
+    "rentIntervalUnit": {
+      "DAYS": "cydays",
+      "WEEKS": "cyweeks",
+      "MONTHS": "cymonths",
+      "YEARS": "cyyears"
+    },
+    "rentIntervalUnitSingular": {
+      "DAYS": "cyday",
+      "WEEKS": "cyweek",
+      "MONTHS": "cymonth",
+      "YEARS": "cyyear"
     }
   },
   "taskList": {
@@ -284,7 +297,8 @@
       "electricalInstallationDocuments": "cyUpload Electrical Installation Condition Report (EICR)",
       "rentPaymentPattern": "cyHow do they pay their rent?",
       "rentDueWeekday": "cyWhich day of the week is rent due?",
-      "statementStart": "cyWhen does your rent statement start?"
+      "rentInterval": "cyHow often should the defendant pay rent?",
+      "statementStart": "cyWhat date should your rent statement start?"
     },
     "notProvided": "cyNot provided",
     "provided": "cyProvided",
@@ -379,7 +393,8 @@
       "upload-eicr": "cyUpload Electrical Installation Condition Report (EICR)",
       "rent-payment-pattern": "cyHow do they pay their rent?",
       "rent-due-day": "cyWhich date of the month is rent due?",
-      "rent-due-weekday": "cyWhich day of the week is rent due?"
+      "rent-due-weekday": "cyWhich day of the week is rent due?",
+      "rent-interval": "cyHow often should the defendant pay rent?"
     },
     "rentArrearsGroundNotAllowed": "cyChoose only rent arrears grounds on the rent arrears grounds question"
   },

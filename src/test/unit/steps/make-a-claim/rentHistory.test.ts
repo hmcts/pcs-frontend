@@ -84,6 +84,61 @@ describe('generateRentPeriods', () => {
     expect(dueDates({ ...range, rentFrequency: 'FORTNIGHTLY' })).toEqual(['2026-06-01', '2026-06-15', '2026-06-29']);
   });
 
+  describe('rent paid at fixed intervals', () => {
+    const fixed = { rentAmount: '300000', rentFrequency: 'OTHER' as const, statementStart: '2026-03-01' };
+
+    it.each([
+      ['every 10 days', 10, 'DAYS', '2026-03-31', ['2026-03-01', '2026-03-11', '2026-03-21', '2026-03-31']],
+      ['every 2 weeks', 2, 'WEEKS', '2026-03-29', ['2026-03-01', '2026-03-15', '2026-03-29']],
+      ['every 3 months', 3, 'MONTHS', '2026-08-31', ['2026-03-01', '2026-06-01']],
+      ['every year', 1, 'YEARS', '2028-03-01', ['2026-03-01', '2027-03-01', '2028-03-01']],
+    ] as const)('lays out rent due %s from the start date', (_case, rentIntervalCount, rentIntervalUnit, end, due) => {
+      expect(dueDates({ ...fixed, rentIntervalCount, rentIntervalUnit, statementEnd: end })).toEqual(due);
+    });
+
+    it('keeps the start date’s day of the month, or the last day of a shorter month', () => {
+      expect(
+        dueDates({
+          ...fixed,
+          statementStart: '2026-01-31',
+          rentIntervalCount: 1,
+          rentIntervalUnit: 'MONTHS',
+          statementEnd: '2026-04-30',
+        })
+      ).toEqual(['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30']);
+      expect(
+        dueDates({
+          ...fixed,
+          statementStart: '2024-02-29',
+          rentIntervalCount: 1,
+          rentIntervalUnit: 'YEARS',
+          statementEnd: '2026-03-01',
+        })
+      ).toEqual(['2024-02-29', '2025-02-28', '2026-02-28']);
+    });
+
+    it('lays out nothing without a whole number of at least 1 and a known unit', () => {
+      const end = { statementEnd: '2026-08-31' };
+      expect(dueDates({ ...fixed, ...end })).toEqual([]);
+      expect(dueDates({ ...fixed, ...end, rentIntervalCount: 0, rentIntervalUnit: 'DAYS' })).toEqual([]);
+      expect(dueDates({ ...fixed, ...end, rentIntervalCount: 1.5, rentIntervalUnit: 'DAYS' })).toEqual([]);
+      expect(dueDates({ ...fixed, ...end, rentIntervalCount: 1000, rentIntervalUnit: 'DAYS' })).toEqual([]);
+      expect(dueDates({ ...fixed, ...end, rentIntervalCount: 1 })).toEqual([]);
+    });
+
+    it('stops at the limit of periods', () => {
+      expect(
+        generateRentPeriods({
+          ...fixed,
+          rentIntervalCount: 1,
+          rentIntervalUnit: 'DAYS',
+          statementStart: '2020-01-01',
+          statementEnd: '2026-01-01',
+        })
+      ).toHaveLength(260);
+    });
+  });
+
   describe('weekly rent with a due weekday', () => {
     const weekly = { rentAmount: '15000', rentFrequency: 'WEEKLY' as const, statementEnd: '2026-06-30' };
 
@@ -334,6 +389,36 @@ describe('rentPeriodEnd', () => {
     ['2026-06-01', { rentFrequency: 'FORTNIGHTLY' }, '2026-06-14'],
   ] as const)('ends the period from %s (%j) on %s', (dateDue, schedule, end) => {
     expect(rentPeriodEnd(dateDue, schedule)).toBe(end);
+  });
+
+  describe('for rent paid at fixed intervals', () => {
+    const rows = (periodStart: string) => [{ value: { periodStart, amountDue: '1' } }];
+
+    it.each([
+      ['2026-03-01', 10, 'DAYS', '2026-03-10'],
+      ['2026-03-01', 2, 'WEEKS', '2026-03-14'],
+      ['2026-03-01', 3, 'MONTHS', '2026-05-31'],
+      ['2026-12-01', 1, 'YEARS', '2027-11-30'],
+    ] as const)('ends the period from %s every %s %s on %s', (dateDue, rentIntervalCount, rentIntervalUnit, end) => {
+      expect(
+        rentPeriodEnd(dateDue, {
+          rentFrequency: 'OTHER',
+          rentIntervalCount,
+          rentIntervalUnit,
+          rentHistoryTable: rows(dateDue),
+        })
+      ).toBe(end);
+    });
+
+    it('counts months from the statement start’s day of the month', () => {
+      const schedule = {
+        rentFrequency: 'OTHER' as const,
+        rentIntervalCount: 1,
+        rentIntervalUnit: 'MONTHS' as const,
+        rentHistoryTable: [{ value: { periodStart: '2026-01-31' } }, { value: { periodStart: '2026-02-28' } }],
+      };
+      expect(rentPeriodEnd('2026-02-28', schedule)).toBe('2026-03-30');
+    });
   });
 
   it('has no end for rent paid at some other frequency or a date it cannot read', () => {

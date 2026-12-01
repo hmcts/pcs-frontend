@@ -52,6 +52,7 @@ import {
   type OtherGround,
   type ProofType,
   RENT_ARREARS_GROUNDS,
+  RENT_INTERVAL_UNITS,
   RENT_WEEKDAYS,
   type RentArrearsGround,
   type RentFrequency,
@@ -297,6 +298,7 @@ function regenerationInput(
     !isReadable(rentArrears?.rentAmount) ||
     !rentArrears?.rentFrequency ||
     (rentArrears.rentDueDay as unknown) === UNREADABLE ||
+    (rentArrears.rentIntervalCount as unknown) === UNREADABLE ||
     !rentArrears.rentHistoryTable?.length
   ) {
     return undefined;
@@ -306,6 +308,8 @@ function regenerationInput(
     rentFrequency: rentArrears.rentFrequency,
     rentDueDay: rentArrears.rentDueDay,
     rentDueWeekday: rentArrears.rentDueWeekday,
+    rentIntervalCount: rentArrears.rentIntervalCount,
+    rentIntervalUnit: rentArrears.rentIntervalUnit,
     ...range,
   };
 }
@@ -345,7 +349,9 @@ function changeRent(claim: CitizenPossessionClaim, req: Request, change: () => v
 export function rentChangeExceedsLimit(
   claim: CitizenPossessionClaim,
   req: Request,
-  change: Pick<RentArrears, 'rentFrequency'> | Pick<RentArrears, 'rentDueDay'> | Pick<RentArrears, 'rentDueWeekday'>
+  change: Partial<
+    Pick<RentArrears, 'rentFrequency' | 'rentDueDay' | 'rentDueWeekday' | 'rentIntervalCount' | 'rentIntervalUnit'>
+  >
 ): boolean {
   const input = regenerationInput({ ...claim.rentArrears, ...change }, rentStatementRange(claim, req));
   return input !== undefined && exceedsRentPeriodLimit(input);
@@ -923,7 +929,11 @@ export const claimMappings: Record<string, StepMapping> = {
     toForm: claim => ({ rentPaymentPattern: claim.rentArrears?.rentPaymentPattern }),
     fromForm: (claim, body) =>
       setNested(claim, 'rentArrears', rentArrears => {
+        const before = rentArrears.rentPaymentPattern;
         rentArrears.rentPaymentPattern = oneOf(body.rentPaymentPattern, RENT_PAYMENT_PATTERNS);
+        if (before !== 'FIXED_INTERVALS' && rentArrears.rentPaymentPattern === 'FIXED_INTERVALS') {
+          delete rentArrears.proofType;
+        }
       }),
     isAnswered: claim => claim.rentArrears?.rentPaymentPattern !== undefined,
   },
@@ -950,6 +960,28 @@ export const claimMappings: Record<string, StepMapping> = {
         })
       ),
     isAnswered: claim => claim.rentArrears?.rentDueWeekday !== undefined,
+  },
+
+  'rent-interval': {
+    toForm: claim => ({
+      rentIntervalCount: claim.rentArrears?.rentIntervalCount?.toString(),
+      rentIntervalUnit: claim.rentArrears?.rentIntervalUnit,
+    }),
+    fromForm: (claim, body, req) =>
+      changeRent(claim, req, () =>
+        setNested(claim, 'rentArrears', rentArrears => {
+          const count = text(body.rentIntervalCount);
+          rentArrears.rentIntervalCount =
+            count === undefined
+              ? undefined
+              : /^\d{1,4}$/.test(count)
+                ? Number(count)
+                : (UNREADABLE as unknown as number);
+          rentArrears.rentIntervalUnit = oneOf(body.rentIntervalUnit, RENT_INTERVAL_UNITS);
+        })
+      ),
+    isAnswered: claim =>
+      claim.rentArrears?.rentIntervalCount !== undefined && claim.rentArrears.rentIntervalUnit !== undefined,
   },
 
   'arrears-at-notice': moneyStep('arrearsAtNoticeDate'),
@@ -986,13 +1018,16 @@ export const claimMappings: Record<string, StepMapping> = {
       if (!statementStart) {
         return;
       }
-      const { rentAmount, rentFrequency, rentDueDay, rentDueWeekday } = claim.rentArrears ?? {};
+      const { rentAmount, rentFrequency, rentDueDay, rentDueWeekday, rentIntervalCount, rentIntervalUnit } =
+        claim.rentArrears ?? {};
       if (rentAmount && rentFrequency) {
         const generated = rentPeriodsWithinLimit({
           rentAmount,
           rentFrequency,
           rentDueDay,
           rentDueWeekday,
+          rentIntervalCount,
+          rentIntervalUnit,
           statementStart,
           statementEnd: todayInLondon(),
         });

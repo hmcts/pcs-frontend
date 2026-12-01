@@ -107,6 +107,8 @@ describe('submitErrorItems', () => {
     ['REQUIRED:rentArrears.rentPaymentPattern', claimPage('rent-payment-pattern')],
     ['REQUIRED:rentArrears.rentDueWeekday', claimPage('rent-due-weekday')],
     ['REQUIRED:rentArrears.rentDueDay', claimPage('rent-due-day')],
+    ['REQUIRED:rentArrears.rentIntervalCount', claimPage('rent-interval')],
+    ['REQUIRED:rentArrears.rentIntervalUnit', claimPage('rent-interval')],
     ['TOO_LONG:rentArrears.recoverySteps', claimPage('recovery-steps')],
     ['REQUIRED:notice.noticeTypeOther', claimPage('notice-type')],
     ['REQUIRED:grounds.rentArrearsGrounds', claimPage('rent-arrears-grounds')],

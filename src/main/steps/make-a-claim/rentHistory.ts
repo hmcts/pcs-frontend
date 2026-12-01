@@ -1,7 +1,9 @@
 import type { CcdCollectionItem } from '@services/ccdCase.interface';
 import {
+  RENT_INTERVAL_UNITS,
   RENT_WEEKDAYS,
   type RentFrequency,
+  type RentIntervalUnit,
   type RentTableRow,
   type RentWeekday,
 } from '@services/citizenPossessionClaim.interface';
@@ -56,25 +58,73 @@ export const TABLE_FREQUENCIES: readonly RentFrequency[] = ['WEEKLY', 'FORTNIGHT
 
 export const MAX_RENT_PERIODS = 260;
 
+export const MAX_RENT_INTERVAL_COUNT = 999;
+
+/** How often rent paid at fixed intervals falls due: every `count` `unit`s. */
+interface RentInterval {
+  count: number;
+  unit: RentIntervalUnit;
+}
+
+/** The interval, when it is a whole number from 1 to {@link MAX_RENT_INTERVAL_COUNT} of a known unit. */
+function validInterval(count: unknown, unit: unknown): RentInterval | undefined {
+  return Number.isInteger(count) &&
+    (count as number) >= 1 &&
+    (count as number) <= MAX_RENT_INTERVAL_COUNT &&
+    RENT_INTERVAL_UNITS.includes(unit as RentIntervalUnit)
+    ? { count: count as number, unit: unit as RentIntervalUnit }
+    : undefined;
+}
+
+/**
+ * The day rent next falls due after the one due on `dueDay`, in steps of the interval from the statement start.
+ * Months and years keep the start's day of the month, or the last day of a shorter month.
+ */
+function nextIntervalDay(dueDay: number, anchorDay: number, interval: RentInterval): number {
+  switch (interval.unit) {
+    case 'DAYS':
+      return dueDay + interval.count;
+    case 'WEEKS':
+      return dueDay + 7 * interval.count;
+    default: {
+      const due = fromDayNumber(dueDay);
+      const months = interval.unit === 'YEARS' ? 12 * interval.count : interval.count;
+      return toDayNumber(
+        monthlyDueDate(Number(due.slice(0, 4)), Number(due.slice(5, 7)) - 1 + months, anchorDay)
+      ) as number;
+    }
+  }
+}
+
 export interface RentPeriodsInput {
   rentAmount: string;
   rentFrequency: RentFrequency;
   rentDueDay?: number;
   rentDueWeekday?: RentWeekday;
+  rentIntervalCount?: number;
+  rentIntervalUnit?: RentIntervalUnit;
   statementStart: string;
   statementEnd: string;
 }
 
 /**
  * The rent due in each period between two dates (inclusive), one row per period. Weekly rent is due every 7 days
- * from the first due weekday on or after the start date (from the start date itself when there is none), and
- * fortnightly rent every 14 days from the start date; monthly rent on the due day of each month, or that month's
- * last day when it is shorter.
+ * from the first due weekday on or after the start date (from the start date itself until one is given), and
+ * fortnightly rent every 14 days from the start date;
+ * monthly rent on the due day of each month, or that month's last day when it is shorter. Rent paid at some other
+ * frequency is due every interval from the start date, and has no periods without one.
  */
 export function generateRentPeriods(input: RentPeriodsInput, limit = MAX_RENT_PERIODS): RentTableRow[] {
   const start = toDayNumber(input.statementStart);
   const end = toDayNumber(input.statementEnd);
-  if (start === undefined || end === undefined || end < start || !TABLE_FREQUENCIES.includes(input.rentFrequency)) {
+  const interval =
+    input.rentFrequency === 'OTHER' ? validInterval(input.rentIntervalCount, input.rentIntervalUnit) : undefined;
+  if (
+    start === undefined ||
+    end === undefined ||
+    end < start ||
+    !(TABLE_FREQUENCIES.includes(input.rentFrequency) || interval)
+  ) {
     return [];
   }
 
@@ -93,13 +143,18 @@ export function generateRentPeriods(input: RentPeriodsInput, limit = MAX_RENT_PE
       monthIndex++;
       due = monthlyDueDate(startYear, monthIndex, dueDay);
     }
+  } else if (interval) {
+    const anchorDay = Number(input.statementStart.slice(8, 10));
+    for (let day = start; day <= end && dueDates.length < limit; day = nextIntervalDay(day, anchorDay, interval)) {
+      dueDates.push(fromDayNumber(day));
+    }
   } else {
-    const step = input.rentFrequency === 'WEEKLY' ? 7 : 14;
+    const weekly = input.rentFrequency === 'WEEKLY';
     const firstDay =
-      input.rentFrequency === 'WEEKLY' && input.rentDueWeekday
+      weekly && input.rentDueWeekday
         ? start + ((RENT_WEEKDAYS.indexOf(input.rentDueWeekday) - weekdayOf(start) + 7) % 7)
         : start;
-    for (let day = firstDay; day <= end && dueDates.length < limit; day += step) {
+    for (let day = firstDay; day <= end && dueDates.length < limit; day += weekly ? 7 : 14) {
       dueDates.push(fromDayNumber(day));
     }
   }
@@ -162,9 +217,13 @@ export interface StatementRange {
 export interface RentSchedule {
   rentFrequency?: RentFrequency;
   rentDueDay?: number;
+  rentIntervalCount?: number;
+  rentIntervalUnit?: RentIntervalUnit;
+  /** The statement's rows, whose first period is where rent paid at fixed intervals counts its steps from. */
+  rentHistoryTable?: CcdCollectionItem<RentTableRow>[];
 }
 
-/** When the rent after the rent due on a date falls due, or undefined for rent paid at some other frequency. */
+/** When the rent after the rent due on a date falls due, or undefined for rent paid at some other frequency without an interval. */
 function nextDueDayNumber(dateDue: string, schedule: RentSchedule): number | undefined {
   const day = toDayNumber(dateDue);
   if (day === undefined) {
@@ -183,6 +242,11 @@ function nextDueDayNumber(dateDue: string, schedule: RentSchedule): number | und
       return day + 7;
     case 'FORTNIGHTLY':
       return day + 14;
+    case 'OTHER': {
+      const interval = validInterval(schedule.rentIntervalCount, schedule.rentIntervalUnit);
+      const anchor = statementStartOf(schedule.rentHistoryTable) ?? dateDue;
+      return interval ? nextIntervalDay(day, Number(anchor.slice(8, 10)), interval) : undefined;
+    }
     default:
       return undefined;
   }

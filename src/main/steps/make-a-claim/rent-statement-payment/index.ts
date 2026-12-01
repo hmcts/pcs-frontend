@@ -75,10 +75,7 @@ export const step: StepDefinition = createMakeAClaimStep({
     const dates = periodDates(req);
     const change = isChange(req);
     const heading = t(change ? 'changeHeading' : 'heading', dates);
-    const named = (name: string) => formContent.fields?.find(field => field.name === name);
-    const fields = change
-      ? [named('datePaid'), named('amountPaid')].filter(field => field !== undefined)
-      : formContent.fields;
+    const fields = change ? formContent.fields?.filter(field => field.name !== ADD_ANOTHER) : formContent.fields;
     return {
       ...dates,
       pageTitle: heading,
