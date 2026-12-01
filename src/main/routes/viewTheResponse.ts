@@ -234,7 +234,8 @@ function buildDefendant1Details(
   t: TFunction,
   caseData: CcdCaseData,
   rankedDefendantNumbering: boolean,
-  lang: string
+  lang: string,
+  release14Enabled: boolean
 ): TitledSummarySection {
   const rows: SummaryRow[] = [];
   const party: CcdDefendantParty | undefined = caseData.possessionClaimResponse?.defendantContactDetails?.party;
@@ -246,9 +247,11 @@ function buildDefendant1Details(
   if (!addressUnknown && phoneNumber) {
     pushRow(rows, t('viewTheResponse:defendant.phone'), phoneNumber);
   }
-  const smsMobileNumber = isYes(responses?.contactByText)
-    ? party?.textMessageNumber?.trim()?.replace(/\s+/g, '')
-    : undefined;
+  // HDPI-8891: gate EN SMS row until Welsh (HDPI-9746); release-1.4-enabled for now.
+  const smsMobileNumber =
+    release14Enabled && isYes(responses?.contactByText)
+      ? party?.textMessageNumber?.trim()?.replace(/\s+/g, '')
+      : undefined;
   const normalizedPhoneNumber = phoneNumber?.replace(/\s+/g, '');
   if (!addressUnknown && smsMobileNumber && smsMobileNumber !== normalizedPhoneNumber) {
     pushRow(rows, t('viewTheResponse:defendant.smsMobileNumber'), smsMobileNumber);
@@ -711,7 +714,7 @@ export default function viewTheResponseRoutes(app: Application): void {
 
       const sections = {
         claimantDetails: buildClaimantDetails(t, caseData),
-        defendant1Details: buildDefendant1Details(t, caseData, rankedDefendantNumbering, lang),
+        defendant1Details: buildDefendant1Details(t, caseData, rankedDefendantNumbering, lang, release14Enabled),
         additionalDefendantDetails: rankedDefendantNumbering ? [] : buildAdditionalDefendantDetails(t, caseData, lang),
         responseToClaim: buildResponseToClaim(t, caseData, showExemptLandlord, lang),
         paymentsOrAgreements: buildPaymentsOrAgreements(t, caseData, dateIssued, lang),

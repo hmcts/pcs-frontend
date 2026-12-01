@@ -650,7 +650,7 @@ describe('viewTheResponse route', () => {
     );
   });
 
-  it('shows the SMS mobile number under the phone number', async () => {
+  it('shows the SMS mobile number under the phone number when release 1.4 is on', async () => {
     mockCaseById({
       possessionClaimResponse: {
         claimIssuedDate: '2026-02-05',
@@ -696,6 +696,48 @@ describe('viewTheResponse route', () => {
     expect(
       rows.findIndex((row: { key: { text: string } }) => row.key.text === 'viewTheResponse:defendant.smsMobileNumber')
     ).toBe(rows.findIndex((row: { key: { text: string } }) => row.key.text === 'viewTheResponse:defendant.phone') + 1);
+  });
+
+  it('does not show the SMS mobile number when release 1.4 is off', async () => {
+    (getLaunchDarklyFlag as jest.Mock).mockImplementation((_req, flagName) =>
+      Promise.resolve(flagName !== RELEASE_1_4_ENABLED)
+    );
+
+    mockCaseById({
+      possessionClaimResponse: {
+        claimIssuedDate: '2026-02-05',
+        defendantContactDetails: {
+          party: {
+            firstName: 'Jane',
+            lastName: 'Defendant',
+            phoneNumber: '01632960001',
+            textMessageNumber: '07700900982',
+          },
+        },
+        defendantResponses: {
+          contactByPhone: 'YES',
+          contactByText: 'YES',
+        },
+      },
+    });
+
+    viewTheResponseRoute(app);
+    const res = { render: jest.fn() } as unknown as Response;
+
+    await getHandler()(
+      viewTheResponseRequest({
+        caseReference,
+        sessionUser: { accessToken: 'access-token-1' },
+      }),
+      res,
+      jest.fn()
+    );
+
+    const rowKeys = (res.render as jest.Mock).mock.calls[0][1].defendant1Details.rows.map(
+      (row: { key: { text: string } }) => row.key.text
+    );
+    expect(rowKeys).toContain('viewTheResponse:defendant.phone');
+    expect(rowKeys).not.toContain('viewTheResponse:defendant.smsMobileNumber');
   });
 
   it('does not show the SMS mobile number when contact-by-text is No', async () => {
