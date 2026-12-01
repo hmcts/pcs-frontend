@@ -6,7 +6,8 @@ import { isMakeAClaimEnabled } from '../utils/makeAClaimFlags';
 
 /** Every path the private landlord make a claim journey serves, with or without a case. */
 export const MAKE_A_CLAIM_PATHS: readonly RegExp[] = MAKE_A_CLAIM_ROUTES.map(
-  route => new RegExp(`^${route.replace(/:[A-Za-z]+/g, '[^/]+')}(?:/.*)?$`)
+  // Case-insensitive, as Express routes are
+  route => new RegExp(`^${route.replace(/:[A-Za-z]+/g, '[^/]+')}(?:/.*)?$`, 'i')
 );
 
 export function isMakeAClaimPath(path: string): boolean {
