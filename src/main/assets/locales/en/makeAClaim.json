@@ -1,0 +1,12 @@
+{
+  "buttons": {
+    "continue": "Continue",
+    "saveAndContinue": "Save and continue",
+    "saveForLater": "Save for later",
+    "cancel": "Cancel"
+  },
+  "options": {
+    "yes": "Yes",
+    "no": "No"
+  }
+}
