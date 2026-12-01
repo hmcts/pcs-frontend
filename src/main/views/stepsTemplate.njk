@@ -54,14 +54,12 @@
         }) }}
       {% endblock %}
 
-      <div class="govuk-width-container">
-        {{ pcsPhaseBanner({
-          tag: {
-            text: (phase or t('phase') or 'BETA') | safe
-          },
-          html: ((feedback or t('feedback', { pageTrackingUrl: pageTrackingUrl }) or '')) | safe
-        }, languageToggle or t('languageToggle')) }}
-      </div>
+      {{ pcsPhaseBanner({
+        tag: {
+          text: (phase or t('phase') or 'BETA') | safe
+        },
+        html: ((feedback or t('feedback', { pageTrackingUrl: pageTrackingUrl }) or '')) | safe
+      }, languageToggle or t('languageToggle')) }}
     {% else %}
       <div class="govuk-width-container">
         <div class="govuk-language-toggle">

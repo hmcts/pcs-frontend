@@ -31,12 +31,10 @@
     }) }}
   {% endblock %}
 
-  <div class="govuk-width-container">
-    {{ pcsPhaseBanner({
-      tag: { text: t('phase', 'Beta') },
-      html: (t('feedback', { pageTrackingUrl: pageTrackingUrl }) | safe)
-    }, languageToggle or t('languageToggle')) }}
-  </div>
+  {{ pcsPhaseBanner({
+    tag: { text: t('phase', 'Beta') },
+    html: (t('feedback', { pageTrackingUrl: pageTrackingUrl }) | safe)
+  }, languageToggle or t('languageToggle')) }}
 
   {% if previousStepUrl %}
     {{ govukBackLink({
