@@ -330,6 +330,7 @@ export async function bootApp(
     judge?: boolean;
     caseworker?: boolean;
     makeOrderEnabled?: boolean;
+    claimants?: { id: string; name: string }[];
     defendants?: { id: string; name: string }[];
     /** The parties, by id, whose counterclaims are open; none by default. */
     counterclaimants?: string[];
@@ -364,6 +365,9 @@ export async function bootApp(
     envelope.caseContext.court = options.court;
   }
   envelope.bankHolidays = options.bankHolidays ?? [];
+  if (options.claimants) {
+    envelope.caseContext.claimants = options.claimants;
+  }
   if (options.defendants) {
     envelope.caseContext.defendants = options.defendants;
   }

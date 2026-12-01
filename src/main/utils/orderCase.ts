@@ -151,29 +151,29 @@ export interface OrderConfirmationHeader {
   caseName: string;
 }
 
-/** The case as a confirmation panel shows it: its number, property, and the claimant against the primary defendant. */
+/** The case as a confirmation panel shows it: its number, property, and case name. */
 export function confirmationHeader(caseReference: string, caseContext: OrderCaseContext): OrderConfirmationHeader {
-  const claimant = caseContext.claimants[0]?.name;
-  const primaryDefendant = caseContext.defendants[0]?.name;
   return {
     caseReference: caseNumberFormatter(caseReference),
     propertyAddress: formatAddress(caseContext.propertyAddress),
-    caseName: [claimant, primaryDefendant].filter(Boolean).join(' vs '),
+    caseName: caseName(caseContext),
   };
 }
 
 /** The case as the top of an order page shows it. */
 export function caseHeader(caseContext: OrderCaseContext): Record<string, string> {
-  const defendants = caseContext.defendants.map(party => party.name);
-  const defendantNames =
-    defendants.length > 2 ? `${defendants.slice(0, 2).join(', ')} and Others` : defendants.join(' and ');
-
   return {
     caseReferenceDisplay: caseNumberFormatter(caseContext.caseReference),
     propertyAddressDisplay: formatAddress(caseContext.propertyAddress),
-    claimantNames: caseContext.claimants.map(party => party.name).join(', '),
-    defendantNames,
+    caseName: caseName(caseContext),
   };
+}
+
+/** The case name as PCS gives it: the first claimant against up to two defendants, then "and Others". */
+function caseName({ claimants, defendants }: OrderCaseContext): string {
+  const names = defendants.map(party => party.name);
+  const defendantNames = names.length > 2 ? `${names.slice(0, 2).join(', ')} and Others` : names.join(' and ');
+  return [claimants[0]?.name, defendantNames].filter(Boolean).join(' vs ');
 }
 
 /**

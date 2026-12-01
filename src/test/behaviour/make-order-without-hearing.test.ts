@@ -41,6 +41,19 @@ describe('make an order: case heading', () => {
     const caseName = document.querySelector('#make-order-form > p[class~="govuk-!-font-weight-bold"]');
     expect(caseName?.textContent?.trim()).toBe(`Example Housing vs ${expected}`);
   });
+
+  it('names only the first claimant', async () => {
+    app = await bootApp({
+      claimants: [
+        { id: 'claimant-1', name: 'Example Housing' },
+        { id: 'claimant-2', name: 'Other Housing' },
+      ],
+    });
+    await openPage((await app.get(PAGE)).text);
+
+    const caseName = document.querySelector('#make-order-form > p[class~="govuk-!-font-weight-bold"]');
+    expect(caseName?.textContent?.trim()).toBe('Example Housing vs Alex Example');
+  });
 });
 
 describe('make an order: without a hearing or an application', () => {
