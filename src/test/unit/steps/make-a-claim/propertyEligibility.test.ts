@@ -61,9 +61,9 @@ describe('propertyEligibilityRedirect', () => {
     expect(propertyCountry(req)).toBeUndefined();
   });
 
-  it('lets the claimant go on when the check fails, for the claim’s creation to check again', async () => {
+  it('stops the claimant when the check fails', async () => {
     check.mockRejectedValue(new Error('connect ECONNREFUSED'));
-    await expect(propertyEligibilityRedirect(request())).resolves.toBeUndefined();
+    await expect(propertyEligibilityRedirect(request())).rejects.toThrow('connect ECONNREFUSED');
   });
 
   it('checks nothing without a postcode', async () => {
