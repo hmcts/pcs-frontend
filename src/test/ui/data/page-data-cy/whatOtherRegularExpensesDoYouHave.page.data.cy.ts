@@ -121,7 +121,7 @@ export const whatOtherRegularExpensesDoYouHave = {
   testInputZero: `0.00`,
   saveAndContinueButton: `Cadw a pharhau`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
-  cymraegLink: `English`,
+  cymraegLink: `Cymraeg`,
   feedbackLink: `adborth (yn agor mewn tab newydd)`,
   pageSlug: `what-regular-income-do-you-receive`,
 };
