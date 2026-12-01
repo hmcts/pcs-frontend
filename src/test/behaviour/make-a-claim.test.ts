@@ -455,10 +455,15 @@ describe('before a claim exists', () => {
       expect(ccd.createRequests).toEqual([]);
     });
 
-    it('goes on to who is claiming when the check fails, leaving it to the claim’s creation', async () => {
+    it('stops the claimant on the error page when the check fails', async () => {
       app = await bootMakeAClaim();
       ccd.propertyEligibility = 503;
-      expect(await giveProperty()).toBe('/make-a-claim/who-is-claiming');
+      await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
+      await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
+      const response = await app.post('/make-a-claim/property-address', PROPERTY);
+      expect(response.location).toBeUndefined();
+      expect(response.status).toBeGreaterThanOrEqual(500);
+      expect(ccd.createRequests).toEqual([]);
     });
 
     it('checks a cross-border property again once the claimant says it is in England', async () => {
