@@ -26,6 +26,23 @@ const APPLICATION = {
   documents: [],
 };
 
+describe('make an order: case heading', () => {
+  let app: TestApp;
+  afterEach(() => app.close());
+
+  it.each([
+    [['Emma Brown'], 'Emma Brown'],
+    [['Emma Brown', 'James Johnson'], 'Emma Brown and James Johnson'],
+    [['Emma Brown', 'James Johnson', 'Peter White'], 'Emma Brown, James Johnson and Others'],
+  ])('formats the title for defendants %j', async (names, expected) => {
+    app = await bootApp({ defendants: names.map((name, index) => ({ id: `defendant-${index + 1}`, name })) });
+    await openPage((await app.get(PAGE)).text);
+
+    const caseName = document.querySelector('#make-order-form > p[class~="govuk-!-font-weight-bold"]');
+    expect(caseName?.textContent?.trim()).toBe(`Example Housing vs ${expected}`);
+  });
+});
+
 describe('make an order: without a hearing or an application', () => {
   let app: TestApp;
   beforeEach(async () => {

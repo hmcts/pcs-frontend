@@ -163,12 +163,22 @@ export function confirmationHeader(caseReference: string, caseContext: OrderCase
 }
 
 /** The case as the top of an order page shows it. */
-export function caseHeader(caseContext: OrderCaseContext): Record<string, string> {
+export function caseHeader(
+  caseContext: OrderCaseContext,
+  { abbreviateDefendants = false } = {}
+): Record<string, string> {
+  const defendants = caseContext.defendants.map(party => party.name);
+  let defendantNames = defendants.join(', ');
+  if (abbreviateDefendants) {
+    defendantNames =
+      defendants.length > 2 ? `${defendants.slice(0, 2).join(', ')} and Others` : defendants.join(' and ');
+  }
+
   return {
     caseReferenceDisplay: caseNumberFormatter(caseContext.caseReference),
     propertyAddressDisplay: formatAddress(caseContext.propertyAddress),
     claimantNames: caseContext.claimants.map(party => party.name).join(', '),
-    defendantNames: caseContext.defendants.map(party => party.name).join(', '),
+    defendantNames,
   };
 }
 

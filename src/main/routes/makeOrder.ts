@@ -113,7 +113,7 @@ function pageModel(
     taskId: typeof req.query.taskId === 'string' ? req.query.taskId : '',
     ...orderFormModel(envelope, submission),
     ...madeAtModel(envelope),
-    ...caseHeader(caseContext),
+    ...caseHeader(caseContext, { abbreviateDefendants: true }),
     validationErrors: Object.fromEntries(issues.map(issue => [issue.id, { text: issue.message }])),
     errorSummary: issues.length
       ? {
