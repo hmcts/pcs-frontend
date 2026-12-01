@@ -6,7 +6,7 @@ import {
 } from '@hmcts-cft/docweave';
 
 import { WITHOUT_HEARING, parseMoney, workingDayOnOrAfter } from '../../utils/makeOrderFormat';
-import { type MakeOrderType as OrderType } from '../../utils/makeOrderValidation';
+import { type MakeOrderType as OrderType, UNREPRESENTED_ATTENDANCE } from '../../utils/makeOrderValidation';
 
 import { chosenMadeAt, readOrderContext, readOrderData } from './make-order/data';
 import { SAME_TERMS_COSTS } from './make-order/wording/common';
@@ -261,6 +261,22 @@ export function initEnforcementTransfer(form: HTMLFormElement): void {
   });
 }
 
+/**
+ * A party's representative is named only when someone acted for them: the name field is disabled for a litigant in
+ * person, a party who only sent a letter and one who did not attend, keeping what was typed for choosing a
+ * representative again.
+ */
+export function initAttendanceNames(form: HTMLFormElement): void {
+  form.addEventListener('change', ({ target }) => {
+    const row =
+      target instanceof HTMLInputElement && target.type === 'radio' && target.closest('[data-attendance-row]');
+    const name = row && row.querySelector<HTMLInputElement>('[data-representative-name]');
+    if (name) {
+      name.disabled = UNREPRESENTED_ATTENDANCE.includes(target.value);
+    }
+  });
+}
+
 /** What follows a decision on an application, shown in its row while that decision is chosen. */
 export function initApplicationDecisions(form: HTMLFormElement): void {
   form.addEventListener('change', ({ target }) => {
@@ -331,6 +347,7 @@ export function initMakeOrder(): void {
   initCaseFactDefaults(form);
   initSuspendedMoneyOptions(form);
   initEnforcementTransfer(form);
+  initAttendanceNames(form);
   const suspendedBy = dateParts(form, 'suspended-by-date');
   if (suspendedBy && !suspendedBy.some(part => part.value)) {
     setDate(suspendedBy, daysFromToday(14));
@@ -350,13 +367,19 @@ export function initMakeOrder(): void {
   // One document whatever the order type: switching type changes the generated clauses in place, so wording the
   // judge inserted stays, but their edits to a type's own clauses go with them.
   const render = (): void => editor.render(buildOrderDocument(form));
+  // The claim's order type last chosen, for when the open tab is the parties' drafts, which is not an order type.
+  let claimType: OrderType | undefined;
   const selectOrderType = (type: OrderType): void => {
     orderTypeField.value = type;
+    if (type !== 'NO_ORDER_ON_CLAIM') {
+      claimType = type;
+    }
     syncSuspendedOnlyCosts(form, type);
     render();
   };
 
-  // GOV.UK tabs record the open tab in the fragment for clicks, arrow keys and history.
+  // GOV.UK tabs record the open tab in the fragment for clicks, arrow keys and history. Only an order type's tab has
+  // one; the drafts tab leaves the order type as it was.
   const tabs = Array.from(form.querySelectorAll<HTMLAnchorElement>('[data-order-type]'));
   const savedTab = tabs.find(tab => tab.dataset.orderType === orderTypeField.value);
   const tabType = (): OrderType | undefined =>
@@ -369,6 +392,7 @@ export function initMakeOrder(): void {
   const openTabType = (): OrderType =>
     (tabType() ??
       form.querySelector<HTMLAnchorElement>('.govuk-tabs__list-item--selected [data-order-type]')?.dataset.orderType ??
+      claimType ??
       tabs[0]?.dataset.orderType) as OrderType;
   const followTab = (): void => {
     if (!orderingOnClaim()) {
@@ -402,14 +426,25 @@ export function initMakeOrder(): void {
   form.addEventListener('input', render);
   form.addEventListener('change', render);
   form.addEventListener('submit', followTab);
-  // The applicant's draft order goes in as the judge's own clauses, after "IT IS ORDERED THAT:", which no decision
+  // A draft order goes in as the judge's own clauses, after "IT IS ORDERED THAT:", which no decision or order type
   // takes away.
   form.addEventListener('click', ({ target }) => {
     const button = (target as Element).closest<HTMLElement>('[data-draft-order]');
-    if (button && editor.insertHtml(button.dataset.draftOrder!, { at: { after: 'paragraph:ordered-that' } })) {
-      const reference = button.closest<HTMLElement>('[data-application]')!.dataset.applicationReference;
-      form.querySelector('#order-editor [role="status"]')!.textContent =
-        `The draft order from application ${reference} is added.`;
+    if (!button) {
+      return;
+    }
+    const filed = button.closest<HTMLElement>('[data-filed-draft]');
+    // A party's filed draft makes the order a free form one, chosen before the draft goes in, so the order is
+    // regenerated for free form first. Naming the free form tab in the fragment opens it, as for a saved tab.
+    if (filed) {
+      window.history.replaceState(window.history.state, '', '#tab-free-form');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    }
+    if (editor.insertHtml(button.dataset.draftOrder!, { at: { after: 'paragraph:ordered-that' } })) {
+      const reference = button.closest<HTMLElement>('[data-application]')?.dataset.applicationReference;
+      form.querySelector('#order-editor [role="status"]')!.textContent = filed
+        ? `The draft from ${filed.dataset.party} is added.`
+        : `The draft order from application ${reference} is added.`;
     }
   });
   selectOrderType(orderingOnClaim() ? (tabType() ?? (orderTypeField.value as OrderType)) : 'NO_ORDER_ON_CLAIM');
