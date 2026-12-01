@@ -316,7 +316,7 @@ export async function completeNotice(page: Page): Promise<void> {
   await expectTaskStatus(page, 'About the notice you served', 'Done');
 }
 
-/** The rent and how often it is due come first, then the arrears today and on the notice date, which are checked together. */
+/** The rent and how often it is due come first, then the arrears, the money judgment and the steps taken, which are checked together. */
 async function startRentArrears(page: Page): Promise<void> {
   await openTask(page, 'Proof of rent arrears');
   await continueOn(page);
@@ -327,15 +327,15 @@ async function startRentArrears(page: Page): Promise<void> {
   await saveAndContinue(page);
   await page.getByLabel('How much were the rent arrears on the date you served notice?').fill('3000');
   await saveAndContinue(page);
+  await answer(page, 'Yes');
+  await page.getByLabel('What steps have you already taken to recover any arrears?').fill('Sent two letters');
+  await saveAndContinue(page);
   await expect(page.getByRole('heading', { level: 1, name: 'Check your answers' })).toBeVisible();
   await expect(page.locator('.govuk-summary-card__title')).toHaveText('Rent arrears summary');
   await saveAndContinue(page);
 }
 
 async function finishRentArrears(page: Page): Promise<void> {
-  await answer(page, 'Yes');
-  await page.getByLabel('What steps have you already taken to recover any arrears?').fill('Sent two letters');
-  await saveAndContinue(page);
   await expect(page.getByRole('heading', { level: 1, name: 'Check your answers' })).toBeVisible();
   await saveAndContinue(page);
   await expectTaskStatus(page, 'Proof of rent arrears', 'Done');
