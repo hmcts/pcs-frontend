@@ -3,8 +3,7 @@
   "description": "Cael mynediad a rheoli eich achos yn defnyddio rhif eich hawliad a’ch cod mynediad. Bydd y rhain yn y llythyr, yr e-bost neu’r pecyn a anfonwyd gan y llys.",
   "banner": {
     "title": "cyImportant",
-    "heading": "cyCheck your claim number and access code",
-    "intro": "cyYou can find both in the claim pack you received by post.",
+    "intro": "cyYou can find your claim number and access code in the claim pack you received by post.",
     "claimNumber": "cyEnter your claim number exactly as it appears, for example 1234-5678-9012-3456",
     "accessCode": "cyEnter your access code in capital letters, for example ABCD2345EFGH"
   },
