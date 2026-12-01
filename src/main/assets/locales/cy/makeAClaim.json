@@ -1,0 +1,12 @@
+{
+  "buttons": {
+    "continue": "cyContinue",
+    "saveAndContinue": "cySave and continue",
+    "saveForLater": "cySave for later",
+    "cancel": "cyCancel"
+  },
+  "options": {
+    "yes": "cyYes",
+    "no": "cyNo"
+  }
+}
