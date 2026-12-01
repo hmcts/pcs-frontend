@@ -3,7 +3,8 @@
   "description": "Access and manage your case using your claim number and access code. These will be in the letter, email or pack sent by the court.",
   "banner": {
     "title": "Important",
-    "intro": "You can find your claim number and access code in the claim pack you received by post.",
+    "heading": "Check your claim number and access code",
+    "intro": "You can find both in the pack sent to you. Do not use a reference number from your landlord or their solicitor.",
     "claimNumber": "Enter your claim number exactly as it appears, for example 1234-5678-9012-3456",
     "accessCode": "Enter your access code in capital letters, for example ABCD2345EFGH"
   },
