@@ -141,6 +141,11 @@ export function startWithOrder(order: Partial<Envelope['order']>): void {
   envelope.order = { ...envelope.order, ...order };
 }
 
+/** What the next review sees, including older starts that didn't include the case's open parts. */
+export function startWithLiveParts(parts?: { kind: string; id: string; label: string }[]): void {
+  envelope.caseContext.liveParts = parts;
+}
+
 /** Cancels one of the case's hearings, which pcs-api then neither offers nor makes a new order at. */
 export function cancelHearing(id: number): void {
   hearings.delete(id);
@@ -354,6 +359,8 @@ export async function bootApp(
     court?: string;
     /** The bank holidays pcs-api sends, as ISO days; none by default. */
     bankHolidays?: string[];
+    /** The case's live parts, which an order can finally resolve; none sent by default, as an older pcs-api. */
+    liveParts?: { kind: string; id: string; label: string }[];
   } = {}
 ): Promise<TestApp> {
   envelope = blankCase();
@@ -368,6 +375,9 @@ export async function bootApp(
     envelope.caseContext.defendants = options.defendants;
   }
   envelope.caseContext.counterclaimants = options.counterclaimants ?? [];
+  if (options.caseworker) {
+    envelope.caseContext.liveParts = options.liveParts ?? [{ kind: 'MAIN_CLAIM', id: 'claim-id', label: 'Main claim' }];
+  }
   envelope.order = { ...envelope.order, ...options.order };
   if (envelope.order.id && !options.caseworker) {
     // An order the judge's link opens is their draft, or one a caseworker returned to them with a query.

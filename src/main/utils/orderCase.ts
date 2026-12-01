@@ -37,6 +37,15 @@ export interface OrderCaseContext {
   hearings: { id: number; date: string }[];
   /** The court managing the case, as an order names where the judge sits, or a placeholder for them to fill in. */
   court: string;
+  /** The parts of the case still open, which an order can finally resolve; absent from a pcs-api that predates them. */
+  liveParts?: OrderLivePart[];
+}
+
+/** A part of the case still open, by its kind and its record's id, with the label court staff know it by. */
+export interface OrderLivePart {
+  kind: 'MAIN_CLAIM' | 'GENERAL_APPLICATION' | 'COUNTERCLAIM' | 'ENFORCEMENT';
+  id: string;
+  label: string;
 }
 
 export interface OrderCaseBundle {
