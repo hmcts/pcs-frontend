@@ -44,6 +44,11 @@ describe('makeAClaimPathsFeatureMiddleware', () => {
     expect(journeyPaths.length).toBeGreaterThan(70);
   });
 
+  it('matches the journey whatever the case of the path, as Express routes it', () => {
+    expect(isMakeAClaimPath('/MAKE-A-CLAIM/Trespass')).toBe(true);
+    expect(isMakeAClaimPath('/make-a-claimant')).toBe(false);
+  });
+
   it.each(journeyPaths)('shows %s as not found while the flag is off', async path => {
     enabled.mockResolvedValue(false);
     const { req, res, next } = run(path);

@@ -2,13 +2,12 @@ import type { Request } from 'express';
 
 import { radioQuestion } from '../../fieldBuilders';
 import {
-  PROPERTY_COUNTRY_URL,
   PROPERTY_INELIGIBLE_URL,
   WALES_CLAIMANT_TYPE_URL,
   WHO_IS_CLAIMING_URL,
   createClaimFromStartAnswers,
 } from '../createClaim';
-import { offeredCountries } from '../propertyCountry';
+import { offeredCountries, propertyCountry } from '../propertyCountry';
 import { propertyEligibilityRedirect } from '../propertyEligibility';
 import { createStartStep } from '../startStep';
 
@@ -51,13 +50,15 @@ export const step: StepDefinition = createStartStep({
       return;
     }
     const redirect = await propertyEligibilityRedirect(req, country);
-    if (redirect && redirect !== PROPERTY_COUNTRY_URL && redirect !== WALES_CLAIMANT_TYPE_URL) {
+    if (redirect && redirect !== WALES_CLAIMANT_TYPE_URL) {
       return req.res?.redirect(303, redirect);
     }
-    if (country !== 'England' && country !== 'Wales') {
+    // The journey follows the country pcs-api found, which is the claimant's choice only for a cross-border postcode
+    const checked = propertyCountry(req);
+    if (checked !== 'England' && checked !== 'Wales') {
       return req.res?.redirect(303, PROPERTY_INELIGIBLE_URL);
     }
-    if (country === 'Wales') {
+    if (checked === 'Wales') {
       return req.res?.redirect(303, WALES_CLAIMANT_TYPE_URL);
     }
     const claimingForThemselves = getFormData(req, 'who-is-claiming').whoIsClaiming === 'MYSELF';
