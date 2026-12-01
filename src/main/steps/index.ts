@@ -34,6 +34,8 @@ export interface JourneyConfig {
   legalrep?: ResolvedJourneyConfig;
   // Mounted on the journey basePath after requireEventAccess, so validatedCase is loaded (see registerAllJourneys).
   routeMiddleware?: RequestHandler[];
+  // Gates each step in place of respondToClaimFeatureMiddleware, for journeys that are not part of responding.
+  featureMiddleware?: RequestHandler;
 }
 
 // JourneyVariant intentionally diverges from UserType ('citizen' | 'legalrep').
