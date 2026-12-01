@@ -29,7 +29,7 @@
 .pcs-phase-banner-row .pcs-phase-banner-row__language {
   flex: 0 0 auto;
   padding-bottom: govuk-spacing(2);
-  @include govuk-font($size: 19);
+  @include govuk-font($size: 16);
 
   @include govuk-media-query($until: tablet) {
     flex-basis: 100%;
