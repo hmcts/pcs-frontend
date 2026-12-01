@@ -26,6 +26,19 @@ const APPLICATION = {
   documents: [],
 };
 
+describe('make an order: case heading', () => {
+  let app: TestApp;
+  afterEach(() => app.close());
+
+  it('shows the case name pcs-api gives', async () => {
+    app = await bootApp({ caseName: 'Example Housing vs Emma Brown, James Johnson and Others' });
+    await openPage((await app.get(PAGE)).text);
+
+    const caseName = document.querySelector('#make-order-form > p[class~="govuk-!-font-weight-bold"]');
+    expect(caseName?.textContent?.trim()).toBe('Example Housing vs Emma Brown, James Johnson and Others');
+  });
+});
+
 describe('make an order: without a hearing or an application', () => {
   let app: TestApp;
   beforeEach(async () => {
