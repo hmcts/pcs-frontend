@@ -1,7 +1,8 @@
 {% extends "xui-layout.njk" %}
+{% extends "xui-event-page.njk" %}
 
 {% from "govuk/components/button/macro.njk" import govukButton %}
-{% from "govuk/components/panel/macro.njk" import govukPanel %}
+{% from "macros/xuiConfirmationPanel.njk" import xuiConfirmationPanel %}
 {% from "macros/caseTitle.njk" import caseTitle %}
 
 {% set pageHeading = "Schedule eviction" %}
@@ -9,14 +10,11 @@
 {% block content %}
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds">
-      {{ caseTitle({
-        heading: pageHeading,
-        caseNumber: caseNumber,
-        propertyAddress: propertyAddress,
-        caseName: caseName
+  
+      {{ xuiConfirmationPanel({ 
+      titleText: title,
+      bodyLines: [caseNumber, propertyAddress, caseName] 
       }) }}
-
-      {{ govukPanel({ titleText: title, classes: "pcs-eviction-panel" }) }}
 
       {# TODO HDPI-7344: the warrant number once there is one. #}
       <p class="govuk-body">We've sent an email to the claimant with the eviction date.</p>
@@ -41,3 +39,4 @@
     </div>
   </div>
 {% endblock %}
+
