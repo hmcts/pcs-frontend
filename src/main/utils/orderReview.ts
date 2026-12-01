@@ -48,7 +48,7 @@ export interface OrderReviewAnswers {
   reviewDates: ReviewDateAnswer[];
   /** Complete once court staff confirm they have done every next step, which issuing the order needs. */
   nextSteps?: 'complete';
-  /** Asked on proceed to issue, but not yet sent to pcs-api: nothing uses it until it says what it applies to. */
+  /** Whether the order finally resolves any part of the case, as court staff answer on proceed to issue. */
   finalOrder?: 'yes' | 'no';
   restitutionPermission?: 'yes' | 'no';
   serveAllParties?: 'yes' | 'no';
@@ -222,6 +222,11 @@ export function reviewRequest(
   const serveAllParties = answers.serveAllParties === 'yes';
   const { orderType, formData } = order;
   const docweaveSnapshot = answers.orderDocumentJson ? parseSnapshot(answers.orderDocumentJson) : null;
+  // Court staff are asked about a transfer to the High Court only for a free-form outright order.
+  const transfer =
+    issuesFreeForm(review) && answers.orderDetails['order-does'] === 'outright'
+      ? answers.orderDetails['outright-transfer']
+      : undefined;
   return {
     action,
     orderId: order.id,
@@ -244,6 +249,8 @@ export function reviewRequest(
       partiesToServe: serveAllParties ? [] : answers.partiesToServe,
       seal: answers.seal,
       restitutionPermitted: answers.restitutionPermission === 'yes',
+      finalOrder: answers.finalOrder ? answers.finalOrder === 'yes' : undefined,
+      enforcementTransferred: transfer ? transfer === 'yes' : undefined,
       ...moneyJudgmentsRequest(answers.moneyJudgments),
     },
   };

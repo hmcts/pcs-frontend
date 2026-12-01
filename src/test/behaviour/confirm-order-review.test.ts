@@ -560,7 +560,10 @@ describe('confirm order review', () => {
     const freeFormOrder = () =>
       judgesOrder({
         tab: 'tab-free-form',
-        edit: () => writeInPreview('Possession of the property on or before 4 December 2026.'),
+        edit: () => {
+          check('transfer-enforcement', 'yes');
+          writeInPreview('Possession of the property on or before 4 December 2026.');
+        },
       });
 
     beforeEach(async () => {
@@ -646,6 +649,7 @@ describe('confirm order review', () => {
           'outright-grounds': 'mandatory',
           'outright-grounds-details': ' Ground 8 ',
           'outright-transfer': 'no',
+          'final-order': 'yes',
           costs: 'DEFENDANT_PAYS_FIXED',
           'judgment-1-debtors': 'defendant-id',
           'judgment-1-creditors': 'claimant-id',
@@ -682,6 +686,8 @@ describe('confirm order review', () => {
       const [review] = submittedReviews() as {
         issue: {
           claimOutcome: unknown;
+          finalOrder: boolean;
+          enforcementTransferred: boolean;
           costs: string;
           moneyJudgments: unknown[];
           order: { orderType: string; html: string };
@@ -707,8 +713,45 @@ describe('confirm order review', () => {
         grounds: 'MANDATORY',
         groundsDetails: 'Ground 8',
       });
+      // The reviewer answered No after the judge selected transfer on the original order.
+      expect(review.issue.finalOrder).toBe(true);
+      expect(review.issue.enforcementTransferred).toBe(false);
       expect(review.issue.order.orderType).toBe('FREE_FORM');
       expect(review.issue.order.html).toContain('Possession of the property on or before 4 December 2026.');
+    });
+
+    it('records a High Court transfer when staff answer Yes for an outright order', async () => {
+      const recorded = await app.post(
+        RECORD,
+        recordAnswers({
+          'order-does': 'outright',
+          'outright-possession': 'forthwith',
+          'outright-grounds': 'mandatory',
+          'outright-transfer': 'yes',
+        })
+      );
+      expect(recorded.location).toBe(CHECK_YOUR_ANSWERS);
+      await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }));
+      const [review] = submittedReviews() as { issue: Record<string, unknown> }[];
+      expect(review.issue).toMatchObject({ finalOrder: false, enforcementTransferred: true });
+    });
+
+    it('omits the transfer answer when staff change the outcome to adjournment', async () => {
+      // Going back can leave the earlier outright answer in the form.
+      const recorded = await app.post(
+        RECORD,
+        recordAnswers({
+          'order-does': 'adjournment',
+          adjournment: 'generally',
+          'outright-transfer': 'yes',
+          'final-order': 'yes',
+        })
+      );
+      expect(recorded.location).toBe(CHECK_YOUR_ANSWERS);
+      await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }));
+      const [review] = submittedReviews() as { issue: Record<string, unknown> }[];
+      expect(review.issue.finalOrder).toBe(true);
+      expect(review.issue).not.toHaveProperty('enforcementTransferred');
     });
   });
 
@@ -1029,6 +1072,7 @@ describe('confirm order review', () => {
             reviewDates: [{ date: '2027-03-05', reason: 'UNLESS_ORDER', description: 'Check compliance' }],
             moneyJudgments: [],
             restitutionPermitted: true,
+            finalOrder: true,
             nextStepsComplete: true,
             serveAllParties: true,
             partiesToServe: [],
