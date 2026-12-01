@@ -61,8 +61,9 @@ describe('make an order: sent for review', () => {
     expect(close?.href).toBe(MANAGE_CASE_URL);
   });
 
-  it('names the defendants as PCS does', async () => {
+  it('names the case as pcs-api does', async () => {
     app = await bootApp({
+      caseName: 'Example Housing vs Alex Example and Sam Example',
       defendants: [
         { id: 'defendant-id', name: 'Alex Example' },
         { id: 'second-defendant-id', name: 'Sam Example' },

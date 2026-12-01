@@ -49,6 +49,7 @@ const blankCase = (): Envelope => ({
   caseContext: {
     caseReference: Number(CASE_REFERENCE),
     propertyAddress: { AddressLine1: '10 Test Street', PostTown: 'Bristol', PostCode: 'BS1 1AA' },
+    caseName: 'Example Housing vs Alex Example',
     claimants: [{ id: 'claimant-id', name: 'Example Housing' }],
     defendants: [{ id: 'defendant-id', name: 'Alex Example' }],
     court: 'County Court at Bristol',
@@ -330,7 +331,8 @@ export async function bootApp(
     judge?: boolean;
     caseworker?: boolean;
     makeOrderEnabled?: boolean;
-    claimants?: { id: string; name: string }[];
+    /** The case name as pcs-api gives it, over the default. */
+    caseName?: string;
     defendants?: { id: string; name: string }[];
     /** The parties, by id, whose counterclaims are open; none by default. */
     counterclaimants?: string[];
@@ -365,8 +367,8 @@ export async function bootApp(
     envelope.caseContext.court = options.court;
   }
   envelope.bankHolidays = options.bankHolidays ?? [];
-  if (options.claimants) {
-    envelope.caseContext.claimants = options.claimants;
+  if (options.caseName !== undefined) {
+    envelope.caseContext.caseName = options.caseName;
   }
   if (options.defendants) {
     envelope.caseContext.defendants = options.defendants;

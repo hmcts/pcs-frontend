@@ -23,6 +23,8 @@ export interface OrderParty {
 export interface OrderCaseContext {
   caseReference: number;
   propertyAddress?: Record<string, string | undefined>;
+  /** The case name as pcs-api gives it, such as "Example Housing vs Alex Example and Others". */
+  caseName: string;
   claimants: OrderParty[];
   defendants: OrderParty[];
   /** The parties, by id, whose counterclaims are open; none when the case has none. */
@@ -156,7 +158,7 @@ export function confirmationHeader(caseReference: string, caseContext: OrderCase
   return {
     caseReference: caseNumberFormatter(caseReference),
     propertyAddress: formatAddress(caseContext.propertyAddress),
-    caseName: caseName(caseContext),
+    caseName: caseContext.caseName,
   };
 }
 
@@ -165,15 +167,8 @@ export function caseHeader(caseContext: OrderCaseContext): Record<string, string
   return {
     caseReferenceDisplay: caseNumberFormatter(caseContext.caseReference),
     propertyAddressDisplay: formatAddress(caseContext.propertyAddress),
-    caseName: caseName(caseContext),
+    caseName: caseContext.caseName,
   };
-}
-
-/** The case name as PCS gives it: the first claimant against up to two defendants, then "and Others". */
-function caseName({ claimants, defendants }: OrderCaseContext): string {
-  const names = defendants.map(party => party.name);
-  const defendantNames = names.length > 2 ? `${names.slice(0, 2).join(', ')} and Others` : names.join(' and ');
-  return [claimants[0]?.name, defendantNames].filter(Boolean).join(' vs ');
 }
 
 /**

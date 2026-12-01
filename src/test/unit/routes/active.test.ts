@@ -1,69 +1,111 @@
+import type { AddressInfo } from 'net';
+
 import config from 'config';
-import type { Application, Request, Response } from 'express';
+import express from 'express';
+import session from 'express-session';
 
 import activeRoute from '@routes/active';
 
-jest.mock('config');
+const COOKIE_NAME = 'pcs-session';
+const MAX_AGE = config.get<number>('session.timeout.sessionTimeoutMinutes') * 60 * 1000;
 
-function registerHandler(): (req: Request, res: Response) => void {
-  const app = { get: jest.fn() } as unknown as Application;
+/** The session middleware as the app configures it, over an in-memory store, with routes that start a session. */
+async function startApp() {
+  const store = new session.MemoryStore();
+  const app = express();
+  app.use(
+    session({
+      name: COOKIE_NAME,
+      secret: 'test-secret',
+      resave: false,
+      saveUninitialized: false,
+      rolling: true,
+      cookie: { maxAge: MAX_AGE },
+      store,
+    })
+  );
+  // As /login does before redirecting to IDAM.
+  app.get('/login', (req, res) => {
+    Object.assign(req.session, { codeVerifier: 'verifier' });
+    req.session.save(() => res.sendStatus(302));
+  });
+  app.get('/signed-in', (req, res) => {
+    Object.assign(req.session, { user: { accessToken: 'token' } });
+    req.session.save(() => res.sendStatus(200));
+  });
   activeRoute(app);
-  return (app.get as jest.Mock).mock.calls[0][1];
+
+  const server = await new Promise<ReturnType<typeof app.listen>>(resolve => {
+    const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+  });
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  const storedExpiry = (): Promise<string | undefined> =>
+    new Promise((resolve, reject) =>
+      store.all((err, sessions) => {
+        if (err) {
+          return reject(err);
+        }
+        const [stored] = Object.values(sessions ?? {});
+        resolve(stored?.cookie.expires ? new Date(stored.cookie.expires).toISOString() : undefined);
+      })
+    );
+
+  return {
+    get: (path: string, cookie?: string) =>
+      fetch(base + path, { redirect: 'manual', headers: cookie ? { cookie } : {} }),
+    storedExpiry,
+    close: () => new Promise(resolve => server.close(resolve)),
+  };
 }
 
-function buildResponse(): { response: Response; status: jest.Mock; send: jest.Mock } {
-  const send = jest.fn();
-  const status = jest.fn().mockReturnValue({ send });
-  return { response: { status } as unknown as Response, status, send };
+function sessionCookie(response: Response): string {
+  return response.headers.get('set-cookie')!.split(';')[0];
 }
 
 describe('/active', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    (config.get as jest.Mock).mockReturnValue(60);
+  let app: Awaited<ReturnType<typeof startApp>>;
+  let now: number;
+
+  beforeEach(async () => {
+    now = Date.parse('2026-12-01T10:00:00Z');
+    jest.spyOn(Date, 'now').mockImplementation(() => now);
+    app = await startApp();
   });
 
-  it('does not save a new anonymous session', () => {
-    const save = jest.fn();
-    const request = {
-      session: { cookie: {}, save },
-    } as unknown as Request;
-    const { response, status, send } = buildResponse();
-
-    registerHandler()(request, response);
-
-    expect(save).not.toHaveBeenCalled();
-    expect(status).toHaveBeenCalledWith(401);
-    expect(send).toHaveBeenCalledWith('No active session');
+  afterEach(async () => {
+    jest.restoreAllMocks();
+    await app.close();
   });
 
-  it('extends and saves an authenticated session', () => {
-    const save = jest.fn((callback: (error?: Error) => void) => callback());
-    const cookie: Record<string, unknown> = {};
-    const request = {
-      session: { user: { accessToken: 'token' }, cookie, save },
-    } as unknown as Request;
-    const { response, status, send } = buildResponse();
+  it('starts no session for a request without one', async () => {
+    const response = await app.get('/active');
 
-    registerHandler()(request, response);
-
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(cookie.maxAge).toBe(60 * 60 * 1000);
-    expect(cookie.expires).toBeInstanceOf(Date);
-    expect(status).toHaveBeenCalledWith(200);
-    expect(send).toHaveBeenCalledWith('Session extended');
+    expect(response.status).toBe(401);
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(await app.storedExpiry()).toBeUndefined();
   });
 
-  it('reports a session-store failure', () => {
-    const save = jest.fn((callback: (error?: Error) => void) => callback(new Error('Redis unavailable')));
-    const request = {
-      session: { user: { accessToken: 'token' }, cookie: {}, save },
-    } as unknown as Request;
-    const { response, status, send } = buildResponse();
+  it('leaves a session that has not completed sign-in to expire', async () => {
+    const cookie = sessionCookie(await app.get('/login'));
+    const expiry = await app.storedExpiry();
+    now += 60 * 1000;
 
-    registerHandler()(request, response);
+    const response = await app.get('/active', cookie);
 
-    expect(status).toHaveBeenCalledWith(500);
-    expect(send).toHaveBeenCalledWith('Failed to extend session');
+    expect(response.status).toBe(401);
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(await app.storedExpiry()).toBe(expiry);
+  });
+
+  it('extends a signed-in session', async () => {
+    const cookie = sessionCookie(await app.get('/signed-in'));
+    now += 60 * 1000;
+
+    const response = await app.get('/active', cookie);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('set-cookie')).toContain(COOKIE_NAME);
+    expect(await app.storedExpiry()).toBe(new Date(now + MAX_AGE).toISOString());
   });
 });
