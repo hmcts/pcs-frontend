@@ -328,6 +328,12 @@ const UNTRANSLATED_ALLOWLIST = new Set([
   'makeAnApplication/chooseAnApplication.json::caption_r2',
   'makeAnApplication/chooseAnApplication.json::heading_r2',
   'makeAnApplication/chooseAnApplication.json::errors.typeOfApplication_r2',
+
+  // TODO: HDPI-10330 - draft access-your-case banner, waiting on agreed wording from UCD/Service, and Welsh translation
+  'accessCode.json::banner.heading',
+  'accessCode.json::banner.intro',
+  'accessCode.json::banner.claimNumber',
+  'accessCode.json::banner.accessCode',
 ]);
 
 /**

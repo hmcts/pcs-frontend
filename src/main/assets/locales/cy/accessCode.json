@@ -1,6 +1,13 @@
 {
   "pageTitle": "Cael mynediad i’ch achos",
   "description": "Cael mynediad a rheoli eich achos yn defnyddio rhif eich hawliad a’ch cod mynediad. Bydd y rhain yn y llythyr, yr e-bost neu’r pecyn a anfonwyd gan y llys.",
+  "banner": {
+    "title": "cyImportant",
+    "heading": "cyCheck your claim number and access code",
+    "intro": "cyYou can find both in the letter, email or pack the court sent you. Do not use a reference number from your landlord or their solicitor.",
+    "claimNumber": "cyEnter your claim number exactly as it appears, for example 1234-5678-9012-3456. You can leave out the hyphens, but do not add spaces.",
+    "accessCode": "cyEnter your access code in capital letters, for example ABCD2345EFGH. Do not add spaces or hyphens."
+  },
   "claimNumber": {
     "label": "Nodwch rif eich hawliad",
     "hint": "Mae’r rhif hwn yn cynnwys 16 digid"
