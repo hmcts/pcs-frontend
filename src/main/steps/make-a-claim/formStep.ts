@@ -1,7 +1,11 @@
 import type { Request } from 'express';
 
+import { taskListPath } from './flow.config';
+
 import { getTranslationFunction } from '@modules/steps';
 import type { BuiltFormContent } from '@modules/steps/formBuilder/formFieldConfig.interface';
+
+export const caseReferenceOf = (req: Request): string => req.res?.locals.validatedCase?.id ?? '';
 
 /** Labels and links every make a claim page uses, so templates need no knowledge of the journey's routes. */
 export function sharedPageContent(req: Request, interstitial = false): Record<string, unknown> {
@@ -10,6 +14,7 @@ export function sharedPageContent(req: Request, interstitial = false): Record<st
     saveAndContinue: interstitial ? t('makeAClaim:buttons.continue') : t('makeAClaim:buttons.saveAndContinue'),
     saveForLater: interstitial ? undefined : t('makeAClaim:buttons.saveForLater'),
     cancel: t('makeAClaim:buttons.cancel'),
+    dashboardUrl: req.res?.locals.validatedCase?.id ? taskListPath(req.res.locals.validatedCase.id) : '/',
     signedIn: Boolean(req.session?.user),
     contactUsForHelp: t('contactUsForHelp'),
   };

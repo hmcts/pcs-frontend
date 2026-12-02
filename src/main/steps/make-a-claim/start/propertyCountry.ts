@@ -1,4 +1,5 @@
 import type { Request } from 'express';
+import type { TFunction } from 'i18next';
 
 import { getAllFormData } from '@modules/steps';
 import type { LegislativeCountry } from '@services/citizenPossessionClaim.interface';
@@ -19,4 +20,13 @@ export function propertyCountry(req: Request): LegislativeCountry | undefined {
   const answers = getAllFormData(req);
   return (answers[PROPERTY_CHECK]?.legislativeCountry ?? answers['property-country']?.legislativeCountry) as
     LegislativeCountry | undefined;
+}
+
+export const isWelshProperty = (req: Request): boolean => propertyCountry(req) === 'Wales';
+
+/** The offered countries as the question names them, such as "England or Wales". */
+export function offeredCountriesText(req: Request, t: TFunction): string {
+  const countries = offeredCountries(req);
+  const last = countries[countries.length - 1];
+  return countries.length > 1 ? `${countries.slice(0, -1).join(', ')} ${t('conjunction')} ${last}` : last;
 }

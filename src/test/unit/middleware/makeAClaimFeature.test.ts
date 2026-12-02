@@ -6,6 +6,7 @@ import {
   makeAClaimPathsFeatureMiddleware,
 } from '../../../main/middleware/makeAClaimFeature';
 import { startStepRegistry } from '../../../main/steps/make-a-claim/start/stepRegistry';
+import { stepRegistry } from '../../../main/steps/make-a-claim/stepRegistry';
 import { isMakeAClaimEnabled } from '../../../main/utils/makeAClaimFlags';
 
 jest.mock('../../../main/utils/makeAClaimFlags', () => ({
@@ -17,7 +18,10 @@ const enabled = isMakeAClaimEnabled as jest.Mock;
 
 const CASE = '1777027600017761';
 
-const journeyPaths = Object.values(startStepRegistry).map(step => step.url);
+const journeyPaths = [
+  ...Object.values(startStepRegistry).map(step => step.url),
+  ...Object.values(stepRegistry).map(step => step.url.replace(':caseReference', CASE)),
+];
 
 function run(path: string, roles: string[] = ['citizen']) {
   const req = { path, session: { user: { roles } } } as unknown as Request;
@@ -49,7 +53,7 @@ describe('makeAClaimPathsFeatureMiddleware', () => {
 
   it('lets the journey through while the flag is on', async () => {
     enabled.mockResolvedValue(true);
-    const { req, res, next } = run('/make-a-claim/trespass');
+    const { req, res, next } = run(`/case/${CASE}/make-a-claim/eligible`);
     await makeAClaimPathsFeatureMiddleware(req, res, next);
     expect(next).toHaveBeenCalledWith();
   });

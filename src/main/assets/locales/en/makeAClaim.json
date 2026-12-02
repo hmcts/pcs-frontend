@@ -27,5 +27,15 @@
       "postcodeNotFoundError": "We could not find any addresses for that postcode",
       "selectAddressError": "Select an address"
     }
+  },
+  "summary": {
+    "change": "Change"
+  },
+  "startCheckYourAnswers": {
+    "pageTitle": "Check your answers before you start your claim",
+    "heading": "Check your answers before you start your claim",
+    "propertyAddress": "Property address",
+    "warning": "You cannot change these answers after you continue.",
+    "warningFallback": "Warning"
   }
 }
