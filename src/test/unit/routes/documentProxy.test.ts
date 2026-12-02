@@ -1158,6 +1158,56 @@ describe('documentProxyRoutes', () => {
       expect(rejected).toHaveLength(1);
     });
 
+    const lockedReq = (caseReference: string, file: ReturnType<typeof makeFile>) =>
+      ({
+        session: { user: { accessToken: 'token' } },
+        params: { caseReference, journey: 'respond-to-claim', step: 'upload-document' },
+        app: { locals: { redisClient: {} } },
+        t: mockT,
+        res: { locals: {} },
+        file,
+      }) as unknown as Request;
+
+    it('keys the case lock on the normalised case reference', async () => {
+      const { withRedisLock } = jest.requireMock('../../../main/modules/redisLock');
+      const { findStep } = require('../../../main/steps/index');
+      (findStep as jest.Mock).mockReturnValue({
+        documentStorage: {
+          read: jest.fn().mockResolvedValue([]),
+          readFresh: jest.fn().mockResolvedValue([]),
+          save: jest.fn().mockResolvedValue(undefined),
+        },
+      });
+      mockUploadDocument.mockResolvedValue(makeCdamDoc('keyed', 'keyed.pdf', 10));
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await uploadHandler(lockedReq(' 1234567890123456 ', makeFile('keyed.pdf', 10)), res);
+
+      expect(withRedisLock).toHaveBeenCalledWith(
+        expect.anything(),
+        'pcs:case-documents:1234567890123456',
+        expect.objectContaining({ waitTimeoutMs: 60_000 }),
+        expect.any(Function)
+      );
+    });
+
+    it('deletes the uploaded CDAM document and returns 502 when the case lock times out', async () => {
+      const { withRedisLock, RedisLockTimeoutError } = jest.requireMock('../../../main/modules/redisLock');
+      const { findStep } = require('../../../main/steps/index');
+      (findStep as jest.Mock).mockReturnValue({
+        documentStorage: { read: jest.fn(), readFresh: jest.fn(), save: jest.fn() },
+      });
+      mockUploadDocument.mockResolvedValue(makeCdamDoc('timed-out', 'timed-out.pdf', 10));
+      mockDeleteDocument.mockResolvedValue(undefined);
+      (withRedisLock as jest.Mock).mockRejectedValueOnce(new RedisLockTimeoutError('lock timed out'));
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await uploadHandler(lockedReq('1234567890123456', makeFile('timed-out.pdf', 10)), res);
+
+      expect(mockDeleteDocument).toHaveBeenCalledWith('http://dm/doc/timed-out', 'token');
+      expect(res.status).toHaveBeenCalledWith(502);
+    });
+
     it('readFresh is called inside the lock — fresh state used, not stale read', async () => {
       const { findStep } = require('../../../main/steps/index');
       const staleDoc = {

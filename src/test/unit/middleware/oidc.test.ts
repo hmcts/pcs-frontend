@@ -83,7 +83,10 @@ describe('oidcMiddleware', () => {
       },
       regenerate: jest.fn(),
       destroy: jest.fn(),
-      reload: jest.fn(),
+      reload: jest.fn(function (cb: (err?: unknown) => void) {
+        cb();
+        return mockSession as Session;
+      }) as Session['reload'],
       save: jest.fn(function (callback?: (err: unknown) => void) {
         if (callback) {
           callback(undefined);
@@ -361,44 +364,124 @@ describe('oidcMiddleware', () => {
     );
   });
 
-  it('adopts the freshly-refreshed session from the store and skips its own refresh', async () => {
-    const expiredToken = createValidToken(-60);
-    const freshToken = createValidToken(3600);
-    (mockRequest.session as CustomSession).user = {
-      sub: '123',
-      uid: 'test-uid',
-      accessToken: expiredToken,
-      idToken: 'id-token',
-      refreshToken: 'refresh-token',
-    };
-
-    // jose.decodeJwt: the expired token decodes to past-exp; the fresh token decodes to future-exp.
-    (jose.decodeJwt as jest.Mock).mockImplementation((token: string) =>
-      token === freshToken
-        ? { exp: Math.floor(Date.now() / 1000) + 3600, sub: 'test-user' }
-        : { exp: Math.floor(Date.now() / 1000) - 60, sub: 'test-user' }
-    );
-
-    // sessionStore.get returns a session that already holds the fresh token —
-    // simulating another pod (or earlier waiter) having just refreshed.
-    (mockRequest as Partial<Request>).sessionStore = {
-      get: jest.fn((_sid: string, cb: (err: unknown, sess: unknown) => void) =>
-        cb(null, {
-          cookie: {},
-          user: { sub: '123', uid: 'test-uid', accessToken: freshToken, idToken: 'id', refreshToken: 'r' },
-        })
-      ),
-    } as unknown as Request['sessionStore'];
-
-    await oidcMiddleware(
+  const callMiddleware = () =>
+    oidcMiddleware(
       mockRequest as Request & { i18n: import('i18next').i18n; t: import('i18next').TFunction },
       mockResponse as Response,
       nextFunction
     );
 
+  const stubReloadReplacesSession = (reloadedUser: CustomSession['user'] | undefined) => {
+    const staleSession = mockRequest.session as CustomSession;
+    const reloaded = { ...staleSession, user: reloadedUser, save: jest.fn((cb?: (err?: unknown) => void) => cb?.()) };
+    (staleSession.reload as jest.Mock).mockImplementation((cb: (err?: unknown) => void) => {
+      mockRequest.session = reloaded as unknown as Request['session'];
+      cb();
+    });
+    return { staleSession, reloaded };
+  };
+
+  it('adopts the freshly-refreshed session via reload and does not write the stale snapshot', async () => {
+    const freshToken = createValidToken(3600);
+    (mockRequest.session as CustomSession).user = {
+      sub: '123',
+      uid: 'test-uid',
+      accessToken: createValidToken(-60),
+      idToken: 'id-token',
+      refreshToken: 'refresh-token',
+    };
+    (jose.decodeJwt as jest.Mock).mockImplementation((token: string) =>
+      token === freshToken
+        ? { exp: Math.floor(Date.now() / 1000) + 3600, sub: 'test-user' }
+        : { exp: Math.floor(Date.now() / 1000) - 60, sub: 'test-user' }
+    );
+    const freshUser = { sub: '123', uid: 'test-uid', accessToken: freshToken, idToken: 'id', refreshToken: 'r2' };
+    const { staleSession, reloaded } = stubReloadReplacesSession(freshUser);
+    const staleUser = staleSession.user;
+
+    await callMiddleware();
+
     expect(mockOidcModule.refreshUserTokens).not.toHaveBeenCalled();
-    expect((mockRequest.session as CustomSession).user?.accessToken).toBe(freshToken);
+    expect(staleSession.user).toBe(staleUser);
+    expect(staleSession.save).not.toHaveBeenCalled();
+    expect(reloaded.save).not.toHaveBeenCalled();
+    expect(mockResponse.locals?.user).toBe(freshUser);
     expect(nextFunction).toHaveBeenCalled();
+  });
+
+  it('refreshes with the refresh token from the reloaded session, not the stale snapshot', async () => {
+    (mockRequest.session as CustomSession).user = {
+      sub: '123',
+      uid: 'test-uid',
+      accessToken: createValidToken(-60),
+      idToken: 'id-token',
+      refreshToken: 'stale-refresh-token',
+    };
+    (jose.decodeJwt as jest.Mock).mockReturnValue({ exp: Math.floor(Date.now() / 1000) - 60, sub: 'test-user' });
+    const rotatedUser = {
+      sub: '123',
+      uid: 'test-uid',
+      accessToken: createValidToken(-30),
+      idToken: 'id-token',
+      refreshToken: 'rotated-refresh-token',
+    };
+    const { reloaded } = stubReloadReplacesSession(rotatedUser);
+    const newToken = createValidToken(3600);
+    (mockOidcModule.refreshUserTokens as jest.Mock).mockResolvedValue({
+      accessToken: newToken,
+      refreshToken: 'newest-refresh-token',
+    });
+
+    await callMiddleware();
+
+    expect(mockOidcModule.refreshUserTokens).toHaveBeenCalledWith('rotated-refresh-token');
+    expect(reloaded.save).toHaveBeenCalled();
+    expect((mockRequest.session as CustomSession).user?.accessToken).toBe(newToken);
+    expect(mockResponse.locals?.user).toBe((mockRequest.session as CustomSession).user);
+    expect(nextFunction).toHaveBeenCalled();
+  });
+
+  it('redirects to login without refreshing or saving the user when the session was destroyed', async () => {
+    (mockRequest.session as CustomSession).user = {
+      sub: '123',
+      uid: 'test-uid',
+      accessToken: createValidToken(-60),
+      idToken: 'id-token',
+      refreshToken: 'refresh-token',
+    };
+    (jose.decodeJwt as jest.Mock).mockReturnValue({ exp: Math.floor(Date.now() / 1000) - 60, sub: 'test-user' });
+    const session = mockRequest.session as CustomSession;
+    (session.reload as jest.Mock).mockImplementation((cb: (err?: unknown) => void) =>
+      cb(new Error('failed to load session'))
+    );
+    (session.save as jest.Mock).mockImplementation((cb?: (err?: unknown) => void) => {
+      expect(session.user).toBeUndefined();
+      cb?.();
+    });
+
+    await callMiddleware();
+
+    expect(mockOidcModule.refreshUserTokens).not.toHaveBeenCalled();
+    expect(mockResponse.redirect).toHaveBeenCalledWith('/login');
+    expect(nextFunction).not.toHaveBeenCalled();
+  });
+
+  it('redirects to login when the reloaded session has no user', async () => {
+    (mockRequest.session as CustomSession).user = {
+      sub: '123',
+      uid: 'test-uid',
+      accessToken: createValidToken(-60),
+      idToken: 'id-token',
+      refreshToken: 'refresh-token',
+    };
+    (jose.decodeJwt as jest.Mock).mockReturnValue({ exp: Math.floor(Date.now() / 1000) - 60, sub: 'test-user' });
+    stubReloadReplacesSession(undefined);
+
+    await callMiddleware();
+
+    expect(mockOidcModule.refreshUserTokens).not.toHaveBeenCalled();
+    expect(mockResponse.redirect).toHaveBeenCalledWith('/login');
+    expect(nextFunction).not.toHaveBeenCalled();
   });
 
   it('persists the refreshed tokens before releasing the lock', async () => {
@@ -439,29 +522,69 @@ describe('oidcMiddleware', () => {
     expect((mockRequest.session as CustomSession).user?.accessToken).toBe(newAccessToken);
   });
 
-  it('proceeds with the current token instead of signing out when the lock wait times out', async () => {
-    const { withRedisLock, RedisLockTimeoutError } = jest.requireMock('@modules/redisLock');
-    const currentToken = createValidToken(-60);
-    (mockRequest.session as CustomSession).user = {
-      sub: '123',
-      uid: 'test-uid',
-      accessToken: currentToken,
-      idToken: 'id-token',
-      refreshToken: 'refresh-token',
+  describe('when the lock wait times out', () => {
+    const arrangeTimeout = () => {
+      const { withRedisLock, RedisLockTimeoutError } = jest.requireMock('@modules/redisLock');
+      (mockRequest.session as CustomSession).user = {
+        sub: '123',
+        uid: 'test-uid',
+        accessToken: createValidToken(-60),
+        idToken: 'id-token',
+        refreshToken: 'refresh-token',
+      };
+      (jose.decodeJwt as jest.Mock).mockImplementation((token: string) => ({
+        exp: Math.floor(Date.now() / 1000) + (token.includes('valid') ? 3600 : -60),
+      }));
+      (withRedisLock as jest.Mock).mockRejectedValueOnce(new RedisLockTimeoutError('lock timed out'));
     };
 
-    (jose.decodeJwt as jest.Mock).mockReturnValue({ exp: Math.floor(Date.now() / 1000) - 60, sub: 'test-user' });
-    (withRedisLock as jest.Mock).mockRejectedValueOnce(new RedisLockTimeoutError('lock timed out'));
+    it('reloads the session and continues when the token is still valid', async () => {
+      arrangeTimeout();
+      const reloadedUser = {
+        sub: '123',
+        uid: 'test-uid',
+        accessToken: 'valid.token',
+        idToken: 'id',
+        refreshToken: 'r2',
+      };
+      const { staleSession } = stubReloadReplacesSession(reloadedUser);
 
-    await oidcMiddleware(
-      mockRequest as Request & { i18n: import('i18next').i18n; t: import('i18next').TFunction },
-      mockResponse as Response,
-      nextFunction
-    );
+      await callMiddleware();
 
-    expect(nextFunction).toHaveBeenCalled();
-    expect(mockResponse.redirect).not.toHaveBeenCalled();
-    expect((mockRequest.session as CustomSession).user?.accessToken).toBe(currentToken);
+      expect(staleSession.reload).toHaveBeenCalled();
+      expect(nextFunction).toHaveBeenCalled();
+      expect(mockResponse.redirect).not.toHaveBeenCalled();
+      expect(mockResponse.locals?.user).toBe(reloadedUser);
+    });
+
+    it('redirects to login without deleting tokens when the token has expired', async () => {
+      arrangeTimeout();
+      const { reloaded } = stubReloadReplacesSession({
+        sub: '123',
+        uid: 'test-uid',
+        accessToken: 'expired.token',
+        idToken: 'id',
+        refreshToken: 'r2',
+      });
+
+      await callMiddleware();
+
+      expect(mockResponse.redirect).toHaveBeenCalledWith('/login');
+      expect(nextFunction).not.toHaveBeenCalled();
+      expect(reloaded.user).toBeDefined();
+    });
+
+    it('redirects to login when the reload fails', async () => {
+      arrangeTimeout();
+      ((mockRequest.session as CustomSession).reload as jest.Mock).mockImplementation((cb: (err?: unknown) => void) =>
+        cb(new Error('failed to load session'))
+      );
+
+      await callMiddleware();
+
+      expect(mockResponse.redirect).toHaveBeenCalledWith('/login');
+      expect(nextFunction).not.toHaveBeenCalled();
+    });
   });
 
   it('signs the user out when the refresh itself fails', async () => {
