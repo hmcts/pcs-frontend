@@ -9,6 +9,7 @@
   its fields are marked required. Hidden legends keep every control named for assistive
   technology.
 #}
+{% from "govuk/components/error-message/macro.njk" import govukErrorMessage %}
 {% import "make-order/_compact.njk" as compact with context %}
 
 {% macro whenRow(prefix, id, value, text, checked, extraHtml) %}
@@ -41,12 +42,16 @@
     }) }}
   {% endset %}
 
-  <div class="govuk-form-group">
-    <fieldset class="govuk-fieldset" role="group">
+  {% set listingError = validationErrors[prefix + "-when"] %}
+  <div class="govuk-form-group{% if listingError %} govuk-form-group--error{% endif %}">
+    <fieldset class="govuk-fieldset" role="group"{% if listingError %} aria-describedby="{{ prefix }}-when-error"{% endif %}>
       <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ legend }}</legend>
+      {% if listingError %}
+        {{ govukErrorMessage({ id: prefix + "-when-error", text: listingError.text }) }}
+      {% endif %}
       <div class="govuk-radios govuk-radios--small pcs-option-rows">
         {{ whenRow(prefix, prefix + "-when", "next-list", labels[0],
-          draftChecked(prefix + "-when", "next-list") or not draftValue(prefix + "-when")) }}
+          draftChecked(prefix + "-when", "next-list")) }}
         {{ whenRow(prefix, prefix + "-when-2", "next-date", labels[1],
           draftChecked(prefix + "-when", "next-date")) }}
         {{ whenRow(prefix, prefix + "-when-3", "specific", labels[2],

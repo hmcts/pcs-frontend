@@ -418,9 +418,19 @@ describe('make an order: deciding applications', () => {
       check('order-notice', 'none');
       check(`${P}-decision`, 'list');
       check(`${P}-list-without-notice`, 'yes');
-      typeDate(`${P}-list-hearing-date-next-list`, '2', '11', '2026');
       type(`${P}-list-time-estimate-minutes`, '30');
-      expect(ordered(page.orderText()).slice(1)).toEqual([
+      expect(document.querySelector(`[name="${P}-list-when"]:checked`)).toBeNull();
+      expect(page.orderText()).toContain('[listing option not selected]');
+
+      const rejected = await app.post(TASK_PAGE, page.body('SUBMIT_FOR_REVIEW'));
+      expect(rejected.status).toBe(400);
+      const correctedPage = await openPage(rejected.text);
+      expect(control('#make-order-error-summary').textContent).toContain('Select when the hearing should be listed');
+      expect(control(`#${P}-list-when-error`).textContent).toContain('Select when the hearing should be listed');
+      expect(document.querySelector(`[name="${P}-list-when"]:checked`)).toBeNull();
+
+      typeDate(`${P}-list-hearing-date-next-list`, '2', '11', '2026');
+      expect(ordered(correctedPage.orderText()).slice(1)).toEqual([
         "The Defendant's application dated 1 October 2026 shall be listed for a hearing without notice to the other parties on the next available possession list after 2 November 2026 with a time estimate of 30 minutes. Further details of the hearing will be provided by the Court.",
       ]);
     });
