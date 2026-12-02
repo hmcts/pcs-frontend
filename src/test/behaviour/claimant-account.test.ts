@@ -7,7 +7,6 @@ import { formatCaseReferenceForDisplay } from '../../main/utils/caseReference';
 
 import { CASE_REFERENCE, type TestApp, bootMakeAClaim, ccd, givenClaim } from './makeAClaimHarness';
 
-
 const SUBMISSION = { submission: { serviceRequestReference: 'SR-1', feeAmount: '40400' } };
 const PAID = { submission: { ...SUBMISSION.submission, paymentStatus: 'PAID' } };
 
