@@ -4495,10 +4495,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/validator@npm:13.15.10":
-  version: 13.15.10
-  resolution: "@types/validator@npm:13.15.10"
-  checksum: 10/63117a776ced4d066d7fb63130d90ba487d38209dd45c25641ca1a6f5040e8394cc9a855750b919b72a923c5ffb51f8474f213b10b5aaa27d9db108bef07ad10
+"@types/validator@npm:13.15.11":
+  version: 13.15.11
+  resolution: "@types/validator@npm:13.15.11"
+  checksum: 10/d50d227e8a10023d680343b517e332e0df212a98be41eec6660aae6a896474d05a5b5e063b703f6267600e4aa6556ba080f102b8b69875c2ecca92437e662c55
   languageName: node
   linkType: hard
 
@@ -12028,7 +12028,7 @@ __metadata:
     "@types/node": "npm:26.6.11"
     "@types/nunjucks": "npm:3.2.6"
     "@types/serve-favicon": "npm:2.5.7"
-    "@types/validator": "npm:13.15.10"
+    "@types/validator": "npm:13.15.11"
     "@types/webpack-env": "npm:1.18.8"
     "@typescript-eslint/eslint-plugin": "npm:8.69.0"
     "@typescript-eslint/parser": "npm:8.69.0"
