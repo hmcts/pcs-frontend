@@ -66,6 +66,10 @@ export class CreateCaseAPIAction implements IAction {
         if (createResponse.status === 200 || createResponse.status === 201) {
           process.env.CASE_NUMBER = createResponse.data.id;
           process.env.CASE_FID = createResponse.data.id.replace(/(.{4})(?=.)/g, '$1 ');
+          // Set from the case just created: a worker runs specs one after another, so a value left by an
+          // earlier Wales test would otherwise make an England test expect the Welsh address.
+          const { legislativeCountry } = (createCasePayloadData ?? {}) as { legislativeCountry?: string };
+          process.env.WALES_POSTCODE = legislativeCountry === 'Wales' ? 'YES' : 'NO';
           return;
         }
       } catch (error: unknown) {
