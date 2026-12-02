@@ -24,7 +24,7 @@ import type {
 } from '@services/ccdCase.interface';
 import { CcdCaseModel } from '@services/ccdCaseData.model';
 import { ccdCaseService } from '@services/ccdCaseService';
-import { sanitiseCaseReference } from '@utils/caseReference';
+import { formatCaseReferenceForDisplay, sanitiseCaseReference } from '@utils/caseReference';
 import { formatAddress } from '@utils/ccdDashboardUtils';
 import { findCaseDocumentById } from '@utils/documentUtils';
 import { RELEASE_1_4_ENABLED } from '@utils/featureFlags';
@@ -729,7 +729,7 @@ export default function viewTheResponseRoutes(app: Application): void {
       return res.render('view-the-response', {
         t,
         propertyAddress: formatAddress(caseData.propertyAddress),
-        caseReferenceDisplay: caseReference.replace(/(\d{4})(?=\d)/g, '$1 '),
+        caseReferenceDisplay: formatCaseReferenceForDisplay(caseReference),
         caseDates: buildCaseDatesSummary(t, dateSubmitted, dateIssued),
         statementOfTruth: buildStatementOfTruthSummary(t, completedBy),
         dateSubmitted,
