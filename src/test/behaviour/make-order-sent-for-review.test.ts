@@ -61,8 +61,9 @@ describe('make an order: sent for review', () => {
     expect(close?.href).toBe(MANAGE_CASE_URL);
   });
 
-  it('names only the primary defendant', async () => {
+  it('names the case as pcs-api does', async () => {
     app = await bootApp({
+      caseName: 'Example Housing vs Alex Example and Sam Example',
       defendants: [
         { id: 'defendant-id', name: 'Alex Example' },
         { id: 'second-defendant-id', name: 'Sam Example' },
@@ -74,8 +75,9 @@ describe('make an order: sent for review', () => {
     expect(submitted.location).toBe(SENT_FOR_REVIEW);
 
     const page = parse((await app.get(SENT_FOR_REVIEW)).text);
-    expect(page.querySelector('.govuk-panel__body')?.textContent).toContain('Example Housing vs Alex Example');
-    expect(page.querySelector('.govuk-panel__body')?.textContent).not.toContain('Sam Example');
+    expect(page.querySelector('.govuk-panel__body')?.textContent).toContain(
+      'Example Housing vs Alex Example and Sam Example'
+    );
   });
 
   it('shows the confirmation again on refresh without sending the order again', async () => {

@@ -1,0 +1,22 @@
+import type { Request } from 'express';
+
+import { getAllFormData } from '@modules/steps';
+import type { LegislativeCountry } from '@services/citizenPossessionClaim.interface';
+
+/** Where the session keeps the country pcs-api's property check found the property in. */
+export const PROPERTY_CHECK = 'property-eligibility';
+
+const DEFAULT_COUNTRIES = ['England', 'Wales'];
+
+/** The countries the claimant chooses between for a cross-border postcode, in the order pcs-api gave them. */
+export function offeredCountries(req: Request): string[] {
+  const offered = getAllFormData(req)[PROPERTY_CHECK]?.legislativeCountries;
+  return Array.isArray(offered) && offered.length > 0 ? (offered as string[]) : DEFAULT_COUNTRIES;
+}
+
+/** The country the property is in, as the property check found it, or as the claimant chose it. */
+export function propertyCountry(req: Request): LegislativeCountry | undefined {
+  const answers = getAllFormData(req);
+  return (answers[PROPERTY_CHECK]?.legislativeCountry ?? answers['property-country']?.legislativeCountry) as
+    LegislativeCountry | undefined;
+}
