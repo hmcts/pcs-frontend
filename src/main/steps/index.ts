@@ -4,6 +4,7 @@ import { makeAClaimFeatureMiddleware } from '../middleware/makeAClaimFeature';
 
 import { flowConfig as uploadAdditionalDocumentsFlowConfig } from './case-tasks/upload-additional-documents/flow.config';
 import { stepRegistry as uploadAdditionalDocumentsStepRegistry } from './case-tasks/upload-additional-documents/stepRegistry';
+import { MAKE_A_CLAIM_DRAFT_EVENT } from './make-a-claim/claimDraft';
 import { flowConfig as makeAClaimFlowConfig } from './make-a-claim/flow.config';
 import { stepRegistry as makeAClaimStepRegistry } from './make-a-claim/stepRegistry';
 import { flowConfig as makeAnApplicationFlowConfig } from './make-an-application/flow.config';
@@ -78,6 +79,7 @@ export const journeyRegistry: Record<string, JourneyConfig> = {
   makeAClaim: {
     name: 'makeAClaim',
     slug: 'make-a-claim',
+    draftEvent: MAKE_A_CLAIM_DRAFT_EVENT,
     default: {
       flowConfig: makeAClaimFlowConfig,
       stepRegistry: makeAClaimStepRegistry,

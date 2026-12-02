@@ -913,7 +913,10 @@ describe('the task list', () => {
 
   it('shows a section as Done, in green, once its check your answers page is continued from', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ confirmedSections: ['claimant-cya'] });
+    givenClaim({
+      claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'Billy', lastName: 'Wright' },
+      confirmedSections: ['claimant-cya'],
+    });
     const about = rows(await taskList()).find(row => row.section === 'About you and your contact preferences');
     expect([about?.status, about?.colour]).toEqual(['Done', 'govuk-tag--green']);
   });
@@ -984,5 +987,338 @@ describe('the task list', () => {
       );
       expect(help?.textContent).toContain('(opens in new tab)');
     });
+  });
+});
+
+describe('saving the claim’s answers', () => {
+  const STARTED = { eligibility: { isTrespass: 'NO', whoIsClaiming: 'MYSELF' } };
+  const NAMED = {
+    ...STARTED,
+    claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'Billy', lastName: 'Wright' },
+  };
+
+  const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
+  const buttons = (document: Document) =>
+    [...document.querySelectorAll('form button')].map(button => button.textContent?.trim());
+  const links = (document: Document) =>
+    [...document.querySelectorAll('form ~ p a, form p a')].map(link => [
+      link.textContent?.trim(),
+      link.getAttribute('href'),
+    ]);
+  const lastSave = () => ccd.draftSaves[ccd.draftSaves.length - 1] as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const taskListText = async () => text((await app.get(claimPath('task-list'))).text);
+
+  describe('which buttons a page offers', () => {
+    it('offers Save and continue and Save for later on a question page', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      for (const step of ['individual-or-organisation', 'claimant-name']) {
+        expect(buttons(await page(claimPath(step)))).toEqual(['Save and continue', 'Save for later']);
+      }
+    });
+
+    it('offers Save and continue and Save for later on a section check your answers page', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(NAMED);
+      expect(buttons(await page(claimPath('claimant-cya')))).toEqual(['Save and continue', 'Save for later']);
+    });
+
+    it('offers only Continue, and a Cancel link to the task list, on an interstitial page', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      const interstitial = await page(claimPath('your-details'));
+      expect(interstitial.querySelector('h1')?.textContent?.trim()).toBe('About you and your contact preferences');
+      expect(buttons(interstitial)).toEqual(['Continue']);
+      expect(links(interstitial)).toEqual([['Cancel', claimPath('task-list')]]);
+    });
+
+    it('goes on from the interstitial page without saving', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      const continued = await app.post(claimPath('your-details'), {});
+      expect(continued.location).toMatch(new RegExp(`^${claimPath('individual-or-organisation')}`));
+      expect(ccd.draftSaves).toEqual([]);
+    });
+
+    it('offers only Continue, with no Cancel link, before the claim exists', async () => {
+      app = await bootMakeAClaim();
+      const question = await page('/make-a-claim/claimant-type');
+      expect(buttons(question)).toEqual(['Continue']);
+      expect(question.body.textContent).not.toContain('Save for later');
+      expect(question.body.textContent).not.toContain('Cancel');
+    });
+  });
+
+  describe('Save and continue', () => {
+    it('saves each answer to the draft and goes on through the About you pages to their summary', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      const typed = await app.post(claimPath('individual-or-organisation'), { individualOrOrganisation: 'INDIVIDUAL' });
+      expect(typed.location).toMatch(new RegExp(`^${claimPath('claimant-name')}`));
+      expect(storedClaim().claimant).toEqual({ individualOrOrganisation: 'INDIVIDUAL' });
+
+      const named = await app.post(claimPath('claimant-name'), { firstName: ' Billy ', lastName: 'Wright' });
+      expect(named.location).toMatch(new RegExp(`^${claimPath('claimant-cya')}`));
+      expect(storedClaim().claimant).toEqual({
+        individualOrOrganisation: 'INDIVIDUAL',
+        firstName: 'Billy',
+        lastName: 'Wright',
+      });
+      expect(storedClaim().eligibility).toMatchObject(STARTED.eligibility);
+      expect(lastSave().pageId).toBe('citizenMakePossessionClaimcitizenMakePossessionClaimDraftSavePage');
+    });
+
+    it('asks a registered company for its name on a page still to be built', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(NAMED);
+      const typed = await app.post(claimPath('individual-or-organisation'), {
+        individualOrOrganisation: 'ORGANISATION',
+      });
+      expect(typed.location).toMatch(new RegExp(`^${claimPath('organisation-name')}`));
+      expect(storedClaim().claimant).toEqual({ individualOrOrganisation: 'ORGANISATION' });
+    });
+
+    it('still checks the answers, and saves nothing when one is missing', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      const refused = await app.post(claimPath('claimant-name'), { firstName: 'Billy', lastName: '' });
+      expect(refused.status).toBe(400);
+      const document = new JSDOM(refused.text).window.document;
+      expect(document.title).toMatch(/^Error: What is your name\? – /);
+      expect(text(refused.text)).toContain('Enter your last name');
+      expect(ccd.draftSaves).toEqual([]);
+      expect(storedClaim().claimant).toBeUndefined();
+    });
+
+    it('asks a type of claimant to be chosen', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      const refused = await app.post(claimPath('individual-or-organisation'), {});
+      expect(text(refused.text)).toContain('Select whether you’re claiming as an individual or a registered company');
+      expect(ccd.draftSaves).toEqual([]);
+    });
+
+    it('refuses a name longer together than pcs-api can keep', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      const refused = await app.post(claimPath('claimant-name'), {
+        firstName: 'A'.repeat(30),
+        lastName: 'B'.repeat(30),
+      });
+      expect(text(refused.text)).toContain('Your first and last name together must be 60 characters or fewer');
+      expect(ccd.draftSaves).toEqual([]);
+      expect(
+        (await app.post(claimPath('claimant-name'), { firstName: 'A'.repeat(29), lastName: 'B'.repeat(30) })).status
+      ).toBe(303);
+    });
+  });
+
+  describe('Save for later', () => {
+    it('saves the page’s answers and returns to the task list', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      const saved = await app.post(claimPath('individual-or-organisation'), {
+        individualOrOrganisation: 'INDIVIDUAL',
+        action: 'saveForLater',
+      });
+      expect(saved.location).toBe(claimPath('task-list'));
+      expect(storedClaim().claimant).toEqual({ individualOrOrganisation: 'INDIVIDUAL' });
+    });
+
+    it('does not check the answers, and saves what was given', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...STARTED, claimant: { individualOrOrganisation: 'INDIVIDUAL' } });
+      const saved = await app.post(claimPath('claimant-name'), {
+        firstName: 'Billy',
+        lastName: '',
+        action: 'saveForLater',
+      });
+      expect(text((await app.get(saved.location!)).text)).not.toContain('There is a problem');
+      expect(saved.location).toBe(claimPath('task-list'));
+      expect(storedClaim().claimant).toEqual({ individualOrOrganisation: 'INDIVIDUAL', firstName: 'Billy' });
+      expect(await taskListText()).toContain('About you and your contact preferences In progress');
+    });
+
+    it('keeps an answer the claimant cleared cleared', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(NAMED);
+      await app.post(claimPath('claimant-name'), { firstName: '', lastName: 'Wright', action: 'saveForLater' });
+      expect(storedClaim().claimant).toEqual({ individualOrOrganisation: 'INDIVIDUAL', lastName: 'Wright' });
+    });
+
+    it('shows the saved answers when the claimant comes back to the page', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      await app.post(claimPath('claimant-name'), { firstName: 'Billy', lastName: 'Wright', action: 'saveForLater' });
+      const returned = await page(claimPath('claimant-name'));
+      expect(returned.querySelector<HTMLInputElement>('input[name="firstName"]')?.value).toBe('Billy');
+      expect(returned.querySelector<HTMLInputElement>('input[name="lastName"]')?.value).toBe('Wright');
+    });
+  });
+
+  describe('the draft version each page was shown with', () => {
+    it('is held by the page and sent with its save', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      const shown = (await page(claimPath('claimant-name'))).querySelector<HTMLInputElement>(
+        'input[name="draftVersion"]'
+      );
+      expect(shown?.value).toBe('1');
+      await app.post(claimPath('claimant-name'), { firstName: 'Billy', lastName: 'Wright', draftVersion: '1' });
+      expect(lastSave().event_data.citizenPossessionClaim.draftVersion).toBe(1);
+      expect(storedClaim().draftVersion).toBe(2);
+      expect(
+        (await page(claimPath('claimant-name'))).querySelector<HTMLInputElement>('input[name="draftVersion"]')?.value
+      ).toBe('2');
+    });
+
+    it('is not shown on the interstitial page’s form as an answer', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      const interstitial = await page(claimPath('your-details'));
+      expect([...interstitial.querySelectorAll('form input')].map(input => input.getAttribute('name'))).not.toContain(
+        'firstName'
+      );
+    });
+
+    it.each([
+      ['Save and continue', 'continue'],
+      ['Save for later', 'saveForLater'],
+    ])(
+      'refuses a %s from a page shown before another tab saved, and explains on check your answers',
+      async (_button, action) => {
+        app = await bootMakeAClaim();
+        givenClaim(NAMED);
+        await app.post(claimPath('claimant-name'), { firstName: 'Bill', lastName: 'Wright', draftVersion: '1' });
+        const stale = await app.post(claimPath('claimant-name'), {
+          firstName: 'William',
+          lastName: 'Wright',
+          draftVersion: '1',
+          action,
+        });
+        expect(stale.location).toBe(`${claimPath('check-your-answers')}?submitError=DRAFT_CHANGED`);
+        expect(storedClaim().claimant.firstName).toBe('Bill');
+      }
+    );
+
+    it('refuses confirming a section from a check your answers page shown before another tab saved', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(NAMED);
+      await app.post(claimPath('claimant-name'), { firstName: 'Bill', lastName: 'Wright', draftVersion: '1' });
+      const stale = await app.post(claimPath('claimant-cya'), { draftVersion: '1', action: 'continue' });
+      expect(stale.location).toBe(`${claimPath('check-your-answers')}?submitError=DRAFT_CHANGED`);
+      expect(storedClaim().confirmedSections ?? []).not.toContain('claimant-cya');
+    });
+
+    it('refuses a save when the claim was changed elsewhere while the page was being saved', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(NAMED);
+      ccd.changeDraftBeforeNextSave = true;
+      const saved = await app.post(claimPath('claimant-name'), {
+        firstName: 'Bill',
+        lastName: 'Wright',
+        draftVersion: '1',
+      });
+      expect(saved.location).toBe(`${claimPath('check-your-answers')}?submitError=DRAFT_CHANGED`);
+      expect(storedClaim().claimant).toMatchObject({ firstName: 'Billy', lastName: 'Changed in another tab' });
+    });
+
+    it('takes a double-clicked page as one save, not a change made elsewhere', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      const body = { firstName: 'Billy', lastName: 'Wright', draftVersion: '1' };
+      const [first, second] = await Promise.all([
+        app.post(claimPath('claimant-name'), body),
+        app.post(claimPath('claimant-name'), body),
+      ]);
+      expect([first.location, second.location].map(location => location?.split('?')[0])).toEqual([
+        claimPath('claimant-cya'),
+        claimPath('claimant-cya'),
+      ]);
+      expect(storedClaim().claimant).toEqual({ firstName: 'Billy', lastName: 'Wright' });
+    });
+  });
+
+  describe('the About you check your answers page', () => {
+    it('shows each answer with a link to change it', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(NAMED);
+      const summary = await page(claimPath('claimant-cya'));
+      expect(summary.querySelector('h1')?.textContent?.trim()).toBe('Check your answers');
+      expect(summary.querySelector('.govuk-summary-card__title')?.textContent?.trim()).toBe(
+        'About you and your contact preferences'
+      );
+      const rows = [...summary.querySelectorAll('.govuk-summary-list__row')].map(row => [
+        row.querySelector('.govuk-summary-list__key')?.textContent?.trim(),
+        row.querySelector('.govuk-summary-list__value')?.textContent?.trim(),
+        row.querySelector('.govuk-summary-list__actions a')?.getAttribute('href'),
+      ]);
+      expect(rows).toEqual([
+        [
+          'Are you claiming as an individual or a registered company?',
+          'An individual',
+          claimPath('individual-or-organisation'),
+        ],
+        ['What is your name?', 'Billy Wright', claimPath('claimant-name')],
+      ]);
+    });
+
+    it('confirms the section on Save and continue, once, and returns to the task list', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(NAMED);
+      expect(await taskListText()).toContain('About you and your contact preferences In progress');
+      expect((await app.post(claimPath('claimant-cya'), {})).location).toBe(claimPath('task-list'));
+      expect(storedClaim().confirmedSections).toEqual(['claimant-cya']);
+      expect(await taskListText()).toContain('About you and your contact preferences Done');
+
+      const saves = ccd.draftSaves.length;
+      await app.post(claimPath('claimant-cya'), {});
+      expect(ccd.draftSaves).toHaveLength(saves);
+    });
+
+    it('returns to the task list on Save for later without confirming the section', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(NAMED);
+      const saved = await app.post(claimPath('claimant-cya'), { action: 'saveForLater' });
+      expect(saved.location).toBe(claimPath('task-list'));
+      expect(storedClaim().confirmedSections).toBeUndefined();
+      expect(await taskListText()).toContain('About you and your contact preferences In progress');
+    });
+
+    it('needs confirming again once an answer it shows changes', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...NAMED, confirmedSections: ['claimant-cya', 'tenancy-cya'] });
+      await app.post(claimPath('claimant-name'), { firstName: 'Bill', lastName: 'Wright' });
+      expect(storedClaim().confirmedSections).toEqual(['tenancy-cya']);
+      expect(await taskListText()).toContain('About you and your contact preferences In progress');
+    });
+
+    it('stays confirmed when a page is saved without a change, or saved for later', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...NAMED, confirmedSections: ['claimant-cya'] });
+      await app.post(claimPath('claimant-name'), { firstName: 'Billy', lastName: 'Wright', action: 'saveForLater' });
+      await app.post(claimPath('claimant-name'), { firstName: 'Billy', lastName: 'Wright' });
+      expect(storedClaim().confirmedSections).toEqual(['claimant-cya']);
+      expect(await taskListText()).toContain('About you and your contact preferences Done');
+    });
+
+    it('ignores confirmations sent in the form', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(NAMED);
+      await app.post(claimPath('claimant-name'), {
+        firstName: 'Billy',
+        lastName: 'Wright',
+        confirmedSections: ['claimant-cya', 'tenancy-cya'],
+      });
+      expect(storedClaim().confirmedSections).toBeUndefined();
+      await app.post(claimPath('claimant-cya'), { confirmedSections: ['tenancy-cya'] });
+      expect(storedClaim().confirmedSections).toEqual(['claimant-cya']);
+    });
+  });
+
+  it('is shown in Welsh', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(STARTED);
+    expect(text((await app.get(`${claimPath('claimant-name')}?lang=cy`)).text)).toContain('cyWhat is your name?');
   });
 });

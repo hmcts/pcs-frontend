@@ -78,15 +78,24 @@ export type ExcludedGround = (typeof EXCLUDED_GROUNDS)[number];
 
 export type LegislativeCountry = 'England' | 'Wales';
 
+export type ClaimantKind = 'INDIVIDUAL' | 'ORGANISATION';
+
 export interface CitizenPossessionClaim {
   /** The section check your answers pages the claimant has continued from since last changing those answers. */
   confirmedSections?: string[];
+  /** The version of the stored draft these answers were read from, which a save sends back. */
+  draftVersion?: number;
   propertyAddress?: CcdCaseAddress;
   eligibility?: {
     claimantType?: CitizenClaimantType;
     isTrespass?: YesNo;
     whoIsClaiming?: WhoIsClaiming;
     legislativeCountry?: LegislativeCountry;
+  };
+  claimant?: {
+    individualOrOrganisation?: ClaimantKind;
+    firstName?: string;
+    lastName?: string;
   };
   tenancy?: {
     tenancyType?: CitizenTenancyType;

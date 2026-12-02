@@ -19,7 +19,11 @@ export interface StoredCase {
 export const ccd = {
   stored: undefined as StoredCase | undefined,
   createRequests: [] as Record<string, unknown>[],
+  /** The draft saves sent to CCD's validate, each with its page id. */
+  draftSaves: [] as Record<string, unknown>[],
   refuseCreate: undefined as string | undefined,
+  /** Whether another tab saves the claim just before the next draft save arrives. */
+  changeDraftBeforeNextSave: false,
   /** pcs-api's answer to the property eligibility check, or an HTTP error code it fails with. */
   propertyEligibility: { status: 'ELIGIBLE', legislativeCountry: 'England' } as
     Record<string, string | string[]> | number,
@@ -30,6 +34,11 @@ export const ccd = {
   claimIssueFeeRequests: [] as (string | undefined)[],
   searches: [] as Record<string, unknown>[],
 };
+
+/** pcs-api's draft version: every save that names the stored version moves it on; a stale one is refused. */
+function draftVersion(): number {
+  return Number(ccd.stored?.citizenPossessionClaim?.draftVersion ?? 0);
+}
 
 function jwt(claims: Record<string, unknown>): string {
   const encode = (value: unknown): string => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -72,9 +81,34 @@ function ccdStub(): Express {
       'England';
     ccd.stored = {
       state: 'AWAITING_SUBMISSION_TO_HMCTS',
-      citizenPossessionClaim: { ...sent, eligibility: { ...sent.eligibility, legislativeCountry } },
+      citizenPossessionClaim: { ...sent, eligibility: { ...sent.eligibility, legislativeCountry }, draftVersion: 1 },
     };
     res.status(201).json({ id: Number(CASE_REFERENCE), data: {} });
+  });
+  stub.post('/case-types/:caseType/validate', (req: Request, res: Response) => {
+    ccd.draftSaves.push({ pageId: req.query.pageId, ...req.body });
+    if (!ccd.stored) {
+      return res.status(404).json({ message: 'No case' });
+    }
+    const sent = req.body.event_data.citizenPossessionClaim;
+    if (ccd.changeDraftBeforeNextSave) {
+      ccd.changeDraftBeforeNextSave = false;
+      const saved = ccd.stored.citizenPossessionClaim ?? {};
+      ccd.stored.citizenPossessionClaim = {
+        ...saved,
+        claimant: { ...(saved.claimant as object), lastName: 'Changed in another tab' },
+        draftVersion: draftVersion() + 1,
+      };
+    }
+    if (sent.draftVersion !== undefined && sent.draftVersion !== draftVersion()) {
+      return res.status(422).json({ callbackErrors: ['DRAFT_CHANGED'] });
+    }
+    ccd.stored.citizenPossessionClaim = {
+      ...sent,
+      propertyAddress: ccd.stored.citizenPossessionClaim?.propertyAddress,
+      draftVersion: draftVersion() + 1,
+    };
+    res.json({ data: { citizenPossessionClaim: ccd.stored.citizenPossessionClaim } });
   });
   stub.get('/cases/:id/event-triggers/:event', (req: Request, res: Response) => {
     if (!ccd.stored || req.params.id !== CASE_REFERENCE) {
@@ -118,7 +152,9 @@ afterAll(() => backend?.close());
 export async function bootMakeAClaim(options: { enabled?: boolean; signedIn?: boolean } = {}): Promise<TestApp> {
   ccd.stored = undefined;
   ccd.createRequests = [];
+  ccd.draftSaves = [];
   ccd.refuseCreate = undefined;
+  ccd.changeDraftBeforeNextSave = false;
   ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'England' };
   ccd.eligibilityChecks = [];
   ccd.claimIssueFee = { amount: '404.00', code: 'FEE0412', version: 4 };
@@ -233,7 +269,7 @@ export function claimPath(step: string): string {
   return `/case/${CASE_REFERENCE}/make-a-claim/${step}`;
 }
 
-/** The claim as its creation left it in CCD. */
+/** The claim as the last draft save or its creation left it in CCD. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- tests read nested answers without restating the DTO
 export function storedClaim(): Record<string, any> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -246,6 +282,7 @@ export function givenClaim(claim: Record<string, unknown>, state = 'AWAITING_SUB
     state,
     citizenPossessionClaim: {
       propertyAddress: { AddressLine1: '15 Garden Drive', PostTown: 'Luton', PostCode: 'LU1 1AB' },
+      draftVersion: 1,
       ...claim,
     },
   };

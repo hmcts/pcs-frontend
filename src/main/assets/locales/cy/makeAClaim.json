@@ -60,8 +60,22 @@
       "findCourt": "cyFind information about my court"
     }
   },
+  "values": {
+    "individualOrOrganisation": {
+      "INDIVIDUAL": "cyAn individual",
+      "ORGANISATION": "cyA registered company"
+    }
+  },
   "summary": {
-    "change": "cyChange"
+    "change": "cyChange",
+    "notAnswered": "cyNo answer provided",
+    "labels": {
+      "individualOrOrganisation": "cyAre you claiming as an individual or a registered company?",
+      "claimantName": "cyWhat is your name?"
+    },
+    "cards": {
+      "aboutYou": "cyAbout you and your contact preferences"
+    }
   },
   "startCheckYourAnswers": {
     "pageTitle": "cyCheck your answers before you start your claim",

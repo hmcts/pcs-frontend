@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 
-import { readClaim } from './claimDraft';
-import { SECTION_CYAS, SECTION_SUMMARY_STEPS, type SectionCya } from './sections.config';
+import { answersChanged, readClaim } from './claimDraft';
+import { SECTION_CYAS, SECTION_SUMMARY_STEPS, type SectionCya, makeAClaimSections } from './sections.config';
 
 import type { SectionConfig } from '@modules/steps/stepFlow.interface';
 import type { CitizenPossessionClaim } from '@services/citizenPossessionClaim.interface';
@@ -15,8 +15,41 @@ function sectionCya(section: SectionConfig): SectionCya | undefined {
   return (SECTION_CYAS as Partial<Record<string, SectionCya>>)[section.id];
 }
 
+/** The check your answers page that shows a page's answers: the first one after the page in its section. */
+export function cyaShowing(stepName: string): SectionCya | undefined {
+  for (const section of makeAClaimSections) {
+    const index = section.steps.indexOf(stepName);
+    if (index !== -1) {
+      return section.steps.slice(index).find(isSectionCya);
+    }
+  }
+  return undefined;
+}
+
 export function confirmedCyas(claim: CitizenPossessionClaim): string[] {
   return claim.confirmedSections ?? [];
+}
+
+/** The confirmations once the claimant continues from a check your answers page. */
+export function confirmingCya(saved: CitizenPossessionClaim, cya: SectionCya): string[] {
+  return [...new Set([...confirmedCyas(saved), cya])];
+}
+
+/**
+ * The confirmations once a page's answers are saved: a change to them withdraws the confirmation of the check your
+ * answers page that shows them, so the claimant confirms it again. A save that changes nothing keeps it.
+ */
+export function confirmationsAfterSave(
+  saved: CitizenPossessionClaim,
+  updated: CitizenPossessionClaim,
+  stepName: string
+): string[] {
+  const cya = cyaShowing(stepName);
+  const confirmed = confirmedCyas(saved);
+  if (!cya || !answersChanged(saved, updated)) {
+    return confirmed;
+  }
+  return confirmed.filter(name => name !== cya);
 }
 
 /** A section's check your answers page, if the claimant has not continued from it. */

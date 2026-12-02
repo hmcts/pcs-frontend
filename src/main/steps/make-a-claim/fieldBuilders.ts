@@ -1,3 +1,5 @@
+import { FIELD_LIMITS } from './fieldLimits';
+
 import type { FormFieldConfig, FormFieldOption } from '@modules/steps/formBuilder/formFieldConfig.interface';
 
 const PAGE_LEGEND = 'govuk-fieldset__legend--l';
@@ -37,5 +39,18 @@ export function yesNoQuestion(
       translationKey: `makeAClaim:options.${value}`,
       ...(subFields?.[value] ? { subFields: subFields[value] } : {}),
     })),
+  };
+}
+
+export function textField(name: string, extra: Partial<FormFieldConfig> = {}): FormFieldConfig {
+  return {
+    name,
+    type: 'text',
+    required: true,
+    maxLength: FIELD_LIMITS.defaultText,
+    translationKey: { label: `labels.${name}`, hint: `hints.${name}` },
+    classes: 'govuk-!-width-two-thirds',
+    labelClasses: 'govuk-label--s',
+    ...extra,
   };
 }
