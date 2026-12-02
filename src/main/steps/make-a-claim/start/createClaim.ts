@@ -13,7 +13,7 @@ import { addressFromBody } from '../formValues';
 import { MAKE_A_CLAIM_START_ROUTE } from './flow.config';
 import { isWelshProperty } from './propertyCountry';
 
-import { getAllFormData } from '@modules/steps';
+import { clearFormData, getAllFormData } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
 import { ccdCaseService } from '@services/ccdCaseService';
 import type { LegislativeCountry } from '@services/citizenPossessionClaim.interface';
@@ -85,6 +85,8 @@ export async function createClaimFromStartAnswers(req: Request): Promise<string>
         },
       },
     });
+    // The answers now belong to the claim, so going back to check them can't create a second one.
+    clearFormData(req);
     return eligibleUrl(String(created.id));
   } catch (error) {
     const redirect = refusedClaimRedirect(error);
