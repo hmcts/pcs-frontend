@@ -12,7 +12,7 @@ export const disputeClaimInterstitial = {
   theClaimantParagraph: `Bydd yr hawlydd yn gallu gweld eich atebion.`,
   continueButton: `Parhau`,
   cancelLink: `Canslo`,
-  cymraegLink: `English`,
+  cymraegLink: `Cymraeg`,
   backLink: `Yn ôl`,
   feedbackLink: `Adborth (yn agor mewn tab newydd)`,
   pageSlug: `dispute-claim-interstitial`,
