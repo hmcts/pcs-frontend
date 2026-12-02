@@ -16,7 +16,7 @@
   default: "16:00"
 }) }}
 
-{{ conditions.paymentConditions("suspended", "Suspended on condition of") }}
+{{ conditions.paymentConditions("suspended", "Suspended on condition of", true) }}
 
 {# Same terms is only available when the money-judgment option reveals it. #}
 {% set sameTermsHtml %}

@@ -1,6 +1,6 @@
 {% extends "govuk/template.njk" %}
 {% from "govuk/components/header/macro.njk" import govukHeader %}
-{% from "govuk/components/phase-banner/macro.njk" import govukPhaseBanner %}
+{% from "components/pcs-phase-banner.njk" import pcsPhaseBanner %}
 {% from "govuk/components/back-link/macro.njk" import govukBackLink %}
 {% from "govuk/components/service-navigation/macro.njk" import govukServiceNavigation %}
 {% from "components/pcs-footer.njk" import pcsFooter %}
@@ -43,26 +43,18 @@
     }) }}
   {% endblock %}
 
-  <div class="govuk-width-container">
-    {{ govukPhaseBanner({
-      tag: {
-        text: (phase or t('phase') or 'ALPHA') | safe
-      },
-      html: ((feedback or t('feedback', { pageTrackingUrl: pageTrackingUrl }) or '')) | safe
-    }) }}
-  </div>
+  {{ pcsPhaseBanner({
+    tag: {
+      text: (phase or t('phase') or 'BETA') | safe
+    },
+    html: ((feedback or t('feedback', { pageTrackingUrl: pageTrackingUrl }) or '')) | safe
+  }, languageToggle or t('languageToggle')) }}
   {% if backUrl %}
     {{ govukBackLink({
       text: (back or t('back') or "Back"),
       href: backUrl
     }) }}
   {% endif %}
-
-  <div class="govuk-width-container">
-    <div class="govuk-language-toggle">
-      {{ (languageToggle or t('languageToggle') or '') | safe }}
-    </div>
-  </div>
 {% endblock %}
 
 {% block footer %}

@@ -23,11 +23,16 @@ export interface OrderParty {
 export interface OrderCaseContext {
   caseReference: number;
   propertyAddress?: Record<string, string | undefined>;
+  /** The case name as pcs-api gives it, such as "Example Housing vs Alex Example and Others". */
+  caseName: string;
   claimants: OrderParty[];
   defendants: OrderParty[];
-  openCounterclaim: boolean;
+  /** The parties, by id, whose counterclaims are open; none when the case has none. */
+  counterclaimants: string[];
   /** The case's open applications, any of which the order can decide, oldest first. */
   applications: OrderApplication[];
+  /** The draft orders the parties have filed, newest first; none from a pcs-api that does not send them. */
+  drafts?: OrderDraft[];
   /** The case bundle, every document on the case in one PDF, for a judge once one has been made. */
   caseBundle?: OrderCaseBundle | null;
   /** The case's hearings that have not been cancelled, earliest first, which a judge can make the order at. */
@@ -54,6 +59,8 @@ export interface OrderApplication {
   reference: string;
   type: string;
   somethingElseDetails?: string | null;
+  /** The party who made it, one of the claimants or defendants, by id, and their name. */
+  applicantPartyId: string;
   applicant: string;
   submittedOn: string;
   within14Days?: 'YES' | 'NO' | null;
@@ -64,6 +71,17 @@ export interface OrderApplication {
   /** The applicant's draft order as rich text (HTML), cleaned by pcs-api when stored. */
   draftOrderWording?: string | null;
   documents: { id: string; fileName: string }[];
+}
+
+/** A draft order a party filed: the order they propose, as rich text (HTML) cleaned by pcs-api when stored. */
+export interface OrderDraft {
+  id: string;
+  /** Who filed it, one of the claimants or defendants, by id, and their name. */
+  partyId: string;
+  party: string;
+  /** When it was filed (ISO instant). */
+  submittedAt: string;
+  wording: string;
 }
 
 /** A judicial note on the case, with the hearing it was made at, if any. */
@@ -135,14 +153,12 @@ export interface OrderConfirmationHeader {
   caseName: string;
 }
 
-/** The case as a confirmation panel shows it: its number, property, and the claimant against the primary defendant. */
+/** The case as a confirmation panel shows it: its number, property, and case name. */
 export function confirmationHeader(caseReference: string, caseContext: OrderCaseContext): OrderConfirmationHeader {
-  const claimant = caseContext.claimants[0]?.name;
-  const primaryDefendant = caseContext.defendants[0]?.name;
   return {
     caseReference: caseNumberFormatter(caseReference),
     propertyAddress: formatAddress(caseContext.propertyAddress),
-    caseName: [claimant, primaryDefendant].filter(Boolean).join(' vs '),
+    caseName: caseContext.caseName,
   };
 }
 
@@ -151,8 +167,7 @@ export function caseHeader(caseContext: OrderCaseContext): Record<string, string
   return {
     caseReferenceDisplay: caseNumberFormatter(caseContext.caseReference),
     propertyAddressDisplay: formatAddress(caseContext.propertyAddress),
-    claimantNames: caseContext.claimants.map(party => party.name).join(', '),
-    defendantNames: caseContext.defendants.map(party => party.name).join(', '),
+    caseName: caseContext.caseName,
   };
 }
 
