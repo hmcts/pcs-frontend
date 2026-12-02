@@ -3,7 +3,10 @@
  */
 import { JSDOM } from 'jsdom';
 
+import { formatCaseReferenceForDisplay } from '../../main/utils/caseReference';
+
 import { CASE_REFERENCE, type TestApp, bootMakeAClaim, ccd, givenClaim } from './makeAClaimHarness';
+
 
 const SUBMISSION = { submission: { serviceRequestReference: 'SR-1', feeAmount: '40400' } };
 const PAID = { submission: { ...SUBMISSION.submission, paymentStatus: 'PAID' } };
@@ -34,7 +37,7 @@ describe('your property possession account', () => {
       'Property postcode',
     ]);
     expect(linkNamed(page, 'Draft claim')?.getAttribute('href')).toBe(`/case/${CASE_REFERENCE}/make-a-claim/task-list`);
-    expect(page.querySelector('tbody')?.textContent).toContain(CASE_REFERENCE);
+    expect(page.querySelector('tbody')?.textContent).toContain(formatCaseReferenceForDisplay(CASE_REFERENCE));
   });
 
   it('shows each claim’s property postcode upper-cased, and leaves the cell empty without one', async () => {

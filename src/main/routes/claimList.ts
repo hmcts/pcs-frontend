@@ -8,6 +8,7 @@ import { isLegalRepresentativeUser, isStaffUser } from '../steps/utils/userRole'
 import { getTranslationFunction } from '@modules/i18n';
 import { Logger } from '@modules/logger';
 import { getCitizenClaims } from '@services/pcsApi/pcsApiService';
+import { formatCaseReferenceForDisplay } from '@utils/caseReference';
 import { getClaimantClaims, isDraftClaim, sessionUserId } from '@utils/claimantClaims';
 import { isMakeAClaimEnabled } from '@utils/makeAClaimFlags';
 
@@ -94,7 +95,7 @@ export default function claimListRoutes(app: Application): void {
           const label = t(`claimList:claimsMade.${labelKey}`);
           return [
             { html: `<a href="${href}" class="govuk-link">${label}</a>` },
-            { text: reference },
+            { text: formatCaseReferenceForDisplay(reference) },
             { text: claim.propertyAddress?.postcode?.toUpperCase() },
           ];
         });

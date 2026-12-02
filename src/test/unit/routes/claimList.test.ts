@@ -244,14 +244,14 @@ describe('claimList route', () => {
           {
             html: '<a href="/case/2222333344445555/make-a-claim/task-list" class="govuk-link">claimList:claimsMade.draftClaim</a>',
           },
-          { text: '2222333344445555' },
+          { text: '2222 3333 4444 5555' },
           { text: 'W3 7RX' },
         ],
         [
           {
             html: '<a href="/case/1111222233334444/claimant-dashboard" class="govuk-link">claimList:claimsMade.submittedClaim</a>',
           },
-          { text: '1111222233334444' },
+          { text: '1111 2222 3333 4444' },
           { text: undefined },
         ],
       ]);
@@ -365,7 +365,7 @@ describe('claimList route', () => {
             {
               html: '<a href="/case/1111222233334444/claimant-dashboard" class="govuk-link">claimList:claimsMade.unpaidClaim</a>',
             },
-            { text: '1111222233334444' },
+            { text: '1111 2222 3333 4444' },
             { text: undefined },
           ],
         ]);
