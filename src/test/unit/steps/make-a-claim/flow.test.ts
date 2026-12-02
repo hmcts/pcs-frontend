@@ -13,6 +13,9 @@ describe('before the claim exists', () => {
     ['claimant-type', { claimantType: 'MORTGAGE_LENDER' }, 'not-private-landlord'],
     ['trespass', { isTrespass: 'yes' }, 'trespass-ineligible'],
     ['trespass', { isTrespass: 'no' }, 'property-address'],
+    ['property-address', {}, 'who-is-claiming'],
+    ['property-country', { legislativeCountry: 'Wales' }, 'wales-claimant-type'],
+    ['property-country', { legislativeCountry: 'England' }, 'who-is-claiming'],
     ['start', {}, 'claimant-type'],
   ])('goes from %s with %j to %s', async (step, answers, expected) => {
     await expect(nextFrom(step, answers)).resolves.toBe(expected);

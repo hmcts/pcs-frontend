@@ -17,7 +17,17 @@ export const startFlowConfig: JourneyFlowConfig = {
   basePath: MAKE_A_CLAIM_START_ROUTE,
   journeyName: MAKE_A_CLAIM_JOURNEY,
   entryStepIdAtBasePath: 'start',
-  stepOrder: ['start', 'claimant-type', 'not-private-landlord', 'trespass', 'trespass-ineligible'],
+  stepOrder: [
+    'start',
+    'claimant-type',
+    'not-private-landlord',
+    'trespass',
+    'trespass-ineligible',
+    'property-address',
+    'property-ineligible',
+    'property-no-court',
+    'property-country',
+  ],
   steps: {
     start: { requiresAuth: false, defaultNext: 'claimant-type' },
     'claimant-type': {
@@ -41,5 +51,16 @@ export const startFlowConfig: JourneyFlowConfig = {
       ],
     },
     'trespass-ineligible': { previousStep: 'trespass' },
+    'property-address': { dependencies: ['trespass'], previousStep: 'trespass', defaultNext: 'who-is-claiming' },
+    'property-ineligible': { previousStep: 'property-address' },
+    'property-no-court': { previousStep: 'property-address' },
+    'property-country': {
+      dependencies: ['property-address'],
+      previousStep: 'property-address',
+      routes: [
+        { condition: answered('legislativeCountry', 'Wales'), nextStep: 'wales-claimant-type' },
+        { nextStep: 'who-is-claiming' },
+      ],
+    },
   },
 };

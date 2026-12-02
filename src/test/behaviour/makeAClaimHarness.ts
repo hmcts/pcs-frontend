@@ -10,6 +10,10 @@ import express, { type Express, type Request, type Response } from 'express';
 
 /** What pcs-api answers and what it was asked, for a test to set up and inspect. */
 export const ccd = {
+  /** pcs-api's answer to the property eligibility check, or an HTTP error code it fails with. */
+  propertyEligibility: { status: 'ELIGIBLE', legislativeCountry: 'England' } as
+    Record<string, string | string[]> | number,
+  eligibilityChecks: [] as Record<string, unknown>[],
   /** pcs-api's answer to the claim issue fee lookup, or an HTTP error code it fails with. */
   claimIssueFee: { amount: '404.00', code: 'FEE0412', version: 4 } as Record<string, unknown> | number,
   /** The service tokens the claim issue fee was asked with. */
@@ -24,6 +28,12 @@ function jwt(claims: Record<string, unknown>): string {
 function ccdStub(): Express {
   const stub = express();
   stub.use(express.json({ limit: '10mb' }));
+  stub.get('/cases/citizen-claims/property-eligibility', (req: Request, res: Response) => {
+    ccd.eligibilityChecks.push(req.query);
+    return typeof ccd.propertyEligibility === 'number'
+      ? res.status(ccd.propertyEligibility).json({ message: 'Unavailable' })
+      : res.json(ccd.propertyEligibility);
+  });
   stub.get('/fees/claim-issue', (req: Request, res: Response) => {
     ccd.claimIssueFeeRequests.push(req.header('ServiceAuthorization'));
     return typeof ccd.claimIssueFee === 'number'
@@ -55,6 +65,8 @@ let backend: http.Server | undefined;
 afterAll(() => backend?.close());
 
 export async function bootMakeAClaim(options: { enabled?: boolean; signedIn?: boolean } = {}): Promise<TestApp> {
+  ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'England' };
+  ccd.eligibilityChecks = [];
   ccd.claimIssueFee = { amount: '404.00', code: 'FEE0412', version: 4 };
   ccd.claimIssueFeeRequests = [];
   backend ??= await listen(ccdStub());

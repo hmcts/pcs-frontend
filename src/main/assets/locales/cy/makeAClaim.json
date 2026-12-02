@@ -8,5 +8,24 @@
   "options": {
     "yes": "cyYes",
     "no": "cyNo"
+  },
+  "address": {
+    "labels": {
+      "addressLine1": "cyAddress line 1",
+      "addressLine2": "cyAddress line 2 (optional)",
+      "town": "cyTown or city",
+      "county": "cyCounty (optional)",
+      "postcode": "cyPostcode"
+    },
+    "finder": {
+      "enterPostcode": "cyEnter address details",
+      "postcodeHint": "cyEnter a UK postcode",
+      "findAddress": "cyFind address",
+      "selectAddress": "cySelect an address",
+      "enterManually": "cyEnter address manually",
+      "lookupPostcodeError": "cyEnter a postcode to find an address",
+      "postcodeNotFoundError": "cyWe could not find any addresses for that postcode",
+      "selectAddressError": "cySelect an address"
+    }
   }
 }

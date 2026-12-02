@@ -8,6 +8,14 @@
 {% block mainContent %}
   {% if errorSummary %}
     {{ govukErrorSummary(errorSummary) }}
+  {% elif addressPrefix %}
+    {# The address finder adds its "Find address" errors to this summary in the browser. #}
+    <div class="govuk-error-summary" aria-labelledby="error-summary-title" role="alert" tabindex="-1" hidden>
+      <h2 class="govuk-error-summary__title" id="error-summary-title">{{ errorSummaryTitle or "There is a problem" }}</h2>
+      <div class="govuk-error-summary__body">
+        <ul class="govuk-list govuk-error-summary__list"></ul>
+      </div>
+    </div>
   {% endif %}
 
   {% if caption %}
