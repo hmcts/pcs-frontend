@@ -76,6 +76,15 @@ function ccdStub(): Express {
     };
     res.status(201).json({ id: Number(CASE_REFERENCE), data: {} });
   });
+  stub.get('/cases/:id/event-triggers/:event', (req: Request, res: Response) => {
+    if (!ccd.stored || req.params.id !== CASE_REFERENCE) {
+      return res.status(404).json({ message: 'Case not found' });
+    }
+    if (req.params.event === 'citizenMakePossessionClaim' && ccd.stored.state !== 'AWAITING_SUBMISSION_TO_HMCTS') {
+      return res.status(422).json({ message: 'The case status did not qualify for the event' });
+    }
+    res.json({ token: `${req.params.event}-token`, case_details: { case_data: ccd.stored } });
+  });
   stub.get('/cases/:id', (req: Request, res: Response) => {
     if (!ccd.stored || req.params.id !== CASE_REFERENCE) {
       return res.status(404).json({ message: 'Case not found' });
@@ -125,6 +134,7 @@ export async function bootMakeAClaim(options: { enabled?: boolean; signedIn?: bo
     { I18n },
     { http: httpService },
     { setupErrorHandlers },
+    { registerAllJourneys },
     { default: makeAClaimRoutes },
     middleware,
   ] = await Promise.all([
@@ -132,6 +142,7 @@ export async function bootMakeAClaim(options: { enabled?: boolean; signedIn?: bo
     import('../../main/modules/i18n'),
     import('../../main/modules/http'),
     import('../../main/modules/error-handler'),
+    import('../../main/routes/registerSteps'),
     import('../../main/routes/makeAClaim'),
     import('../../main/middleware'),
   ]);
@@ -170,6 +181,7 @@ export async function bootMakeAClaim(options: { enabled?: boolean; signedIn?: bo
   app.get('/login', (_req, res) => res.status(200).send('IDAM sign in'));
   app.use(middleware.makeAClaimPathsFeatureMiddleware);
   app.param('caseReference', middleware.caseReferenceParamMiddleware);
+  registerAllJourneys(app);
   makeAClaimRoutes(app);
   setupErrorHandlers(app, 'test');
   const server = await listen(app);
@@ -216,7 +228,7 @@ export async function bootMakeAClaim(options: { enabled?: boolean; signedIn?: bo
   };
 }
 
-/** The journey's page for a case path, e.g. claimPath('eligible'). */
+/** The journey's page for a case path, e.g. claimPath('task-list'). */
 export function claimPath(step: string): string {
   return `/case/${CASE_REFERENCE}/make-a-claim/${step}`;
 }

@@ -7,9 +7,11 @@ import {
   continueOn,
   createLandlord,
   enterAddress,
+  expectTaskStatus,
   giveProperty,
   isMakeAClaimEnabled,
   startAsPrivateLandlord,
+  startClaim,
 } from '../utils/common/privateLandlordClaim.journey';
 import { finaliseAllValidations, initializeExecutor } from '../utils/controller';
 
@@ -29,8 +31,24 @@ test.describe('Private landlord makes a possession claim @privateLandlord', () =
     await createLandlord();
     await becomeEligible(page, startUrl);
     await expect(page).toHaveURL(/\/case\/\d{16}\/make-a-claim\/eligible$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'You’re eligible to use this service' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Start now', exact: true })).toBeVisible();
+    await startClaim(page);
+    await expect(page).toHaveURL(/\/case\/\d{16}\/make-a-claim\/task-list$/);
+    await expect(page).toHaveTitle(/^Your claim – /);
+    await expect(page.getByRole('heading', { level: 1, name: '1 Test Street, Bradford, BD10 0JB' })).toBeVisible();
+    await expect(page.getByText(/^Case number: \d{4}[- ]\d{4}[- ]\d{4}[- ]\d{4}$/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Back', exact: true })).toHaveAttribute('href', '/claims');
+    for (const task of [
+      'About you and your contact preferences',
+      'About the defendants',
+      'About the tenancy and your grounds for possession',
+      'About the notice you served',
+      'Circumstances',
+      'Upload documents',
+    ]) {
+      await expectTaskStatus(page, task, 'Available');
+    }
+    await expectTaskStatus(page, 'Check your answers and submit', 'Not available yet');
+    await expect(page.getByText('Proof of rent arrears')).toHaveCount(0);
   });
 });
 
@@ -99,6 +117,7 @@ test.describe('Private landlord journey switched off @privateLandlord', () => {
       '/make-a-claim/claimant-type',
       '/make-a-claim/who-is-claiming',
       '/case/1777027600017761/make-a-claim/eligible',
+      '/case/1777027600017761/make-a-claim/task-list',
     ]) {
       const response = await page.goto(`${process.env.TEST_URL}${path}`);
       expect(response?.status(), path).toBe(404);

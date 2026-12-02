@@ -3,6 +3,8 @@
  */
 import { JSDOM } from 'jsdom';
 
+import { formatCaseReferenceForDisplay } from '../../main/utils/caseReference';
+
 import { type TestApp, bootMakeAClaim, ccd, claimPath, givenClaim, storedClaim } from './makeAClaimHarness';
 
 const PROPERTY = {
@@ -48,6 +50,7 @@ describe('with the journey switched off', () => {
     '/make-a-claim/agent-ineligible',
     CHECK_YOUR_ANSWERS,
     claimPath('eligible'),
+    claimPath('task-list'),
   ])('does not exist at %s', async path => {
     expect((await app.get(path)).status).toBe(404);
   });
@@ -831,5 +834,155 @@ describe('once the claim is created', () => {
   it('needs the claimant to be signed in', async () => {
     app = await bootMakeAClaim({ signedIn: false });
     expect((await app.get(claimPath('eligible'))).location).toBe('/login');
+  });
+});
+
+describe('the task list', () => {
+  const RENT_ARREARS_CLAIM = { grounds: { hasRentArrearsGrounds: 'YES' } };
+
+  const taskList = async () => new JSDOM((await app.get(claimPath('task-list'))).text).window.document;
+
+  const rows = (page: Document) =>
+    [...page.querySelectorAll('.govuk-task-list__item')].map(item => ({
+      section: item.querySelector('.govuk-task-list__name-and-hint')?.textContent?.trim(),
+      href: item.querySelector('a')?.getAttribute('href') ?? undefined,
+      status: item.querySelector('.govuk-tag')?.textContent?.trim(),
+      colour: [...(item.querySelector('.govuk-tag')?.classList ?? [])].find(name => name.startsWith('govuk-tag--')),
+    }));
+
+  const statusOf = (page: Document, section: string) => rows(page).find(row => row.section === section)?.status;
+
+  it('is where Start now on the eligible page goes', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({});
+    const started = await app.post(claimPath('eligible'), {});
+    expect(started.location).toBe(claimPath('task-list'));
+    expect((await app.get(started.location!)).status).toBe(200);
+  });
+
+  it('shows the property address, the case number and a Back link to the claimant account', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({});
+    const page = await taskList();
+    expect(page.title).toMatch(/^Your claim – /);
+    expect(page.querySelector('h1')?.textContent?.trim()).toBe('15 Garden Drive, Luton, LU1 1AB');
+    expect(text(page.body.innerHTML)).toContain(`Case number: ${formatCaseReferenceForDisplay('1777027600017761')}`);
+    expect(page.querySelector('.govuk-back-link')?.getAttribute('href')).toBe('/claims');
+  });
+
+  it('groups the sections in order, each linking to its first page', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(RENT_ARREARS_CLAIM);
+    const page = await taskList();
+    expect([...page.querySelectorAll('main h2')].map(h2 => h2.textContent?.trim())).toEqual([
+      '1. Your claim',
+      '2. Provide evidence',
+      '3. Review and submit',
+      'Help and support',
+    ]);
+    expect(rows(page).map(({ section, href }) => [section, href])).toEqual([
+      ['About you and your contact preferences', claimPath('your-details')],
+      ['About the defendants', claimPath('defendant-details')],
+      ['About the tenancy and your grounds for possession', claimPath('tenancy-details')],
+      ['About the notice you served', claimPath('notice-details')],
+      ['Proof of rent arrears', claimPath('rent-arrears')],
+      ['Circumstances', claimPath('circumstances')],
+      ['Upload documents', claimPath('upload-other-documents')],
+      ['Check your answers and submit', undefined],
+    ]);
+  });
+
+  it.each([
+    ['Yes', { grounds: { hasRentArrearsGrounds: 'YES' } }, true],
+    ['No', { grounds: { hasRentArrearsGrounds: 'NO' } }, false],
+    ['not answered', {}, false],
+  ])('shows Proof of rent arrears only for a rent arrears claim (%s)', async (_answer, claim, shown) => {
+    app = await bootMakeAClaim();
+    givenClaim(claim);
+    expect(rows(await taskList()).some(row => row.section === 'Proof of rent arrears')).toBe(shown);
+  });
+
+  it('shows a new claim’s sections as Available, in blue, and check your answers as Not available yet, in grey', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(RENT_ARREARS_CLAIM);
+    expect(rows(await taskList()).map(({ status, colour }) => [status, colour])).toEqual([
+      ...Array(7).fill(['Available', 'govuk-tag--blue']),
+      ['Not available yet', 'govuk-tag--grey'],
+    ]);
+  });
+
+  it('shows a section as Done, in green, once its check your answers page is continued from', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ confirmedSections: ['claimant-cya'] });
+    const about = rows(await taskList()).find(row => row.section === 'About you and your contact preferences');
+    expect([about?.status, about?.colour]).toEqual(['Done', 'govuk-tag--green']);
+  });
+
+  it('confirms the tenancy and the notice sections separately', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ confirmedSections: ['tenancy-cya'] });
+    const page = await taskList();
+    expect(statusOf(page, 'About the tenancy and your grounds for possession')).toBe('Done');
+    expect(statusOf(page, 'About the notice you served')).toBe('Available');
+  });
+
+  it('keeps check your answers waiting, without a link, while Upload documents is not done', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...RENT_ARREARS_CLAIM,
+      confirmedSections: ['claimant-cya', 'defendant-cya', 'tenancy-cya', 'notice-cya', 'arrears-cya', 'situation-cya'],
+    });
+    const page = await taskList();
+    expect(statusOf(page, 'Upload documents')).toBe('Available');
+    const checkAndSubmit = rows(page).find(row => row.section === 'Check your answers and submit');
+    expect(checkAndSubmit).toMatchObject({ status: 'Not available yet', href: undefined });
+  });
+
+  it('lists the help and support links', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({});
+    const page = await taskList();
+    const help = [...page.querySelectorAll('main ul.govuk-list a')].map(link =>
+      link.childNodes[0]?.textContent?.trim()
+    );
+    expect(help).toEqual([
+      'Help with fees',
+      'Find out about mediation',
+      'What to expect at a hearing',
+      'Represent myself at a hearing',
+      'Find legal advice',
+      'Find information about my court',
+    ]);
+  });
+
+  it('is shown in Welsh', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({});
+    expect(text((await app.get(`${claimPath('task-list')}?lang=cy`)).text)).toContain('cyCase number:');
+  });
+
+  it('is not shown once the claim is no longer a draft', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({}, 'PENDING_CASE_ISSUED');
+    expect((await app.get(claimPath('task-list'))).status).toBe(422);
+  });
+
+  it('needs the claimant to be signed in', async () => {
+    app = await bootMakeAClaim({ signedIn: false });
+    expect((await app.get(claimPath('task-list'))).location).toBe('/login');
+  });
+
+  describe('the eligible page and the task list', () => {
+    it('has no Back link on the eligible page, and tells screen reader users the help links open in a new tab', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({});
+      const eligible = new JSDOM((await app.get(claimPath('eligible'))).text).window.document;
+      expect(eligible.querySelector('.govuk-back-link')).toBeNull();
+      const taskListPage = new JSDOM((await app.get(claimPath('task-list'))).text).window.document;
+      const help = [...taskListPage.querySelectorAll('a[target="_blank"]')].find(a =>
+        a.textContent?.includes('Help with fees')
+      );
+      expect(help?.textContent).toContain('(opens in new tab)');
+    });
   });
 });

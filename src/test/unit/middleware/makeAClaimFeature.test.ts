@@ -53,7 +53,7 @@ describe('makeAClaimPathsFeatureMiddleware', () => {
 
   it('lets the journey through while the flag is on', async () => {
     enabled.mockResolvedValue(true);
-    const { req, res, next } = run(`/case/${CASE}/make-a-claim/eligible`);
+    const { req, res, next } = run(`/case/${CASE}/make-a-claim/task-list`);
     await makeAClaimPathsFeatureMiddleware(req, res, next);
     expect(next).toHaveBeenCalledWith();
   });
