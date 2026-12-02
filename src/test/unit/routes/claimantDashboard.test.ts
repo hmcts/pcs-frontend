@@ -89,7 +89,7 @@ describe('claimantDashboard route', () => {
     expect(view[1]).toEqual(
       expect.objectContaining({
         propertyAddress: '15 Garden Drive, Luton, LU1 1AB',
-        caseNumber: '1234 5678 9012 3456',
+        caseNumber: '1234-5678-9012-3456',
         claimMade: true,
       })
     );

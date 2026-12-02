@@ -167,7 +167,7 @@ describe('claimant dashboard', () => {
     const page = await pageOf(`/case/${CASE_REFERENCE}/claimant-dashboard`);
 
     expect(page.querySelector('h1')?.textContent?.trim()).toBe('15 Garden Drive, Luton, LU1 1AB');
-    expect(page.body.textContent).toContain('Case number: 1777 0276 0001 7761');
+    expect(page.body.textContent).toContain('Case number: 1777-0276-0001-7761');
     expect(page.body.textContent).toContain('You’ve made a property possession claim');
     expect(linkNamed(page, 'View the claim')?.getAttribute('href')).toBe(`/case/${CASE_REFERENCE}/view-documents`);
     expect(linkNamed(page, 'View documents')?.getAttribute('href')).toBe(`/case/${CASE_REFERENCE}/view-documents`);
