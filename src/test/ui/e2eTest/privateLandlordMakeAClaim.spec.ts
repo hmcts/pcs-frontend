@@ -156,7 +156,19 @@ test.describe('Private landlord cannot use the service @privateLandlord', () => 
     await continueOn(page);
     await page.getByRole('radio', { name: 'A client – I’m their solicitor', exact: true }).check();
     await continueOn(page);
-    await expect(page.getByText('Only people making a claim for themselves can use this service.')).toBeVisible();
+    await expect(page.getByText('Solicitors must make possession claims using MyHMCTS.')).toBeVisible();
+  });
+
+  test('A litigation friend is sent to form N5', async ({ page }) => {
+    await createLandlord();
+    await startAsPrivateLandlord(page, startUrl);
+    await page.getByRole('radio', { name: /^No – my claim is against a tenant/ }).check();
+    await continueOn(page);
+    await enterAddress(page, 'property', ENGLISH_PROPERTY);
+    await continueOn(page);
+    await page.getByRole('radio', { name: 'Someone else – I’m their litigation friend', exact: true }).check();
+    await continueOn(page);
+    await expect(page.getByText('You cannot use this service to make a claim as a litigation friend.')).toBeVisible();
   });
 
   test('A property outside England and Wales cannot be claimed', async ({ page }) => {

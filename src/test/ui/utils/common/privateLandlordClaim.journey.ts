@@ -533,7 +533,9 @@ export async function viewClaimantDashboardAndAccount(page: Page): Promise<void>
   await expect(async () => {
     await page.goto(`${process.env.TEST_URL}/claims`);
     await expect(page.getByRole('heading', { level: 1, name: 'Your property possession account' })).toBeVisible();
-    await expect(page.getByRole('row', { name: new RegExp(`Submitted claim ${caseReference}`) })).toBeVisible({
+    await expect(
+      page.getByRole('row', { name: new RegExp(`Submitted claim ${formatCaseReferenceForDisplay(caseReference)}`) })
+    ).toBeVisible({
       timeout: 2000,
     });
   }).toPass({ timeout: 90000, intervals: [5000] });
