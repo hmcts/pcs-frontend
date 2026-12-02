@@ -7,7 +7,8 @@
   decide, which is open and which the order must decide. Any other may be left as it is.
 
   Each decision but freeform puts its own wording in the order, which says what was decided: there is no bare
-  "granted"; a freeform decision leaves the wording to the judge. Adjourning, offered on an application to adjourn a
+  "granted"; a freeform decision leaves the wording to the judge. So does using the applicant's wording, offered where
+  they supplied wording for the order, which a button then inserts in it. Adjourning, offered on an application to adjourn a
   hearing, adjourns it to a further hearing or generally, as the adjournment tab does. Suspending
   enforcement, offered on an application to suspend it, does so on the conditions a suspended possession order has.
   Listing it for a hearing asks when, as the adjournment tab does, and leaves the application open, as not dealing with
@@ -40,7 +41,7 @@
   {% endset %}
 
   {% set rows = [
-    { key: { text: "Submitted by" }, value: { text: application.applicant } },
+    { key: { text: "Submitted by" }, value: { text: application.applicantLabel } },
     { key: { text: "Submitted on" }, value: { text: application.submittedOnDisplay } }
   ] %}
   {% if application.somethingElseDetails %}
@@ -93,6 +94,9 @@
     { value: "list", text: "Listed for a hearing" },
     { value: "freeform", text: "Freeform" }
   ]) %}
+  {% if application.applicantWording %}
+    {% set items = items.concat([{ value: "applicant-wording", text: "Use the applicant's wording" }]) %}
+  {% endif %}
   {{ compact.radios(name, {
     legend: "What do you decide about application " + application.reference + "?",
     classes: "govuk-radios--small govuk-radios--inline",
@@ -127,6 +131,17 @@
   {% if application.enforcementSuspension %}
     <div data-decision-shows="suspend" {%- if not draftChecked(name, "suspend") %} hidden{% endif %}>
       {{ conditions.paymentConditions(prefix + "-suspension", "Enforcement suspended on condition of") }}
+    </div>
+  {% endif %}
+
+  {% if application.applicantWording %}
+    <div data-decision-shows="applicant-wording" {%- if not draftChecked(name, "applicant-wording") %} hidden{% endif %}>
+      {{ govukButton({
+        html: "Insert the applicant's wording<span class=\"govuk-visually-hidden\"> from application " + (application.reference | escape) + "</span>",
+        type: "button",
+        classes: "govuk-button--secondary govuk-!-margin-bottom-3",
+        attributes: { "data-draft-order": application.draftOrderWording }
+      }) }}
     </div>
   {% endif %}
 
@@ -180,7 +195,7 @@
       {% if application.listed %}<strong class="govuk-tag govuk-tag--blue govuk-!-margin-left-2">Listed for hearing</strong>{% endif %}
     </h3>
     <p class="govuk-body-s govuk-!-margin-bottom-2">
-      {{ application.applicant }}, {{ application.submittedOnDisplay }}
+      {{ application.applicantLabel }}, {{ application.submittedOnDisplay }}
     </p>
     {{ govukDetails({
       summaryText: "Application details and the order asked for",
@@ -189,14 +204,6 @@
       classes: "govuk-!-margin-bottom-3",
       attributes: { id: prefix + "-more" }
     }) }}
-    {% if (application.draftOrderWording or "") | trim %}
-      {{ govukButton({
-        html: "Add the applicant's draft order to the order<span class=\"govuk-visually-hidden\"> from application " + (application.reference | escape) + "</span>",
-        type: "button",
-        classes: "govuk-button--secondary govuk-!-margin-bottom-3",
-        attributes: { "data-draft-order": application.draftOrderWording }
-      }) }}
-    {% endif %}
     {{ decision(application) }}
   </section>
 {% endmacro %}

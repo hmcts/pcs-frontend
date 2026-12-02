@@ -47,6 +47,8 @@ const UNTRANSLATED_ALLOWLIST = new Set([
   'claimList.json::claimsMade.makeAClaim',
   'claimList.json::claimsMade.unpaidClaim',
   'claimList.json::claimsMade.unavailable',
+  // HDPI-1234: Awaiting approved Welsh translation.
+  'viewTheResponse.json::defendant.smsMobileNumber',
 
   // HDPI-8858 - waiting on translations for these pages
   'footer/cookies.json::pageTitle',

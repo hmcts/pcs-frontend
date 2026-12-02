@@ -6,7 +6,7 @@ import {
 } from '@hmcts-cft/docweave';
 
 import { WITHOUT_HEARING, parseMoney, workingDayOnOrAfter } from '../../utils/makeOrderFormat';
-import { type MakeOrderType as OrderType } from '../../utils/makeOrderValidation';
+import { type MakeOrderType as OrderType, UNREPRESENTED_ATTENDANCE } from '../../utils/makeOrderValidation';
 
 import { chosenMadeAt, readOrderContext, readOrderData } from './make-order/data';
 import { SAME_TERMS_COSTS } from './make-order/wording/common';
@@ -261,6 +261,22 @@ export function initEnforcementTransfer(form: HTMLFormElement): void {
   });
 }
 
+/**
+ * A party's representative is named only when someone acted for them: the name field is disabled for a litigant in
+ * person, a party who only sent a letter and one who did not attend, keeping what was typed for choosing a
+ * representative again.
+ */
+export function initAttendanceNames(form: HTMLFormElement): void {
+  form.addEventListener('change', ({ target }) => {
+    const row =
+      target instanceof HTMLInputElement && target.type === 'radio' && target.closest('[data-attendance-row]');
+    const name = row && row.querySelector<HTMLInputElement>('[data-representative-name]');
+    if (name) {
+      name.disabled = UNREPRESENTED_ATTENDANCE.includes(target.value);
+    }
+  });
+}
+
 /** What follows a decision on an application, shown in its row while that decision is chosen. */
 export function initApplicationDecisions(form: HTMLFormElement): void {
   form.addEventListener('change', ({ target }) => {
@@ -331,6 +347,7 @@ export function initMakeOrder(): void {
   initCaseFactDefaults(form);
   initSuspendedMoneyOptions(form);
   initEnforcementTransfer(form);
+  initAttendanceNames(form);
   const suspendedBy = dateParts(form, 'suspended-by-date');
   if (suspendedBy && !suspendedBy.some(part => part.value)) {
     setDate(suspendedBy, daysFromToday(14));
