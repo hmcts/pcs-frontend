@@ -1,0 +1,31 @@
+export const haveTheOtherPartiesAgreedToThisApplication = {
+  mainHeader: `A yw'r partïon eraill wedi cytuno i'r cais hwn?`,
+  theOtherPartyParagraph: `Y ‘parti arall’ yw'r ochr arall sy'n ymwneud â'ch achos. Er enghraifft, eich landlord, cymdeithas dai neu fenthyciwr morgais.`,
+  everyOtherPartyParagraph: `Bydd angen i bob parti arall gytuno i chi wneud y cais hwn. Os nad ydynt yn cytuno, efallai y bydd angen i chi dalu ffi uwch.`,
+  ifTheOtherPartiesHeader: `Os nad yw'r partïon eraill yn cytuno`,
+  yourAppFeeParagraph: `Bydd ffi eich cais yn cynyddu i £321 os:`,
+  youHaveAlreadyToldList: `ydych eisoes wedi dweud wrth y parti arall eich bod yn gwneud y cais hwn, ac`,
+  theyDidNotAgreeList: `nad oeddent wedi cytuno iddo (mae hyn yn golygu eu bod wedi gwrthwynebu'r cais)`,
+  youWillSeeParagraph: `Byddwch yn gweld y ffi derfynol cyn i chi dalu.`,
+  whatDoYouNeedHeader: `Beth sydd angen i chi ei wneud`,
+  youWillNeedParagraph: `Bydd angen i chi uwchlwytho tystiolaeth i'r llys i ddangos:`,
+  youHaveToldList: `eich bod wedi dweud wrth y partïon eraill, a`,
+  theyAgreedList: `eu bod wedi cytuno i'r cais`,
+  forExampleParagraph: `Er enghraifft, copi o lythyr, e-bost neu orchymyn cydsynio wedi'i lofnodi. Byddwn yn gofyn i chi uwchlwytho'r dystiolaeth hon yn nes ymlaen yn y cais hwn.`,
+  ifYourAreNotAbleParagraph: `Os nad ydych yn gallu cysylltu â'r partïon eraill, neu os ydych wedi ceisio cysylltu â nhw ond nad ydynt wedi ymateb, dewiswch ‘Na’.`,
+  haveTheOtherPartiesAgreedQuestion: `A yw'r partïon eraill wedi cytuno i'r cais hwn?`,
+  yesRadioOption: `Iawn`,
+  noRadioOption: `Na`,
+  continueButton: `Parhau`,
+  cancelLink: `Canslo`,
+  thereIsAProblemErrorMessageHeader: `Mae problem`,
+  // if the below format is deemed complicated it will replaced as part of [https://tools.hmcts.net/jira/browse/HDPI-5815](https://tools.hmcts.net/jira/browse/HDPI-5815)
+  errorValidationType: { one: `radioOptions`, two: `textField`, three: `checkBox` },
+  errorValidationField: {
+    errorRadioOption: {
+      type: `none`,
+      input: ``,
+      errMessage: `Cadarnhewch a yw'r partïon eraill wedi cytuno i'r cais hwn`,
+    },
+  },
+};
