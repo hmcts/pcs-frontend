@@ -26,6 +26,10 @@ export interface ScheduleEvictionSession {
   scheduledFor?: string;
 }
 
+export interface EvictionErrors {
+  date: string;
+}
+
 export const DATE_REQUIRED = 'Enter the date and time you want to schedule the eviction';
 export const DATE_INVALID = 'Enter a real date and time for the eviction';
 export const DATE_IN_PAST = 'The date and time of the eviction must be in the future';
@@ -77,10 +81,6 @@ export function dateError(answers: EvictionAnswers, now: DateTime = DateTime.now
     return DATE_IN_PAST;
   }
   return undefined;
-}
-
-export interface EvictionErrors {
-  date: string;
 }
 
 export function evictionErrors(answers: EvictionAnswers, now: DateTime = DateTime.now()): EvictionErrors | undefined {
