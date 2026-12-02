@@ -396,7 +396,7 @@ export function validateForm(
       // Run validator function if provided
       if (field.validator && value !== undefined && !errors[fieldName]) {
         try {
-          const validatorResult = field.validator(dateValue, formData, validationAllData);
+          const validatorResult = field.validator(dateValue, formData, validationAllData, req);
           if (validatorResult !== true) {
             const errorMsg = typeof validatorResult === 'string' ? validatorResult : 'Invalid date';
             if (!errors[fieldName]) {
@@ -411,7 +411,7 @@ export function validateForm(
       // Run validate function if provided
       if (field.validate && !errors[fieldName]) {
         try {
-          const customError = field.validate(dateValue, formData, validationAllData);
+          const customError = field.validate(dateValue, formData, validationAllData, req);
           if (customError) {
             errors[fieldName] = customError.startsWith('errors.')
               ? translations?.[customError.replace('errors.', '')] || customError
@@ -455,7 +455,7 @@ export function validateForm(
 
       if (field.validator && value !== undefined && value !== null && value !== '') {
         try {
-          const validatorResult = field.validator(value, formData, validationAllData);
+          const validatorResult = field.validator(value, formData, validationAllData, req);
 
           if (validatorResult !== true) {
             let errorMsg: string;
@@ -541,7 +541,7 @@ export function validateForm(
         // Run validate function if provided (cross-field validation)
         if (field.validate) {
           try {
-            const customError = field.validate(value, formData, validationAllData);
+            const customError = field.validate(value, formData, validationAllData, req);
             if (customError) {
               if (!errors[fieldName]) {
                 errors[fieldName] = customError.startsWith('errors.')
@@ -556,7 +556,7 @@ export function validateForm(
       } else if (!isRequired && field.validate) {
         // Run validate function even for empty values if field is not required
         try {
-          const customError = field.validate(value, formData, validationAllData);
+          const customError = field.validate(value, formData, validationAllData, req);
           if (customError) {
             if (!errors[fieldName]) {
               errors[fieldName] = customError.startsWith('errors.')
