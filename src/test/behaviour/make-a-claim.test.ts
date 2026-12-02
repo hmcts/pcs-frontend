@@ -481,14 +481,15 @@ describe('before a claim exists', () => {
       expect(ccd.createRequests).toHaveLength(1);
     });
 
-    it('carries on with the claimant’s own draft instead of creating another', async () => {
+    it('creates a new claim even when the claimant already has a draft', async () => {
       app = await bootMakeAClaim();
       givenClaim(ANSWERED_CLAIM);
       await answer();
       await app.post('/make-a-claim/property-address', PROPERTY);
       await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
-      expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe(claimPath('task-list'));
-      expect(ccd.createRequests).toEqual([]);
+      expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe(claimPath('eligible'));
+      expect(ccd.createRequests).toHaveLength(1);
+      expect(ccd.searches).toEqual([]);
     });
 
     it('sends a claimant to the page for what pcs-api refuses', async () => {
@@ -623,47 +624,6 @@ describe('before a claim exists', () => {
     await app.post('/make-a-claim/property-address', { ...PROPERTY, 'property-addressLine1': '17 Garden Drive' });
     await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
     expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe('/make-a-claim/property-country');
-  });
-
-  it("carries on with the claimant's own draft claim instead of creating another", async () => {
-    app = await bootMakeAClaim();
-    givenClaim(ANSWERED_CLAIM);
-    await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
-    await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
-    await app.post('/make-a-claim/property-address', PROPERTY);
-
-    expect(await confirmMyself()).toBe(claimPath('task-list'));
-    expect(ccd.createRequests).toEqual([]);
-    expect(ccd.searches).toEqual([
-      expect.objectContaining({
-        ctid: 'PCS',
-        query: { bool: { filter: [{ match: { state: 'AWAITING_SUBMISSION_TO_HMCTS' } }] } },
-      }),
-    ]);
-  });
-
-  it("creates a new claim when the only draft is another citizen's", async () => {
-    app = await bootMakeAClaim();
-    givenClaim(ANSWERED_CLAIM);
-    ccd.storedCaseIsTheirs = false;
-    await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
-    await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
-    await app.post('/make-a-claim/property-address', PROPERTY);
-
-    expect(await confirmMyself()).toBe(claimPath('eligible'));
-    expect(ccd.createRequests).toHaveLength(1);
-  });
-
-  it('creates the claim anyway when the search for a draft claim fails', async () => {
-    app = await bootMakeAClaim();
-    givenClaim(ANSWERED_CLAIM);
-    ccd.searchFails = true;
-    await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
-    await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
-    await app.post('/make-a-claim/property-address', PROPERTY);
-
-    expect(await confirmMyself()).toBe(claimPath('eligible'));
-    expect(ccd.createRequests).toHaveLength(1);
   });
 
   it('stops a double click on the buttons that create the claim', async () => {

@@ -7,46 +7,23 @@ import {
   PROPERTY_NO_COURT_URL,
 } from '../../../constants/makeAClaimRoutes';
 import { getUserToken } from '../../utils/userRole';
-import { flowConfig, taskListPath } from '../flow.config';
+import { flowConfig } from '../flow.config';
 import { addressFromBody } from '../formValues';
-import { AWAITING_SUBMISSION } from '../submittedClaim';
 
 import { MAKE_A_CLAIM_START_ROUTE } from './flow.config';
 import { isWelshProperty } from './propertyCountry';
 
-import { Logger } from '@modules/logger';
 import { getAllFormData } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
-import { OWN_CASES_SEARCH_SIZE, ccdCaseService } from '@services/ccdCaseService';
+import { ccdCaseService } from '@services/ccdCaseService';
 import type { LegislativeCountry } from '@services/citizenPossessionClaim.interface';
-import { sessionUserId } from '@utils/claimantClaims';
 
 export { CHECK_YOUR_ANSWERS_URL, PROPERTY_INELIGIBLE_URL, PROPERTY_NO_COURT_URL };
 export const PROPERTY_COUNTRY_URL = `${MAKE_A_CLAIM_START_ROUTE}/property-country`;
 export const WALES_CLAIMANT_TYPE_URL = `${MAKE_A_CLAIM_START_ROUTE}/wales-claimant-type`;
 export const WHO_IS_CLAIMING_URL = `${MAKE_A_CLAIM_START_ROUTE}/who-is-claiming`;
 
-const logger = Logger.getLogger('makeAClaimCreateClaim');
-
 const eligibleUrl = (caseReference: string) => getStepUrl('eligible', flowConfig, caseReference);
-
-/**
- * The claimant's own claim not yet submitted, to carry on with instead of starting another. CCD's search returns
- * other citizens' drafts too, so only the ones the claimant holds [CREATOR] on count.
- */
-async function existingDraftClaim(req: Request): Promise<string | undefined> {
-  try {
-    const accessToken = getUserToken(req);
-    const drafts = await ccdCaseService.searchOwnCasesInState(accessToken, AWAITING_SUBMISSION, OWN_CASES_SEARCH_SIZE);
-    const [caseReference] = await ccdCaseService.filterCasesCreatedBy(accessToken, sessionUserId(req), drafts);
-    return caseReference;
-  } catch (error) {
-    logger.warn('Could not search for an existing draft claim; creating a new one', {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return undefined;
-  }
-}
 
 /** Where pcs-api's reasons for refusing to create the claim send the claimant. */
 const REFUSAL_REDIRECTS: [reason: string, redirect: string][] = [
@@ -94,11 +71,6 @@ export async function createClaimFromStartAnswers(req: Request): Promise<string>
   const ineligible = startAnswersRedirect(req);
   if (ineligible || !propertyAddress) {
     return ineligible ?? MAKE_A_CLAIM_START_ROUTE;
-  }
-
-  const existing = await existingDraftClaim(req);
-  if (existing) {
-    return taskListPath(existing);
   }
 
   try {
