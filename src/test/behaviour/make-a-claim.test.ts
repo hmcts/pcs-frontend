@@ -354,6 +354,20 @@ describe('before a claim exists', () => {
     ]);
   });
 
+  it("creates a new claim when the only draft is another citizen's", async () => {
+    app = await bootMakeAClaim();
+    givenClaim(ANSWERED_CLAIM);
+    ccd.storedCaseIsTheirs = false;
+    await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
+    await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
+    await app.post('/make-a-claim/property-address', PROPERTY);
+
+    expect((await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' })).location).toBe(
+      claimPath('eligible')
+    );
+    expect(ccd.createRequests).toHaveLength(1);
+  });
+
   it('creates the claim anyway when the search for a draft claim fails', async () => {
     app = await bootMakeAClaim();
     givenClaim(ANSWERED_CLAIM);
