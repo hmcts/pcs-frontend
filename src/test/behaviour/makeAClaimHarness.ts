@@ -166,7 +166,7 @@ function ccdStub(): Express {
     if (!ccd.stored || req.params.id !== CASE_REFERENCE) {
       return res.status(404).json({ message: 'Case not found' });
     }
-    res.json({ id: CASE_REFERENCE, state: ccd.stored.state, data: ccd.stored });
+    res.json({ id: CASE_REFERENCE, state: ccd.stored.state, data: caseReadView(ccd.stored) });
   });
   stub.post('/cases/documents', (req: Request, res: Response) => {
     req.on('data', () => undefined);
@@ -426,6 +426,22 @@ export function storedClaim(): Record<string, any> {
 }
 
 /** Puts a case with this claim in CCD, as if the claimant had already answered these questions. */
+/**
+ * What CCD's case read gives a citizen: pcs-api's read views, not the claim's own answers. The claim keeps only the
+ * fee payment details pcs-api's CitizenPossessionClaimView adds, and the property address comes as the details tab
+ * address and the case list postcode, as pcs-api's CaseDetailsTabView and CaseListView fill them.
+ */
+function caseReadView(stored: Record<string, unknown>): Record<string, unknown> {
+  const { citizenPossessionClaim, ...rest } = stored as { citizenPossessionClaim?: Record<string, unknown> };
+  const address = citizenPossessionClaim?.propertyAddress as Record<string, string> | undefined;
+  const submission = citizenPossessionClaim?.submission;
+  return {
+    ...rest,
+    ...(submission ? { citizenPossessionClaim: { submission } } : {}),
+    ...(address ? { detailsTab_PropertyAddress: address, postCode: address.PostCode } : {}),
+  };
+}
+
 export function givenClaim(claim: Record<string, unknown>, state = 'AWAITING_SUBMISSION_TO_HMCTS'): void {
   ccd.stored = {
     state,

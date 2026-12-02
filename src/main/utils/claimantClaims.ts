@@ -4,7 +4,7 @@ import { AWAITING_SUBMISSION } from '../steps/make-a-claim/submittedClaim';
 import { isLegalRepresentativeUser, isStaffUser } from '../steps/utils/userRole';
 
 import { Logger } from '@modules/logger';
-import type { CcdCase, ClaimantClaimSummary } from '@services/ccdCase.interface';
+import type { CcdCase, CcdCaseAddress, ClaimantClaimSummary } from '@services/ccdCase.interface';
 import { ccdCaseService } from '@services/ccdCaseService';
 import { sanitiseCaseReference } from '@utils/caseReference';
 import { isMakeAClaimEnabled } from '@utils/makeAClaimFlags';
@@ -37,9 +37,22 @@ export function formatClaimantPropertyAddress(address: ClaimantClaimSummary['pro
     .join(', ');
 }
 
+/**
+ * A case read gives a citizen only pcs-api's read views of the property address, not the claim's own answers, so
+ * the address comes from the case details tab, or failing that from the case list postcode.
+ */
+function propertyAddressOf(ccdCase: CcdCase): CcdCaseAddress | undefined {
+  const { data } = ccdCase;
+  return (
+    data.citizenPossessionClaim?.propertyAddress ??
+    data.detailsTab_PropertyAddress ??
+    (data.postCode ? { PostCode: data.postCode } : undefined)
+  );
+}
+
 function toClaimantClaim(ccdCase: CcdCase): ClaimantClaimSummary {
   const claim = ccdCase.data.citizenPossessionClaim;
-  const address = claim?.propertyAddress;
+  const address = propertyAddressOf(ccdCase);
   return {
     caseReference: ccdCase.id,
     state: ccdCase.state,

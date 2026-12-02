@@ -312,6 +312,9 @@ export interface CcdCaseData {
   noticeServed?: string;
   walesNoticeServed?: string;
   propertyAddress?: CcdCaseAddress;
+  // Read views of the property address that pcs-api fills on every case read, which a citizen can see.
+  detailsTab_PropertyAddress?: CcdCaseAddress;
+  postCode?: string;
   claimGroundSummaries?: CcdClaimGroundSummaryItem[];
   userPcqId?: string;
   userPcqIdSet?: string;

@@ -108,6 +108,35 @@ describe('claimantClaims', () => {
       ]);
     });
 
+    it('reads the address from the case details tab, as a case read gives it, when the claim has none', async () => {
+      (ccdCaseService.getCaseById as jest.Mock).mockResolvedValue({
+        id: CASE,
+        state: 'AWAITING_SUBMISSION_TO_HMCTS',
+        data: {
+          detailsTab_PropertyAddress: { AddressLine1: '1 Second Avenue', PostTown: 'London', PostCode: 'W3 7RX' },
+          postCode: 'W3 7RX',
+        },
+      });
+
+      const [claim] = await getClaimantClaims('token', 'user-1');
+
+      expect(claim.propertyAddress).toEqual(
+        expect.objectContaining({ addressLine1: '1 Second Avenue', postTown: 'London', postcode: 'W3 7RX' })
+      );
+    });
+
+    it('falls back to the case list postcode when there is no address', async () => {
+      (ccdCaseService.getCaseById as jest.Mock).mockResolvedValue({
+        id: CASE,
+        state: 'AWAITING_SUBMISSION_TO_HMCTS',
+        data: { postCode: 'W3 7RX' },
+      });
+
+      const [claim] = await getClaimantClaims('token', 'user-1');
+
+      expect(claim.propertyAddress?.postcode).toBe('W3 7RX');
+    });
+
     it('fails when the search fails', async () => {
       (ccdCaseService.searchOwnCases as jest.Mock).mockRejectedValue(new Error('search down'));
       await expect(getClaimantClaims('token', 'user-1')).rejects.toThrow('search down');
