@@ -21,6 +21,12 @@ export async function createLandlord(): Promise<void> {
   await performAction('createUser', `pl-${randomUUID()}`, ['citizen']);
 }
 
+/** "You're eligible" ends the start questions with a Start now button, which goes to the claim's task list. */
+export async function startClaim(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { level: 1, name: 'You’re eligible to use this service' })).toBeVisible();
+  await page.getByRole('button', { name: 'Start now', exact: true }).click();
+}
+
 export async function continueOn(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 }
@@ -38,6 +44,11 @@ export async function enterAddress(
   await page.locator(`[id="${prefix}-addressLine1"]`).fill(address.line1);
   await page.locator(`[id="${prefix}-town"]`).fill(address.town);
   await page.locator(`[id="${prefix}-postcode"]`).fill(address.postcode);
+}
+
+export async function expectTaskStatus(page: Page, task: string, status: string): Promise<void> {
+  const item = page.locator('.govuk-task-list__item').filter({ hasText: task });
+  await expect(item.locator('.govuk-task-list__status')).toHaveText(status);
 }
 
 /** From the public start page to signing in, the journey every claimant begins with. */

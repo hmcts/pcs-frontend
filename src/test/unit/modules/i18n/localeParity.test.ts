@@ -378,6 +378,7 @@ const AWAITING_TRANSLATION = new Set<string>([
   'makeAClaim/litigationFriendIneligible.json',
   'makeAClaim/agentIneligible.json',
   'makeAClaim/eligible.json',
+  'makeAClaim/taskList.json',
 ]);
 
 type Json = string | number | boolean | null | Json[] | { [k: string]: Json };

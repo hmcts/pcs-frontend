@@ -28,6 +28,38 @@
       "selectAddressError": "Select an address"
     }
   },
+  "taskList": {
+    "groups": {
+      "yourClaim": "Your claim",
+      "provideEvidence": "Provide evidence",
+      "reviewAndSubmit": "Review and submit"
+    },
+    "sections": {
+      "aboutYou": "About you and your contact preferences",
+      "defendants": "About the defendants",
+      "tenancyAndGrounds": "About the tenancy and your grounds for possession",
+      "notice": "About the notice you served",
+      "rentArrears": "Proof of rent arrears",
+      "circumstances": "Circumstances",
+      "uploadDocuments": "Upload documents",
+      "checkAndSubmit": "Check your answers and submit"
+    },
+    "status": {
+      "AVAILABLE": "Available",
+      "IN_PROGRESS": "In progress",
+      "DONE": "Done",
+      "NOT_AVAILABLE_YET": "Not available yet"
+    },
+    "helpAndSupport": {
+      "heading": "Help and support",
+      "fees": "Help with fees",
+      "mediation": "Find out about mediation",
+      "hearing": "What to expect at a hearing",
+      "representYourself": "Represent myself at a hearing",
+      "findLegalAdvice": "Find legal advice",
+      "findCourt": "Find information about my court"
+    }
+  },
   "summary": {
     "change": "Change"
   },

@@ -1,7 +1,11 @@
 import type { Request, RequestHandler } from 'express';
 
+import { makeAClaimFeatureMiddleware } from '../middleware/makeAClaimFeature';
+
 import { flowConfig as uploadAdditionalDocumentsFlowConfig } from './case-tasks/upload-additional-documents/flow.config';
 import { stepRegistry as uploadAdditionalDocumentsStepRegistry } from './case-tasks/upload-additional-documents/stepRegistry';
+import { flowConfig as makeAClaimFlowConfig } from './make-a-claim/flow.config';
+import { stepRegistry as makeAClaimStepRegistry } from './make-a-claim/stepRegistry';
 import { flowConfig as makeAnApplicationFlowConfig } from './make-an-application/flow.config';
 import { stepRegistry as makeAnApplicationStepRegistry } from './make-an-application/stepRegistry';
 import { respondToClaimAccessGuard } from './respond-to-claim/accessGuard';
@@ -70,6 +74,15 @@ export const journeyRegistry: Record<string, JourneyConfig> = {
       flowConfig: makeAnApplicationFlowConfig,
       stepRegistry: makeAnApplicationStepRegistry,
     },
+  },
+  makeAClaim: {
+    name: 'makeAClaim',
+    slug: 'make-a-claim',
+    default: {
+      flowConfig: makeAClaimFlowConfig,
+      stepRegistry: makeAClaimStepRegistry,
+    },
+    featureMiddleware: makeAClaimFeatureMiddleware,
   },
   uploadAdditionalDocuments: {
     name: 'uploadAdditionalDocuments',
