@@ -860,7 +860,7 @@ describe('the task list', () => {
     expect((await app.get(started.location!)).status).toBe(200);
   });
 
-  it('shows the property address, the hyphenated case number and a Back link to the claimant account', async () => {
+  it('shows the property address, the case number and a Back link to the claimant account', async () => {
     app = await bootMakeAClaim();
     givenClaim({});
     const page = await taskList();
@@ -945,7 +945,9 @@ describe('the task list', () => {
     app = await bootMakeAClaim();
     givenClaim({});
     const page = await taskList();
-    const help = [...page.querySelectorAll('main ul.govuk-list a')].map(link => link.textContent?.trim());
+    const help = [...page.querySelectorAll('main ul.govuk-list a')].map(link =>
+      link.childNodes[0]?.textContent?.trim()
+    );
     expect(help).toEqual([
       'Help with fees',
       'Find out about mediation',
@@ -971,6 +973,20 @@ describe('the task list', () => {
   it('needs the claimant to be signed in', async () => {
     app = await bootMakeAClaim({ signedIn: false });
     expect((await app.get(claimPath('task-list'))).location).toBe('/login');
+  });
+
+  describe('the eligible page and the task list', () => {
+    it('has no Back link on the eligible page, and tells screen reader users the help links open in a new tab', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({});
+      const eligible = new JSDOM((await app.get(claimPath('eligible'))).text).window.document;
+      expect(eligible.querySelector('.govuk-back-link')).toBeNull();
+      const taskListPage = new JSDOM((await app.get(claimPath('task-list'))).text).window.document;
+      const help = [...taskListPage.querySelectorAll('a[target="_blank"]')].find(a =>
+        a.textContent?.includes('Help with fees')
+      );
+      expect(help?.textContent).toContain('(opens in new tab)');
+    });
   });
 });
 

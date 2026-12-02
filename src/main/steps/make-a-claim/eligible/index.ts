@@ -13,6 +13,8 @@ export const step: StepDefinition = createFormStep({
   extendGetContent: req => ({
     ...sharedPageContent(req, true),
     saveAndContinue: getTranslationFunction(req)('startNow'),
+    // The claim has been created, so going back would start another one.
+    backUrl: '',
   }),
   resolveRedirectAfterPost: async req => taskListPath(caseReferenceOf(req)),
   journeyFolder: MAKE_A_CLAIM_JOURNEY,
