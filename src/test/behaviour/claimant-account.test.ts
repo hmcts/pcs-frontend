@@ -3,6 +3,8 @@
  */
 import { JSDOM } from 'jsdom';
 
+import { formatCaseReferenceForDisplay } from '../../main/utils/caseReference';
+
 import { CASE_REFERENCE, type TestApp, bootMakeAClaim, ccd, givenClaim } from './makeAClaimHarness';
 
 const SUBMISSION = { submission: { serviceRequestReference: 'SR-1', feeAmount: '40400' } };
@@ -28,9 +30,37 @@ describe('your property possession account', () => {
 
     expect(page.querySelector('h1')?.textContent).toBe('Your property possession account');
     expect(page.querySelector('h2')?.textContent).toBe('Claims you’ve made');
-    expect([...page.querySelectorAll('th')].map(th => th.textContent?.trim())).toEqual(['Claim state', 'Claim number']);
+    expect([...page.querySelectorAll('th')].map(th => th.textContent?.trim())).toEqual([
+      'Claim state',
+      'Claim number',
+      'Property postcode',
+    ]);
     expect(linkNamed(page, 'Draft claim')?.getAttribute('href')).toBe(`/case/${CASE_REFERENCE}/make-a-claim/task-list`);
-    expect(page.querySelector('tbody')?.textContent).toContain(CASE_REFERENCE);
+    expect(page.querySelector('tbody')?.textContent).toContain(formatCaseReferenceForDisplay(CASE_REFERENCE));
+  });
+
+  it('shows each claim’s property postcode upper-cased, and leaves the cell empty without one', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ propertyAddress: { AddressLine1: '1 High St', PostCode: 'w3 7rx' } });
+
+    let page = await pageOf('/claims');
+    expect([...page.querySelectorAll('tbody td')].map(td => td.textContent?.trim())[2]).toBe('W3 7RX');
+
+    givenClaim({ propertyAddress: { AddressLine1: '1 High St' } });
+    page = await pageOf('/claims');
+    expect([...page.querySelectorAll('tbody td')].map(td => td.textContent?.trim())[2]).toBe('');
+  });
+
+  it('has no Back link when the claimant has just signed in', async () => {
+    app = await bootMakeAClaim();
+
+    expect((await pageOf('/claims')).querySelector('.govuk-back-link')).toBeNull();
+  });
+
+  it('has no Back link while the journey is switched off', async () => {
+    app = await bootMakeAClaim({ enabled: false });
+
+    expect((await pageOf('/claims')).querySelector('.govuk-back-link')).toBeNull();
   });
 
   it('finds the claims through CCD, asking for the citizen’s own case roles', async () => {
