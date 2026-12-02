@@ -28,6 +28,11 @@ export interface FormFieldOption {
   conditionalText?: string | ((translations: Record<string, string>) => string);
   // SubFields appear conditionally when this option is selected (e.g., text inputs under "No" radio button)
   subFields?: Record<string, FormFieldConfig>;
+  // Translation key for a visually hidden legend naming the revealed group, so screen reader users can tie
+  // the revealed controls back to the option that revealed them. When set, subFields are wrapped in a fieldset.
+  subFieldsLegendKey?: string;
+  // Resolved text for the above, populated during translation.
+  subFieldsLegend?: string;
 }
 
 // Shape of the built `component` config that the radio macro consumes. Steps reach into this
@@ -80,13 +85,15 @@ export interface FormFieldConfig {
   validate?: (
     value: unknown,
     formData: Record<string, unknown>,
-    allData: Record<string, unknown>
+    allData: Record<string, unknown>,
+    req?: Request
   ) => string | undefined;
   // Simpler field-level validation that returns boolean or error message
   validator?: (
     value: unknown,
     formData?: Record<string, unknown>,
-    allData?: Record<string, unknown>
+    allData?: Record<string, unknown>,
+    req?: Request
   ) => boolean | string;
   // File upload configuration
   accept?: string;
@@ -132,6 +139,9 @@ export interface FormBuilderConfig {
   fields: FormFieldConfig[];
   beforeRedirect?: (req: Request) => Promise<void> | void;
   resolveRedirectAfterPost?: (req: Request) => Promise<string | undefined | void>;
+  // Where "Save for later" goes for this step. Returning nothing keeps the default (the journey's hub
+  // step when it has one, otherwise the dashboard). Legal representatives are still sent to Manage Case.
+  resolveSaveForLaterRedirect?: (req: Request) => Promise<string | undefined | void>;
   beforeGet?: (req: Request) => Promise<void> | void;
   extendGetContent?: ExtendGetContent;
   // Prepopulates form fields from CCD on GET requests (e.g., when user returns to edit their answer).

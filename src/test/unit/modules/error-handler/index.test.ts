@@ -218,6 +218,23 @@ describe('error-handler', () => {
       );
     });
 
+    it('sets t, lang and htmlLang when the i18n middleware has not run', () => {
+      const errorHandler = createErrorHandler('test');
+      const req = { i18n: { getFixedT: () => createMockTranslation() }, language: 'cy' } as any;
+      const res = {
+        status: jest.fn().mockReturnThis(),
+        render: jest.fn().mockReturnThis(),
+        locals: {},
+        headersSent: false,
+      } as any;
+
+      errorHandler(new HTTPError('Bad', 400), req, res, jest.fn() as NextFunction);
+
+      expect(typeof res.locals.t).toBe('function');
+      expect(res.locals.lang).toBe('cy');
+      expect(res.locals.htmlLang).toBe('cy');
+    });
+
     it('should handle HTTPError with status 404', () => {
       const errorHandler = createErrorHandler('test');
       const err = new HTTPError('Page not found', 404);
@@ -308,6 +325,32 @@ describe('error-handler', () => {
 
       expect(res.locals.errorPageKey).toBe('serviceUnavailable');
       expect(res.locals.serviceUnavailableParagraph).toBe('You will be able to use the service from [dateAndTime].');
+    });
+
+    it.each([
+      ['en', '21 Apr 2026'],
+      ['cy', '21 Ebr 2026'],
+    ])('should show the retry-after date and UK time in the request language (%s)', (language, date) => {
+      const errorHandler = createErrorHandler('test');
+      const err = new HTTPError('Service unavailable', 503, 'Tue, 21 Apr 2026 07:28:00 GMT');
+      const t = jest.fn((key: string, options?: Record<string, unknown>) =>
+        options && 'date' in options ? `${options.time}|${options.date}` : key
+      );
+      const req = { i18n: { getFixedT: () => t }, language } as any;
+      const res = {
+        status: jest.fn().mockReturnThis(),
+        render: jest.fn().mockReturnThis(),
+        locals: { t },
+        headersSent: false,
+      } as any;
+
+      errorHandler(err, req, res, jest.fn() as NextFunction);
+
+      // 07:28 GMT is 08:28 in UK summer time. The am/pm marker and the space before it vary with the
+      // ICU data Node is built with (e.g. "yb" or "AM" for Welsh), so only the time digits are pinned.
+      const [time, shownDate] = res.locals.serviceUnavailableParagraph.split('|');
+      expect(time).toMatch(/^08:28\s/);
+      expect(shownDate).toBe(date);
     });
 
     it('should convert non-HTTPError to HTTPError with status 500', () => {

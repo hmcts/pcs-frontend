@@ -1,6 +1,11 @@
 import { MultiFileUpload } from '@ministryofjustice/frontend';
 
-import { isAllowedExtension, isBlockedExtension, isMediaExtension } from '@utils/fileExtensionValidation';
+import {
+  getFileExtensionLower,
+  isAllowedExtension,
+  isBlockedExtension,
+  isMediaExtension,
+} from '@utils/fileExtensionValidation';
 
 const uploadInstances = new WeakMap<HTMLElement, MultiFileUpload>();
 
@@ -102,7 +107,10 @@ function setInlineFieldError(container: HTMLElement, message: string): void {
     const anchor = formGroup.querySelector<HTMLElement>('.moj-multi-file-upload__dropzone') ?? fileInput;
     anchor.parentNode?.insertBefore(errorEl, anchor);
   }
-  errorEl.innerHTML = '<span class="govuk-visually-hidden">Error:</span> ';
+  const errorPrefix = document.createElement('span');
+  errorPrefix.className = 'govuk-visually-hidden';
+  errorPrefix.textContent = `${container.dataset.errorPrefix || 'Error'}:`;
+  errorEl.replaceChildren(errorPrefix, ' ');
   errorEl.appendChild(document.createTextNode(message));
 
   const ids = (fileInput.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
@@ -231,6 +239,7 @@ function initContainer(container: HTMLElement): void {
   const maxMediaMb = Number.parseInt(container.dataset.maxMediaMb || '0', 10);
   const maxMediaBytes = maxMediaMb > 0 ? maxMediaMb * 1024 * 1024 : 0;
   const maxFilenameLength = Number.parseInt(container.dataset.maxFilenameLength || '0', 10);
+  const allowedExtensions = (container.dataset.allowedExtensions || '').split(',').filter(Boolean);
   const wrongTypeMessage = container.dataset.errorWrongType || '';
   const tooLargeMessage = container.dataset.errorFileTooLarge || '';
   const tooLargeMediaMessage = container.dataset.errorFileTooLargeMedia || tooLargeMessage;
@@ -238,6 +247,21 @@ function initContainer(container: HTMLElement): void {
   const deleteFailedMessage = container.dataset.errorDelete || '';
   const errorSummaryTitle = container.dataset.errorSummaryTitle || 'There is a problem';
   const deleteButtonText = container.dataset.deleteButtonText || 'Remove';
+  const disableContinueWhileUploading = container.dataset.disableContinueWhileUploading === 'true';
+
+  // Disable Continue while a file is uploading, so the user can't proceed before the document is attached
+  let uploadsInProgress = 0;
+  const allButtons = Array.from(form.querySelectorAll('button'));
+  const continueButtons = allButtons.filter(button => button.name === 'action' && button.value === 'continue');
+
+  const setSubmitButtonsDisabled = (disabled: boolean): void => {
+    if (!disableContinueWhileUploading) {
+      return;
+    }
+    continueButtons.forEach(button => {
+      button.disabled = disabled;
+    });
+  };
 
   const instance = new MultiFileUpload(container, {
     uploadUrl,
@@ -260,7 +284,11 @@ function initContainer(container: HTMLElement): void {
           showErrorSummary(container, filenameTooLongMessage, errorSummaryTitle);
           throw new Error('filename_too_long');
         }
-        if (!isAllowedExtension(file.name)) {
+        const typeAllowed =
+          allowedExtensions.length > 0
+            ? allowedExtensions.includes(getFileExtensionLower(file.name))
+            : isAllowedExtension(file.name);
+        if (!typeAllowed) {
           showErrorSummary(container, wrongTypeMessage, errorSummaryTitle);
           throw new Error('invalid_type');
         }
@@ -272,9 +300,15 @@ function initContainer(container: HTMLElement): void {
           showErrorSummary(container, tooLargeMessage, errorSummaryTitle);
           throw new Error('too_large');
         }
+
+        uploadsInProgress += 1;
+        setSubmitButtonsDisabled(true);
       },
 
       exitHook: (_upload: InstanceType<typeof MultiFileUpload>, _file: File, xhr: XMLHttpRequest) => {
+        uploadsInProgress = Math.max(0, uploadsInProgress - 1);
+        setSubmitButtonsDisabled(uploadsInProgress > 0);
+
         clearErrorSummary(container);
         try {
           const response = typeof xhr.response === 'object' ? xhr.response : JSON.parse(xhr.responseText);
@@ -310,6 +344,9 @@ function initContainer(container: HTMLElement): void {
       },
 
       errorHook: (_upload: InstanceType<typeof MultiFileUpload>, _file: File, xhr: XMLHttpRequest) => {
+        uploadsInProgress = Math.max(0, uploadsInProgress - 1);
+        setSubmitButtonsDisabled(uploadsInProgress > 0);
+
         // Per AC04/AC05: show the error-summary banner only for AC-defined messages
         // returned by the server (wrongType / tooLarge as structured JSON).
         // Non-AC failures (abort, network drop, CDAM unreachable, 5xx) leave the MOJ

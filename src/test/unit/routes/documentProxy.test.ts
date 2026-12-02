@@ -225,6 +225,30 @@ describe('documentProxyRoutes', () => {
       expect(cb).toHaveBeenCalledWith(null, true);
     });
 
+    it('accepts a .doc for a step with no restriction, as respond to claim does', () => {
+      const cb = jest.fn();
+      const file = { mimetype: 'application/msword', originalname: 'letter.doc' } as Express.Multer.File;
+      fileFilter({ uploadValidation: { maxFilenameLength: 255 } } as unknown as Request, file, cb);
+      expect(cb).toHaveBeenCalledWith(null, true);
+    });
+
+    it('rejects a .doc for a step with a restriction, and accepts a PDF', () => {
+      const restriction = {
+        types: [{ extension: '.pdf', mimeType: 'application/pdf' }],
+        maxBytes: 20 * 1024 * 1024,
+        wrongTypeKey: 'testRestriction.wrongType',
+        tooLargeKey: 'testRestriction.tooLarge',
+      };
+      const req = { uploadValidation: { restriction } } as unknown as Request;
+      const refused = jest.fn();
+      fileFilter(req, { mimetype: 'application/msword', originalname: 'letter.doc' } as Express.Multer.File, refused);
+      expect(refused.mock.calls[0][0]).toBeInstanceOf(UploadValidationFailure);
+      expect(refused.mock.calls[0][0].validationError).toEqual({ kind: 'invalid_type' });
+      const accepted = jest.fn();
+      fileFilter(req, { mimetype: 'application/pdf', originalname: 'letter.pdf' } as Express.Multer.File, accepted);
+      expect(accepted).toHaveBeenCalledWith(null, true);
+    });
+
     it('rejects blocked media with UploadValidationFailure(blocked_media)', () => {
       const cb = jest.fn();
       const file = { mimetype: 'video/mp4', originalname: 'video.mp4' } as Express.Multer.File;
@@ -554,6 +578,33 @@ describe('documentProxyRoutes', () => {
 
       const body = (res.json as jest.Mock).mock.calls[0][0];
       expect(body.document.index).toBe(1);
+    });
+
+    it('saves the CDAM hash token with the new document, and leaves it out when CDAM sent none', async () => {
+      const res = { json: jest.fn() } as unknown as Response;
+      const upload = {
+        file: { originalname: 'new.pdf', mimetype: 'application/pdf', buffer: Buffer.from(''), size: 1 },
+      };
+      const cdamDoc = {
+        document_url: 'http://dm/doc/new-uuid',
+        document_binary_url: 'http://dm/doc/new-uuid/binary',
+        document_filename: 'new.pdf',
+      };
+
+      // makeReqWithDocs wires its own storage mock, so the one asserted on is made after it.
+      const reqWithHash = makeReqWithDocs(upload, []);
+      const withHash = makeStorageMock([]);
+      mockUploadDocument.mockResolvedValue({ ...cdamDoc, document_hash: 'hash-123' });
+      await handler(reqWithHash, res);
+
+      expect(withHash.mockSave.mock.calls[0][1][0].value.document.document_hash).toBe('hash-123');
+
+      const reqWithoutHash = makeReqWithDocs(upload, []);
+      const withoutHash = makeStorageMock([]);
+      mockUploadDocument.mockResolvedValue(cdamDoc);
+      await handler(reqWithoutHash, res);
+
+      expect(withoutHash.mockSave.mock.calls[0][1][0].value.document).not.toHaveProperty('document_hash');
     });
 
     it('assigns a generated UUID id to the new collection item', async () => {
