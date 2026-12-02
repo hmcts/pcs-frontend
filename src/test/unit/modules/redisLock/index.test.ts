@@ -24,6 +24,7 @@ function createFakeRedis(): Redis {
   };
 
   return {
+    get: jest.fn(async (key: string) => get(key)),
     set: jest.fn(async (key: string, value: string, _pxFlag: string, ttlMs: number, _nxFlag: string) => {
       if (get(key) !== null) {
         return null;
@@ -31,8 +32,15 @@ function createFakeRedis(): Redis {
       store.set(key, { value, expiresAt: Date.now() + ttlMs });
       return 'OK';
     }),
-    eval: jest.fn(async (_script: string, _numKeys: number, key: string, token: string) => {
+    eval: jest.fn(async (script: string, _numKeys: number, key: string, token: string, ttlMs?: number) => {
       const current = get(key);
+      if (script.includes('pexpire')) {
+        if (current === token) {
+          store.set(key, { value: token, expiresAt: Date.now() + Number(ttlMs) });
+          return 1;
+        }
+        return 0;
+      }
       if (current === token) {
         store.delete(key);
         return 1;
@@ -49,6 +57,19 @@ describe('withRedisLock', () => {
     expect(result).toBe('ok');
     expect(redis.set).toHaveBeenCalledWith('k', expect.any(String), 'PX', 1000, 'NX');
     expect(redis.eval).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the lock held beyond ttlMs while fn is still running, then releases', async () => {
+    const redis = createFakeRedis();
+    let observed: string | null = null;
+
+    await withRedisLock(redis, 'k', { ttlMs: 60 }, async () => {
+      await new Promise(resolve => setTimeout(resolve, 200));
+      observed = await redis.get('k');
+    });
+
+    expect(observed).toEqual(expect.any(String));
+    expect(await redis.get('k')).toBeNull();
   });
 
   it('releases on inner throw and rethrows', async () => {

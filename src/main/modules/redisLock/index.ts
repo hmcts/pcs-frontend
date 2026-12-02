@@ -27,6 +27,9 @@ export class RedisLockTimeoutError extends Error {
 const RELEASE_SCRIPT =
   'if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) else return 0 end';
 
+const EXTEND_SCRIPT =
+  'if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("pexpire", KEYS[1], ARGV[2]) else return 0 end';
+
 /**
  * Run `fn` while holding a Redis-backed mutex on `key`. Acquires with `SET NX PX`,
  * polls until acquired or `waitTimeoutMs` elapses, releases via a token-checked
@@ -46,9 +49,29 @@ export async function withRedisLock<T>(
   while (true) {
     const acquired = await redis.set(key, token, 'PX', options.ttlMs, 'NX');
     if (acquired === 'OK') {
+      const renewal = setInterval(
+        () => {
+          redis
+            .eval(EXTEND_SCRIPT, 1, key, token, options.ttlMs)
+            .then(extended => {
+              if (extended === 0) {
+                logger.warn('Redis lock no longer held when extending', { key });
+              }
+            })
+            .catch(err => {
+              logger.warn('Failed to extend Redis lock', {
+                key,
+                error: err instanceof Error ? err.message : String(err),
+              });
+            });
+        },
+        Math.max(1, Math.floor(options.ttlMs / 3))
+      );
+      renewal.unref?.();
       try {
         return await fn();
       } finally {
+        clearInterval(renewal);
         try {
           await redis.eval(RELEASE_SCRIPT, 1, key, token);
         } catch (err) {
