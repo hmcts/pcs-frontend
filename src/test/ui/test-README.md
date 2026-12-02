@@ -553,8 +553,17 @@ Allure handles [annotations](#annotations) as follows:
 hand. This lists every test with its title, file, tags and annotations without running anything:
 
 ```bash
-yarn playwright test --list --reporter=json > test-list.json
+PLAYWRIGHT_JSON_OUTPUT_NAME=test-list.json yarn playwright test --list --reporter=json
 ```
+
+Use `PLAYWRIGHT_JSON_OUTPUT_NAME` rather than redirecting stdout (`> test-list.json`). `dotenv` prints a log line
+to stdout when the config loads, which would make the redirected file invalid JSON. Listing the whole suite
+takes a few minutes, because every spec file has to be loaded.
+
+> **Known limitation:** listing only works after a test run has created `src/test/ui/.auth/test-documents.json`.
+> The `setup` project writes that file. `data/api-data/submitCaseWales.api.data.ts` reads it as soon as it's
+> imported, so on a clean checkout `--list` reports 0 tests and an `ENOENT` error in the JSON `errors` array.
+> Check `errors` is empty before you trust the output.
 
 The proposal is a small script, run in both pcs-frontend and pcs-api, that turns this output into a single PCS
 table: story, ACs, test name, repo, spec file and run scope tags.
