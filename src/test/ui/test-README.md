@@ -127,17 +127,36 @@ import { finaliseAllValidations, initializeExecutor, performAction, performValid
 test.beforeEach(async ({ page }) => {
   initializeExecutor(page);
   await performAction('skipTestIfLdFlagDisabled', 'cui-respond-to-claim-enabled');
-  await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
-  // ...login, navigate, etc.
+  await test.step('Given an issued possession claim against a defendant with no solicitor', async () => {
+    await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
+    // ...submit, link defendant, login, navigate, etc.
+  });
 });
 
 test.afterEach(async () => {
   finaliseAllValidations();
 });
 
-test('Respond to a claim - happy path @regression', async () => {
-  await performValidation('mainHeader', startNow.mainHeader);
-  await performAction('clickButton', startNow.startNowButton);
+test.describe('Respond to a claim: start', () => {
+  test(
+    'Defendant can start their response from the start page',
+    {
+      tag: ['@regression', '@RTC'],
+      annotation: [
+        { type: 'issue', description: 'HDPI-XXXX' },
+        { type: 'ac', description: 'HDPI-XXXX AC1' },
+      ],
+    },
+    async () => {
+      await test.step('When they choose to start their response', async () => {
+        await performValidation('mainHeader', startNow.mainHeader);
+        await performAction('clickButton', startNow.startNowButton);
+      });
+      await test.step('Then they are asked about free legal advice', async () => {
+        // performValidation(...)
+      });
+    }
+  );
 });
 ```
 
@@ -147,6 +166,120 @@ test('Respond to a claim - happy path @regression', async () => {
   Don't hard-code strings in specs.
 - Each action and validation call shows up as a named step in the Playwright and Allure reports.
   Password values are masked.
+
+### Test conventions: readable and traceable tests
+
+> **Status:** proposed for pcs-frontend and pcs-api. See
+> [Proposal: Readable and traceable Playwright E2E tests for PCS](https://hmcts.atlassian.net/wiki/spaces/RRFM/pages/343737010/Proposal+Readable+and+traceable+Playwright+E2E+tests+for+PCS).
+> Follow these conventions in new and updated tests. Most existing specs still use the older style and will be
+> converted gradually.
+
+Tests are written in a **BDD style** (Given / When / Then) using Playwright's own `test.step`, `tag` and
+`annotation` features. This doesn't use Cucumber or feature files. The controller, registries, actions,
+validations and folder structure stay the same. Only titles, step wrappers and metadata change, which keeps
+merge conflicts with development work low.
+
+The aim is that:
+
+- a BA, PO or business stakeholder can read a test and its report and understand what behaviour it proves
+- every test links to the story and acceptance criteria (AC) it covers, and every AC can be traced to a test
+- known defect workarounds and skipped coverage show in the report, not only in code comments
+- one convention applies across pcs-api and pcs-frontend
+
+#### Describe blocks and titles
+
+- **`test.describe`** names the feature or story, for example `Respond to a claim: flexible tenancy, non rent arrears`.
+- **Test titles** state the behaviour in plain English, as a sentence a PO could accept: who does what, and what
+  happens. Keep them under about 120 characters.
+- Put **data variants** (tenancy type, notice options, Yes or No answers) in the step text, not the title.
+- Put **no tags in the title**. Use the `tag` option instead (see [section 9](#9-tags)).
+
+| Avoid                                                                                                                         | Prefer                                                                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `NonRentArrears - Flexible - NoticeServed - Yes NoticeDateProvided - No - ... - SelectCounterClaim - Yes @secureFlexible @PR` | `Defendant can dispute the claim, make a counterclaim and submit their response while asking for help with the counterclaim fee` |
+
+#### Given / When / Then steps
+
+Group each test into `test.step` blocks:
+
+| Step      | Contains                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------------ |
+| **Given** | The starting context, such as a case created through the API or a user signed in at a start page |
+| **When**  | The behaviour under test                                                                         |
+| **Then**  | The outcome the AC describes                                                                     |
+| **And**   | A continuation of the step before it                                                             |
+
+- Existing `performAction`, `performValidation` and PFT calls go **inside** the steps, unchanged.
+- `test.step` also works in hooks, so API setup in `beforeEach` can become a readable **Given** step.
+- If a test proves two separate outcomes, use two **Then** / **And** steps.
+
+```typescript
+test.describe('Respond to a claim: flexible tenancy, non rent arrears', () => {
+  test(
+    'Defendant can dispute the claim, make a counterclaim and submit their response while asking for help with the counterclaim fee',
+    {
+      tag: ['@PR', '@regression', '@nightly', '@RTC'],
+      annotation: [
+        { type: 'issue', description: 'HDPI-XXXX' },
+        { type: 'ac', description: 'HDPI-XXXX AC2, AC5' },
+      ],
+    },
+    async () => {
+      await test.step('Given a defendant with no solicitor is responding to a non rent arrears claim on a flexible tenancy', async () => {
+        await performAction('selectLegalAdvice', freeLegalAdvice.preferNotToSayRadioOption);
+        await performAction('selectDoYouHaveASolicitor', doYouHaveASolicitor.noRadioOption);
+        // ...
+      });
+      await test.step('When they are unsure of the tenancy and notice details and dispute other parts of the claim', async () => {
+        // ...
+      });
+      await test.step('And they make a counterclaim for compensation and say they need help with the fee', async () => {
+        await performAction('selectCounterClaim', counterClaim.yesRadioOption);
+        await performAction('selectCounterClaimFee', counterClaimFee.iNeedHelpRadioOption);
+        // ...
+      });
+      await test.step('Then the response is submitted and they return to the dashboard', async () => {
+        await performValidation('mainHeader', dashboard.mainHeader);
+      });
+    }
+  );
+});
+```
+
+#### Annotations
+
+Every test carries annotations:
+
+| `type`   | `description`                                | Purpose                                                       |
+| -------- | -------------------------------------------- | ------------------------------------------------------------- |
+| `issue`  | Story key, e.g. `HDPI-1234`                  | Links the test to its story. Allure shows it as an issue link |
+| `ac`     | Story key and ACs, e.g. `HDPI-1234 AC1, AC3` | Feeds the traceability matrix                                 |
+| `defect` | Bug key, e.g. `HDPI-5786`                    | Flags a workaround or partial coverage caused by an open bug  |
+| `note`   | Free text                                    | Anything else. Don't use `issue` as a placeholder             |
+
+Annotations appear in the Allure report. `issue` becomes a link; any other type appears as a step named
+`<type>: <description>`, for example `defect: HDPI-5786`. See [section 11](#11-reports).
+
+#### Blocked tests and defect workarounds
+
+- Don't comment out code to get around an open bug. A green report would then hide the part of the journey
+  that isn't being checked.
+- For a test that's blocked by a bug, use `test.fixme` with a `defect` annotation instead of commented-out code
+  or an unexplained `test.skip`:
+
+  ```typescript
+  test.fixme(
+    'Defendant can upload a supporting document',
+    { annotation: [{ type: 'defect', description: 'HDPI-5786' }] },
+    async () => {
+      // ...
+    }
+  );
+  ```
+
+- If a test still runs but works around a bug, add a `defect` annotation. Where part of the journey is covered
+  by a manual test instead, link to that manual test in a `note`.
+- How these are signed off is agreed during QA governance sign-off.
 
 ### Controller API (`utils/controller.ts`)
 
@@ -338,7 +471,26 @@ Put these in the root `.env`, which is git-ignored, or export them.
 
 ## 9. Tags
 
-Tags go in test and describe titles, and are matched as a regex by `E2E_TEST_SCOPE`.
+`E2E_TEST_SCOPE` is matched as a regex against both the test title and its tags. Existing specs put tags in
+the title. New and updated tests should use the `tag` option instead, which `E2E_TEST_SCOPE` still matches:
+
+```typescript
+test('Defendant can submit their response', { tag: ['@PR', '@regression', '@RTC'] }, async () => { ... });
+```
+
+**Proposed tag families** (see [Test conventions](#test-conventions-readable-and-traceable-tests)). Use only these two:
+
+| Family       | Tags                                                                               |
+| ------------ | ---------------------------------------------------------------------------------- |
+| Run scope    | `@PR`, `@smoke`, `@regression`, `@nightly`, `@healthCheck`, `@crossbrowser`        |
+| Feature area | `@MAC`, `@RTC`, `@LR`, `@GenApps`, `@CM`, `@CC`, `@enforcement`, `@noticeOfChange` |
+
+Data variant tags (for example `@secureFlexible`, `@citizenDraftRevocation`) are being replaced by step text or
+annotations. Before removing **any** tag, check that nothing references it in Jenkins (`E2E_TEST_SCOPE`,
+`PLAYWRIGHT_GREP_TAG`, PR labels), `package.json` scripts or the Sauce Labs config (`.sauce/`). The team still
+needs to agree whether `@smoke` or `@sanity` is the single smoke tag. Until then, `yarn test:smoke` runs `@sanity`.
+
+**Tags in use today:**
 
 | Tag                | Meaning                                                          |
 | ------------------ | ---------------------------------------------------------------- |
@@ -386,6 +538,35 @@ No spec is currently tagged `@smoke` or `@e2e`, so filtering on either tag runs 
 - **JUnit:** on CI only, written to `functional-output/junit-result.xml` (`smoke-output/` for smoke runs).
 - **Artifacts:** screenshots, videos and traces go to `test-results/`. View a trace with
   `yarn playwright show-trace <trace.zip>`.
+
+### Traceability
+
+Allure handles [annotations](#annotations) as follows:
+
+- `issue` is turned into an Allure issue link. For it to open the Jira story, the `allure-playwright` reporter in
+  [playwright.config.ts](../../../playwright.config.ts) needs a link template, for example
+  `links: { issue: { urlTemplate: 'https://hmcts.atlassian.net/browse/%s' } }`. **This isn't configured yet**, so
+  for now the key shows without a working link.
+- `ac`, `defect` and `note` appear as steps named `<type>: <description>` on the test.
+
+**Traceability matrix.** With annotations in place, you can generate the matrix instead of maintaining it by
+hand. This lists every test with its title, file, tags and annotations without running anything:
+
+```bash
+PLAYWRIGHT_JSON_OUTPUT_NAME=test-list.json yarn playwright test --list --reporter=json
+```
+
+Use `PLAYWRIGHT_JSON_OUTPUT_NAME` rather than redirecting stdout (`> test-list.json`). `dotenv` prints a log line
+to stdout when the config loads, which would make the redirected file invalid JSON. Listing the whole suite
+takes a few minutes, because every spec file has to be loaded.
+
+> **Known limitation:** listing only works after a test run has created `src/test/ui/.auth/test-documents.json`.
+> The `setup` project writes that file. `data/api-data/submitCaseWales.api.data.ts` reads it as soon as it's
+> imported, so on a clean checkout `--list` reports 0 tests and an `ENOENT` error in the JSON `errors` array.
+> Check `errors` is empty before you trust the output.
+
+The proposal is a small script, run in both pcs-frontend and pcs-api, that turns this output into a single PCS
+table: story, ACs, test name, repo, spec file and run scope tags.
 
 ## 12. Accessibility audits
 
