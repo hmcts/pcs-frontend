@@ -12,7 +12,7 @@ import { getRequestLanguage, getTranslationFunction } from '@modules/i18n';
 import { Logger } from '@modules/logger';
 import { ccdCaseService } from '@services/ccdCaseService';
 import type { DashboardTaskGroup } from '@services/dashboard.interface';
-import { sanitiseCaseReference } from '@utils/caseReference';
+import { formatCaseReferenceForDisplay, sanitiseCaseReference } from '@utils/caseReference';
 import {
   RESPOND_TO_CLAIM_DASHBOARD_TASK_TEMPLATE_ID,
   YOUR_SUPPORT_DASHBOARD_TASK_TEMPLATE_ID,
@@ -171,7 +171,7 @@ export default function dashboardRoutes(app: Application): void {
       return next(new HTTPError('Authentication required', 401));
     }
 
-    const dashboardCaseReference = caseReference.replace(/(\d{4})(?=\d)/g, '$1 ');
+    const dashboardCaseReference = formatCaseReferenceForDisplay(caseReference);
 
     try {
       const dashboardData = await ccdCaseService.getDashboardView(accessToken, caseReference);
