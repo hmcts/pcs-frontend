@@ -4,7 +4,7 @@ import config from 'config';
 import type { Request, Response } from 'express';
 
 import { CallbackRejectedError, HTTPError } from '../HttpError';
-import { linkSignOutToLogout } from '../middleware/legalRepresentativeHeaders';
+import { linkSignOutToLogout } from '../middleware';
 import { getUserRoles } from '../steps/utils';
 import { caseNumberFormatter } from '../steps/utils/caseNumberFormatter';
 
@@ -61,6 +61,8 @@ export interface OrderApplication {
   withoutNotice?: 'YES' | 'NO' | null;
   withoutNoticeReason?: string | null;
   whatOrderWanted?: string | null;
+  /** The applicant's draft order as rich text (HTML), cleaned by pcs-api when stored. */
+  draftOrderWording?: string | null;
   documents: { id: string; fileName: string }[];
 }
 

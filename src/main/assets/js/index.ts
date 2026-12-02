@@ -12,7 +12,7 @@ import { initSessionTimeout } from './session-timeout';
 
 import { initWarrantReturn } from '@utils/warrantReturn';
 
-// The order editor is large, so only the make order page loads it.
+// The order editor is large, so only the make order and review pages load it.
 if (document.querySelector('#make-order-form')) {
   void import(/* webpackChunkName: "make-order" */ './make-order').then(({ initMakeOrder, startWithSavedOrderTab }) => {
     startWithSavedOrderTab(initAll);
@@ -20,6 +20,9 @@ if (document.querySelector('#make-order-form')) {
   });
 } else {
   initAll();
+  if (document.querySelector('#review-order-form #order-editor')) {
+    void import(/* webpackChunkName: "make-order" */ './make-order').then(({ initOrderReview }) => initOrderReview());
+  }
 }
 initPostcodeSelection();
 initPostcodeLookup();
