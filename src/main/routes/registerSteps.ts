@@ -64,9 +64,8 @@ function buildGetMiddleware(
         legalRepresentativeSpecificStepsAccessMiddleware,
         citizenOnlyStepsAccessMiddleware,
         xuiUserHeaderMiddleware,
-        respondToClaimFeatureMiddleware,
-        featureFlagMiddleware,
         featureMiddleware,
+        featureFlagMiddleware,
       ]
     : [
         stepContext,
@@ -75,9 +74,8 @@ function buildGetMiddleware(
         legalRepresentativeSpecificStepsAccessMiddleware,
         citizenOnlyStepsAccessMiddleware,
         xuiUserHeaderMiddleware,
-        respondToClaimFeatureMiddleware,
-        featureFlagMiddleware,
         featureMiddleware,
+        featureFlagMiddleware,
       ];
 }
 
@@ -144,9 +142,8 @@ function registerStepRoutes(
       legalRepresentativeSpecificStepsAccessMiddleware,
       citizenOnlyStepsAccessMiddleware,
       xuiUserHeaderMiddleware,
-      respondToClaimFeatureMiddleware,
-      featureFlagMiddleware,
       featureMiddleware,
+      featureFlagMiddleware,
       (req, res, next) => {
         const resolvedStep = getStepForJourney(journeyName, step.name, req) || step;
         return resolvedStep.postController?.post ? resolvedStep.postController.post(req, res, next) : next();
