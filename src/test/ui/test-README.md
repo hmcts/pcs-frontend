@@ -1,181 +1,255 @@
-# Test Automation Framework Documentation
+# PCS Frontend – Playwright Test Automation
 
-## 1. Framework Overview
+This folder (`src/test/ui`) holds the Playwright UI automation for pcs-frontend: E2E journeys, smoke tests,
+error-message validation specs, and page functional tests (PFT) that run automatically as a journey
+moves through the app.
 
-A structured, maintainable test automation solution built on Playwright that:
+Tests are written as calls to a small controller API (`performAction` / `performValidation`). Each call
+looks up its implementation in a registry, so specs describe the journey and the actions and
+validations hold the Playwright code.
 
-- Implements Pattern-matching
-- Separates test logic from implementation details
-- Provides ready-to-use components for UI interactions and validations
+## Contents
 
-## 1.1 Folder Structure
+1. [Quick start](#1-quick-start)
+2. [Folder structure](#2-folder-structure)
+3. [How a test run works](#3-how-a-test-run-works)
+4. [Writing tests](#4-writing-tests)
+5. [Test data](#5-test-data)
+6. [Page functional tests (PFT)](#6-page-functional-tests-pft)
+7. [Running tests](#7-running-tests)
+8. [Environment variables](#8-environment-variables)
+9. [Tags](#9-tags)
+10. [CI pipelines](#10-ci-pipelines)
+11. [Reports](#11-reports)
+12. [Accessibility audits](#12-accessibility-audits)
+13. [Extending the framework](#13-extending-the-framework)
+14. [Troubleshooting](#14-troubleshooting)
 
-```
-ui/
-├── config/                    # Configuration files
-│   ├── global-setup.config.ts  # Global test setup configuration
-│   └── global-teardown.config.ts # Global teardown configuration
-├── data/                      # Test data files
-├── functional/                # Test/spec files
-├── utils/                     # Core framework utilities
-│   ├── actions/               # Action implementations
-│   │   ├── custom-actions/    # Application-specific actions
-│   │   └── element-actions/   # Generic element interactions
-│   ├── validations/           # Validation implementations
-│   │   ├── custom-validations/ # Application-specific validations
-│   │   └── element-validations/ # Generic element validations
-│   ├── interfaces/            # Type definitions
-│   │   ├── action.interface.ts # Action interface
-│   │   └── validation.interface.ts # Validation interface
-│   ├── registry/              # Component registration
-│   │   ├── action.registry.ts # Action registry
-│   │   └── validation.registry.ts # Validation registry
-│   └── controller.ts          # Controls the usage of actions and validations
-├── testREADME.md              # Framework documentation
-└── update-testReadMe.ts       # Documentation auto-update script
-```
+## 1. Quick start
 
-_Note: The `update-testReadMe.ts` script automatically updates this documentation file with available actions/validations through the global teardown hook that runs in local development environments._
+**Before you start:** use the Node version in [.nvmrc](../../../.nvmrc) (`nvm use`), make sure your machine
+can reach the internal `*.internal` S2S URL that the setup project calls, and get the secret values for
+`.env` from the `pcs-aat` key vault (`az keyvault secret show --vault-name pcs-aat --name <secret>`).
 
-## 2. Core Architecture
-
-The framework's modular design consists of these key layers:
-
-| Layer                   | Folder/File                              | Description                                                      |
-| ----------------------- | ---------------------------------------- | ---------------------------------------------------------------- |
-| **Configuration**       | `config/`                                | Manages environment setup and test lifecycle hooks               |
-| **Test Data**           | `data/`                                  | Stores test data files for data-driven testing                   |
-| **Test Specs**          | `functional/`                            | Contains feature-organized test specifications                   |
-| **Controller**          | `utils/controller.ts`                    | Orchestrates test execution through action/validation interfaces |
-| **Element Actions**     | `utils/actions/element-actions/`         | Implements core browser interactions (clicks, fills, etc.)       |
-| **Custom Actions**      | `utils/actions/custom-actions/`          | Handles domain-specific workflows (login, navigation)            |
-| **Element Validations** | `utils/validations/element-validations/` | Verifies basic element states (visibility, text, etc.)           |
-| **Custom Validations**  | `utils/validations/custom-validations/`  | Validates business rules and complex scenarios                   |
-| **Interfaces**          | `utils/interfaces/`                      | Defines implementation contracts for actions and validations     |
-| **Registry**            | `utils/registry/`                        | Maintains component registration and lookup system               |
-| **Documentation**       | `testREADME.md` + `update-testReadMe.ts` | Auto-updating framework documentation system                     |
-
-## 3. Getting Started
-
-### Prerequisites
+From the repository root:
 
 ```bash
-Playwright 1.30+ | TypeScript 4.9+
+yarn install
+cp .env.example .env          # then fill in the variables listed in section 8
+yarn test:smoke               # @sanity tests on Chrome
+yarn test:functional          # @regression tests (default scope) on Chrome
+yarn test:openAllureReport    # open the Allure report
 ```
 
-## 4. Actions and Validations
+Playwright reads `.env` from the repository root ([playwright.config.ts](../../../playwright.config.ts)).
+Browsers are installed automatically by each `yarn test:*` script (`yarn playwright install`).
 
-### Actions are listed in `src/test/ui/utils/registry/action.registry.ts`
+## 2. Folder structure
 
-### Validations are listed in `src/test/ui/utils/registry/validation.registry.ts`
+```
+src/test/ui/
+├── setup/                       # Playwright "setup" project – runs before every browser project
+│   ├── auth.setup.ts            #   gets S2S + IDAM tokens, saves them to .auth/setup-env.json
+│   └── upload.setup.ts
+├── config/
+│   ├── global-setup.config.ts   # derives IDAM/S2S/CDAM URLs from ENVIRONMENT; token helpers
+│   ├── global-teardown.config.ts# deletes documents uploaded during the run
+│   ├── load-playwright-setup-env.ts # loads .auth/setup-env.json into each worker
+│   ├── urlToFileMapping.config.ts   # URL slug -> page name (drives PFT)
+│   ├── axe-exclusions.config.ts     # rules/elements excluded from axe audits
+│   └── clean-attachments.config.ts  # tidies Allure attachments after a run
+├── e2eTest/                     # end-to-end journeys (*.spec.ts) – citizen, LR, Wales, dashboard, documents, gen apps
+├── smokeTest/                   # @sanity smoke journey
+├── functionalValidationTest/    # error-message validation (EMV) journeys (*.errorMessageValidation.spec.ts)
+├── functional/                  # page functional tests (*.pft.ts) – NOT run directly, triggered by navigation
+│   ├── legalRepresentative-functional/   # LR variants (*.pft.lr.ts)
+│   ├── documents-functional/
+│   └── genApps-functional/
+├── data/
+│   ├── page-data/               # expected page content, English (*.page.data.ts); LR in lr-page-data/
+│   ├── page-data-cy/            # expected page content, Welsh (*.page.data.cy.ts)
+│   ├── section-data/            # shared page sections (e.g. "Contact us")
+│   ├── api-data/                # payloads for API set-up actions (create/submit case, PINs, payments…)
+│   ├── user-data/               # permanent test users
+│   ├── inputFiles/              # files used by upload tests
+│   └── index.selector.ts
+├── utils/
+│   ├── controller.ts            # performAction / performValidation / finaliseAllValidations
+│   ├── registry/                # name -> implementation maps for actions and validations
+│   ├── interfaces/              # IAction, IValidation
+│   ├── actions/
+│   │   ├── element-actions/     # generic UI interactions (click, fill, select, upload…)
+│   │   └── custom-actions/      # journey and API actions (login, createCaseAPI, respondToClaim…)
+│   ├── validations/
+│   │   ├── element-validations/ # generic checks (text, visibility, errors, summary lists…)
+│   │   └── custom-validations/  # page content, EMV, navigation, visibility (PFT engines)
+│   └── common/                  # helpers: dates, uploads, locators, test fixture, Slack notifier…
+└── sauceCrossbrowser/           # Sauce Labs cross-browser runner
+```
 
-### Basic Test
+## 3. How a test run works
+
+1. **Global setup** (`config/global-setup.config.ts`) works out the service URLs (IDAM, S2S, DM Store, CDAM)
+   from `ENVIRONMENT` (`aat`, `demo`, `perftest`, `ithc`). If `ENVIRONMENT` isn't set, it uses the AAT URLs.
+   Any URL you export yourself takes precedence.
+2. **Setup project** (`setup/auth.setup.ts`) fetches an S2S token and an IDAM bearer token and writes them
+   to `.auth/setup-env.json`, which is git-ignored. Every browser project depends on `setup`.
+3. **Each worker** loads `.auth/setup-env.json` into `process.env` when it imports the controller.
+4. **Specs** call `initializeExecutor(page)` in `beforeEach`, then drive the journey with actions and validations.
+   When an action navigates to a new page, the controller can run [PFT](#6-page-functional-tests-pft)
+   and axe audits on that page.
+5. **`finaliseAllValidations()`** in `afterEach` turns the PFT results gathered during the test into a pass or fail.
+6. **Global teardown** deletes any test documents that were uploaded.
+
+Key settings in [playwright.config.ts](../../../playwright.config.ts):
+
+| Setting                     | Value                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------- |
+| Test timeout                | 10 minutes                                                                      |
+| `expect` timeout            | 10 seconds                                                                      |
+| Action / navigation timeout | 60 seconds                                                                      |
+| Retries                     | 1 on CI, 0 locally                                                              |
+| Workers                     | 2 (1 for `test:fullfunctional`)                                                 |
+| Headless                    | headless on CI, headed locally                                                  |
+| Screenshots / video / trace | on failure / retained on failure / on first retry                               |
+| Projects                    | `chrome` locally; `firefox`, `webkit`, `edge`, `mobile-*` only when `CI` is set |
+
+## 4. Writing tests
+
+### Basic spec
 
 ```typescript
-initializeExecutor(page);
-await performAction('clickButton', 'LoginButton');
-await performValidation('text', 'WelcomeMsg', 'Welcome!');
+import { createCaseApiData } from '../data/api-data';
+import { startNow } from '../data/page-data';
+import { test } from '../utils/common/test-with-case-role-cleanup';
+import { finaliseAllValidations, initializeExecutor, performAction, performValidation } from '../utils/controller';
+
+test.beforeEach(async ({ page }) => {
+  initializeExecutor(page);
+  await performAction('skipTestIfLdFlagDisabled', 'cui-respond-to-claim-enabled');
+  await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
+  // ...login, navigate, etc.
+});
+
+test.afterEach(async () => {
+  finaliseAllValidations();
+});
+
+test('Respond to a claim - happy path @regression', async () => {
+  await performValidation('mainHeader', startNow.mainHeader);
+  await performAction('clickButton', startNow.startNowButton);
+});
 ```
 
-### Test Groups
+- Import `test` from `utils/common/test-with-case-role-cleanup`, not from `@playwright/test`, in any spec
+  that creates a case. Its `afterEach` removes the case role created for the test.
+- Pass **text from the page data files** as the locator name, for example `startNow.startNowButton`.
+  Don't hard-code strings in specs.
+- Each action and validation call shows up as a named step in the Playwright and Allure reports.
+  Password values are masked.
+
+### Controller API (`utils/controller.ts`)
+
+| Function                                                | Purpose                                                              |
+| ------------------------------------------------------- | -------------------------------------------------------------------- |
+| `initializeExecutor(page)`                              | Binds the page; call first in every test                             |
+| `performAction(name, fieldName?, value?)`               | Runs the action registered under `name` (`'reloadPage'` is built in) |
+| `performValidation(name, fieldName?, data?)`            | Runs the validation registered under `name`                          |
+| `performActions(groupName, ...[name, field, value])`    | Runs several actions as one grouped report step                      |
+| `performValidations(groupName, ...[name, field, data])` | Runs several validations as one grouped report step                  |
+| `finaliseAllValidations()`                              | Fails the test if any PFT validation gathered during it failed       |
 
 ```typescript
-await performActionGroup(
-  'Login',
-  { action: 'inputText', fieldName: 'Email', value: 'test@example.com' },
-  { action: 'clickButton', fieldName: 'Submit' }
+await performActions(
+  'Enter defendant name',
+  ['inputText', defendantNameCapture.firstNameTextLabel, 'John'],
+  ['inputText', defendantNameCapture.lastNameTextLabel, 'Smith'],
+  ['clickButton', defendantNameCapture.saveAndContinueButton]
 );
 
-await performValidationGroup(
-  'Post-Login',
-  { validationType: 'url', data: { expected: '/dashboard' } },
-  { validationType: 'visible', fieldName: 'UserMenu' }
+await performValidations(
+  'Dashboard checks',
+  ['mainHeader', dashboard.mainHeader],
+  ['elementToBeVisible', dashboard.uploadAdditionalDocumentsLink]
 );
 ```
 
-## 6. Extending the Framework
+If an action returns a `Page`, for example `clickLinkAndSwitchToNewTab`, the controller switches to that page.
 
-### Adding Actions
+### Available actions and validations
 
-1. Create `new-action.action.ts`:
-   ```typescript
-   export class NewAction implements IAction {
-     execute(page: Page, fieldName: string) {
-       /* ... */
-     }
-   }
-   ```
-2. Register in `action.registry.ts`:
-   ```typescript
-   ActionRegistry.register('newAction', new NewAction());
-   ```
+The registries are the source of truth:
 
-### Adding Validations
+- Actions are in [utils/registry/action.registry.ts](utils/registry/action.registry.ts)
+- Validations are in [utils/registry/validation.registry.ts](utils/registry/validation.registry.ts)
 
-1. Create `new-validation.validation.ts`:
-   ```typescript
-   export class NewValidation implements IValidation {
-     validate(page: Page, data: any) {
-       /* ... */
-     }
-   }
-   ```
-2. Register in `validation.registry.ts`:
-   ```typescript
-   ValidationRegistry.register('newValidation', new NewValidation());
-   ```
+Commonly used ones:
 
-## 7. Execution
+| Type                 | Names                                                                                                                                                                                                                                                                                                            |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Element actions      | `clickButton`, `clickLink`, `clickRadioButton`, `check`, `uncheck`, `inputText`, `select`, `clickTab`, `clickSummary`, `uploadFile`, `clickLinkAndSwitchToNewTab`                                                                                                                                                |
+| Set-up / API actions | `createCaseAPI`, `submitCaseAPI`, `getCaseAPI`, `fetchPINsAPI`, `validateAccessCodeAPI`, `linkSolicitorAPI`, `deleteCaseRole`, `updatePaymentAPI`                                                                                                                                                                |
+| Session / navigation | `login`, `createUser`, `navigateToUrl`, `skipTestIfLdFlagDisabled`                                                                                                                                                                                                                                               |
+| Journey actions      | Respond-to-claim steps (`selectLegalAdvice`, `inputDefendantDetails`, …), LR variants (suffix `LR`), gen apps, documents, payments, CYA                                                                                                                                                                          |
+| Validations          | `text`, `textNotVisible`, `mainHeader`, `errorMessage`, `inputError`, `bannerAlert`, `elementToBeVisible`, `elementNotToBeVisible`, `radioButtonChecked`, `summaryRow`, `summaryListValue`, `formLabelValue`, `optionList`, `inputTextValue`, `pageNavigation`, `autoValidatePageContent`, `validatePdfDocument` |
 
-### The following environment variables are needed to run the tests:
+### Feature flags
 
-- NODE_CONFIG_ENV
-- TEST_URL
-- PCS_FRONTEND_IDAM_SECRET
-- IDAM_SYSTEM_PASSWORD
-- IDAM_SYSTEM_USERNAME
-- IDAM_PCS_USER_PASSWORD
-- PCS_LOCAL_AUTH_AUTOMATION_UID
-- PCS_API_CHANGE_ID
-- DATA_STORE_URL_BASE
-- PCS_API_URL
+Start a test with `performAction('skipTestIfLdFlagDisabled', '<launchdarkly-flag-key>')`. If the
+LaunchDarkly flag is off in the target environment, the test is skipped instead of failing.
 
-For **Jenkins nightly**, pick `E2E_TARGET_ENV` (`aat`, `demo`, `perftest`, or `ithc`). That drives Azure Key Vault `pcs-<env>`, `ENVIRONMENT` for Playwright, `TEST_URL`, and internal `PCS_API_URL` / `DATA_STORE_URL_BASE`. IdAM and S2S URLs are derived in `global-setup.config.ts` from `ENVIRONMENT`.
+## 5. Test data
 
-```bash
-yarn test:functional
+| Folder                         | Naming                           | Used for                                                         |
+| ------------------------------ | -------------------------------- | ---------------------------------------------------------------- |
+| `data/page-data/`              | `<pageName>.page.data.ts`        | Expected text for each page. Also used as locator names in specs |
+| `data/page-data/lr-page-data/` | `<pageName>.page.data.lr.ts`     | Legal representative variants                                    |
+| `data/page-data-cy/`           | `<pageName>.page.data.cy.ts`     | Welsh content (used when `RUN_E2E_IN_WELSH=true`)                |
+| `data/section-data/`           | `<section>.section.data[.cy].ts` | Shared sections such as "Contact us"                             |
+| `data/api-data/`               | `<name>.api.data.ts`             | Payloads for API set-up actions                                  |
+| `data/user-data/`              | –                                | Permanent users                                                  |
+| `data/inputFiles/`             | –                                | Upload fixtures (pdf, docx, png, xlsx, ppt)                      |
+
+Page data files export one object per page. Property suffixes describe the kind of element
+(`Header`, `Paragraph`, `Button`, `Link`, `List`, `Label`, …), and `pageSlug` holds the URL slug.
+Export every new file from the folder's `index.ts`.
+
+## 6. Page functional tests (PFT)
+
+Page functional tests run **automatically** whenever a journey moves to a new page. They aren't
+separate specs.
+
+How it works:
+
+1. The page URL is matched to a page name using [config/urlToFileMapping.config.ts](config/urlToFileMapping.config.ts).
+   If no mapping is found, the run logs `[PFT] WARNING mapping missing …`.
+2. Each page is tested **once per run**.
+3. Which checks run is controlled by environment variables:
+
+| Check                          | Env var                                 | Source                                                                                   |
+| ------------------------------ | --------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Page content validation        | `ENABLE_CONTENT_VALIDATION=true`        | `data/page-data/<pageName>.page.data.ts`                                                 |
+| Error message validation (EMV) | `ENABLE_ERROR_MESSAGES_VALIDATION=true` | `functional/<pageName>.pft.ts` → `export function <pageName>ErrorValidation()`           |
+| Navigation tests               | `ENABLE_NAVIGATION_TESTS=true`          | `functional/<pageName>.pft.ts` → `export function <pageName>NavigationTests()`           |
+| Visibility validation          | `ENABLE_VISIBILITY_VALIDATION=true`     | `functional/<pageName>.pft.ts` → `export function <pageName>VisibilityValidationTests()` |
+| Nightly preset                 | `ENABLE_ALL_PAGE_FUNCTIONAL_TESTS=true` | Turns on content and navigation; turns off EMV and visibility                            |
+
+Tests with `@LR` in the title read from `functional/legalRepresentative-functional/` and `lr-page-data/`.
+Tests with `@NonAutomaticEMV` in the title skip automatic EMV.
+
+Example navigation PFT (`functional/startNow.pft.ts`):
+
+```typescript
+export async function startNowNavigationTests(): Promise<void> {
+  await performValidation('pageNavigation', startNow.feedbackLink, {
+    element: feedback.tellUsWhatYouThinkParagraph,
+    pageSlug: startNow.pageSlug,
+  });
+  await performValidation('pageNavigation', startNow.backLink, dashboard.mainHeader);
+}
 ```
 
-### PFT test-env debug logging
-
-In [`playwright.config.ts`](../../../playwright.config.ts), `enable_pft_debug_log` is **`false` by default**. Set it to **`true`** if you want environment variables to be printed in the console while you debug.
-
-```ts
-export const enable_pft_debug_log = false;
-```
-
-## 8. Troubleshooting
-
-| Issue                  | Solution                                    |
-| ---------------------- | ------------------------------------------- |
-| "Action not found"     | Check registration                          |
-| "Validation not found" | Check registration                          |
-| Locator failures       | Verify fieldName matches UI text/attributes |
-| Timeout errors         | Add explicit waits in components            |
-
-## 9. Content Auto-Validation
-
-How It Works -
-Automatic: Triggers after click actions that cause page navigation
-
-Data-Driven: Uses page data files in data/page-data
-
-Smart Mapping: Automatically maps URLs to page data files, including numeric URLs using h1/h2 headers
-
-Comprehensive: Validates buttons, headers, links, paragraphs, and other UI elements
-
-Validation Summary -
-After each test, you'll see a detailed report in the respective test stdout:
+At the end of each test, each validator prints a summary:
 
 ```
 📊 PAGE CONTENT VALIDATION SUMMARY (Test #1):
@@ -185,44 +259,189 @@ Pages failed: 1
 Missing elements: Submit button, Continue link
 ```
 
-## 9. Functional test automation for pcs-frontend
+### Error message validation (EMV) specs
 
-### Categories covered:
-
-- Page content validation
-- Error Message Validation
-- Page Navigation tests
-
-### ErrorMessageValidation(EMV) conventions
+The journeys in `functionalValidationTest/` run their own EMV checks. Automatic PFT is skipped for them.
 
 - Use `softErrorMessageValidation(pageKey, validationOrReason)` in journey specs.
-- Parameter 1 (`pageKey`): first-page key/name in the journey (for example `tenancyTypeDetails`).
-- Parameter 2 (`validationOrReason`): either the PFT error validation function for that page, or a custom string explaining why ErrorMessageValidation(EMV) is not executed yet.
-- Use a custom string when a page is read-only, a placeholder, or ErrorMessageValidation(EMV) design/PFT implementation is still pending.
+- `pageKey` is the key of the first page in the journey, for example `tenancyTypeDetails`.
+- `validationOrReason` is either the page's PFT error-validation function, or a string explaining why EMV
+  isn't run yet (for example, the page is read-only, is a placeholder, or its EMV is still to be built).
+- `errorMessage` failures are **soft**: the step is marked failed in the report, the journey carries on,
+  and the failures are collected at the end.
 
-Please follow this confluence page for detailed instructions and guidelines- https://tools.hmcts.net/confluence/x/14FLd
+For detailed guidelines, see Confluence: https://tools.hmcts.net/confluence/x/14FLd
 
-## 10. CI Pipeline Stages
+To print environment variables while debugging PFT, set `enable_pft_debug_log = true` in
+[playwright.config.ts](../../../playwright.config.ts). It is `false` by default.
 
-### PR & Master (Jenkinsfile_CNP)
+## 7. Running tests
 
-- **PR:** Runs `yarn test:functional` on Chrome.
-- **PR default scope:** `E2E_TEST_SCOPE=@sanity`.
-- **PR Label overrides: `enable_critical_test`:** Runs the critical tests (`E2E_TEST_SCOPE=@PR`) on Chrome.
-- **PR label overrides:**
-  - `e2e-tag:<tag>` sets `E2E_TEST_SCOPE` (for example `e2e-tag:@smoke`).
-  - `e2e-spec:<specFilter>` sets `E2E_SPEC` (spec path filter, case-sensitive).
-- **Important:** Do not add the `enable_full_functional_tests` label when you need `e2e-tag:` / `e2e-spec:` (including any newly added tags) to take effect. That label runs the full functional pipeline instead of the scoped PR run, so those overrides will not apply as intended.
-- **Master:** Keeps `E2E_TEST_SCOPE=@healthCheck`.
+All commands run from the repository root.
 
-### Nightly (Jenkinsfile_nightly)
+| Command                    | What runs                                                         |
+| -------------------------- | ----------------------------------------------------------------- |
+| `yarn test:smoke`          | `@sanity` on Chrome                                               |
+| `yarn test:functional`     | Tests matching `E2E_TEST_SCOPE` (default `@regression`) on Chrome |
+| `yarn test:fullfunctional` | Every test on Chrome, 1 worker                                    |
+| `yarn test:EndToEnd`       | The project set by `PLAYWRIGHT_PROJECT` (default `chrome`)        |
+| `yarn test:crossbrowser`   | Sauce Labs cross-browser run (`@crossbrowser`)                    |
 
-- **Runs:** `yarn test:EndToEnd` for each selected browser/device stage.
-- **Tag/scope logic:** `PLAYWRIGHT_GREP_TAG` maps to `E2E_TEST_SCOPE` (`@nightly`, `@smoke`, `@e2e`, `@regression`, or `@healthCheck`).
-- **Spec logic:** `PLAYWRIGHT_SPEC` maps to `E2E_SPEC` (path filter, case-sensitive).
-- **Defaults:** Chrome is enabled by default; other platforms are optional.
-- **Reporting:** Each stage publishes its own Allure report and Slack message. Failed stages do not stop later stages.
+Narrowing a run:
 
-## 11. Accessibility Audits
+```bash
+E2E_TEST_SCOPE=@PR yarn test:functional                  # by tag (regex)
+E2E_SPEC=respondToAClaim yarn test:functional            # by spec name (matches **/*respondToAClaim*.spec.ts, case-sensitive)
+E2E_SPEC="dashboard;documents" E2E_TEST_SCOPE= yarn test:functional   # several specs, no tag filter
+ENABLE_CONTENT_VALIDATION=true yarn test:functional      # turn on PFT content checks
+RUN_E2E_IN_WELSH=true yarn test:functional               # validate against Welsh page data
+CI=true PLAYWRIGHT_PROJECT=firefox yarn test:EndToEnd    # non-Chrome projects need CI set
+```
 
-Accessibility audits run on PCS application pages. When a journey navigates to a page on a different origin, such as the third-party payment page, the axe audit is skipped for that external page because its markup is outside PCS automation ownership. Audits resume when the journey returns to a PCS page.
+You can also use the Playwright CLI directly:
+
+```bash
+yarn playwright test src/test/ui/e2eTest/dashboard.spec.ts --project chrome --headed
+yarn playwright test --project chrome --grep "@sanity" --debug
+```
+
+## 8. Environment variables
+
+Put these in the root `.env`, which is git-ignored, or export them.
+
+**Required**
+
+| Variable                                        | Purpose                                                  |
+| ----------------------------------------------- | -------------------------------------------------------- |
+| `TEST_URL`                                      | Frontend under test, e.g. `http://localhost:3209`        |
+| `NODE_CONFIG_ENV`                               | Config environment                                       |
+| `PCS_FRONTEND_IDAM_SECRET`                      | IDAM client secret for `pcs-frontend`                    |
+| `IDAM_SYSTEM_USERNAME` / `IDAM_SYSTEM_PASSWORD` | System user                                              |
+| `IDAM_PCS_USER_PASSWORD`                        | Password for generated test users                        |
+| `PCS_LOCAL_AUTH_AUTOMATION_UID`                 | Local-authority automation user                          |
+| `PCS_API_URL`                                   | pcs-api base URL                                         |
+| `PCS_API_CHANGE_ID`                             | pcs-api preview PR number (if testing against a preview) |
+| `DATA_STORE_URL_BASE`                           | CCD data store URL                                       |
+
+**Optional**
+
+| Variable                                 | Default                    | Purpose                                                           |
+| ---------------------------------------- | -------------------------- | ----------------------------------------------------------------- |
+| `ENVIRONMENT`                            | AAT URLs                   | `aat` / `demo` / `perftest` / `ithc`; sets the IDAM/S2S/CDAM URLs |
+| `E2E_TEST_SCOPE`                         | `@regression` (functional) | Tag regex. Set it empty to skip tag filtering                     |
+| `E2E_SPEC`                               | –                          | Spec name keywords, separated by `,` or `;`                       |
+| `PLAYWRIGHT_PROJECT`                     | `chrome`                   | Project for `test:EndToEnd`                                       |
+| `ENABLE_CONTENT_VALIDATION` etc.         | `false`                    | See [section 6](#6-page-functional-tests-pft)                     |
+| `ENABLE_AXE_AUDIT`                       | `false`                    | Run axe accessibility audits on each page                         |
+| `RUN_E2E_IN_WELSH`                       | `false`                    | Use Welsh page data                                               |
+| `IDAM_WEB_URL`, `S2S_URL`, `CDAM_URL`, … | derived                    | Override the derived service URLs                                 |
+
+## 9. Tags
+
+Tags go in test and describe titles, and are matched as a regex by `E2E_TEST_SCOPE`.
+
+| Tag                | Meaning                                                          |
+| ------------------ | ---------------------------------------------------------------- |
+| `@sanity`          | Smoke journey (`test:smoke`, and the default PR run)             |
+| `@PR`              | Critical tests (PR label `enable_critical_test`)                 |
+| `@regression`      | Default scope for `test:functional`                              |
+| `@nightly`         | Nightly browser matrix                                           |
+| `@healthCheck`     | Master build check                                               |
+| `@crossbrowser`    | Sauce Labs suite                                                 |
+| `@LR`              | Legal representative journey. Switches PFT to LR data            |
+| `@EMV`             | Error message validation journeys in `functionalValidationTest/` |
+| `@NonAutomaticEMV` | Turns off automatic EMV for the test                             |
+
+Scenario tags such as `@rent`, `@nonRent`, `@rentNonRent`, `@assured`, `@secureFlexible`, `@singleDefendant`,
+`@multiDefendant`, `@noDefendants` and `@privateLandlord` let you pick out particular case types or journeys.
+
+No spec is currently tagged `@smoke` or `@e2e`, so filtering on either tag runs no tests.
+
+## 10. CI pipelines
+
+### PR and master ([Jenkinsfile_CNP](../../../Jenkinsfile_CNP))
+
+- **PR:** runs `yarn test:functional` on Chrome with `E2E_TEST_SCOPE=@sanity` by default.
+- **PR labels:**
+  - `enable_critical_test` runs `@PR` tests.
+  - `e2e-tag:<tag>` sets `E2E_TEST_SCOPE`, for example `e2e-tag:@regression` or `e2e-tag:@PR`.
+  - `e2e-spec:<specFilter>` sets `E2E_SPEC`. The filter is case-sensitive.
+  - `enable_full_functional_tests` runs the full functional pipeline. **If you use it, the `e2e-tag:` and
+    `e2e-spec:` labels are ignored.**
+- **Master:** `E2E_TEST_SCOPE=@healthCheck`.
+
+### Nightly ([Jenkinsfile_nightly](../../../Jenkinsfile_nightly))
+
+- Runs `yarn test:EndToEnd` once for each selected browser or device stage. Chrome is on by default.
+- `E2E_TARGET_ENV` (`aat`, `demo`, `perftest`, `ithc`) selects the key vault `pcs-<env>` and sets `ENVIRONMENT`,
+  `TEST_URL`, `PCS_API_URL` and `DATA_STORE_URL_BASE`.
+- `PLAYWRIGHT_GREP_TAG` sets `E2E_TEST_SCOPE`. The choices are `@nightly` (default), `@healthCheck`, `@e2e` and
+  `@regression`. No spec is tagged `@e2e`, so choosing it runs no tests.
+- `PLAYWRIGHT_SPEC` sets `E2E_SPEC`.
+- Each stage publishes its own Allure report and Slack message. A failed stage doesn't stop the stages after it.
+
+## 11. Reports
+
+- **Allure:** every run generates `allure-report/`. Open it with `yarn test:openAllureReport`.
+- **JUnit:** on CI only, written to `functional-output/junit-result.xml` (`smoke-output/` for smoke runs).
+- **Artifacts:** screenshots, videos and traces go to `test-results/`. View a trace with
+  `yarn playwright show-trace <trace.zip>`.
+
+## 12. Accessibility audits
+
+Set `ENABLE_AXE_AUDIT=true` to run axe on every PCS page the journey visits. You can exclude rules
+or elements in [config/axe-exclusions.config.ts](config/axe-exclusions.config.ts). Pages on other origins,
+such as the third-party payment page, are skipped because PCS doesn't own their markup. Audits start
+again when the journey returns to a PCS page.
+
+## 13. Extending the framework
+
+### Add an action
+
+1. Create `utils/actions/element-actions/<name>.action.ts` for a generic interaction, or
+   `utils/actions/custom-actions/<name>.action.ts` for a journey or API step:
+
+   ```typescript
+   import { Page } from '@playwright/test';
+   import { IAction, actionData, actionRecord } from '../../interfaces';
+
+   export class MyAction implements IAction {
+     async execute(
+       page: Page,
+       action: string,
+       fieldName?: actionData | actionRecord,
+       value?: actionData | actionRecord
+     ) {
+       // one class can handle several action names: switch (action) { ... }
+     }
+   }
+   ```
+
+2. Export it from the folder's `index.ts`.
+3. Register it in [utils/registry/action.registry.ts](utils/registry/action.registry.ts): `['myAction', new MyAction()]`.
+
+### Add a validation
+
+1. Create `utils/validations/element-validations/<name>.validation.ts` and implement
+   `IValidation.validate(page, validation, fieldName?, data?)`.
+2. Export it from the folder's `index.ts`.
+3. Register it in [utils/registry/validation.registry.ts](utils/registry/validation.registry.ts).
+
+### Add PFT coverage for a new page
+
+1. Add `data/page-data/<pageName>.page.data.ts` (plus `.cy.ts` and `.lr.ts` variants if needed), and export it from `index.ts`.
+2. Map the URL slug in [config/urlToFileMapping.config.ts](config/urlToFileMapping.config.ts): `'my-page-slug': 'myPage'`.
+3. Optionally add `functional/<pageName>.pft.ts` exporting `<pageName>ErrorValidation`,
+   `<pageName>NavigationTests` and/or `<pageName>VisibilityValidationTests`.
+
+## 14. Troubleshooting
+
+| Problem                                           | Fix                                                                                                                                                         |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Action not found` / `Validation not found`       | Check the name is registered in the registry                                                                                                                |
+| `[PFT] WARNING mapping missing …`                 | Add the URL slug to `urlToFileMapping.config.ts`                                                                                                            |
+| Setup fails getting the S2S or IDAM token         | Check `PCS_FRONTEND_IDAM_SECRET` and `ENVIRONMENT`. The default S2S URL is on the internal `*.internal` network, so your machine has to be able to reach it |
+| Project `firefox` / `edge` / `mobile-*` not found | Those projects only exist when `CI` is set                                                                                                                  |
+| Test skipped unexpectedly                         | A `skipTestIfLdFlagDisabled` flag is off in that environment                                                                                                |
+| Locator failures                                  | Check the page data text matches the UI exactly, including curly quotes `’`                                                                                 |
+| A PFT page is never re-tested                     | Pages are tested once per run. Locally, stale locks in `test-results/pft-locks` are cleared on setup                                                        |
