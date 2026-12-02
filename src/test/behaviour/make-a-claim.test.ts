@@ -1063,6 +1063,13 @@ describe('the task list', () => {
     expect((await app.get(claimPath('check-your-answers'))).location).toBe(claimPath('upload-other-documents'));
   });
 
+  it('has a Back link to the claimant account page', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(ANSWERED_CLAIM);
+    const page = new JSDOM((await app.get(claimPath('task-list'))).text).window.document;
+    expect(page.querySelector('.govuk-back-link')?.getAttribute('href')).toBe('/claims');
+  });
+
   it('starts the check your answers task with the final questions, and asks one left unanswered first', async () => {
     app = await bootMakeAClaim();
     givenClaim({ ...COMPLETE_CLAIM, otherInformation: { otherDocuments: [] } });

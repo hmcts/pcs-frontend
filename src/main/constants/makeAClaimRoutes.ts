@@ -17,6 +17,9 @@ export const CLAIM_SUBMITTED_ROUTE = '/case/:caseReference/claim-submitted';
 
 export const CLAIMANT_DASHBOARD_ROUTE = '/case/:caseReference/claimant-dashboard';
 
+/** The claimant's account page, "Your property possession account", which lists every claim they have made. */
+export const CLAIMANT_ACCOUNT_URL = '/claims';
+
 /** Every path pattern the journey serves; each also covers the paths below it. */
 export const MAKE_A_CLAIM_ROUTES = [
   MAKE_A_CLAIM_START_ROUTE,

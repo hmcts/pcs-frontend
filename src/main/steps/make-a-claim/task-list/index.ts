@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 import type { TFunction } from 'i18next';
 
+import { CLAIMANT_ACCOUNT_URL } from '../../../constants/makeAClaimRoutes';
 import { formatCcdAddress } from '../../utils/ccdAddress';
 import { propertyAddressOf } from '../claimMapping';
 import { MAKE_A_CLAIM_JOURNEY, MAKE_A_CLAIM_ROUTE, flowConfig } from '../flow.config';
@@ -69,7 +70,7 @@ export const step: StepDefinition = {
       const validatedCase = req.res?.locals.validatedCase;
       return {
         ...sharedPageContent(req),
-        backUrl: undefined,
+        backUrl: CLAIMANT_ACCOUNT_URL,
         propertyAddress: formatCcdAddress({ ...propertyAddressOf(req), Country: undefined }),
         caseNumber: formatCaseReferenceForDisplay(validatedCase?.id ?? ''),
         groups: await buildGroups(req, t),
