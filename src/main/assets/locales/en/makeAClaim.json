@@ -436,5 +436,12 @@
     "claimFeeName": "Claim fee",
     "totalAmountLabel": "Total amount",
     "closeButton": "Close and return to case overview"
+  },
+  "startCheckYourAnswers": {
+    "pageTitle": "Check your answers before you start your claim",
+    "heading": "Check your answers before you start your claim",
+    "propertyAddress": "Property address",
+    "warning": "You cannot change these answers after you continue.",
+    "warningFallback": "Warning"
   }
 }

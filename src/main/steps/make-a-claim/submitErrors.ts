@@ -90,7 +90,7 @@ const INELIGIBLE_REDIRECTS: Record<string, string> = {
   PROPERTY_NOT_IN_ENGLAND_OR_WALES: PROPERTY_INELIGIBLE_URL,
   CLAIMANT_TYPE_NOT_ELIGIBLE: `${MAKE_A_CLAIM_START_ROUTE}/not-private-landlord`,
   CLAIM_AGAINST_TRESPASSERS_NOT_ELIGIBLE: `${MAKE_A_CLAIM_START_ROUTE}/trespass-ineligible`,
-  WHO_IS_CLAIMING_NOT_ELIGIBLE: `${MAKE_A_CLAIM_START_ROUTE}/not-litigant-in-person`,
+  WHO_IS_CLAIMING_NOT_ELIGIBLE: `${MAKE_A_CLAIM_START_ROUTE}/who-is-claiming`,
 };
 
 const ANSWER_REFUSAL = /^(REQUIRED|TOO_LONG):([A-Za-z]+(?:\[\d+\])?(?:\.[A-Za-z0-9_]+(?:\[\d+\])?)*)$/;

@@ -17,7 +17,7 @@ const answered =
 
 /**
  * The questions asked before a claim exists: who can use the service, then the property. A property in Wales is
- * asked the Wales claimant type. The claim is created once the claimant confirms they are claiming for themselves.
+ * asked the Wales claimant type. The claim is created once the claimant confirms their answers, which cannot be changed after that.
  */
 export const startFlowConfig: JourneyFlowConfig = {
   basePath: MAKE_A_CLAIM_START_ROUTE,
@@ -34,8 +34,10 @@ export const startFlowConfig: JourneyFlowConfig = {
     'property-no-court',
     'wales-claimant-type',
     'who-is-claiming',
-    'not-litigant-in-person',
+    'solicitor-ineligible',
+    'litigation-friend-ineligible',
     'agent-ineligible',
+    'check-your-answers',
     'property-country',
   ],
   steps: {
@@ -78,11 +80,15 @@ export const startFlowConfig: JourneyFlowConfig = {
       previousStep: (req: Request) => (isWelshProperty(req) ? 'wales-claimant-type' : 'property-address'),
       routes: [
         { condition: answered('whoIsClaiming', 'AGENT'), nextStep: 'agent-ineligible' },
-        { nextStep: 'not-litigant-in-person' },
+        { condition: answered('whoIsClaiming', 'SOLICITOR'), nextStep: 'solicitor-ineligible' },
+        { condition: answered('whoIsClaiming', 'LITIGATION_FRIEND'), nextStep: 'litigation-friend-ineligible' },
+        { nextStep: 'check-your-answers' },
       ],
     },
-    'not-litigant-in-person': { previousStep: 'who-is-claiming' },
+    'solicitor-ineligible': { previousStep: 'who-is-claiming' },
+    'litigation-friend-ineligible': { previousStep: 'who-is-claiming' },
     'agent-ineligible': { previousStep: 'who-is-claiming' },
+    'check-your-answers': { previousStep: 'who-is-claiming' },
     'property-country': {
       dependencies: ['property-address'],
       previousStep: 'property-address',

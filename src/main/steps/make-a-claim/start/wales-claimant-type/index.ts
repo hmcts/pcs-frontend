@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 
 import { radioQuestion } from '../../fieldBuilders';
-import { createClaimFromStartAnswers } from '../createClaim';
+import { CHECK_YOUR_ANSWERS_URL } from '../createClaim';
 import { MAKE_A_CLAIM_START_ROUTE } from '../flow.config';
 import { isWelshProperty } from '../propertyCountry';
 import { createStartStep } from '../startStep';
@@ -23,12 +23,12 @@ const startStep = createStartStep({
   stepName: 'wales-claimant-type',
   stepDir: __dirname,
   fields: [radioQuestion('walesClaimantType', WALES_CLAIMANT_TYPES)],
-  beforeRedirect: async req => {
+  beforeRedirect: req => {
     if (req.body?.walesClaimantType !== 'PRIVATE_LANDLORD') {
       return;
     }
     if (getFormData(req, 'who-is-claiming').whoIsClaiming === 'MYSELF') {
-      req.res?.redirect(303, await createClaimFromStartAnswers(req));
+      req.res?.redirect(303, CHECK_YOUR_ANSWERS_URL);
     }
   },
 });

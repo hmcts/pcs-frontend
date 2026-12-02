@@ -28,7 +28,7 @@ describe('submitRefusalOutcome', () => {
   it.each([
     ['CLAIMANT_TYPE_NOT_ELIGIBLE', '/make-a-claim/not-private-landlord'],
     ['CLAIM_AGAINST_TRESPASSERS_NOT_ELIGIBLE', '/make-a-claim/trespass-ineligible'],
-    ['WHO_IS_CLAIMING_NOT_ELIGIBLE', '/make-a-claim/not-litigant-in-person'],
+    ['WHO_IS_CLAIMING_NOT_ELIGIBLE', '/make-a-claim/who-is-claiming'],
   ])('sends %s to %s', (code, redirect) => {
     expect(submitRefusalOutcome(refused(code))).toEqual({ redirect });
   });

@@ -436,5 +436,12 @@
     "claimFeeName": "cyClaim fee",
     "totalAmountLabel": "cyTotal amount",
     "closeButton": "cyClose and return to case overview"
+  },
+  "startCheckYourAnswers": {
+    "pageTitle": "cyCheck your answers before you start your claim",
+    "heading": "cyCheck your answers before you start your claim",
+    "propertyAddress": "cyProperty address",
+    "warning": "cyYou cannot change these answers after you continue.",
+    "warningFallback": "cyWarning"
   }
 }

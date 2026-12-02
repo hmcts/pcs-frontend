@@ -1,7 +1,11 @@
 import type { Request } from 'express';
 
 import { CallbackRejectedError } from '../../../HttpError';
-import { PROPERTY_INELIGIBLE_URL, PROPERTY_NO_COURT_URL } from '../../../constants/makeAClaimRoutes';
+import {
+  CHECK_YOUR_ANSWERS_URL,
+  PROPERTY_INELIGIBLE_URL,
+  PROPERTY_NO_COURT_URL,
+} from '../../../constants/makeAClaimRoutes';
 import { getUserToken } from '../../utils/userRole';
 import { flowConfig, taskListPath } from '../flow.config';
 import { addressFromBody } from '../formValues';
@@ -17,7 +21,7 @@ import { OWN_CASES_SEARCH_SIZE, ccdCaseService } from '@services/ccdCaseService'
 import type { LegislativeCountry } from '@services/citizenPossessionClaim.interface';
 import { sessionUserId } from '@utils/claimantClaims';
 
-export { PROPERTY_INELIGIBLE_URL, PROPERTY_NO_COURT_URL };
+export { CHECK_YOUR_ANSWERS_URL, PROPERTY_INELIGIBLE_URL, PROPERTY_NO_COURT_URL };
 export const PROPERTY_COUNTRY_URL = `${MAKE_A_CLAIM_START_ROUTE}/property-country`;
 export const WALES_CLAIMANT_TYPE_URL = `${MAKE_A_CLAIM_START_ROUTE}/wales-claimant-type`;
 export const WHO_IS_CLAIMING_URL = `${MAKE_A_CLAIM_START_ROUTE}/who-is-claiming`;
@@ -60,6 +64,26 @@ export function refusedClaimRedirect(error: unknown): string | undefined {
 }
 
 /**
+ * Where to send a claimant whose answers do not make them eligible to make a claim: back to the start, or to the
+ * Wales claimant type when that is the one answer missing. Undefined when the claim can be created.
+ */
+export function startAnswersRedirect(req: Request): string | undefined {
+  const answers = getAllFormData(req);
+  if (
+    answers['claimant-type']?.claimantType !== 'PRIVATE_LANDLORD' ||
+    answers.trespass?.isTrespass !== 'no' ||
+    answers['who-is-claiming']?.whoIsClaiming !== 'MYSELF' ||
+    !addressFromBody(answers['property-address'] ?? {}, 'property')?.AddressLine1
+  ) {
+    return MAKE_A_CLAIM_START_ROUTE;
+  }
+  if (isWelshProperty(req) && answers['wales-claimant-type']?.walesClaimantType !== 'PRIVATE_LANDLORD') {
+    return WALES_CLAIMANT_TYPE_URL;
+  }
+  return undefined;
+}
+
+/**
  * Creates the claim from the answers given before it existed, which pcs-api keeps as the claim's first draft,
  * and gives the page to continue on. Answers that do not make the claimant eligible start them again.
  */
@@ -67,16 +91,9 @@ export async function createClaimFromStartAnswers(req: Request): Promise<string>
   const answers = getAllFormData(req);
   const propertyAddress = addressFromBody(answers['property-address'] ?? {}, 'property');
   const legislativeCountry = answers['property-country']?.legislativeCountry as LegislativeCountry | undefined;
-  if (
-    answers['claimant-type']?.claimantType !== 'PRIVATE_LANDLORD' ||
-    answers.trespass?.isTrespass !== 'no' ||
-    answers['who-is-claiming']?.whoIsClaiming !== 'MYSELF' ||
-    !propertyAddress?.AddressLine1
-  ) {
-    return MAKE_A_CLAIM_START_ROUTE;
-  }
-  if (isWelshProperty(req) && answers['wales-claimant-type']?.walesClaimantType !== 'PRIVATE_LANDLORD') {
-    return WALES_CLAIMANT_TYPE_URL;
+  const ineligible = startAnswersRedirect(req);
+  if (ineligible || !propertyAddress) {
+    return ineligible ?? MAKE_A_CLAIM_START_ROUTE;
   }
 
   const existing = await existingDraftClaim(req);

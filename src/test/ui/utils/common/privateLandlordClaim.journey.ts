@@ -96,8 +96,8 @@ export async function giveProperty(page: Page, startUrl: string, property = ENGL
 }
 
 /**
- * Answers the questions asked before the claim exists, ending on "You're eligible" for a new claim. A property in
- * Wales is asked the Wales claimant type first.
+ * Answers the questions asked before the claim exists, then continues from the page that checks them, ending on
+ * "You're eligible" for a new claim. A property in Wales is asked the Wales claimant type first.
  */
 export async function becomeEligible(page: Page, startUrl: string, property = ENGLISH_PROPERTY): Promise<void> {
   await giveProperty(page, startUrl, property);
@@ -107,6 +107,10 @@ export async function becomeEligible(page: Page, startUrl: string, property = EN
     await continueOn(page);
   }
   await page.getByRole('radio', { name: 'Myself – I’m the claimant', exact: true }).check();
+  await continueOn(page);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Check your answers before you start your claim' })
+  ).toBeVisible();
   await continueOn(page);
 }
 
