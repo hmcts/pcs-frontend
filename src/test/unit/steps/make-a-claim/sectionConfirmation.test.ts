@@ -2,6 +2,9 @@ import type { Request } from 'express';
 
 import type { CitizenPossessionClaim } from '../../../../main/services/citizenPossessionClaim.interface';
 import {
+  confirmationsAfterSave,
+  confirmingCya,
+  cyaShowing,
   isSectionCya,
   makeAClaimSectionConfirmation,
   unconfirmedCya,
@@ -13,10 +16,79 @@ const section = (id: string) => makeAClaimSections.find(candidate => candidate.i
 const requestFor = (claim: CitizenPossessionClaim): Request =>
   ({ res: { locals: { validatedCase: { data: { citizenPossessionClaim: claim } } } } }) as unknown as Request;
 
+describe('cyaShowing', () => {
+  it.each([
+    ['individual-or-organisation', 'claimant-cya'],
+    ['claimant-name', 'claimant-cya'],
+    ['defendant-address', 'defendant-cya'],
+    ['tenancy-type', 'tenancy-cya'],
+    ['upload-notice', 'notice-cya'],
+    ['rent-amount', 'arrears-cya'],
+    ['claimant-circumstances', 'situation-cya'],
+    ['claimant-cya', 'claimant-cya'],
+  ])('puts %s on %s', (stepName, cya) => {
+    expect(cyaShowing(stepName)).toBe(cya);
+  });
+
+  it.each(['eligible', 'language-used', 'check-your-answers', 'task-list'])('puts %s on no summary', stepName => {
+    expect(cyaShowing(stepName)).toBeUndefined();
+  });
+});
+
 describe('isSectionCya', () => {
   it('knows the section summaries, but not the final check your answers', () => {
     expect(isSectionCya('notice-cya')).toBe(true);
     expect(isSectionCya('check-your-answers')).toBe(false);
+  });
+});
+
+describe('confirmingCya', () => {
+  it('adds the summary once', () => {
+    expect(confirmingCya({}, 'claimant-cya')).toEqual(['claimant-cya']);
+    expect(confirmingCya({ confirmedSections: ['claimant-cya', 'notice-cya'] }, 'claimant-cya')).toEqual([
+      'claimant-cya',
+      'notice-cya',
+    ]);
+  });
+});
+
+describe('confirmationsAfterSave', () => {
+  const saved: CitizenPossessionClaim = {
+    confirmedSections: ['claimant-cya', 'tenancy-cya', 'notice-cya'],
+    claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'Billy' },
+    tenancy: { tenancyType: 'ASSURED' },
+  };
+
+  it('withdraws the confirmation of the summary showing a changed answer', () => {
+    expect(
+      confirmationsAfterSave(
+        saved,
+        { ...saved, claimant: { individualOrOrganisation: 'ORGANISATION' } },
+        'individual-or-organisation'
+      )
+    ).toEqual(['tenancy-cya', 'notice-cya']);
+  });
+
+  it('keeps every confirmation when nothing changed', () => {
+    expect(confirmationsAfterSave(saved, { ...saved, draftVersion: 3 }, 'claimant-name')).toEqual(
+      saved.confirmedSections
+    );
+  });
+
+  it('keeps every confirmation for a page no summary shows', () => {
+    expect(confirmationsAfterSave(saved, { ...saved, claimant: { firstName: 'Bill' } }, 'language-used')).toEqual(
+      saved.confirmedSections
+    );
+  });
+
+  it('starts from what was saved, never from the updated claim', () => {
+    expect(
+      confirmationsAfterSave(
+        saved,
+        { ...saved, confirmedSections: ['arrears-cya'], claimant: { firstName: 'Bill' } },
+        'claimant-name'
+      )
+    ).toEqual(['tenancy-cya', 'notice-cya']);
   });
 });
 

@@ -60,8 +60,22 @@
       "findCourt": "Find information about my court"
     }
   },
+  "values": {
+    "individualOrOrganisation": {
+      "INDIVIDUAL": "An individual",
+      "ORGANISATION": "A registered company"
+    }
+  },
   "summary": {
-    "change": "Change"
+    "change": "Change",
+    "notAnswered": "No answer provided",
+    "labels": {
+      "individualOrOrganisation": "Are you claiming as an individual or a registered company?",
+      "claimantName": "What is your name?"
+    },
+    "cards": {
+      "aboutYou": "About you and your contact preferences"
+    }
   },
   "startCheckYourAnswers": {
     "pageTitle": "Check your answers before you start your claim",
