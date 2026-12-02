@@ -65,7 +65,7 @@ describe('make an order: adjournment', () => {
     const page = await openPage((await app.get(PAGE)).text);
     selectTab('tab-adjournment');
     check('adj-type', 'further-hearing');
-    expect(control('[name="adj-when"][value="next-list"]').checked).toBe(true);
+    expect(document.querySelector('[name="adj-when"]:checked')).toBeNull();
 
     // Filling in a listing option's date selects that option.
     typeDate('adj-hearing-date-specific', '1', '10', '2026');
@@ -98,6 +98,7 @@ describe('make an order: adjournment', () => {
       'Select either defence or defence and any counterclaim, not both'
     );
     expect(control('#adj-directions-error').textContent).toContain('not both');
+    expect(control('[name="adj-when"][value="specific"]').checked).toBe(true);
     expect(control('[name="adj-specific-time"]').value).toBe('10:30am');
     expect(control('[name="adj-directions"][value="counterclaim"]').checked).toBe(true);
   });

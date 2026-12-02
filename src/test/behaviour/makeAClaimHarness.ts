@@ -323,6 +323,26 @@ export async function bootMakeAClaim(
   const i18n = new I18n();
   i18n.enableFor(app);
   await i18n.ready;
+  // Document writes take a Redis lock on the case; one process needs only the two calls the lock makes.
+  const locks = new Map<string, string>();
+  app.locals.redisClient = {
+    set: async (key: string, token: string, ..._options: unknown[]) => {
+      if (locks.has(key)) {
+        return null;
+      }
+      locks.set(key, token);
+      return 'OK';
+    },
+    eval: async (script: string, _keys: number, key: string, token: string) => {
+      if (locks.get(key) !== token) {
+        return 0;
+      }
+      if (script.includes('"del"')) {
+        locks.delete(key);
+      }
+      return 1;
+    },
+  };
   // LaunchDarkly as the Test environment is set up: the journey on.
   app.locals.launchDarklyClient = {
     variation: async (flag: string, _context: unknown, fallback: unknown) =>

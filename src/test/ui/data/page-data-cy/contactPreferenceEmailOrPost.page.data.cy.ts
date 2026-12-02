@@ -16,7 +16,7 @@ export const contactPreferenceEmailOrPost = {
   missingDomainExtensionTextInput: `user@example.`,
   saveAndContinueButton: `Cadw a pharhau`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
-  cymraegLink: `English`,
+  cymraegLink: `Cymraeg`,
   thereIsAProblemErrorMessageHeader: `Mae yna broblem`,
   selectHowYouWantToReceiveUpdatesErrorMessage: `Dewiswch sut ydych chi eisiau cael diweddariadau`,
   enterEmailAddressErrorMessage: `Nodwch eich cyfeiriad e-bost`,
