@@ -52,6 +52,7 @@
       "data-upload-url": component.uploadUrl,
       "data-delete-url": component.deleteUrl,
       "data-max-file-size-mb": component.maxFileSize,
+      "data-allowed-extensions": component.allowedExtensions,
       "data-max-filename-length": component.maxFilenameLength,
       "data-max-document-mb": component.maxDocumentMB,
       "data-max-media-mb": component.maxMediaMB,
@@ -62,7 +63,12 @@
       "data-error-file-too-large-media": component.errorFileTooLargeMedia,
       "data-error-delete": component.errorDelete,
       "data-delete-button-text": component.deleteButtonText or "Remove",
-      "data-error-summary-title": component.errorSummaryTitle or "There is a problem"
+      "data-error-summary-title": component.errorSummaryTitle or "There is a problem",
+      "data-error-prefix": component.errorPrefix or "Error",
+      "data-dropzone-hint-text": component.dropzoneHintText or "Drag and drop files here or",
+      "data-dropzone-button-text": component.dropzoneButtonText or "Choose files",
+      "data-upload-status-text": component.uploadStatusText or "Uploading files, please wait",
+      "data-disable-continue-while-uploading": component.disableContinueWhileUploading
     }
   }) }}
 

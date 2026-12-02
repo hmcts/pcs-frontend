@@ -2,6 +2,7 @@ import fs, { promises as fsPromises } from 'fs';
 import path from 'path';
 
 type ExpressRequest = Request;
+import config from 'config';
 import type { Express, NextFunction, Request, Response } from 'express';
 import i18next, { type InitOptions, type TFunction } from 'i18next';
 import Backend from 'i18next-fs-backend';
@@ -163,6 +164,12 @@ function createI18nextConfig(localesDir: string, namespaces: string[]): InitOpti
       lookupCookie: 'lang',
       lookupSession: 'lang',
       caches: ['cookie'],
+      // Lax, not the library's Strict default: the cookie must survive top-level returns from
+      // external sites (GOV.UK Pay, IDAM), or the language falls back to English and is re-cached.
+      cookieSameSite: 'lax',
+      // Same Secure rule as the session cookie; nothing client-side reads it, so HttpOnly too.
+      cookieSecure: config.get<string>('node-env').toLowerCase() === 'production',
+      cookieHttpOnly: true,
     },
     debug: false,
     saveMissing: false,
@@ -173,6 +180,9 @@ function createI18nextConfig(localesDir: string, namespaces: string[]): InitOpti
 
 export class I18n {
   private readonly logger = Logger.getLogger('i18n');
+
+  /** Settles once the translation resources for every namespace and language are loaded. */
+  public ready: Promise<void> = Promise.resolve();
 
   public enableFor(app: Express): void {
     const candidates = [
@@ -195,18 +205,21 @@ export class I18n {
     }
 
     const ns = localesDir ? discoverNamespaces(localesDir, 'en') : ['common'];
-    const config = createI18nextConfig(localesDir || '', ns);
+    const i18nextConfig = createI18nextConfig(localesDir || '', ns);
 
-    i18next
-      .use(Backend)
-      .use(LanguageDetector)
-      .init(config, err => {
-        if (err) {
-          this.logger.error('[i18n] init error', err);
-        } else {
-          this.logger.info('[i18n] initialised OK');
-        }
-      });
+    this.ready = new Promise<void>(resolve => {
+      i18next
+        .use(Backend)
+        .use(LanguageDetector)
+        .init(i18nextConfig, err => {
+          if (err) {
+            this.logger.error('[i18n] init error', err);
+          } else {
+            this.logger.info('[i18n] initialised OK');
+          }
+          resolve();
+        });
+    });
 
     pluralPossessive(i18next);
     ordinalDate(i18next);
@@ -224,6 +237,7 @@ export class I18n {
 
       res.locals.lang = lang;
       res.locals.t = t;
+      res.locals.htmlLang = lang;
 
       next();
     });

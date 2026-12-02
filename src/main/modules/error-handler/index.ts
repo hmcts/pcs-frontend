@@ -61,6 +61,7 @@ export function createErrorHandler(env: string): (err: Error, req: Request, res:
     // reach here with no res.locals.t, and error.njk calls t() throughout.
     res.locals.t ??= t;
     res.locals.lang ??= getRequestLanguage(req);
+    res.locals.htmlLang ??= res.locals.lang;
 
     res.locals.message = httpError.message;
     res.locals.error = env === 'development' ? httpError : {};
@@ -83,15 +84,18 @@ export function createErrorHandler(env: string): (err: Error, req: Request, res:
           });
         } else {
           const retryAfterDate = new Date(retryAfter);
-          const time = retryAfterDate.toLocaleTimeString('en-GB', {
+          const locale = getRequestLanguage(req) === 'cy' ? 'cy-GB' : 'en-GB';
+          const time = retryAfterDate.toLocaleTimeString(locale, {
             hour12: true,
             hour: '2-digit',
             minute: '2-digit',
+            timeZone: 'Europe/London',
           });
-          const date = retryAfterDate.toLocaleDateString('en-GB', {
+          const date = retryAfterDate.toLocaleDateString(locale, {
             year: 'numeric',
             month: 'short',
             day: 'numeric',
+            timeZone: 'Europe/London',
           });
           res.locals.serviceUnavailableParagraph = t('errorPages.serviceUnavailable.paragraphDateAndTime', {
             date,
