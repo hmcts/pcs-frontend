@@ -8,7 +8,7 @@ import { Logger } from '@modules/logger';
 import { getDashboardUrl } from '@routes/dashboard';
 import { CcdCollectionItem, GenApp, GenAppType, Party } from '@services/ccdCase.interface';
 import { ccdCaseService } from '@services/ccdCaseService';
-import { sanitiseCaseReference } from '@utils/caseReference';
+import { formatCaseReferenceForDisplay, sanitiseCaseReference } from '@utils/caseReference';
 
 const logger = Logger.getLogger('viewAllApplications');
 
@@ -52,7 +52,7 @@ export default function viewAllApplicationsRoutes(app: Application): void {
 
     const userGenApps = buildUserGenAppSummaries(allGenApps, currentUserIdamId);
     const otherPartyGenAppsMap = buildOtherPartyGenAppsMap(allGenApps, currentUserIdamId);
-    const formattedCaseReference = caseReference.replace(/(\d{4})(?=\d)/g, '$1 ');
+    const formattedCaseReference = formatCaseReferenceForDisplay(caseReference);
 
     res.render('view-all-applications', {
       caseReference,
