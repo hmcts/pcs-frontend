@@ -23,6 +23,8 @@ export interface OrderParty {
 export interface OrderCaseContext {
   caseReference: number;
   propertyAddress?: Record<string, string | undefined>;
+  /** The case name as pcs-api gives it, such as "Example Housing vs Alex Example and Others". */
+  caseName: string;
   claimants: OrderParty[];
   defendants: OrderParty[];
   /** The parties, by id, whose counterclaims are open; none when the case has none. */
@@ -151,14 +153,12 @@ export interface OrderConfirmationHeader {
   caseName: string;
 }
 
-/** The case as a confirmation panel shows it: its number, property, and the claimant against the primary defendant. */
+/** The case as a confirmation panel shows it: its number, property, and case name. */
 export function confirmationHeader(caseReference: string, caseContext: OrderCaseContext): OrderConfirmationHeader {
-  const claimant = caseContext.claimants[0]?.name;
-  const primaryDefendant = caseContext.defendants[0]?.name;
   return {
     caseReference: caseNumberFormatter(caseReference),
     propertyAddress: formatAddress(caseContext.propertyAddress),
-    caseName: [claimant, primaryDefendant].filter(Boolean).join(' vs '),
+    caseName: caseContext.caseName,
   };
 }
 
@@ -167,8 +167,7 @@ export function caseHeader(caseContext: OrderCaseContext): Record<string, string
   return {
     caseReferenceDisplay: caseNumberFormatter(caseContext.caseReference),
     propertyAddressDisplay: formatAddress(caseContext.propertyAddress),
-    claimantNames: caseContext.claimants.map(party => party.name).join(', '),
-    defendantNames: caseContext.defendants.map(party => party.name).join(', '),
+    caseName: caseContext.caseName,
   };
 }
 
