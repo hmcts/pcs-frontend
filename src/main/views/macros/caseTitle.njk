@@ -11,7 +11,7 @@
     Property address: {{ params.propertyAddress }}
   </p>
   {% if params.featureFlags.bailiffManagementEnabled %}
-  <p class="govuk-body govuk-!-font-size-24">
+  <p class="govuk-body govuk-!-font-size-24 pcs-case-title__name">
     {% if params.caseName %}
       {{ params.caseName }}
     {% elif params.claimantNames is defined %}

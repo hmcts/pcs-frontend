@@ -282,6 +282,7 @@ const DECISION_LABELS: Record<string, string> = {
   'strike-out': 'Struck out',
   list: 'Listed for a hearing',
   freeform: 'Freeform',
+  'applicant-wording': "Use the applicant's wording",
 };
 
 function statementSelected(formData: FormData): string {
