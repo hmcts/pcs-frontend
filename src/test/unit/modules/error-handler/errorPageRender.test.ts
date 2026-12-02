@@ -2,6 +2,11 @@ import * as path from 'path';
 
 import * as nunjucks from 'nunjucks';
 
+import { HTTPError } from '../../../../main/HttpError';
+
+import { createErrorHandler } from '@modules/error-handler';
+import { I18n } from '@modules/i18n';
+
 /**
  * The error page is the one template that can be rendered for a request which
  * never reached the i18n middleware — body-parser failures are raised before it
@@ -40,5 +45,43 @@ describe('error page rendering', () => {
 
   it('fails without t, so the error handler must populate it', () => {
     expect(() => render({ lang: 'en' })).toThrow(/Unable to call/);
+  });
+
+  describe('through the error handler before the i18n middleware', () => {
+    const i18n = new I18n();
+
+    beforeAll(async () => {
+      i18n.enableFor({ use: jest.fn() } as never);
+      await i18n.ready;
+    });
+
+    const renderError = (req: Record<string, unknown>): string => {
+      let html = '';
+      const res = {
+        locals: {} as Record<string, unknown>,
+        headersSent: false,
+        status: jest.fn(),
+        render: jest.fn(() => {
+          html = render(res.locals);
+        }),
+      };
+      createErrorHandler('test')(new HTTPError('boom', 500), req as never, res as never, jest.fn());
+      return html;
+    };
+
+    it('renders translated English text rather than keys', () => {
+      const html = renderError({});
+
+      expect(html).toContain('Sorry, there is a problem with the service');
+      expect(html).not.toContain('errorPages.technicalError');
+    });
+
+    it('renders Welsh text when the lang cookie is cy', () => {
+      const html = renderError({ cookies: { lang: 'cy' } });
+
+      expect(html).not.toContain('Sorry, there is a problem with the service');
+      expect(html).not.toContain('errorPages.technicalError');
+      expect(html).toContain('lang="cy"');
+    });
   });
 });

@@ -102,6 +102,7 @@ export function getValidatedLanguage(req: Request): AllowedLang {
     (typeof req.query?.lang === 'string' && req.query.lang) ||
     (Array.isArray(req.query?.lang) && typeof req.query.lang[0] === 'string' && req.query.lang[0]) ||
     (typeof req.body?.lang === 'string' && req.body.lang) ||
+    (typeof req.cookies?.lang === 'string' && req.cookies.lang) ||
     '';
   const normalized = raw.toLowerCase().trim();
   return allowedLanguages.includes(normalized as AllowedLang) ? (normalized as AllowedLang) : 'en';

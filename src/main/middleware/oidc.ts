@@ -110,7 +110,6 @@ export const oidcMiddleware: RequestHandler = async (
         if (!req.session?.user) {
           return setReturnToAndRedirectToLogin();
         }
-        // Expose user to templates via per-request res.locals (not a shared nunjucks global)
         res.locals.user = req.session.user;
         return next();
       }
@@ -188,7 +187,6 @@ export const oidcMiddleware: RequestHandler = async (
       }
     }
 
-    // Token is valid; expose user to templates via per-request res.locals
     res.locals.user = req.session.user;
     next();
   } catch (error) {
