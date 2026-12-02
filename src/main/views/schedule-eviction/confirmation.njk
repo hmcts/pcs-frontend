@@ -12,12 +12,12 @@
 
       {{ caseTitle({
         heading: pageHeading,
-        caseNumber: caseNumber,
+        caseReference: caseNumber,
         propertyAddress: propertyAddress,
         caseName: caseName
       }) }}
 
-      {{ xuiConfirmationPanel({ titleText: title }) }}
+      {{ xuiConfirmationPanel({ title: title }) }}
 
       {# TODO HDPI-7344: the warrant number once there is one. #}
       <p class="govuk-body">We've sent an email to the claimant with the eviction date.</p>
