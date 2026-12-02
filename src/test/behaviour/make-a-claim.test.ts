@@ -541,6 +541,18 @@ describe('before a claim exists', () => {
     });
   });
 
+  it('does not create a second claim when the claimant goes back to check their answers', async () => {
+    app = await bootMakeAClaim();
+    await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
+    await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
+    await app.post('/make-a-claim/property-address', PROPERTY);
+    expect(await confirmMyself()).toBe(claimPath('eligible'));
+
+    expect((await app.get(CHECK_YOUR_ANSWERS)).location).toBe('/make-a-claim');
+    expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe('/make-a-claim');
+    expect(ccd.createRequests).toHaveLength(1);
+  });
+
   it('creates the claim for an eligible private landlord with their eligibility answers', async () => {
     app = await bootMakeAClaim();
     await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
