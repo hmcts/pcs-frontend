@@ -192,7 +192,6 @@ describe('i18n module', () => {
     // changeLanguage called with clamped 'cy'
     expect(changeLanguage).toHaveBeenCalledWith('cy');
 
-    // res.locals populated (request-scoped, not shared nunjucks globals)
     expect(res.locals.lang).toBe('cy');
     expect(res.locals.htmlLang).toBe('cy');
     expect(typeof res.locals.t).toBe('function');
@@ -239,7 +238,6 @@ describe('i18n module', () => {
     // @ts-expect-error runtime call for test
     expect(res.locals.t(['k1', 'k2'], undefined)).toBe('k1'); // returns first key when no default
 
-    // user is exposed to templates by oidcMiddleware, not the i18n middleware
     expect(res.locals.user).toBeUndefined();
 
     expect(next).toHaveBeenCalled();

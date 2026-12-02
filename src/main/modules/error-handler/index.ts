@@ -1,8 +1,15 @@
 import type { Express, NextFunction, Request, Response } from 'express';
+import i18next, { type TFunction } from 'i18next';
 
 import { ApplicationError } from '../../ApplicationError';
 import { HTTPError } from '../../HttpError';
-import { getRequestLanguage, getTranslationFunction, populateCommonTranslations } from '../i18n';
+import {
+  type AllowedLang,
+  createFallbackTFunction,
+  getRequestLanguage,
+  getTranslationFunction,
+  populateCommonTranslations,
+} from '../i18n';
 
 import { authFailure } from './authFailure';
 import { getErrorPageKey } from './errorPageKeys';
@@ -10,6 +17,14 @@ import { getErrorPageKey } from './errorPageKeys';
 import { Logger } from '@modules/logger';
 
 const logger = Logger.getLogger('error-handler');
+
+/** Requests that failed before the i18n middleware have no `req.i18n`, so the global i18next instance is used. */
+function getErrorTranslationFunction(req: Request, lang: AllowedLang): TFunction {
+  if (req.i18n) {
+    return getTranslationFunction(req, ['common']);
+  }
+  return i18next.isInitialized ? i18next.getFixedT(lang, ['common']) : createFallbackTFunction();
+}
 
 export function createNotFoundHandler(): (req: Request, res: Response, next: NextFunction) => void {
   return (req: Request, res: Response, next: NextFunction) => {
@@ -55,12 +70,12 @@ export function createErrorHandler(env: string): (err: Error, req: Request, res:
       });
     }
 
-    const t = getTranslationFunction(req, ['common']);
+    const lang = getRequestLanguage(req);
+    const t = getErrorTranslationFunction(req, lang);
 
-    // Errors raised before the i18n middleware runs (e.g. a body-parser failure)
-    // reach here with no res.locals.t, and error.njk calls t() throughout.
+    // error.njk calls t() throughout, and errors raised before the i18n middleware arrive without these.
     res.locals.t ??= t;
-    res.locals.lang ??= getRequestLanguage(req);
+    res.locals.lang ??= lang;
     res.locals.htmlLang ??= res.locals.lang;
 
     res.locals.message = httpError.message;
@@ -84,7 +99,7 @@ export function createErrorHandler(env: string): (err: Error, req: Request, res:
           });
         } else {
           const retryAfterDate = new Date(retryAfter);
-          const locale = getRequestLanguage(req) === 'cy' ? 'cy-GB' : 'en-GB';
+          const locale = lang === 'cy' ? 'cy-GB' : 'en-GB';
           const time = retryAfterDate.toLocaleTimeString(locale, {
             hour12: true,
             hour: '2-digit',

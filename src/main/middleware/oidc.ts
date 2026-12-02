@@ -232,7 +232,6 @@ export const oidcMiddleware: RequestHandler = async (
       return setReturnToAndRedirectToLogin();
     }
 
-    // Token is valid; expose user to templates via per-request res.locals
     res.locals.user = req.session.user;
     next();
   } catch (error) {
