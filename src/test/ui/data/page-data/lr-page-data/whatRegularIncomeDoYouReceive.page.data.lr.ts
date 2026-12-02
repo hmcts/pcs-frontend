@@ -1,15 +1,15 @@
+import { RELEASE_1_4_ENABLED, whenLdFlagPageData } from '../../../utils/actions/custom-actions/launchDarkly.action';
 import { generateRandomString } from '../../../utils/common/string.utils';
 
-export const whatRegularIncomeDoYouReceive = {
+const whatRegularIncomeDoYouReceiveDefault = {
   mainHeader: `Income`,
   whatRegularIncomeDoesDefendantReceiveQuestion: `What regular income does the defendant receive? (Optional)`,
   selectAllThatApplyHintText: `Select all that apply. The information the defendant provides must be truthful and accurate.`,
   incomeFromAllJobsParagraph: `Income from all jobs they do`,
   totalAmountReceivedHiddenTextLabel: `Total amount received`,
   incomeFromJobsTextInput: `450.00`,
-  receivedEveryHiddenTextLabel: `Received every`,
-  weekHiddenRadioOption: `Week`,
-  monthHiddenRadioOption: `Month`,
+  weekHiddenRadioOption: `Received every week`,
+  monthHiddenRadioOption: `Received every month`,
   pensionStateAndPrivateParagraph: `Pension – state and private`,
   pensionTextInput: `250.00`,
   universalCreditParagraph: `Universal Credit`,
@@ -28,7 +28,7 @@ export const whatRegularIncomeDoYouReceive = {
   universalCreditFrequencyErrorMessage: `Select how frequently you receive Universal Credit`,
   otherBenefitsAndCreditsAmountErrorMessage: `Enter the total amount the defendant receives from other benefits and credits`,
   otherBenefitsAndCreditsFrequencyErrorMessage: `Select how frequently you receive income from other benefits and credits`,
-  incorrectFormatErrorMessage: `Enter an amount in the correct format, for example 148.00 or 148.50`,
+  incorrectFormatErrorMessage: `Enter an amount in the correct format, for example 148 or 148.50`,
   incorrectFormatTextInput: `1000`,
   negativeTextInput: `-100.00`,
   incomeFromAllJobsNegativeErrorMessage: `The total amount the defendant receives from all jobs they do each week or month must be £0.00 or above`,
@@ -54,3 +54,14 @@ export const whatRegularIncomeDoYouReceive = {
   feedbackLink: `feedback`,
   pageSlug: `what-regular-income-do-you-receive`,
 };
+
+const whatRegularIncomeDoYouReceiveLegacy = {
+  ...whatRegularIncomeDoYouReceiveDefault,
+  weekHiddenRadioOption: `Week`,
+  monthHiddenRadioOption: `Month`,
+};
+
+export const whatRegularIncomeDoYouReceive = whenLdFlagPageData(RELEASE_1_4_ENABLED, {
+  on: whatRegularIncomeDoYouReceiveDefault,
+  off: whatRegularIncomeDoYouReceiveLegacy,
+});

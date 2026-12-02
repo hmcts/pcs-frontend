@@ -1,0 +1,36 @@
+{#
+  Layout for pages anyone can read without signing in: no sign out link, no links into the signed-in
+  service and no session timeout. Pages pass `t` for their language rather than using the shared global.
+#}
+{% extends "govuk/template.njk" %}
+{% from "govuk/components/header/macro.njk" import govukHeader %}
+{% from "components/pcs-phase-banner.njk" import pcsPhaseBanner %}
+{% from "govuk/components/service-navigation/macro.njk" import govukServiceNavigation %}
+
+{% block head %}
+  {{ super() }}
+  <meta name="robots" content="noindex">
+  {% include "webpack/css.njk" %}
+{% endblock %}
+
+{% block header %}
+  {{ govukHeader({
+    containerClasses: "govuk-width-container"
+  }) }}
+  {{ govukServiceNavigation({
+    serviceName: serviceName
+  }) }}
+{% endblock %}
+
+{% block beforeContent %}
+  {{ pcsPhaseBanner({
+    tag: {
+      text: t('phase')
+    },
+    text: phaseBannerText
+  }, t('languageToggle') if showLanguageToggle) }}
+{% endblock %}
+
+{% block bodyEnd %}
+  {% include "webpack/js.njk" %}
+{% endblock %}

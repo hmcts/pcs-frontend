@@ -238,8 +238,6 @@ export const step: StepDefinition = createRespondToClaimFormStep({
     const t = getTranslationFunction(req);
     const possessionClaimResponse = req.res?.locals?.validatedCase?.possessionClaimResponse;
     const partyAddress = possessionClaimResponse?.defendantContactDetails?.party?.address;
-    const propertyAddress = req.res?.locals?.validatedCase?.data?.propertyAddress;
-    const addressSource = partyAddress ?? propertyAddress;
     const { formattedAddress: formattedAddressStr } = getExistingAddress(req);
 
     const addressKnown = req.res?.locals.validatedCase?.claimantEnteredDefendantDetailsAddressKnown;
@@ -262,6 +260,10 @@ export const step: StepDefinition = createRespondToClaimFormStep({
     const savedValue = wasPropertyFallback
       ? possessionClaimResponse?.defendantResponses?.propertyAddressConfirmation
       : possessionClaimResponse?.defendantResponses?.correspondenceAddressConfirmation;
+
+    // Only prefill the manual address fields from an address the citizen entered themselves.
+    // Before any answer, party.address still holds the claim-time address, which is not theirs.
+    const addressSource = savedValue === 'NO' ? partyAddress : undefined;
 
     const addressConfirmedRadioSelection =
       req.body?.['correspondenceAddressConfirm'] !== undefined
@@ -292,6 +294,10 @@ export const step: StepDefinition = createRespondToClaimFormStep({
         townOrCity: t('labels.townOrCity'),
         county: t('labels.county'),
         postcode: t('labels.postcode'),
+        errorPrefix: t('common:errorPrefix'),
+        oneAddressFound: t('common:addressLookup.oneFound'),
+        manyAddressesFound: t('common:addressLookup.manyFound'),
+        noAddressesFound: t('common:addressLookup.noneFound'),
       },
       buttons: {
         findAddress: t('buttons.findAddress'),
@@ -317,13 +323,13 @@ function getExistingAddress(req: Request): { formattedAddress: string } {
 
   if (originalAddress && 'AddressLine1' in originalAddress && originalAddress.AddressLine1) {
     // Drop Country for this caller — the legend is a UK-only correspondence address.
-    return { formattedAddress: formatCcdAddress({ ...originalAddress, Country: undefined }) + '?' };
+    return { formattedAddress: formatCcdAddress({ ...originalAddress, Country: undefined }) };
   }
 
   const propertyAddress = caseData?.propertyAddress;
   if (propertyAddress?.AddressLine1) {
-    return { formattedAddress: formatCcdAddress({ ...propertyAddress, Country: undefined }) + '?' };
+    return { formattedAddress: formatCcdAddress({ ...propertyAddress, Country: undefined }) };
   }
 
-  return { formattedAddress: '?' };
+  return { formattedAddress: '' };
 }
