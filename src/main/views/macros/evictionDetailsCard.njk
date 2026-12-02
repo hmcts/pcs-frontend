@@ -4,7 +4,12 @@
 
 {% macro partyListHtml(parties) %}
 <p class="govuk-!-margin-top-0">
-{{ parties | join('</p><p class="govuk-!-margin-top-3">') | safe }}
+    {% for party in parties %}
+      {{ party }}
+      {% if not loop.last %}
+      </p><p class="govuk-!-margin-top-3">
+      {% endif %}
+    {% endfor %}
 </p>
 {% endmacro %}
 
