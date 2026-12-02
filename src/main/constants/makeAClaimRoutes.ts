@@ -5,5 +5,9 @@ export const PROPERTY_INELIGIBLE_URL = `${MAKE_A_CLAIM_START_ROUTE}/property-ine
 
 export const PROPERTY_NO_COURT_URL = `${MAKE_A_CLAIM_START_ROUTE}/property-no-court`;
 
+export const CHECK_YOUR_ANSWERS_URL = `${MAKE_A_CLAIM_START_ROUTE}/check-your-answers`;
+
+export const MAKE_A_CLAIM_ROUTE = '/case/:caseReference/make-a-claim';
+
 /** Every path pattern the journey serves; each also covers the paths below it. */
-export const MAKE_A_CLAIM_ROUTES = [MAKE_A_CLAIM_START_ROUTE] as const;
+export const MAKE_A_CLAIM_ROUTES = [MAKE_A_CLAIM_START_ROUTE, MAKE_A_CLAIM_ROUTE] as const;
