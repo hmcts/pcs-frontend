@@ -312,7 +312,7 @@ describe('make an order: deciding applications', () => {
       check(`${P}-decision`, 'list');
       expect(listing.hidden).toBe(false);
       const rejected = await app.post(TASK_PAGE, page.body('SUBMIT_FOR_REVIEW'));
-      expect(rejected.text).toContain('Enter a valid hearing date');
+      expect(rejected.text).toContain('Select when the hearing should be listed');
       expect(rejected.text).toContain(
         'Enter the time estimate in whole days, hours and minutes, with minutes under 60'
       );
@@ -350,7 +350,9 @@ describe('make an order: deciding applications', () => {
       ]);
 
       check(`${P}-adjourn-type`, 'further-hearing');
-      expect((await app.post(TASK_PAGE, page.body('SUBMIT_FOR_REVIEW'))).text).toContain('Enter a valid hearing date');
+      expect((await app.post(TASK_PAGE, page.body('SUBMIT_FOR_REVIEW'))).text).toContain(
+        'Select when the hearing should be listed'
+      );
       check(`${P}-adjourn-when`, 'specific');
       typeDate(`${P}-adjourn-hearing-date-specific`, '2', '11', '2026');
       type(`${P}-adjourn-specific-time`, '10:30');
@@ -408,7 +410,7 @@ describe('make an order: deciding applications', () => {
         "The Defendant's application dated 1 October 2026 shall be heard at the hearing on 12 January 2099 at 10:00am.",
       ]);
       const accepted = await app.post(TASK_PAGE, page.body('SUBMIT_FOR_REVIEW'));
-      expect(accepted.text).not.toContain('Enter a valid hearing date');
+      expect(accepted.text).not.toContain('Select when the hearing should be listed');
       const [submitted] = submittedOrders() as { order: { formData: Record<string, unknown> } }[];
       expect(submitted.order.formData[`${P}-list-at`]).toBe('8');
     });
