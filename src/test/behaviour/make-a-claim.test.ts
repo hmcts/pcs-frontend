@@ -1075,6 +1075,18 @@ describe('the task list', () => {
     expect((await app.get(claimPath('check-your-answers'))).location).toBe(claimPath('upload-other-documents'));
   });
 
+  it('has no Back link on the eligible page, and tells screen reader users the help links open in a new tab', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(ANSWERED_CLAIM);
+    const eligible = new JSDOM((await app.get(claimPath('eligible'))).text).window.document;
+    expect(eligible.querySelector('.govuk-back-link')).toBeNull();
+    const taskList = new JSDOM((await app.get(claimPath('task-list'))).text).window.document;
+    const help = [...taskList.querySelectorAll('a[target="_blank"]')].find(a =>
+      a.textContent?.includes('Help with fees')
+    );
+    expect(help?.textContent).toContain('(opens in new tab)');
+  });
+
   it('has a Back link to the claimant account page', async () => {
     app = await bootMakeAClaim();
     givenClaim(ANSWERED_CLAIM);
