@@ -1201,6 +1201,15 @@ describe('saving the claim’s answers', () => {
       }
     );
 
+    it('refuses confirming a section from a check your answers page shown before another tab saved', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(NAMED);
+      await app.post(claimPath('claimant-name'), { firstName: 'Bill', lastName: 'Wright', draftVersion: '1' });
+      const stale = await app.post(claimPath('claimant-cya'), { draftVersion: '1', action: 'continue' });
+      expect(stale.location).toBe(`${claimPath('check-your-answers')}?submitError=DRAFT_CHANGED`);
+      expect(storedClaim().confirmedSections ?? []).not.toContain('claimant-cya');
+    });
+
     it('refuses a save when the claim was changed elsewhere while the page was being saved', async () => {
       app = await bootMakeAClaim();
       givenClaim(NAMED);

@@ -164,7 +164,12 @@ export async function saveClaimDraft(
     }
     const stored = (await ccdCaseService.getCaseByIdForEvent(accessToken, validatedCase.id, MAKE_A_CLAIM_EVENT_ID)).data
       ?.citizenPossessionClaim;
-    if (!isEqual(answersOf(stored), answersOf(normalised))) {
+    // A section confirmed from an out-of-date page is a change too, not a repeat of a save that went through.
+    const sameConfirmations = isEqual(
+      [...(stored?.confirmedSections ?? [])].sort(),
+      [...(normalised.confirmedSections ?? [])].sort()
+    );
+    if (!sameConfirmations || !isEqual(answersOf(stored), answersOf(normalised))) {
       throw error;
     }
     saved = stored;
