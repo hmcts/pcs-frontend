@@ -8,7 +8,7 @@ import {
   parseMoney,
   parseTime,
 } from '../../../../utils/makeOrderFormat';
-import { type AttendanceEntry, type OrderData, type OrderParty } from '../data';
+import { type OrderData, type OrderParty } from '../data';
 
 import { describeApplication } from './application';
 
@@ -50,20 +50,44 @@ export function sentenceCase(text: string): string {
   return text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : text;
 }
 
-function possessive(text: string): string {
+export function possessive(text: string): string {
   return text.endsWith('s') ? `${text}'` : `${text}'s`;
 }
 
-export function joinList(items: readonly string[]): string {
+/** "a, b and c", or with another conjunction, as in "in person or by video". */
+export function joinList(items: readonly string[], conjunction = 'and'): string {
   if (items.length < 2) {
     return items[0] ?? '';
   }
-  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+  return `${items.slice(0, -1).join(', ')} ${conjunction} ${items[items.length - 1]}`;
 }
 
-export function partyNames(parties: readonly OrderParty[], fallback: string): string {
-  const names = parties.map(party => party.name).filter(Boolean);
-  return names.length ? names.join(', ') : fallback;
+export type PartyKind = 'claimant' | 'defendant';
+
+const ORDINALS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
+
+function partiesOf(data: OrderData, kind: PartyKind): readonly OrderParty[] {
+  return kind === 'claimant' ? data.claimants : data.defendants;
+}
+
+/** One party by role: "the Defendant", or "the Second Defendant" where the case has more than one. */
+export function partyRole(data: OrderData, kind: PartyKind, index: number): string {
+  const role = kind === 'claimant' ? 'Claimant' : 'Defendant';
+  if (partiesOf(data, kind).length < 2) {
+    return `the ${role}`;
+  }
+  return `the ${ORDINALS[index] ?? `${index + 1}th`} ${role}`;
+}
+
+/** One of the claimants or defendants by role, from their id, or nothing for a party who is neither. */
+export function partyRoleOf(data: OrderData, partyId: string): string | undefined {
+  for (const kind of ['claimant', 'defendant'] as const) {
+    const index = partiesOf(data, kind).findIndex(party => party.id === partyId);
+    if (index >= 0) {
+      return partyRole(data, kind, index);
+    }
+  }
+  return undefined;
 }
 
 export function partyLabels(data: OrderData): {
@@ -73,24 +97,72 @@ export function partyLabels(data: OrderData): {
 } {
   const multipleDefendants = data.defendants.length > 1;
   return {
-    claimant: data.claimants.length > 1 ? 'the claimants' : 'the claimant',
-    defendant: multipleDefendants ? 'the defendants' : 'the defendant',
+    claimant: data.claimants.length > 1 ? 'the Claimants' : 'the Claimant',
+    defendant: multipleDefendants ? 'the Defendants' : 'the Defendant',
     defendantVerb: (singular, plural) => (multipleDefendants ? plural : singular),
   };
 }
 
-const ATTENDANCE_ROLES: Record<string, (party: string) => string> = {
-  counsel: party => `counsel for ${party}`,
-  solicitor: party => `solicitor for ${party}`,
-  'solicitor-agent': party => `solicitor's agent for ${party}`,
-  'housing-officer': party => `the housing officer on behalf of ${party}`,
-  'duty-adviser': party => `the duty adviser on behalf of ${party}`,
-  'litigant-in-person': party => `${party} acting in person`,
+/** Who the Court heard from for a party, as in "Counsel for the Claimant" or "the Defendant in person". */
+const HEARD_FROM: Record<string, (parties: string) => string> = {
+  'litigant-in-person': parties => `${parties} in person`,
+  counsel: parties => `Counsel for ${parties}`,
+  solicitor: parties => `the solicitor for ${parties}`,
+  'solicitor-agent': parties => `the solicitor's agent for ${parties}`,
+  'housing-officer': parties => `the housing officer on behalf of ${parties}`,
+  'duty-adviser': parties => `the duty adviser on behalf of ${parties}`,
 };
 
 /**
+ * Who the Court heard from, whose letters it read and who did not attend, in one sentence: "The Court heard from
+ * Counsel for the Claimant and the Defendant did not attend." Parties are named by role. A representative named for
+ * several parties in the same role is named once, for all of them.
+ */
+function attendanceSentence(data: OrderData): string {
+  const heard = new Map<string, { representative: string; role: (parties: string) => string; parties: string[] }>();
+  const letters: string[] = [];
+  const absent: string[] = [];
+  data.attendance.forEach((entry, index) => {
+    const party = partyRole(data, entry.partyKind, entry.partyIndex);
+    if (entry.choice === 'letter-only') {
+      letters.push(party);
+    } else if (entry.choice === 'not-present') {
+      absent.push(party);
+    } else if (entry.choice in HEARD_FROM) {
+      // Only a named representative is known to be the same one for several parties; no one is named for a party in
+      // person, who is heard from alone.
+      const key = entry.representativeName ? `${entry.choice}|${entry.representativeName}` : `${index}`;
+      const group = heard.get(key) ?? {
+        representative: entry.representativeName,
+        role: HEARD_FROM[entry.choice],
+        parties: [],
+      };
+      group.parties.push(party);
+      heard.set(key, group);
+    }
+  });
+
+  const parts: string[] = [];
+  if (heard.size) {
+    const from = [...heard.values()].map(({ representative, role, parties }) =>
+      representative ? `${representative}, ${role(joinList(parties))}` : role(joinList(parties))
+    );
+    parts.push(`The Court heard from ${joinList(from)}`);
+  }
+  if (letters.length) {
+    parts.push(
+      `${parts.length ? '' : 'The Court '}read ${letters.length > 1 ? 'letters' : 'a letter'} from ${joinList(letters)}`
+    );
+  }
+  if (absent.length) {
+    parts.push(`${joinList(absent)} did not attend`);
+  }
+  return parts.length ? `${sentenceCase(joinList(parts))}.` : '';
+}
+
+/**
  * A recital for each application the order decides:
- * "AND UPON considering the first claimant's application dated ...", the first "UPON" unless a recital came before it.
+ * "AND UPON considering the First Claimant's application dated ...", the first "UPON" unless a recital came before it.
  */
 function addApplicationRecitals(order: DocBuilder, data: OrderData, after: boolean): void {
   let upon = after;
@@ -110,47 +182,25 @@ export function addPreamble(order: DocBuilder, data: OrderData): void {
   const { judge, court, date: madeOn } = data.before;
   order.paragraph('before', content =>
     content
-      .text('Before ')
+      .text('This order is made by ')
       .fact('before-judge', judge)
-      .text(' sitting at the ')
-      .fact('before-court', court)
       .text(' on ')
       .fact('before-date', madeOn)
+      .text(' at the ')
+      .fact('before-court', court)
+      .text('.')
   );
   if (data.withoutHearing) {
     order.paragraph('papers-considered', 'UPON the Court considering the papers without a hearing');
   }
-  const heard: string[] = [];
-  const paragraphs: { id: string; entry: AttendanceEntry; text: string }[] = [];
-  for (const entry of data.attendance) {
-    const party = `the ${entry.partyKind}`;
-    const role = ATTENDANCE_ROLES[entry.choice];
-    if (entry.choice === 'letter-only') {
-      paragraphs.push({
-        id: `attendance-letter-${entry.rowIndex}`,
-        entry,
-        text: `The Court read a letter from ${entry.representativeName || entry.partyName}.`,
-      });
-    } else if (entry.choice === 'not-present') {
-      paragraphs.push({
-        id: `attendance-absent-${entry.rowIndex}`,
-        entry,
-        text: `${sentenceCase(entry.partyName)} did not attend the hearing, but the Court was satisfied they had received notice of the hearing, and it was reasonable to proceed in their absence.`,
-      });
-    } else if (role) {
-      heard.push(entry.representativeName ? `${entry.representativeName}, ${role(party)}` : role(party));
-    }
+  const attendance = attendanceSentence(data);
+  if (attendance) {
+    order.paragraph('attendance', attendance);
   }
-  if (heard.length) {
-    order.paragraph('attendance-heard', `The Court heard from ${joinList(heard)}.`);
-  }
-  for (const paragraph of paragraphs) {
-    order.paragraph(paragraph.id, content => {
-      content.fact('attendance', paragraph.text, { sourceId: paragraph.entry.sourceId });
-    });
-  }
-  if (selected(data, 'recitals', 'yes')) {
-    order.text('recital', value(data, 'recitals-text'), { sourceId: 'recitals-text' });
+  const recitals = selected(data, 'recitals', 'yes') ? value(data, 'recitals-text') : '';
+  if (recitals) {
+    order.paragraph('recitals-intro', 'The Court records that:');
+    order.text('recital', recitals, { sourceId: 'recitals-text' });
   }
   addApplicationRecitals(order, data, data.withoutHearing);
   order.paragraph('ordered-that', 'IT IS ORDERED THAT:');
@@ -199,25 +249,29 @@ export interface CostsWording {
 }
 
 /**
- * The CaseMan-style costs wording used by suspended possession and adjournment orders. Fixed costs are of the claim,
- * or of the application an order decides.
+ * The costs wording every order type uses. Fixed and summarily assessed costs are of the claim, or of the application
+ * an order decides. Costs on the same terms as a suspension say so after them (see addCosts).
  */
 export function caseManCosts(claimant: string, defendant: string, of: 'claim' | 'application' = 'claim'): CostsWording {
-  const defendantPays = `${sentenceCase(defendant)} shall pay ${possessive(claimant)} costs`;
+  const pays = (payer: string, payee: string) => `${sentenceCase(payer)} shall pay ${possessive(payee)}`;
+  const ofApplication = of === 'application' ? 'of the application ' : '';
+  const fixed = `${pays(defendant, claimant)} fixed costs ${ofApplication}of £`;
+  const summary = (payer: string, payee: string) =>
+    `${pays(payer, payee)} costs ${ofApplication}summarily assessed in the sum of £`;
   return {
     amounts: {
-      'def-pay-cl-fixed': `${defendantPays} of the ${of} in the fixed sum of £`,
-      'def-pay-cl-summary': `${defendantPays} in the summarily assessed sum of £`,
-      'cl-pay-def-summary': `${sentenceCase(claimant)} shall pay ${possessive(defendant)} costs in the summarily assessed sum of £`,
-      'fixed-same-terms': `${defendantPays} of the ${of} in the fixed sum of £`,
-      'summary-same-terms': `${defendantPays} in the summarily assessed sum of £`,
+      'def-pay-cl-fixed': fixed,
+      'def-pay-cl-summary': summary(defendant, claimant),
+      'cl-pay-def-summary': summary(claimant, defendant),
+      'fixed-same-terms': fixed,
+      'summary-same-terms': summary(defendant, claimant),
     },
     fixed: {
       'in-case': 'Costs in the case.',
       reserved: 'Costs reserved.',
-      'no-order': 'No order as to costs.',
-      'public-funding': `There be a detailed assessment of ${possessive(defendant)} publicly funded costs.`,
-      'same-terms': `${defendantPays}.`,
+      'no-order': 'No order for costs.',
+      'public-funding': `There shall be a detailed assessment of ${possessive(defendant)} publicly funded costs.`,
+      'same-terms': `${pays(defendant, claimant)} costs.`,
     },
   };
 }
@@ -249,6 +303,9 @@ export function addCosts(content: InlineBuilder, data: OrderData, wording: Costs
     content.fact('other', value(data, 'costs-other-text') || wording.missing || '', { sourceId: 'costs-other-text' });
   } else {
     content.fact('choice', wording.fixed[choice] || wording.missing || '', { sourceId });
+  }
+  if (SAME_TERMS_COSTS.has(choice)) {
+    content.text(' Enforcement of this costs order is suspended on the same terms as the possession order.');
   }
 }
 

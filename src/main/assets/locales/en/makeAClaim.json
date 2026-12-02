@@ -1,0 +1,31 @@
+{
+  "buttons": {
+    "continue": "Continue",
+    "saveAndContinue": "Save and continue",
+    "saveForLater": "Save for later",
+    "cancel": "Cancel"
+  },
+  "options": {
+    "yes": "Yes",
+    "no": "No"
+  },
+  "address": {
+    "labels": {
+      "addressLine1": "Address line 1",
+      "addressLine2": "Address line 2 (optional)",
+      "town": "Town or city",
+      "county": "County (optional)",
+      "postcode": "Postcode"
+    },
+    "finder": {
+      "enterPostcode": "Enter address details",
+      "postcodeHint": "Enter a UK postcode",
+      "findAddress": "Find address",
+      "selectAddress": "Select an address",
+      "enterManually": "Enter address manually",
+      "lookupPostcodeError": "Enter a postcode to find an address",
+      "postcodeNotFoundError": "We could not find any addresses for that postcode",
+      "selectAddressError": "Select an address"
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { CASE_REFERENCE, type TestApp, bootApp, check, control, openPage } from './harness';
+import { CASE_REFERENCE, type TestApp, bootApp, check, control, openPage, recordAttendance } from './harness';
 
 const PAGE = `/case/${CASE_REFERENCE}/make-order`;
 const P = 'app-gen-app-1';
@@ -8,7 +8,8 @@ const ADJOURN = {
   reference: 'GA1',
   type: 'Adjourn the hearing',
   adjournment: true,
-  applicant: 'Alex Example (Defendant 1)',
+  applicant: 'Alex Example',
+  applicantPartyId: 'defendant-id',
   submittedOn: '2026-10-01',
   listed: false,
   documents: [],
@@ -22,7 +23,8 @@ const WARRANT = {
   reference: 'GA2',
   type: 'Suspend enforcement',
   enforcementSuspension: true,
-  applicant: 'Alex Example (Defendant 1)',
+  applicant: 'Alex Example',
+  applicantPartyId: 'defendant-id',
   submittedOn: '2026-10-09',
   listed: false,
   documents: [],
@@ -35,7 +37,9 @@ function ordered(text: string): string[] {
   return lines.slice(lines.indexOf('IT IS ORDERED THAT:'));
 }
 
+/** Decides to use the applicant's wording, and inserts it. */
 function addDraftOrder(): void {
+  check(`${P}-decision`, 'applicant-wording');
   control<HTMLButtonElement>(`[data-application-prefix="${P}"] [data-draft-order]`).click();
 }
 
@@ -46,20 +50,40 @@ describe("make an order: the applicant's draft order", () => {
   });
   afterEach(() => app.close());
 
-  it('offers the draft order only on an application with one, naming the application', async () => {
+  it("offers to use the applicant's wording only on an application with some, which reveals inserting it", async () => {
     await openPage((await app.get(PAGE)).text);
+    expect(document.querySelector('[name="app-gen-app-2-decision"][value="applicant-wording"]')).toBeNull();
     const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-draft-order]')];
     expect(buttons.map(button => button.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-      "Add the applicant's draft order to the order from application GA1",
+      "Insert the applicant's wording from application GA1",
     ]);
     expect(buttons[0].closest<HTMLElement>('[data-application]')?.dataset.applicationReference).toBe('GA1');
+    const reveal = buttons[0].closest<HTMLElement>('[data-decision-shows]')!;
+    expect(reveal.hidden).toBe(true);
+    check(`${P}-decision`, 'applicant-wording');
+    expect(reveal.hidden).toBe(false);
+  });
+
+  it("sends a decision to use the applicant's wording only on an application with some", async () => {
+    const page = await openPage((await app.get(PAGE)).text);
+    recordAttendance();
+    check(`${P}-decision`, 'applicant-wording');
+
+    const refused = page.body('SUBMIT_FOR_REVIEW');
+    refused.set('app-gen-app-2-decision', 'applicant-wording');
+    const noWording = await app.post(PAGE, refused);
+    expect(noWording.status).toBe(400);
+    expect(noWording.text).toContain('Select what you decide about application GA2');
+
+    expect((await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
   });
 
   it('adds the draft order as clauses after "IT IS ORDERED THAT:", which undo takes out', async () => {
     const page = await openPage((await app.get(PAGE)).text);
+    check(`${P}-decision`, 'applicant-wording');
     const before = page.documentText();
 
-    addDraftOrder();
+    control<HTMLButtonElement>(`[data-application-prefix="${P}"] [data-draft-order]`).click();
 
     expect(ordered(page.documentText()).slice(0, 5)).toEqual([
       'IT IS ORDERED THAT:',

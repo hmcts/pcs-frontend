@@ -137,6 +137,34 @@ describe('i18n module', () => {
     // Error was logged
     expect(mockLogger.error).toHaveBeenCalledWith('[i18n] init error', err);
   });
+  it('settles ready only once i18next has finished loading its resources', async () => {
+    let finishInit: (err: unknown) => void = () => undefined;
+    mockInit.mockImplementation((_opts: unknown, cb: (err: unknown) => void) => {
+      finishInit = cb;
+    });
+
+    const i18n = new I18n();
+    i18n.enableFor(app);
+    const settled = jest.fn();
+    void i18n.ready.then(settled);
+
+    await new Promise(r => setImmediate(r));
+    expect(settled).not.toHaveBeenCalled();
+
+    finishInit(null);
+    await i18n.ready;
+    expect(settled).toHaveBeenCalled();
+  });
+
+  it('settles ready even when init fails', async () => {
+    mockInit.mockImplementation((_opts: unknown, cb: (err: unknown) => void) => cb(new Error('Init failed')));
+
+    const i18n = new I18n();
+    i18n.enableFor(app);
+
+    await expect(i18n.ready).resolves.toBeUndefined();
+  });
+
   it('middleware clamps language, calls changeLanguage, exposes t and sets nunjucks globals (valid lang)', async () => {
     // Make init succeed
     mockInit.mockImplementation((_opts: unknown, cb: (err: unknown) => void) => cb(null));
