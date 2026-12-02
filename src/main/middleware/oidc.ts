@@ -1,6 +1,5 @@
 import config from 'config';
-import { type Request, type RequestHandler } from 'express';
-import type { SessionData } from 'express-session';
+import { type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import * as jose from 'jose';
 
 import { Logger } from '@modules/logger';
@@ -45,7 +44,7 @@ function saveSession(req: Request): Promise<void> {
   });
 }
 
-function readSessionFromStore(req: Request): Promise<SessionData | null> {
+function readSessionFromStore(req: Request): Promise<Pick<Request['session'], 'user'> | null> {
   return new Promise((resolve, reject) => {
     if (!req.sessionStore?.get) {
       resolve(null);
@@ -55,7 +54,7 @@ function readSessionFromStore(req: Request): Promise<SessionData | null> {
       if (err) {
         reject(err);
       } else {
-        resolve(sess ?? null);
+        resolve((sess as Pick<Request['session'], 'user'> | null | undefined) ?? null);
       }
     });
   });
@@ -67,7 +66,11 @@ function readSessionFromStore(req: Request): Promise<SessionData | null> {
  * requests on multiple pods don't each fire a refresh against IDAM with the
  * same refresh token.
  */
-export const oidcMiddleware: RequestHandler = async (req, res, next): Promise<void> => {
+export const oidcMiddleware: RequestHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
   try {
     const setReturnToAndRedirectToLogin = (): void => {
       if (req.session && !req.session.returnTo) {
