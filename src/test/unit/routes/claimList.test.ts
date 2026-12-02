@@ -40,8 +40,10 @@ function getHandler(app: Application): RequestHandler {
   return (app.get as jest.Mock).mock.calls[0][2] as RequestHandler;
 }
 
-function buildReq(sessionOverrides: Record<string, unknown> = {}): Request {
+function buildReq(sessionOverrides: Record<string, unknown> = {}, headers: Record<string, string> = {}): Request {
+  const allHeaders: Record<string, string> = { host: 'pcs.example', ...headers };
   return {
+    get: (name: string) => allHeaders[name.toLowerCase()],
     session: {
       user: { accessToken: 'test-token' },
       ...sessionOverrides,
@@ -206,7 +208,11 @@ describe('claimList route', () => {
 
   describe('claimant account', () => {
     const CLAIMS_MADE = [
-      { caseReference: '2222333344445555', state: 'AWAITING_SUBMISSION_TO_HMCTS' },
+      {
+        caseReference: '2222333344445555',
+        state: 'AWAITING_SUBMISSION_TO_HMCTS',
+        propertyAddress: { postcode: 'W3 7rx' },
+      },
       { caseReference: '1111222233334444', state: 'CASE_ISSUED', paymentStatus: 'PAID' },
     ];
 
@@ -216,10 +222,13 @@ describe('claimList route', () => {
       (getClaimantClaims as jest.Mock).mockResolvedValue(CLAIMS_MADE);
     });
 
-    async function renderPage(roles: string[] = ['citizen']): Promise<Record<string, unknown>> {
+    async function renderPage(
+      roles: string[] = ['citizen'],
+      headers: Record<string, string> = {}
+    ): Promise<Record<string, unknown>> {
       const app = buildApp();
       claimListRoutes(app);
-      const req = buildReq({ user: { accessToken: 'test-token', uid: 'user-1', roles } });
+      const req = buildReq({ user: { accessToken: 'test-token', uid: 'user-1', roles } }, headers);
       const res = buildRes();
       await getHandler(app)(req, res, next);
       return (res.render as jest.Mock).mock.calls[0][1];
@@ -236,15 +245,52 @@ describe('claimList route', () => {
             html: '<a href="/case/2222333344445555/make-a-claim/task-list" class="govuk-link">claimList:claimsMade.draftClaim</a>',
           },
           { text: '2222333344445555' },
+          { text: 'W3 7RX' },
         ],
         [
           {
             html: '<a href="/case/1111222233334444/claimant-dashboard" class="govuk-link">claimList:claimsMade.submittedClaim</a>',
           },
           { text: '1111222233334444' },
+          { text: undefined },
         ],
       ]);
       expect(view.makeAClaimUrl).toBe('/make-a-claim');
+    });
+
+    it('shows the claim property postcode upper-cased, and nothing when there is none', async () => {
+      const view = await renderPage();
+
+      const postcodes = (view.claimsMadeRows as { text?: string }[][]).map(row => row[2]);
+      expect(postcodes).toEqual([{ text: 'W3 7RX' }, { text: undefined }]);
+    });
+
+    it('gives the claimant a Back link to the page of this service they came from', async () => {
+      const view = await renderPage(['citizen'], {
+        referer: 'https://pcs.example/case/2222333344445555/make-a-claim/task-list?lang=en',
+      });
+
+      expect(view.backUrl).toBe('/case/2222333344445555/make-a-claim/task-list?lang=en');
+    });
+
+    it.each([
+      ['straight after signing in', 'https://idam.example/login?client_id=pcs-frontend'],
+      ['from the sign-in callback', 'https://pcs.example/oauth2/callback?code=abc'],
+      ['from the account page itself', 'https://pcs.example/claims'],
+      ['from another site', 'https://www.gov.uk/'],
+      ['with no previous page', ''],
+    ])('gives no Back link when the claimant arrives %s', async (_when, referer) => {
+      const view = await renderPage(['citizen'], referer ? { referer } : {});
+
+      expect(view.backUrl).toBeUndefined();
+    });
+
+    it('gives no Back link when the claimant account is not shown', async () => {
+      (isMakeAClaimEnabled as jest.Mock).mockResolvedValue(false);
+
+      const view = await renderPage();
+
+      expect(view.backUrl).toBeUndefined();
     });
 
     it('still lists the claims made against the citizen', async () => {
@@ -320,6 +366,7 @@ describe('claimList route', () => {
               html: '<a href="/case/1111222233334444/claimant-dashboard" class="govuk-link">claimList:claimsMade.unpaidClaim</a>',
             },
             { text: '1111222233334444' },
+            { text: undefined },
           ],
         ]);
       }

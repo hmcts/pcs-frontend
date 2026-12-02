@@ -15,6 +15,30 @@ const logger = Logger.getLogger('claimList');
 
 export const CLAIM_LIST_ROUTE = '/claims';
 
+/**
+ * Back returns to the page of this service the claimant came from. Claimants also land here straight after signing
+ * in, when the previous page is the sign-in page, so there is no Back link then.
+ */
+function backUrlFrom(req: Request): string | undefined {
+  const referer = req.get('Referer');
+  if (!referer) {
+    return undefined;
+  }
+  try {
+    const previous = new URL(referer);
+    if (
+      previous.host !== req.get('host') ||
+      previous.pathname === CLAIM_LIST_ROUTE ||
+      previous.pathname.startsWith('/oauth2')
+    ) {
+      return undefined;
+    }
+    return previous.pathname + previous.search;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Whether to show the claimant's account page: citizens only, and only while the make a claim journey is on. */
 async function showsClaimantAccount(req: Request): Promise<boolean> {
   if (isLegalRepresentativeUser(req) || isStaffUser(req)) {
@@ -68,11 +92,16 @@ export default function claimListRoutes(app: Application): void {
           const unpaid = !draft && claim.paymentStatus !== 'PAID';
           const labelKey = draft ? 'draftClaim' : unpaid ? 'unpaidClaim' : 'submittedClaim';
           const label = t(`claimList:claimsMade.${labelKey}`);
-          return [{ html: `<a href="${href}" class="govuk-link">${label}</a>` }, { text: reference }];
+          return [
+            { html: `<a href="${href}" class="govuk-link">${label}</a>` },
+            { text: reference },
+            { text: claim.propertyAddress?.postcode?.toUpperCase() },
+          ];
         });
       return res.render('claimList', {
         tableRows,
         claimantAccount,
+        backUrl: claimantAccount ? backUrlFrom(req) : undefined,
         claimsMadeRows,
         claimsMadeUnavailable,
         makeAClaimUrl: MAKE_A_CLAIM_START_ROUTE,
