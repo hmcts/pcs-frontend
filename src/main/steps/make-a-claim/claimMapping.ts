@@ -92,7 +92,9 @@ export const defendantNameAnswered = (defendant: CitizenDefendant | undefined): 
 
 export const defendantAddressAnswered = (defendant: CitizenDefendant | undefined): boolean =>
   defendant?.addressKnown !== undefined &&
-  (defendant.addressKnown === 'NO' || defendant.addressSameAsProperty !== undefined);
+  (defendant.addressKnown === 'NO' ||
+    defendant.addressSameAsProperty === 'YES' ||
+    (defendant.addressSameAsProperty === 'NO' && isCompleteAddress(defendant.address)));
 
 /**
  * The item a remove page is about: by ?id=, so repeating the request once it is gone changes nothing, or by

@@ -1,5 +1,6 @@
 import type { Request } from 'express';
 
+import type { CcdCaseAddress } from '../../../../main/services/ccdCase.interface';
 import type { CitizenPossessionClaim } from '../../../../main/services/citizenPossessionClaim.interface';
 import { claimMappings, propertyAddressOf } from '../../../../main/steps/make-a-claim/claimMapping';
 
@@ -315,6 +316,23 @@ describe('the defendants list', () => {
         defendantsConfirmed: 'YES',
       })
     ).toBe(false);
+  });
+
+  it('counts a later defendant’s different address for service answered only once it is complete', () => {
+    const answered = (address: CcdCaseAddress) =>
+      claimMappings['additional-defendants'].isAnswered!(
+        {
+          defendants: [
+            { value: { nameKnown: 'NO', addressKnown: 'YES', addressSameAsProperty: 'YES' } },
+            { value: { nameKnown: 'NO', addressKnown: 'YES', addressSameAsProperty: 'NO', address } },
+          ],
+          defendantsConfirmed: 'YES',
+        },
+        {} as Request
+      );
+    expect(answered({ AddressLine1: '2 Other Road' })).toBe(false);
+    expect(answered({ AddressLine1: '2 Other Road', PostTown: 'Luton' })).toBe(false);
+    expect(answered({ AddressLine1: '2 Other Road', PostTown: 'Luton', PostCode: 'LU2 2BB' })).toBe(true);
   });
 
   it('removes an item by its id, so repeating the removal changes nothing', () => {

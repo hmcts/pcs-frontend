@@ -2373,6 +2373,7 @@ describe('the defendants’ names and addresses for service', () => {
       defendants: [
         { id: 'first', value: { nameKnown: 'NO', addressKnown: 'YES', addressSameAsProperty: 'NO', address } },
       ],
+      defendantsConfirmed: 'YES',
       confirmedSections: ['defendant-cya'],
     });
     expect(text((await app.get(claimPath('task-list'))).text)).toContain(`About the defendants ${status}`);
@@ -2601,6 +2602,22 @@ describe('adding, removing and checking the defendants', () => {
       await app.post(`${claimPath('defendant-name')}?index=1`, { nameKnown: 'no' });
       expect(await defendantsStatus()).toBe('In progress');
     });
+
+    it('stays in progress when a later defendant’s address for service is saved with only its first line', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...withDefendants(SAM, { nameKnown: 'NO' }), defendantsConfirmed: 'YES' });
+      await app.post(`${claimPath('defendant-address')}?index=1`, {
+        sameAsProperty: 'no',
+        'defendant-addressLine1': '2 Other Road',
+        action: 'saveForLater',
+      });
+      expect(storedClaim().defendants[1].value).toMatchObject({
+        addressSameAsProperty: 'NO',
+        address: { AddressLine1: '2 Other Road' },
+      });
+      await app.post(claimPath('defendant-cya'), {});
+      expect(await defendantsStatus()).toBe('In progress');
+    });
   });
 
   describe('the defendants check your answers page', () => {
@@ -2715,6 +2732,15 @@ describe('adding, removing and checking the defendants', () => {
       ).toEqual(['Yes', 'No']);
       expect(buttons(document)).toEqual(['Continue']);
       expect(backLink(document)).toBe(claimPath('defendant-cya'));
+    });
+
+    it('stays on the same defendant when the claimant switches language, and when the answer is refused', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(TWO);
+      const toggle = (document: Document) => document.querySelector('a.language')?.getAttribute('href');
+      expect(toggle(await page(removePath))).toBe('?id=defendant-2&lang=cy');
+      const refused = new JSDOM((await app.post(removePath, {})).text).window.document;
+      expect(toggle(refused)).toBe('?id=defendant-2&lang=cy');
     });
 
     it('removes the defendant on Yes, and the summary needs continuing from again', async () => {
