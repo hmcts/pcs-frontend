@@ -1492,8 +1492,9 @@ describe('answering questions', () => {
     expect((await app.post(claimPath('claimant-phone'), { contactByPhone: 'no' })).location).toBe(
       `${claimPath('claimant-text-message')}?nav=1`
     );
-    expect((await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'yes' })).location).toBe(
-      `${claimPath('additional-claimant-type')}?index=0`
+    // A company claims alone, so the text message page skips the other-claimants question
+    expect((await app.post(claimPath('claimant-text-message'), { contactByText: 'no' })).location).toBe(
+      `${claimPath('claimant-cya')}?nav=1`
     );
     expect((await app.post(claimPath('claimant-cya'), {})).location).toBe(claimPath('task-list'));
   });

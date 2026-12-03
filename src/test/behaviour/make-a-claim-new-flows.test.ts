@@ -72,25 +72,21 @@ describe('additional claimants', () => {
     app = await bootMakeAClaim();
     givenClaim({ eligibility: ELIGIBILITY, claimant: CLAIMANT });
     const answered = await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'yes' });
-    expect(answered.location).toBe(`${claimPath('additional-claimant-type')}?index=0`);
+    expect(answered.location).toBe(`${claimPath('additional-claimant-name')}?index=0`);
     expect(storedClaim().claimant.multipleClaimants).toBe('YES');
   });
 
-  it('asks for an individual, then their name, address, email, telephone and text message', async () => {
+  it('asks for their name, address, email, telephone and text message, without asking what kind of claimant', async () => {
     app = await bootMakeAClaim();
     givenClaim({ eligibility: ELIGIBILITY, claimant: { ...CLAIMANT, multipleClaimants: 'YES' } });
     const steps = claimPath;
     const index = '?index=0';
 
-    const type = await app.get(`${steps('additional-claimant-type')}${index}`);
-    expect(text(type.text)).toContain('Is the next claimant an individual or a registered company?');
-    expect(text(type.text)).toContain('If they are registered on Companies House as a landlord, they are a company.');
-    expect(text(type.text)).toContain('A registered company');
+    const name = new JSDOM((await app.get(`${steps('additional-claimant-name')}${index}`)).text).window.document;
+    expect(name.querySelector('h1')?.textContent?.trim()).toBe('What is their name?');
+    expect(name.querySelector('.govuk-back-link')?.getAttribute('href')).toContain(steps('multiple-claimants'));
+    expect(text(name.body.innerHTML)).not.toContain('registered company');
 
-    expect(
-      (await app.post(`${steps('additional-claimant-type')}${index}`, { individualOrOrganisation: 'INDIVIDUAL' }))
-        .location
-    ).toBe(`${steps('additional-claimant-name')}${index}`);
     expect(
       (await app.post(`${steps('additional-claimant-name')}${index}`, { firstName: 'Jo', lastName: 'Smith' })).location
     ).toBe(`${steps('additional-claimant-address')}${index}`);
@@ -138,25 +134,34 @@ describe('additional claimants', () => {
     });
   });
 
-  it('asks a company for its name and drops the name of an individual it replaces', async () => {
+  it('no longer has pages for the kind of claimant or a company name', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ eligibility: ELIGIBILITY, claimant: { ...CLAIMANT, multipleClaimants: 'YES' } });
+    for (const page of ['additional-claimant-type', 'additional-claimant-organisation-name']) {
+      expect((await app.get(`${claimPath(page)}?index=0`)).status).toBe(404);
+    }
+  });
+
+  it('goes past the other-claimants question for a company claimant, and drops any claimants it had', async () => {
     app = await bootMakeAClaim();
     givenClaim({
       eligibility: ELIGIBILITY,
-      claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
+      claimant: {
+        ...CLAIMANT,
+        individualOrOrganisation: 'ORGANISATION',
+        firstName: undefined,
+        lastName: undefined,
+        organisationName: 'Acme Lettings Ltd',
+        multipleClaimants: 'YES',
+      },
       additionalClaimants: [{ id: 'one', ...ANSWERED_CLAIMANT }],
     });
-    const changed = await app.post(`${claimPath('additional-claimant-type')}?index=0`, {
-      individualOrOrganisation: 'ORGANISATION',
-    });
-    expect(changed.location).toBe(`${claimPath('additional-claimant-organisation-name')}?index=0`);
-    await app.post(`${claimPath('additional-claimant-organisation-name')}?index=0`, {
-      organisationName: 'Acme Lettings Ltd',
-    });
-    expect(storedClaim().additionalClaimants[0].value).toMatchObject({
-      individualOrOrganisation: 'ORGANISATION',
-      organisationName: 'Acme Lettings Ltd',
-    });
-    expect(storedClaim().additionalClaimants[0].value.firstName).toBeUndefined();
+    expect((await app.post(claimPath('claimant-text-message'), { contactByText: 'no' })).location).toBe(
+      `${claimPath('claimant-cya')}?nav=1`
+    );
+    expect(storedClaim().claimant.multipleClaimants).toBeUndefined();
+    expect(storedClaim().additionalClaimants).toBeUndefined();
+    expect(text((await app.get(claimPath('claimant-cya'))).text)).not.toContain('Additional claimant');
   });
 
   it('returns a change from check your answers to it once the claimant is fully answered', async () => {
@@ -181,7 +186,7 @@ describe('additional claimants', () => {
       additionalClaimants: [{ id: 'one', ...ANSWERED_CLAIMANT }],
     });
     expect((await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'yes' })).location).toBe(
-      `${claimPath('additional-claimant-type')}?index=1`
+      `${claimPath('additional-claimant-name')}?index=1`
     );
 
     givenClaim({
@@ -190,7 +195,7 @@ describe('additional claimants', () => {
       additionalClaimants: [{ id: 'one', value: { individualOrOrganisation: 'INDIVIDUAL' } }],
     });
     expect((await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'yes' })).location).toBe(
-      `${claimPath('additional-claimant-type')}?index=0`
+      `${claimPath('additional-claimant-name')}?index=0`
     );
   });
 
@@ -285,9 +290,6 @@ describe('additional claimants', () => {
   it('says what to answer when a page is left empty', async () => {
     app = await bootMakeAClaim();
     givenClaim({ eligibility: ELIGIBILITY, claimant: { ...CLAIMANT, multipleClaimants: 'YES' } });
-    expect(text((await app.post(`${claimPath('additional-claimant-type')}?index=0`, {})).text)).toContain(
-      'Select whether the next claimant is an individual or a registered company'
-    );
     expect(text((await app.post(`${claimPath('additional-claimant-name')}?index=0`, {})).text)).toContain(
       'Enter their first name'
     );

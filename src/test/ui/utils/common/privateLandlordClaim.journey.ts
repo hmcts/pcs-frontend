@@ -123,8 +123,8 @@ export const ADDITIONAL_CLAIMANT = {
 /** Adds an individual as a further claimant, then says there are no more, ending on the About you summary. */
 async function addAdditionalClaimant(page: Page): Promise<void> {
   const heading = (name: string) => page.getByRole('heading', { level: 1, name });
-  await expect(heading('Is the next claimant an individual or a registered company?')).toBeVisible();
-  await answer(page, 'An individual');
+  // Additional claimants are always individuals, so the journey goes straight to their name
+  await expect(heading('What is their name?')).toBeVisible();
   await page.getByLabel('First name').fill(ADDITIONAL_CLAIMANT.firstName);
   await page.getByLabel('Last name').fill(ADDITIONAL_CLAIMANT.lastName);
   await saveAndContinue(page);
