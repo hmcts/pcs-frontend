@@ -6,6 +6,7 @@ import { step as claimantPhone } from './claimant-phone';
 import { step as claimantTextMessage } from './claimant-text-message';
 import { step as eligible } from './eligible';
 import { step as individualOrOrganisation } from './individual-or-organisation';
+import { step as multipleClaimants } from './multiple-claimants';
 import { step as organisationName } from './organisation-name';
 import { step as taskList } from './task-list';
 import { step as yourDetails } from './your-details';
@@ -23,5 +24,6 @@ export const stepRegistry: Record<string, StepDefinition> = {
   'claimant-email': claimantEmail,
   'claimant-phone': claimantPhone,
   'claimant-text-message': claimantTextMessage,
+  'multiple-claimants': multipleClaimants,
   'claimant-cya': claimantCya,
 };

@@ -11,10 +11,7 @@ export { MAKE_A_CLAIM_ROUTE };
 
 export const MAKE_A_CLAIM_JOURNEY = 'makeAClaim';
 
-/**
- * The About you pages between the claimant's contact details and the section's check your answers page, which
- * later stories build. Until then the section goes from the text message question to its check your answers page.
- */
+/** Leaves the additional claimant pages out of the journey's page order. */
 const NOT_YET_BUILT = (): boolean => false;
 
 export const flowConfig: JourneyFlowConfig = {
@@ -29,7 +26,6 @@ export const flowConfig: JourneyFlowConfig = {
   steps: {
     'claimant-name': { showCondition: isIndividual },
     'organisation-name': { showCondition: isOrganisation },
-    'multiple-claimants': { showCondition: NOT_YET_BUILT },
     'additional-claimant-type': { showCondition: NOT_YET_BUILT },
     'additional-claimant-name': { showCondition: NOT_YET_BUILT },
     'additional-claimant-organisation-name': { showCondition: NOT_YET_BUILT },

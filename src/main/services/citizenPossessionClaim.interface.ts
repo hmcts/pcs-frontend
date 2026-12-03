@@ -104,6 +104,7 @@ export interface CitizenPossessionClaim {
     phoneNumber?: string;
     contactByText?: YesNo;
     textMessageNumber?: string;
+    multipleClaimants?: YesNo;
   };
   tenancy?: {
     tenancyType?: CitizenTenancyType;

@@ -145,4 +145,14 @@ export const claimMappings: Record<string, StepMapping> = {
       return contactByText === 'NO' || (contactByText === 'YES' && Boolean(textMessageNumber));
     },
   },
+
+  'multiple-claimants': {
+    toForm: claim => ({ multipleClaimants: fromYesNo(claim.claimant?.multipleClaimants) }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'claimant', claimant => {
+        claimant.multipleClaimants = toYesNo(body.multipleClaimants);
+      }),
+    // Yes is answered once the other claimants are, which the additional claimant pages ask about.
+    isAnswered: claim => claim.claimant?.multipleClaimants === 'NO',
+  },
 };
