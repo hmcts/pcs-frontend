@@ -4,7 +4,6 @@ import {
   bootApp,
   check,
   control,
-  futureDate,
   openPage,
   recordAttendance,
   selectTab,
@@ -90,10 +89,10 @@ describe('make an order: suspended possession', () => {
     expect(document.querySelector('[name="suspended-options"][value="use-occupation"]')).toBeNull();
     expect(document.querySelector('[name="suspended-options"][value="transfer-high-court"]')).toBeNull();
     expect(column.hidden).toBe(false);
-    const fortnight = futureDate(14);
-    expect(control('[name="suspended-by-date-day"]').value).toBe(fortnight.day);
-    expect(control('[name="suspended-by-date-month"]').value).toBe(fortnight.month);
-    expect(control('[name="suspended-by-date-year"]').value).toBe(fortnight.year);
+    // 14 days after the hearing on 13 October 2026.
+    expect(control('[name="suspended-by-date-day"]').value).toBe('27');
+    expect(control('[name="suspended-by-date-month"]').value).toBe('10');
+    expect(control('[name="suspended-by-date-year"]').value).toBe('2026');
 
     typeDate('suspended-by-date', '1', '12', '2026');
     type('suspended-arrears', '1200');

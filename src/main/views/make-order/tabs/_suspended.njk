@@ -5,7 +5,13 @@
 
 <div class="pcs-inline-date">
   <span class="govuk-label govuk-label--s pcs-inline-date__label" aria-hidden="true">Possession by</span>
-  {{ compact.date({ id: "suspended-by-date", legend: "Possession by", legendHidden: true }) }}
+  {{ compact.date({
+    id: "suspended-by-date",
+    legend: "Possession by",
+    legendHidden: true,
+    pillsFrom: "hearing",
+    defaultPill: 14
+  }) }}
 </div>
 {{ compact.text("suspended-by-time", {
   label: "Time (optional)",
