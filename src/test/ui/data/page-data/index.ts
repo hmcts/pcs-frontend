@@ -98,3 +98,37 @@ export * from './equalityAndDiversityEthinicGroup.page.data';
 export * from './equalityAndDiversityDOB.page.data';
 export * from './equalityAndDiversityAbilityToCarryOutActivity.page.data';
 export * from './statementOfTruth.page.data';
+
+export * from './courtHearings-page-data/viewHearingDocuments.page.data';
+
+export * from './documents-page-data/startEvidenceUpload.page.data';
+export * from './documents-page-data/confirmIfTheseDocumentsRelateToAnApplication.page.data';
+export * from './documents-page-data/uploadYourDocuments.page.data';
+export * from './documents-page-data/viewDocuments.page.data';
+export * from './documents-page-data/checkYourAnswers.page.data';
+export * from './documents-page-data/documentsUploaded.page.data';
+
+export * from './ordersNoticesFromCourt-page-data/viewOrdersAndNotices.page.data';
+
+export * from './theClaim-page-data/viewTheClaim.page.data';
+
+export * from './genApps-page-data/chooseAnApplication.page.data';
+export * from './genApps-page-data/checkYourAnswersGenApps.page.data';
+export * from './genApps-page-data/applicationSubmitted.page.data';
+export * from './genApps-page-data/askToAdjournTheCourtHearing.page.data';
+export * from './genApps-page-data/doYouNeedHelpPayingTheFee.page.data';
+export * from './genApps-page-data/doYouWantToUploadDocumentsToSupportYourApplication.page.data';
+export * from './genApps-page-data/haveTheOtherPartiesAgreedToThisApplication.page.data';
+export * from './genApps-page-data/haveYouAlreadyAppliedForHelpWithFees.page.data';
+export * from './genApps-page-data/isTheCourtHearingInTheNext14Days.page.data';
+export * from './genApps-page-data/uploadDocumentsToSupportYourApplication.page.data';
+export * from './genApps-page-data/whatOrderDoYouWantTheCourtToMakeAndWhy.page.data';
+export * from './genApps-page-data/whichLanguageDidYouUseToCompleteThisService.page.data';
+export * from './genApps-page-data/askTheCourtToSetAsideTheOrder.page.data';
+export * from './genApps-page-data/askTheCourtToMakeAnOrder.page.data';
+export * from './genApps-page-data/areThereAnyReasonsThatThisApplicationShouldNotBeShared.page.data';
+export * from './genApps-page-data/youNeedToApplyForHelpWithYourApplicationFee.page.data';
+export * from './genApps-page-data/viewAllApplications.page.data';
+export * from './genApps-page-data/payForYourApplication.page.data';
+// export * from './genApps-page-data/paymentDetails.page.data';
+export * from './genApps-page-data/confirmYourPayment.page.data';
