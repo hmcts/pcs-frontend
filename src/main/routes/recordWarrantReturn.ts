@@ -5,11 +5,10 @@ import { DateTime } from 'luxon';
 import { CallbackRejectedError } from '../HttpError';
 import { RECORD_WARRANT_RETURN_ROUTE } from '../constants/caseRoutes';
 import { oidcMiddleware } from '../middleware';
-import { featureFlagMiddleware } from '../middleware/featureFlagMiddleware';
-import { caseNumberFormatter } from '../steps/utils/caseNumberFormatter';
 
 import { CcdCaseData } from '@services/ccdCase.interface';
 import { ccdCaseService } from '@services/ccdCaseService';
+import { formatCaseReferenceForDisplay } from '@utils/caseReference';
 import { formatAddress } from '@utils/ccdDashboardUtils';
 import {
   EvictionOutcome,
@@ -151,7 +150,7 @@ async function caseModel(req: Request, caseReference: string): Promise<Record<st
 
   return {
     evictionData: evictionSummary(ccdCase),
-    caseReferenceDisplay: caseNumberFormatter(caseReference),
+    caseReferenceDisplay: formatCaseReferenceForDisplay(caseReference),
     propertyAddressDisplay: formatAddress(ccdCase.propertyAddress),
     caseName: ccdCase.caseNameHmctsInternal,
   };
