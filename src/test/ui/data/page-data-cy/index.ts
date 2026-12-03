@@ -96,3 +96,37 @@ export * from './wouldYouHaveSomewhereElseToLiveIfYouHadToLeaveYourHome.page.dat
 export * from './writtenTerms.page.data.cy';
 export * from './yourCircumstances.page.data.cy';
 export * from './yourHouseholdAndCircumstances.page.data.cy';
+
+export * from './courtHearings-page-data-cy/viewHearingDocuments.page.data.cy';
+
+export * from './documents-page-data-cy/startEvidenceUpload.page.data.cy';
+export * from './documents-page-data-cy/confirmIfTheseDocumentsRelateToAnApplication.page.data.cy';
+export * from './documents-page-data-cy/uploadYourDocuments.page.data.cy';
+export * from './documents-page-data-cy/viewDocuments.page.data.cy';
+export * from './documents-page-data-cy/checkYourAnswers.page.data.cy';
+export * from './documents-page-data-cy/documentsUploaded.page.data.cy';
+
+export * from './ordersNoticesFromCourt-page-data-cy/viewOrdersAndNotices.page.data.cy';
+
+export * from './theClaim-page-data-cy/viewTheClaim.page.data.cy';
+
+export * from './genApps-page-data-cy/chooseAnApplication.page.data.cy';
+export * from './genApps-page-data-cy/checkYourAnswersGenApps.page.data.cy';
+export * from './genApps-page-data-cy/applicationSubmitted.page.data.cy';
+export * from './genApps-page-data-cy/askToAdjournTheCourtHearing.page.data.cy';
+export * from './genApps-page-data-cy/doYouNeedHelpPayingTheFee.page.data.cy';
+export * from './genApps-page-data-cy/doYouWantToUploadDocumentsToSupportYourApplication.page.data.cy';
+export * from './genApps-page-data-cy/haveTheOtherPartiesAgreedToThisApplication.page.data.cy';
+export * from './genApps-page-data-cy/haveYouAlreadyAppliedForHelpWithFees.page.data.cy';
+export * from './genApps-page-data-cy/isTheCourtHearingInTheNext14Days.page.data.cy';
+export * from './genApps-page-data-cy/uploadDocumentsToSupportYourApplication.page.data.cy';
+export * from './genApps-page-data-cy/whatOrderDoYouWantTheCourtToMakeAndWhy.page.data.cy';
+export * from './genApps-page-data-cy/whichLanguageDidYouUseToCompleteThisService.page.data.cy';
+export * from './genApps-page-data-cy/askTheCourtToSetAsideTheOrder.page.data.cy';
+export * from './genApps-page-data-cy/askTheCourtToMakeAnOrder.page.data.cy';
+export * from './genApps-page-data-cy/areThereAnyReasonsThatThisApplicationShouldNotBeShared.page.data.cy';
+export * from './genApps-page-data-cy/youNeedToApplyForHelpWithYourApplicationFee.page.data.cy';
+export * from './genApps-page-data-cy/viewAllApplications.page.data.cy';
+export * from './genApps-page-data-cy/payForYourApplication.page.data.cy';
+// export * from './genApps-page-data-cy/paymentDetails.page.data.cy';
+export * from './genApps-page-data-cy/confirmYourPayment.page.data.cy';

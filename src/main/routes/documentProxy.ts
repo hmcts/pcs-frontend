@@ -10,9 +10,11 @@ import { getUserToken } from '../steps/utils';
 
 import type { DocumentStorage } from '@modules/documents/storage';
 import { Logger } from '@modules/logger';
+import { RedisLockTimeoutError, withRedisLock } from '@modules/redisLock';
 import type { CcdCollectionItem, CcdUploadedDocument } from '@services/ccdCase.interface';
 import { deleteDocument, getDocumentBinary, uploadDocument } from '@services/cdamService';
 import type { CdamDocument } from '@services/documentUpload.interface';
+import { toCaseReference16 } from '@utils/caseReference';
 import {
   UPLOAD_MAX_FILENAME_LENGTH,
   UPLOAD_MAX_FILE_SIZE_BYTES,
@@ -166,26 +168,27 @@ function uploadCtx(req: Request): { storage: DocumentStorage; uploadValidation?:
   return { storage: step.documentStorage, uploadValidation: step.uploadValidation };
 }
 
-// Per-case in-process mutex. Two concurrent uploads/deletes for the same case
+// Per-case cross-pod mutex. Two concurrent uploads/deletes for the same case
 // can otherwise race on the read-modify-write of the documents collection and
 // silently drop entries. The lock serialises only the cheap append-and-save
 // phase; CDAM uploads run in parallel outside the lock.
-const caseLocks = new Map<string, Promise<void>>();
+const CASE_LOCK_TTL_MS = 30_000;
+// A multi-file upload sends up to ~10 parallel requests whose locked phases (CCD read + draft
+// save, 1-3s each) run back to back, so the last waiter can queue behind the whole batch.
+const CASE_LOCK_WAIT_TIMEOUT_MS = 60_000;
 
-async function withCaseLock<T>(caseId: string, fn: () => Promise<T>): Promise<T> {
-  const previous = caseLocks.get(caseId) ?? Promise.resolve();
-  let release!: () => void;
-  const myTail = previous.then(() => new Promise<void>(resolve => (release = resolve)));
-  caseLocks.set(caseId, myTail);
-  try {
-    await previous;
-    return await fn();
-  } finally {
-    release();
-    if (caseLocks.get(caseId) === myTail) {
-      caseLocks.delete(caseId);
-    }
+function caseLock<T>(req: Request, caseId: string, fn: () => Promise<T>): Promise<T> {
+  const redis = req.app.locals.redisClient;
+  if (!redis) {
+    logger.error('redisClient missing on app.locals; cannot serialise document collection writes');
+    throw new HTTPError('Internal server error', 500);
   }
+  return withRedisLock(
+    redis,
+    `pcs:case-documents:${toCaseReference16(caseId) ?? caseId}`,
+    { ttlMs: CASE_LOCK_TTL_MS, waitTimeoutMs: CASE_LOCK_WAIT_TIMEOUT_MS },
+    fn
+  );
 }
 
 async function saveDraftWithNewDocument(req: Request, entry: CcdCollectionItem<CcdUploadedDocument>): Promise<number> {
@@ -193,30 +196,41 @@ async function saveDraftWithNewDocument(req: Request, entry: CcdCollectionItem<C
   const { storage } = uploadCtx(req);
   const token = getUserToken(req);
 
-  return withCaseLock(caseId, async () => {
-    const existing = await storage.readFresh(req);
-    const newTotalSize = getTotalDocumentSizeBytes(existing) + (entry.value.sizeInBytes ?? 0);
-    if (newTotalSize > UPLOAD_MAX_TOTAL_SIZE_BYTES) {
-      try {
-        await deleteDocument(entry.value.document.document_url, token);
-      } catch (deleteErr) {
-        logger.error('Failed to delete CDAM document after total-size cap rejection', {
-          error: deleteErr instanceof Error ? deleteErr.message : String(deleteErr),
-        });
-      }
-      throw new HTTPError(DOCUMENT_TOTAL_SIZE_EXCEEDED, 400);
+  const deleteOrphanedUpload = async (reason: string): Promise<void> => {
+    try {
+      await deleteDocument(entry.value.document.document_url, token);
+    } catch (deleteErr) {
+      logger.error(`Failed to delete CDAM document after ${reason}`, {
+        error: deleteErr instanceof Error ? deleteErr.message : String(deleteErr),
+      });
     }
-    const updated = [...existing, entry];
-    await storage.save(req, updated);
-    return updated.length - 1;
-  });
+  };
+
+  try {
+    return await caseLock(req, caseId, async () => {
+      const existing = await storage.readFresh(req);
+      const newTotalSize = getTotalDocumentSizeBytes(existing) + (entry.value.sizeInBytes ?? 0);
+      if (newTotalSize > UPLOAD_MAX_TOTAL_SIZE_BYTES) {
+        await deleteOrphanedUpload('total-size cap rejection');
+        throw new HTTPError(DOCUMENT_TOTAL_SIZE_EXCEEDED, 400);
+      }
+      const updated = [...existing, entry];
+      await storage.save(req, updated);
+      return updated.length - 1;
+    });
+  } catch (error) {
+    if (error instanceof RedisLockTimeoutError) {
+      await deleteOrphanedUpload('case lock timeout');
+    }
+    throw error;
+  }
 }
 
 async function removeDraftDocument(req: Request, docId: string): Promise<'removed' | 'stale'> {
   const caseId = req.params.caseReference as string;
   const { storage } = uploadCtx(req);
 
-  return withCaseLock(caseId, async () => {
+  return caseLock(req, caseId, async () => {
     const existing = await storage.readFresh(req);
     const docToDelete = existing.find(d => d.id === docId);
     if (!docToDelete) {

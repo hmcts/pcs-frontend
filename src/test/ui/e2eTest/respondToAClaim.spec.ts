@@ -96,6 +96,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   await performAction('resetRTCAnswerStore');
   claimantName = submitCaseApiData.submitCasePayload.claimantName;
   process.env.CLAIMANT_NAME = claimantName;
+  process.env.WALES_POSTCODE = 'NO';
   if (testInfo.title.includes('NoticeServed - No')) {
     process.env.NOTICE_SERVED = 'NO';
   } else {
