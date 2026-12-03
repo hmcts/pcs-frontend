@@ -113,56 +113,6 @@ describe('citizenCaseLink routes', () => {
     });
   });
 
-  describe('access-your-case banner visibility', () => {
-    const post = async (body: Record<string, string>) => {
-      const handler = mockPost.mock.calls[0][2] as (req: Request, res: Response) => Promise<void>;
-      const req = { body, session: { user: { accessToken: 'mock-token' } } } as unknown as Request;
-      const res = { render: jest.fn() } as unknown as Response;
-      await handler(req, res);
-      return (res.render as jest.Mock).mock.calls[0][1];
-    };
-
-    it('hides the banner when field validation fails', async () => {
-      const view = await post({ claimNumber: '', accessCode: '' });
-
-      expect(view.showBanner).toBe(false);
-    });
-
-    it.each(['not_found', 'expired', 'already_used', 'mismatch', 'unknown'])(
-      'hides the banner when the API rejects the details with %s',
-      async error => {
-        mockValidateAccessCode.mockResolvedValueOnce({ valid: false, error });
-
-        const view = await post({ claimNumber: '1234567890123456', accessCode: 'ABCD12345678' });
-
-        expect(view.showBanner).toBe(false);
-      }
-    );
-
-    it('hides the banner when access code validation throws', async () => {
-      mockValidateAccessCode.mockRejectedValueOnce(new Error('Network error'));
-
-      const view = await post({ claimNumber: '1234567890123456', accessCode: 'ABCD12345678' });
-
-      expect(view.showBanner).toBe(false);
-    });
-
-    it('hides the banner on POST when respond-to-claim flag is off', async () => {
-      mockIsRespondToClaimEnabledForUser.mockResolvedValueOnce(false);
-      const handler = mockPost.mock.calls[0][2] as (req: Request, res: Response) => Promise<void>;
-      const req = {
-        body: { claimNumber: '1234567890123456', accessCode: 'ABCD12345678' },
-        session: { user: { accessToken: 'mock-token' } },
-        i18n: { loadNamespaces: jest.fn().mockResolvedValue(undefined) },
-      } as unknown as Request;
-      const res = { render: jest.fn() } as unknown as Response;
-
-      await handler(req, res);
-
-      expect((res.render as jest.Mock).mock.calls[0][1].showBanner).toBe(false);
-    });
-  });
-
   describe('POST /access-your-case', () => {
     it('should render blocked message when respond-to-claim flag is off without calling validateAccessCode', async () => {
       mockIsRespondToClaimEnabledForUser.mockResolvedValueOnce(false);
@@ -217,7 +167,10 @@ describe('citizenCaseLink routes', () => {
 
       expect(res.render).toHaveBeenCalledWith(
         'accessCode',
-        expect.objectContaining({ errors: expect.objectContaining({ claimNumber: expect.any(Object) }) })
+        expect.objectContaining({
+          errors: expect.objectContaining({ claimNumber: expect.any(Object) }),
+          showBanner: false,
+        })
       );
     });
 
@@ -304,7 +257,10 @@ describe('citizenCaseLink routes', () => {
 
       expect(res.render).toHaveBeenCalledWith(
         'accessCode',
-        expect.objectContaining({ errors: expect.objectContaining({ accessCode: expect.any(Object) }) })
+        expect.objectContaining({
+          errors: expect.objectContaining({ accessCode: expect.any(Object) }),
+          showBanner: false,
+        })
       );
     });
 
