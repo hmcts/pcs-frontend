@@ -51,4 +51,13 @@ export const claimMappings: Record<string, StepMapping> = {
       }),
     isAnswered: claim => Boolean(claim.claimant?.firstName && claim.claimant?.lastName),
   },
+
+  'organisation-name': {
+    toForm: claim => ({ organisationName: claim.claimant?.organisationName }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'claimant', claimant => {
+        claimant.organisationName = text(body.organisationName);
+      }),
+    isAnswered: claim => Boolean(claim.claimant?.organisationName),
+  },
 };

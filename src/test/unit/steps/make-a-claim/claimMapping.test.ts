@@ -59,6 +59,27 @@ describe('claim mappings', () => {
     expect(saved.claimant).toEqual({ firstName: undefined, lastName: 'Wright' });
     expect(answered).toBe(false);
   });
+
+  it('saves a registered company’s name and reads it back', () => {
+    const { saved, form, answered } = roundTrip(
+      'organisation-name',
+      { organisationName: ' Acme Lettings Ltd ' },
+      { claimant: { individualOrOrganisation: 'ORGANISATION' } }
+    );
+    expect(saved.claimant).toEqual({ individualOrOrganisation: 'ORGANISATION', organisationName: 'Acme Lettings Ltd' });
+    expect(form).toEqual({ organisationName: 'Acme Lettings Ltd' });
+    expect(answered).toBe(true);
+  });
+
+  it('clears a company name left empty, and does not count it as answered', () => {
+    const { saved, answered } = roundTrip(
+      'organisation-name',
+      { organisationName: '  ' },
+      { claimant: { individualOrOrganisation: 'ORGANISATION', organisationName: 'Acme Lettings Ltd' } }
+    );
+    expect(saved.claimant).toEqual({ individualOrOrganisation: 'ORGANISATION', organisationName: undefined });
+    expect(answered).toBe(false);
+  });
 });
 
 describe('propertyAddressOf', () => {

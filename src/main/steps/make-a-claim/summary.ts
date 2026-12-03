@@ -66,6 +66,7 @@ export function aboutYouCard(req: Request): SummaryCard {
       valueOf(t, 'individualOrOrganisation', claimant.individualOrOrganisation)
     )
     .add('claimant-name', 'claimantName', [claimant.firstName, claimant.lastName].filter(Boolean).join(' '))
+    .add('organisation-name', 'organisationName', claimant.organisationName)
     .build();
   return { id: 'aboutYou', title: t('makeAClaim:summary.cards.aboutYou'), rows };
 }
