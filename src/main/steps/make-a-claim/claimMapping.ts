@@ -9,6 +9,7 @@ import {
   addressToForm,
   fromYesNo,
   indexFromQuery,
+  isCompleteAddress,
   oneOf,
   text,
   toYesNo,
@@ -164,7 +165,7 @@ export const claimMappings: Record<string, StepMapping> = {
       setNested(claim, 'claimant', claimant => {
         claimant.address = addressFromBody(body, 'claimant');
       }),
-    isAnswered: claim => Boolean(claim.claimant?.address?.AddressLine1),
+    isAnswered: claim => isCompleteAddress(claim.claimant?.address),
   },
 
   'claimant-email': {
@@ -271,7 +272,10 @@ export const claimMappings: Record<string, StepMapping> = {
         defendant.address = defendant.addressSameAsProperty === 'NO' ? addressFromBody(body, 'defendant') : undefined;
         defendant.addressKnown = defendant.addressSameAsProperty === 'YES' || defendant.address ? 'YES' : undefined;
       }),
-    isAnswered: claim => itemAt(claim, 'defendants', 0)?.addressSameAsProperty !== undefined,
+    isAnswered: claim => {
+      const defendant = itemAt(claim, 'defendants', 0);
+      return defendant?.addressSameAsProperty === 'YES' || isCompleteAddress(defendant?.address);
+    },
   },
 
   'additional-defendants': {

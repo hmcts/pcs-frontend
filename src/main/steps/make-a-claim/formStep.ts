@@ -5,6 +5,7 @@ import { parseDraftVersion } from '../utils/buildDraftDefendantResponse';
 import { answeredClaim, readClaim, saveClaimDraft } from './claimDraft';
 import { claimMappings } from './claimMapping';
 import { MAKE_A_CLAIM_JOURNEY, MAKE_A_CLAIM_ROUTE, flowConfig, taskListPath } from './flow.config';
+import { languageToggleFor } from './languageToggle';
 import { confirmationsAfterSave, confirmedCyas, confirmingCya, isSectionCya } from './sectionConfirmation';
 import type { SectionCya } from './sections.config';
 import { draftChangedUrl, isDraftChanged } from './submitErrors';
@@ -36,6 +37,7 @@ export function sharedPageContent(req: Request, interstitial = false): Record<st
     dashboardUrl: req.res?.locals.validatedCase?.id ? taskListPath(req.res.locals.validatedCase.id) : '/',
     signedIn: Boolean(req.session?.user),
     contactUsForHelp: t('contactUsForHelp'),
+    pageLanguageToggle: languageToggleFor(req, t),
     draftVersion:
       req.method === 'POST'
         ? parseDraftVersion(req.body?.draftVersion)

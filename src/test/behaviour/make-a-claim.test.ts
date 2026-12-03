@@ -1264,6 +1264,20 @@ describe('saving the claim’s answers', () => {
           ?.value
       ).toBe('Acme Lettings Ltd');
     });
+
+    it('keeps the section in progress when only the first line of the address is saved', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(ANSWERED);
+      await app.post(claimPath('claimant-address'), {
+        'claimant-addressLine1': '1 Claimant Road',
+        'claimant-town': '',
+        'claimant-postcode': '',
+        action: 'saveForLater',
+      });
+      expect(storedClaim().claimant.address).toEqual({ AddressLine1: '1 Claimant Road' });
+      await app.post(claimPath('claimant-cya'), {});
+      expect(await taskListText()).toContain('About you and your contact preferences In progress');
+    });
   });
 
   describe('the draft version each page was shown with', () => {
@@ -2347,6 +2361,21 @@ describe('the defendants’ names and addresses for service', () => {
     givenClaim(STARTED);
     await app.post(claimPath('defendant-name'), { nameKnown: 'no', action: 'saveForLater' });
     expect(text((await app.get(claimPath('task-list'))).text)).toContain('About the defendants In progress');
+  });
+
+  it.each([
+    ['Done', { AddressLine1: '2 Other Road', PostTown: 'Luton', PostCode: 'LU2 2BB' }],
+    ['In progress', { AddressLine1: '2 Other Road' }],
+  ])('shows the defendants %s with a confirmed address for service of %j', async (status, address) => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...STARTED,
+      defendants: [
+        { id: 'first', value: { nameKnown: 'NO', addressKnown: 'YES', addressSameAsProperty: 'NO', address } },
+      ],
+      confirmedSections: ['defendant-cya'],
+    });
+    expect(text((await app.get(claimPath('task-list'))).text)).toContain(`About the defendants ${status}`);
   });
 });
 

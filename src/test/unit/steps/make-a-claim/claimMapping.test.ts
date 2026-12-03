@@ -111,6 +111,17 @@ describe('contact details', () => {
     expect(answered).toBe(true);
   });
 
+  it.each([
+    ['only the first line', { 'claimant-addressLine1': '12 High Street' }],
+    ['no town', { 'claimant-addressLine1': '12 High Street', 'claimant-postcode': 'NW1 1AA' }],
+    ['no postcode', { 'claimant-addressLine1': '12 High Street', 'claimant-town': 'London' }],
+    ['no first line', { 'claimant-town': 'London', 'claimant-postcode': 'NW1 1AA' }],
+  ])('keeps an address saved for later with %s, and does not count it as answered', (_case, body) => {
+    const { saved, answered } = roundTrip('claimant-address', body);
+    expect(saved.claimant?.address).toBeDefined();
+    expect(answered).toBe(false);
+  });
+
   it('uses the account email when the claimant wants updates there, and their own otherwise', () => {
     expect(roundTrip('claimant-email', { useAccountEmail: 'yes' })).toMatchObject({
       saved: { claimant: { contactByEmail: 'YES', emailAddress: 'landlord@example.test' } },
@@ -254,6 +265,15 @@ describe('defendants', () => {
     expect(
       roundTrip('defendant-address', { sameAsProperty: 'no' }).saved.defendants?.[0].value.addressKnown
     ).toBeUndefined();
+  });
+
+  it('counts a different address for service answered only once line 1, town and postcode are all saved', () => {
+    const address = { 'defendant-addressLine1': '2 Other Road', 'defendant-town': 'Luton' };
+    expect(roundTrip('defendant-address', { sameAsProperty: 'no' }).answered).toBe(false);
+    expect(roundTrip('defendant-address', { sameAsProperty: 'no', ...address }).answered).toBe(false);
+    expect(
+      roundTrip('defendant-address', { sameAsProperty: 'no', ...address, 'defendant-postcode': 'LU2 2BB' }).answered
+    ).toBe(true);
   });
 });
 

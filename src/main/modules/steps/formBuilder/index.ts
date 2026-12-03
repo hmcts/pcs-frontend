@@ -11,7 +11,6 @@ import { wireFileUploadUrls } from './fileUploadUtils';
 import { getStaticBasePath, getStaticEntryStepId, resolveFormBuilderFlowConfig } from './flowConfig';
 import { buildFormContent } from './formContent';
 import { getFormData } from './helpers';
-import { languageToggleFor } from './languageToggle';
 import { createPostHandler } from './postHandler';
 import { validateConfigInDevelopment } from './schema';
 
@@ -183,7 +182,7 @@ export function createFormStep(config: FormBuilderConfig): StepDefinition {
           dashboardUrl,
           stepName,
           journeyFolder,
-          languageToggle: languageToggleFor(req, t),
+          languageToggle: t('languageToggle'),
           backUrl,
           showCancelButton,
           url: req.originalUrl, // Form action URL - POST to current page

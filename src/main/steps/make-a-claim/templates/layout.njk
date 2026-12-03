@@ -1,5 +1,8 @@
 {% extends "stepsTemplate.njk" %}
 
+{# The form builder sets languageToggle for every journey; this journey's toggle keeps the page's query. #}
+{% set languageToggle = pageLanguageToggle or languageToggle %}
+
 {% block pageTitle %}{% if errorSummary or paymentProblem %}{{ t('common:errorPrefix') }}: {% endif %}{{ pageTitle }} &ndash; HM Courts &amp; Tribunals Service &ndash; GOV.UK{% endblock %}
 
 {% block serviceNavigation %}
