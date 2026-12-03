@@ -222,6 +222,9 @@ function validateSuspended(formData: Record<string, unknown>): MakeOrderValidati
   return [...issues, ...validatePaymentTerms(formData, 'suspended'), ...validateCosts(formData, true)];
 }
 
+/** The costs an outright order can have the defendant pay the claimant, the way its other sums are paid. */
+const DEFENDANT_PAYS_COSTS = ['def-pay-cl-fixed', 'def-pay-cl-summary'];
+
 function validateOutright(formData: Record<string, unknown>): MakeOrderValidationIssue[] {
   const { issues, add, money, optionalMoney, date, frequency, maxLength } = validation(formData);
   const possession = value(formData, 'outright-possession');
@@ -260,6 +263,13 @@ function validateOutright(formData: Record<string, unknown>): MakeOrderValidatio
     }
     if (sections.includes('payment-plan')) {
       const plans = values(formData, 'outright-mj-plan');
+      // The plan is how the defendant pays the claimant: costs the claimant pays the defendant are not among its sums.
+      add(
+        sections.includes('arrears') ||
+          (values(formData, 'costs').includes('yes') && DEFENDANT_PAYS_COSTS.includes(value(formData, 'costs-choice'))),
+        'outright-mj-sections',
+        'The above sums must include judgment for arrears or costs the defendant pays the claimant'
+      );
       add(
         plans.includes('lump') || plans.includes('instalments'),
         'outright-mj-plan',

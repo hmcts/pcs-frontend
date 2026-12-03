@@ -1,4 +1,17 @@
-import { CASE_REFERENCE, type TestApp, bootApp, check, control, openPage, type, typeDate } from './harness';
+import {
+  CASE_REFERENCE,
+  type TestApp,
+  bootApp,
+  check,
+  control,
+  openPage,
+  recordAttendance,
+  submittedOrders,
+  type,
+  typeDate,
+} from './harness';
+
+import { judgmentsFromOrder, moneyJudgmentsRequest } from '@utils/moneyJudgments';
 
 const PAGE = `/case/${CASE_REFERENCE}/make-order`;
 
@@ -71,6 +84,87 @@ describe('make an order: outright possession', () => {
     expect(page.orderText()).toContain(
       'There is judgment for the Claimant against the Defendant in the sum of £500.00.'
     );
+  });
+
+  /** An outright order with costs the claimant pays the defendant, and a payment plan. */
+  function claimantPaysCostsWithPaymentPlan(): void {
+    recordAttendance();
+    check('outright-possession', 'forthwith');
+    check('outright-grounds-type', 'mandatory');
+    check('outright-options', 'money-judgment');
+    check('outright-mj-sections', 'payment-plan');
+    check('outright-mj-plan', 'lump');
+    type('outright-mj-lump-amount', '100');
+    typeDate('outright-mj-lump-date', '1', '10', '2026');
+    check('costs', 'yes');
+    check('costs-choice', 'cl-pay-def-summary');
+    type('costs-cl-pay-def-summary-amount', '100');
+  }
+
+  it('has no payment plan for the defendant when the only sum is costs the claimant pays them', async () => {
+    app = await bootApp();
+    const page = await openPage((await app.get(PAGE)).text);
+    claimantPaysCostsWithPaymentPlan();
+
+    const rejected = await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'));
+    expect(rejected.status).toBe(400);
+    expect(rejected.text).toContain(
+      'The above sums must include judgment for arrears or costs the defendant pays the claimant'
+    );
+    expect(submittedOrders()).toEqual([]);
+  });
+
+  it('pays only the arrears judgment by the plan when the claimant pays the defendant costs', async () => {
+    app = await bootApp();
+    const page = await openPage((await app.get(PAGE)).text);
+    claimantPaysCostsWithPaymentPlan();
+    check('outright-mj-sections', 'arrears');
+    type('outright-mj-arrears', '500');
+
+    const text = page.orderText();
+    expect(text).toContain('There is judgment for the Claimant against the Defendant in the sum of £500.00.');
+    expect(text).toContain("The Claimant shall pay the Defendant's costs summarily assessed in the sum of £100.00.");
+    expect(text).toContain(
+      'The sum in the judgment above is to be paid by the Defendant to the Claimant by a payment of £100.00'
+    );
+    expect(text).not.toContain('The sums ordered above');
+
+    expect((await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
+    // Court staff start from judgments that agree with the wording: the plan is the arrears', the costs paid the other way.
+    const [submitted] = submittedOrders() as { order: { formData: Record<string, string | string[]> } }[];
+    const sides = { claimants: ['claimant-id'], defendants: ['defendant-id'] };
+    expect(moneyJudgmentsRequest(judgmentsFromOrder('OUTRIGHT_POSSESSION', submitted.order.formData, sides))).toEqual({
+      costs: 'CLAIMANT_PAYS_SUMMARY',
+      moneyJudgments: [
+        expect.objectContaining({
+          arrears: 500,
+          costs: undefined,
+          oneOffAmount: 100,
+          debtors: ['defendant-id'],
+          creditors: ['claimant-id'],
+        }),
+        expect.objectContaining({
+          costs: 100,
+          oneOffAmount: undefined,
+          instalmentAmount: undefined,
+          debtors: ['claimant-id'],
+          creditors: ['defendant-id'],
+        }),
+      ],
+    });
+  });
+
+  it('pays the arrears and the costs the defendant pays by the same plan', async () => {
+    app = await bootApp();
+    const page = await openPage((await app.get(PAGE)).text);
+    claimantPaysCostsWithPaymentPlan();
+    check('costs-choice', 'def-pay-cl-summary');
+    type('costs-def-pay-cl-summary-amount', '100');
+
+    expect(page.orderText()).toContain(
+      'The sums ordered above are to be paid by the Defendant to the Claimant by a payment of £100.00'
+    );
+    expect((await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
   });
 
   it('takes the arrears from arrears today until the judge enters their own', async () => {
