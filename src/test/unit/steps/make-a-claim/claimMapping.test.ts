@@ -261,6 +261,15 @@ describe('defendants', () => {
       roundTrip('defendant-address', { sameAsProperty: 'no' }).saved.defendants?.[0].value.addressKnown
     ).toBeUndefined();
   });
+
+  it('counts a different address for service answered only once line 1, town and postcode are all saved', () => {
+    const address = { 'defendant-addressLine1': '2 Other Road', 'defendant-town': 'Luton' };
+    expect(roundTrip('defendant-address', { sameAsProperty: 'no' }).answered).toBe(false);
+    expect(roundTrip('defendant-address', { sameAsProperty: 'no', ...address }).answered).toBe(false);
+    expect(
+      roundTrip('defendant-address', { sameAsProperty: 'no', ...address, 'defendant-postcode': 'LU2 2BB' }).answered
+    ).toBe(true);
+  });
 });
 
 describe('propertyAddressOf', () => {

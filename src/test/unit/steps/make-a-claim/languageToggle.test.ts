@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 import type { TFunction } from 'i18next';
 
-import { languageToggleFor } from '../../../../../main/modules/steps/formBuilder/languageToggle';
+import { languageToggleFor } from '../../../../main/steps/make-a-claim/languageToggle';
 
 describe('languageToggleFor', () => {
   const t = (() => '<a href="?lang=cy" class="govuk-link language">Cymraeg</a>') as unknown as TFunction;

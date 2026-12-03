@@ -2362,4 +2362,19 @@ describe('the defendants’ names and addresses for service', () => {
     await app.post(claimPath('defendant-name'), { nameKnown: 'no', action: 'saveForLater' });
     expect(text((await app.get(claimPath('task-list'))).text)).toContain('About the defendants In progress');
   });
+
+  it.each([
+    ['Done', { AddressLine1: '2 Other Road', PostTown: 'Luton', PostCode: 'LU2 2BB' }],
+    ['In progress', { AddressLine1: '2 Other Road' }],
+  ])('shows the defendants %s with a confirmed address for service of %j', async (status, address) => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...STARTED,
+      defendants: [
+        { id: 'first', value: { nameKnown: 'NO', addressKnown: 'YES', addressSameAsProperty: 'NO', address } },
+      ],
+      confirmedSections: ['defendant-cya'],
+    });
+    expect(text((await app.get(claimPath('task-list'))).text)).toContain(`About the defendants ${status}`);
+  });
 });

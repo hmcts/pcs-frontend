@@ -235,6 +235,9 @@ export const claimMappings: Record<string, StepMapping> = {
         defendant.address = defendant.addressSameAsProperty === 'NO' ? addressFromBody(body, 'defendant') : undefined;
         defendant.addressKnown = defendant.addressSameAsProperty === 'YES' || defendant.address ? 'YES' : undefined;
       }),
-    isAnswered: claim => itemAt(claim, 'defendants', 0)?.addressSameAsProperty !== undefined,
+    isAnswered: claim => {
+      const defendant = itemAt(claim, 'defendants', 0);
+      return defendant?.addressSameAsProperty === 'YES' || isCompleteAddress(defendant?.address);
+    },
   },
 };
