@@ -1,6 +1,6 @@
 /**
  * Runs the private landlord make a claim journey as the application does: real routes, middleware, templates and
- * translations. Only the boundary is faked: pcs-api is a tiny HTTP server, LaunchDarkly answers as the Test
+ * translations. Only the boundary is faked: CCD and pcs-api are tiny HTTP servers, LaunchDarkly answers as the Test
  * environment is configured to, and the signed-in citizen is placed on the session.
  */
 import * as http from 'node:http';
@@ -8,8 +8,22 @@ import { type AddressInfo } from 'node:net';
 
 import express, { type Express, type Request, type Response } from 'express';
 
-/** What pcs-api answers and what it was asked, for a test to set up and inspect. */
+export const CASE_REFERENCE = '1777027600017761';
+
+export interface StoredCase {
+  state?: string;
+  citizenPossessionClaim?: Record<string, unknown>;
+}
+
+/** What CCD holds and what it was asked, for a test to set up and inspect. */
 export const ccd = {
+  stored: undefined as StoredCase | undefined,
+  createRequests: [] as Record<string, unknown>[],
+  /** The draft saves sent to CCD's validate, each with its page id. */
+  draftSaves: [] as Record<string, unknown>[],
+  refuseCreate: undefined as string | undefined,
+  /** Whether another tab saves the claim just before the next draft save arrives. */
+  changeDraftBeforeNextSave: false,
   /** pcs-api's answer to the property eligibility check, or an HTTP error code it fails with. */
   propertyEligibility: { status: 'ELIGIBLE', legislativeCountry: 'England' } as
     Record<string, string | string[]> | number,
@@ -18,7 +32,13 @@ export const ccd = {
   claimIssueFee: { amount: '404.00', code: 'FEE0412', version: 4 } as Record<string, unknown> | number,
   /** The service tokens the claim issue fee was asked with. */
   claimIssueFeeRequests: [] as (string | undefined)[],
+  searches: [] as Record<string, unknown>[],
 };
+
+/** pcs-api's draft version: every save that names the stored version moves it on; a stale one is refused. */
+function draftVersion(): number {
+  return Number(ccd.stored?.citizenPossessionClaim?.draftVersion ?? 0);
+}
 
 function jwt(claims: Record<string, unknown>): string {
   const encode = (value: unknown): string => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -39,6 +59,71 @@ function ccdStub(): Express {
     return typeof ccd.claimIssueFee === 'number'
       ? res.status(ccd.claimIssueFee).json({ message: 'Unavailable' })
       : res.json(ccd.claimIssueFee);
+  });
+  stub.get('/case-types/:caseType/event-triggers/citizenCreatePossessionClaim', (_req, res) => {
+    res.json({ token: 'create-token' });
+  });
+  stub.post('/searchCases', (req: Request, res: Response) => {
+    ccd.searches.push({ ctid: req.query.ctid, ...req.body });
+    res.json({ total: 0, cases: [] });
+  });
+  stub.post('/case-types/:caseType/cases', (req: Request, res: Response) => {
+    ccd.createRequests.push(req.body);
+    const countryGiven = Boolean(req.body.data.citizenPossessionClaim.eligibility?.legislativeCountry);
+    if (ccd.refuseCreate && !(ccd.refuseCreate === 'LEGISLATIVE_COUNTRY_REQUIRED' && countryGiven)) {
+      return res.status(422).json({ callbackErrors: [ccd.refuseCreate] });
+    }
+    const sent = req.body.data.citizenPossessionClaim;
+    // As pcs-api does, the claim keeps the country the property is in: the one chosen, or the one its postcode is in
+    const legislativeCountry =
+      sent.eligibility?.legislativeCountry ??
+      (typeof ccd.propertyEligibility === 'number' ? undefined : ccd.propertyEligibility.legislativeCountry) ??
+      'England';
+    ccd.stored = {
+      state: 'AWAITING_SUBMISSION_TO_HMCTS',
+      citizenPossessionClaim: { ...sent, eligibility: { ...sent.eligibility, legislativeCountry }, draftVersion: 1 },
+    };
+    res.status(201).json({ id: Number(CASE_REFERENCE), data: {} });
+  });
+  stub.post('/case-types/:caseType/validate', (req: Request, res: Response) => {
+    ccd.draftSaves.push({ pageId: req.query.pageId, ...req.body });
+    if (!ccd.stored) {
+      return res.status(404).json({ message: 'No case' });
+    }
+    const sent = req.body.event_data.citizenPossessionClaim;
+    if (ccd.changeDraftBeforeNextSave) {
+      ccd.changeDraftBeforeNextSave = false;
+      const saved = ccd.stored.citizenPossessionClaim ?? {};
+      ccd.stored.citizenPossessionClaim = {
+        ...saved,
+        claimant: { ...(saved.claimant as object), lastName: 'Changed in another tab' },
+        draftVersion: draftVersion() + 1,
+      };
+    }
+    if (sent.draftVersion !== undefined && sent.draftVersion !== draftVersion()) {
+      return res.status(422).json({ callbackErrors: ['DRAFT_CHANGED'] });
+    }
+    ccd.stored.citizenPossessionClaim = {
+      ...sent,
+      propertyAddress: ccd.stored.citizenPossessionClaim?.propertyAddress,
+      draftVersion: draftVersion() + 1,
+    };
+    res.json({ data: { citizenPossessionClaim: ccd.stored.citizenPossessionClaim } });
+  });
+  stub.get('/cases/:id/event-triggers/:event', (req: Request, res: Response) => {
+    if (!ccd.stored || req.params.id !== CASE_REFERENCE) {
+      return res.status(404).json({ message: 'Case not found' });
+    }
+    if (req.params.event === 'citizenMakePossessionClaim' && ccd.stored.state !== 'AWAITING_SUBMISSION_TO_HMCTS') {
+      return res.status(422).json({ message: 'The case status did not qualify for the event' });
+    }
+    res.json({ token: `${req.params.event}-token`, case_details: { case_data: ccd.stored } });
+  });
+  stub.get('/cases/:id', (req: Request, res: Response) => {
+    if (!ccd.stored || req.params.id !== CASE_REFERENCE) {
+      return res.status(404).json({ message: 'Case not found' });
+    }
+    res.json({ id: CASE_REFERENCE, state: ccd.stored.state, data: {} });
   });
   return stub;
 }
@@ -65,10 +150,16 @@ let backend: http.Server | undefined;
 afterAll(() => backend?.close());
 
 export async function bootMakeAClaim(options: { enabled?: boolean; signedIn?: boolean } = {}): Promise<TestApp> {
+  ccd.stored = undefined;
+  ccd.createRequests = [];
+  ccd.draftSaves = [];
+  ccd.refuseCreate = undefined;
+  ccd.changeDraftBeforeNextSave = false;
   ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'England' };
   ccd.eligibilityChecks = [];
   ccd.claimIssueFee = { amount: '404.00', code: 'FEE0412', version: 4 };
   ccd.claimIssueFeeRequests = [];
+  ccd.searches = [];
   backend ??= await listen(ccdStub());
   const backendUrl = `http://127.0.0.1:${(backend.address() as AddressInfo).port}`;
   process.env.CCD_URL = backendUrl;
@@ -79,6 +170,7 @@ export async function bootMakeAClaim(options: { enabled?: boolean; signedIn?: bo
     { I18n },
     { http: httpService },
     { setupErrorHandlers },
+    { registerAllJourneys },
     { default: makeAClaimRoutes },
     middleware,
   ] = await Promise.all([
@@ -86,6 +178,7 @@ export async function bootMakeAClaim(options: { enabled?: boolean; signedIn?: bo
     import('../../main/modules/i18n'),
     import('../../main/modules/http'),
     import('../../main/modules/error-handler'),
+    import('../../main/routes/registerSteps'),
     import('../../main/routes/makeAClaim'),
     import('../../main/middleware'),
   ]);
@@ -123,6 +216,8 @@ export async function bootMakeAClaim(options: { enabled?: boolean; signedIn?: bo
   });
   app.get('/login', (_req, res) => res.status(200).send('IDAM sign in'));
   app.use(middleware.makeAClaimPathsFeatureMiddleware);
+  app.param('caseReference', middleware.caseReferenceParamMiddleware);
+  registerAllJourneys(app);
   makeAClaimRoutes(app);
   setupErrorHandlers(app, 'test');
   const server = await listen(app);
@@ -165,6 +260,30 @@ export async function bootMakeAClaim(options: { enabled?: boolean; signedIn?: bo
     close: () => {
       server.closeAllConnections();
       return new Promise<void>(resolve => server.close(() => resolve()));
+    },
+  };
+}
+
+/** The journey's page for a case path, e.g. claimPath('task-list'). */
+export function claimPath(step: string): string {
+  return `/case/${CASE_REFERENCE}/make-a-claim/${step}`;
+}
+
+/** The claim as the last draft save or its creation left it in CCD. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- tests read nested answers without restating the DTO
+export function storedClaim(): Record<string, any> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (ccd.stored?.citizenPossessionClaim ?? {}) as Record<string, any>;
+}
+
+/** Puts a case with this claim in CCD, as if the claimant had already started it. */
+export function givenClaim(claim: Record<string, unknown>, state = 'AWAITING_SUBMISSION_TO_HMCTS'): void {
+  ccd.stored = {
+    state,
+    citizenPossessionClaim: {
+      propertyAddress: { AddressLine1: '15 Garden Drive', PostTown: 'Luton', PostCode: 'LU1 1AB' },
+      draftVersion: 1,
+      ...claim,
     },
   };
 }

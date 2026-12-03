@@ -3,6 +3,8 @@ import type { Request } from 'express';
 import { MAKE_A_CLAIM_START_ROUTE } from '../../../constants/makeAClaimRoutes';
 import { MAKE_A_CLAIM_JOURNEY } from '../flow.config';
 
+import { isWelshProperty } from './propertyCountry';
+
 import type { JourneyFlowConfig } from '@modules/steps/stepFlow.interface';
 
 export { MAKE_A_CLAIM_START_ROUTE };
@@ -12,7 +14,10 @@ const answered =
   async (_req: Request, _formData: Record<string, unknown>, currentStepData: Record<string, unknown>) =>
     currentStepData[field] === value;
 
-/** The questions asked before a claim exists: who can use the service, then the property. */
+/**
+ * The questions asked before a claim exists: who can use the service, then the property. The claim is created once
+ * the claimant confirms their answers, which cannot be changed after that.
+ */
 export const startFlowConfig: JourneyFlowConfig = {
   basePath: MAKE_A_CLAIM_START_ROUTE,
   journeyName: MAKE_A_CLAIM_JOURNEY,
@@ -26,6 +31,11 @@ export const startFlowConfig: JourneyFlowConfig = {
     'property-address',
     'property-ineligible',
     'property-no-court',
+    'who-is-claiming',
+    'solicitor-ineligible',
+    'litigation-friend-ineligible',
+    'agent-ineligible',
+    'check-your-answers',
     'property-country',
   ],
   steps: {
@@ -54,6 +64,20 @@ export const startFlowConfig: JourneyFlowConfig = {
     'property-address': { dependencies: ['trespass'], previousStep: 'trespass', defaultNext: 'who-is-claiming' },
     'property-ineligible': { previousStep: 'property-address' },
     'property-no-court': { previousStep: 'property-address' },
+    'who-is-claiming': {
+      dependencies: ['property-address'],
+      previousStep: (req: Request) => (isWelshProperty(req) ? 'wales-claimant-type' : 'property-address'),
+      routes: [
+        { condition: answered('whoIsClaiming', 'AGENT'), nextStep: 'agent-ineligible' },
+        { condition: answered('whoIsClaiming', 'SOLICITOR'), nextStep: 'solicitor-ineligible' },
+        { condition: answered('whoIsClaiming', 'LITIGATION_FRIEND'), nextStep: 'litigation-friend-ineligible' },
+        { nextStep: 'check-your-answers' },
+      ],
+    },
+    'solicitor-ineligible': { previousStep: 'who-is-claiming' },
+    'litigation-friend-ineligible': { previousStep: 'who-is-claiming' },
+    'agent-ineligible': { previousStep: 'who-is-claiming' },
+    'check-your-answers': { previousStep: 'who-is-claiming' },
     'property-country': {
       dependencies: ['property-address'],
       previousStep: 'property-address',
