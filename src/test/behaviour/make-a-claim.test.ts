@@ -1648,7 +1648,7 @@ describe('the claimant’s contact details', () => {
       app = await bootMakeAClaim();
       givenClaim({
         ...NAMED,
-        claimant: { ...NAMED.claimant, ...CONTACT_DETAILS },
+        claimant: { ...NAMED.claimant, ...ABOUT_YOU_AFTER_NAME },
         confirmedSections: ['claimant-cya'],
       });
       const status = async () =>
