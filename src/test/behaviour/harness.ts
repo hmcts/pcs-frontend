@@ -49,6 +49,7 @@ const blankCase = (): Envelope => ({
   caseContext: {
     caseReference: Number(CASE_REFERENCE),
     propertyAddress: { AddressLine1: '10 Test Street', PostTown: 'Bristol', PostCode: 'BS1 1AA' },
+    caseName: 'Example Housing vs Alex Example',
     claimants: [{ id: 'claimant-id', name: 'Example Housing' }],
     defendants: [{ id: 'defendant-id', name: 'Alex Example' }],
     court: 'County Court at Bristol',
@@ -330,13 +331,17 @@ export async function bootApp(
     judge?: boolean;
     caseworker?: boolean;
     makeOrderEnabled?: boolean;
+    /** The case name as pcs-api gives it, over the default. */
+    caseName?: string;
     defendants?: { id: string; name: string }[];
-    /** Whether the case has an open counterclaim or application. */
-    openCounterclaim?: boolean;
+    /** The parties, by id, whose counterclaims are open; none by default. */
+    counterclaimants?: string[];
     /** The order pcs-api starts the event with, over a blank one. */
     order?: Partial<Envelope['order']>;
     /** The case's open applications, any of which the order can decide. */
     applications?: (Record<string, unknown> & { id: string })[];
+    /** The draft orders the parties have filed, newest first, as pcs-api sends them; none when not given. */
+    drafts?: { id: string; partyId: string; party: string; submittedAt: string; wording: string }[];
     /** The application the judge's task, from court staff's message, asks them to decide, without a hearing. */
     application?: Record<string, unknown> & { id: string };
     /** The hearing pcs-api starts the event for, over the default one, or null for an order made without one. */
@@ -362,10 +367,13 @@ export async function bootApp(
     envelope.caseContext.court = options.court;
   }
   envelope.bankHolidays = options.bankHolidays ?? [];
+  if (options.caseName !== undefined) {
+    envelope.caseContext.caseName = options.caseName;
+  }
   if (options.defendants) {
     envelope.caseContext.defendants = options.defendants;
   }
-  envelope.caseContext.openCounterclaim = options.openCounterclaim ?? false;
+  envelope.caseContext.counterclaimants = options.counterclaimants ?? [];
   envelope.order = { ...envelope.order, ...options.order };
   if (envelope.order.id && !options.caseworker) {
     // An order the judge's link opens is their draft, or one a caseworker returned to them with a query.
@@ -375,6 +383,9 @@ export async function bootApp(
     ...(options.application ? [options.application] : []),
     ...(options.applications ?? []),
   ];
+  if (options.drafts) {
+    envelope.caseContext.drafts = options.drafts;
+  }
   if (options.application) {
     envelope.taskGenAppId = options.application.id;
     envelope.hearing = null;
@@ -495,9 +506,9 @@ export interface Page {
   body(action?: string): URLSearchParams;
 }
 
-/** An order's text after its opening line, "Before …", which the clauses' tests leave to make-order-before's. */
+/** An order's text after its opening line, "This order is made by …", which the clauses' tests leave to make-order-before's. */
 function withoutOpening(text: string): string {
-  return text.startsWith('Before ') ? text.slice(text.indexOf('\n') + 1) : text;
+  return text.startsWith('This order is made by ') ? text.slice(text.indexOf('\n') + 1) : text;
 }
 
 /**
@@ -510,22 +521,26 @@ export async function openPage(html: string): Promise<Page> {
   document.write(html);
   document.close();
   const { initAll } = await import('govuk-frontend');
-  const { initMakeOrder, buildOrderDocument, startWithSavedOrderTab } = await import('../../main/assets/js/make-order');
+  const { initMakeOrder, initOrderReview, buildOrderDocument, startWithSavedOrderTab } =
+    await import('../../main/assets/js/make-order');
   // The template's inline script adds these; jsdom does not run it.
   document.body.classList.add('js-enabled', 'govuk-frontend-supported');
   startWithSavedOrderTab(initAll);
   initMakeOrder();
-  const form = document.querySelector<HTMLFormElement>('#make-order-form');
+  initOrderReview();
+  const form = document.querySelector<HTMLFormElement>('#make-order-form, #review-order-form');
   if (!form) {
-    throw new Error(`The make order form is not on the page: ${document.body?.textContent?.trim().slice(0, 200)}`);
+    throw new Error(`The order form is not on the page: ${document.body?.textContent?.trim().slice(0, 200)}`);
   }
   // Tests post the submitted form through the app harness, since jsdom cannot navigate.
   form.addEventListener('submit', event => event.preventDefault());
+  const documentText = () => renderText(JSON.parse(control<HTMLTextAreaElement>('#order-document').value));
+  const generatedText = () => (form.id === 'make-order-form' ? buildOrderDocument(form).textContent : documentText());
   return {
     form,
-    orderText: () => withoutOpening(buildOrderDocument(form).textContent),
-    documentText: () => withoutOpening(renderText(JSON.parse(control<HTMLTextAreaElement>('#order-document').value))),
-    openingText: () => buildOrderDocument(form).textContent.split('\n')[0],
+    orderText: () => withoutOpening(generatedText()),
+    documentText: () => withoutOpening(documentText()),
+    openingText: () => generatedText().split('\n')[0],
     body: action => {
       const body = new URLSearchParams();
       form.dispatchEvent(new Event('submit', { cancelable: true }));
@@ -627,7 +642,7 @@ export function futureDate(days: number): { day: string; month: string; year: st
 
 /** The order's first sentence, before the judge the harness signs in, at its court, on the date given. */
 export function before(date: string): string {
-  return `Before District Judge Sam Judge sitting at the County Court at Bristol on ${date}`;
+  return `This order is made by District Judge Sam Judge on ${date} at the County Court at Bristol.`;
 }
 
 /** The first sentence of an order made at the harness's hearing. */

@@ -2,7 +2,7 @@ import { buildFooterModel, buildHeaderModel } from '@hmcts-cft/cft-ui-component-
 import config from 'config';
 import { NextFunction, Request, RequestHandler, Response } from 'express';
 
-import { isLegalRepresentativeUser } from '../steps/utils';
+import { isLegalRepresentativeUser, isStaffUser } from '../steps/utils';
 
 /** XUI's own script handles the header's sign out action, so outside XUI it links to this service's logout. */
 export function linkSignOutToLogout(headerModel: ReturnType<typeof buildHeaderModel>): void {
@@ -18,16 +18,18 @@ export function linkSignOutToLogout(headerModel: ReturnType<typeof buildHeaderMo
   }
 }
 
-export const legalRepresentativeHeaderMiddleware: RequestHandler = async (
+export const xuiUserHeaderMiddleware: RequestHandler = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   const isLegalRepresentative = isLegalRepresentativeUser(req);
-
   res.locals.isLegalRepresentative = isLegalRepresentative;
 
-  if (isLegalRepresentative) {
+  const isStaff = isStaffUser(req);
+  res.locals.isStaff = isStaff;
+
+  if (isStaff || isLegalRepresentative) {
     const roles = req.session?.user?.roles;
     const xuiBaseUri: string = config.get('xui.uri');
 
