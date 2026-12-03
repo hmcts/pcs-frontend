@@ -1636,6 +1636,30 @@ describe('the claimant’s contact details', () => {
   });
 
   describe('the telephone question', () => {
+    it('keeps About you in progress, even once its summary is continued from, while Yes has no phone number', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({
+        ...NAMED,
+        claimant: { ...NAMED.claimant, ...CONTACT_DETAILS },
+        confirmedSections: ['claimant-cya'],
+      });
+      const status = async () =>
+        text((await app.get(claimPath('task-list'))).text).match(
+          /About you and your contact preferences (In progress|Done)/
+        )?.[1];
+      expect(await status()).toBe('Done');
+      await app.post(claimPath('claimant-phone'), {
+        contactByPhone: 'yes',
+        'contactByPhone.phoneNumber': '',
+        action: 'saveForLater',
+      });
+      expect(storedClaim().claimant).toMatchObject({ contactByPhone: 'YES' });
+      expect(storedClaim().claimant.phoneNumber).toBeUndefined();
+      await app.post(claimPath('claimant-cya'), {});
+      expect(storedClaim().confirmedSections).toEqual(['claimant-cya']);
+      expect(await status()).toBe('In progress');
+    });
+
     it('asks whether the claimant can be phoned, and goes back to email updates', async () => {
       app = await bootMakeAClaim();
       givenClaim(NAMED);
