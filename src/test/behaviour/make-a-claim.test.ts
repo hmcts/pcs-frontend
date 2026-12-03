@@ -2072,7 +2072,7 @@ describe('the defendants’ names and addresses for service', () => {
         ])
       );
       expect([...document.querySelectorAll('main ul.govuk-list--bullet li')].map(li => li.textContent?.trim())).toEqual(
-        ['their name', 'their address for service (the address where they should receive post)']
+        ['their name', 'their address for service (the address where they should receive post to)']
       );
       expect(buttons(document)).toEqual(['Continue']);
       expect(backLink(document)).toBe(claimPath('task-list'));
@@ -2249,12 +2249,15 @@ describe('the defendants’ names and addresses for service', () => {
         `Is ${shownName}’s address for service 15 Garden Drive, Luton, LU1 1AB?`
       );
       const shown = text(document.body.innerHTML);
-      expect(shown).toContain(
-        'An address for service is where someone will receive court documents about the claim by post.'
+      const hint = document.getElementById(
+        document.querySelector('fieldset')?.getAttribute('aria-describedby')?.split(' ')[0] ?? ''
       );
-      expect(shown).toContain(
-        'If you’re not sure where a defendant is living, you should provide their last known address.'
-      );
+      expect(
+        [...(hint?.querySelectorAll('p.govuk-body') ?? [])].map(paragraph => paragraph.textContent?.trim())
+      ).toEqual([
+        'An address for service is where someone will receive court documents about the claim by post.',
+        'If you’re not sure where a defendant is living, you should provide their last known address.',
+      ]);
       expect(radioLabels(document, 'sameAsProperty')).toEqual(['Yes', 'No, they have a different address for service']);
       expect(shown).toContain('What is their address for service? Enter a UK postcode');
       expect(shown).toContain('Find address');
