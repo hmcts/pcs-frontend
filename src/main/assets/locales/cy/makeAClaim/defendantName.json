@@ -1,7 +1,7 @@
 {
   "pageTitle": "cyDo you know the defendant’s name?",
-  "question": "cyDo you know the {{next}}defendant’s name?",
-  "nextDefendant": "cynext ",
+  "question": "cyDo you know the defendant’s name?",
+  "nextQuestion": "cyDo you know the next defendant’s name?",
   "hint": "cyIf you do not know their name, the claim will be made against ‘persons unknown’.",
   "labels": {
     "firstName": "cyFirst name",

@@ -2112,6 +2112,27 @@ describe('the defendants’ names and addresses for service', () => {
       expect(answered.location).toMatch(new RegExp(`^${claimPath('defendant-address')}${query.replace('?', '\\?')}`));
     });
 
+    it('keeps a later defendant when the claimant switches language, and when the answer is refused', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({
+        ...ONE_DEFENDANT,
+        defendants: [...ONE_DEFENDANT.defendants, { id: 'second', value: { nameKnown: 'NO' } }],
+      });
+      const toggle = (document: Document) =>
+        document.querySelector('.govuk-language-toggle a, a.language')?.getAttribute('href');
+      const english = await page(`${claimPath('defendant-name')}?index=1`);
+      expect(toggle(english)).toBe('?index=1&lang=cy');
+
+      const welsh = await page(`${claimPath('defendant-name')}?index=1&lang=cy`);
+      expect(welsh.querySelector('h1')?.textContent?.trim()).toBe('cyDo you know the next defendant’s name?');
+      expect(welsh.querySelector<HTMLInputElement>('input[name="nameKnown"]:checked')?.value).toBe('no');
+      expect(toggle(welsh)).toBe('?index=1&lang=en');
+
+      const refused = new JSDOM((await app.post(`${claimPath('defendant-name')}?index=1`, {})).text).window.document;
+      expect(refused.querySelector('h1')?.textContent?.trim()).toBe('Do you know the next defendant’s name?');
+      expect(toggle(refused)).toBe('?index=1&lang=cy');
+    });
+
     it('saves a known name, and no name when it is not known', async () => {
       app = await bootMakeAClaim();
       givenClaim(STARTED);
