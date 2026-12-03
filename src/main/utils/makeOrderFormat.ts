@@ -3,10 +3,18 @@
 /** The most any amount on an order can be. */
 export const MAX_MONEY = 1_000_000_000;
 
-/** An amount in pounds, with no more than two decimal places, whatever its size. */
+/**
+ * An amount in pounds, with no more than two decimal places, whatever its size. Commas may only group thousands, as
+ * in 1,250.00: one elsewhere, as in 12,50, may be a decimal comma, so the amount is not guessed at.
+ */
 function amountOf(raw: string): number | undefined {
-  const amount = raw.trim().replace(/,/g, '');
-  return /^\d+(\.\d{1,2})?$/.test(amount) ? Number(amount) : undefined;
+  const amount = raw.trim();
+  return /^(\d+|\d{1,3}(,\d{3})+)(\.\d{1,2})?$/.test(amount) ? Number(amount.replace(/,/g, '')) : undefined;
+}
+
+/** Whether an amount is not one only because of where its commas are, as with a decimal comma in 12,50. */
+export function misplacedComma(raw: string): boolean {
+  return raw.includes(',') && amountOf(raw) === undefined && /^\d[\d,]*(\.\d{1,2})?$/.test(raw.trim());
 }
 
 export function parseMoney(raw: string): number | undefined {

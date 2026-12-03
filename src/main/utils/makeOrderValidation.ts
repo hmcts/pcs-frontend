@@ -5,6 +5,7 @@ import {
   MAX_MONEY,
   NOTICE_DATE_PREFIXES,
   exceedsMaxMoney,
+  misplacedComma,
   parseDate,
   parseMoney,
   parseTime,
@@ -88,6 +89,9 @@ function moneyError(formData: Record<string, unknown>, name: string, message: st
   const raw = value(formData, name);
   if (parseMoney(raw) !== undefined) {
     return undefined;
+  }
+  if (misplacedComma(raw)) {
+    return `${message} using numbers and a full stop for pence, like 12.50`;
   }
   if (!exceedsMaxMoney(raw)) {
     return message;
