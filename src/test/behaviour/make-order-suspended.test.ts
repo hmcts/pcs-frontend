@@ -191,6 +191,9 @@ describe('make an order: suspended possession', () => {
     const adjourned = control('[name="suspended-options"][value="money-claim-adjourned"]');
     const sameTerms = control('[name="suspended-mj-same-terms"]');
     expect(sameTerms.disabled).toBe(true);
+    expect(document.querySelector(`label[for="${adjourned.id}"]`)?.textContent?.trim()).toBe(
+      'Money claim adjourned generally'
+    );
 
     check('suspended-options', 'money-judgment-arrears');
     expect(sameTerms.disabled).toBe(false);
@@ -201,6 +204,6 @@ describe('make an order: suspended possession', () => {
     expect(adjourned.checked).toBe(true);
     expect(sameTerms.disabled).toBe(true);
     expect(sameTerms.checked).toBe(false);
-    expect(page.orderText()).toContain('The money claim is adjourned generally with liberty to restore.');
+    expect(page.orderText()).toContain('The money claim is adjourned generally.');
   });
 });
