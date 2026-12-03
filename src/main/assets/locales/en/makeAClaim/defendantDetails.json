@@ -7,5 +7,5 @@
     "They will be known as the ‘defendants’.",
     "We’ll ask for:"
   ],
-  "bullets": ["their name", "their address for service (the address where they should receive post)"]
+  "bullets": ["their name", "their address for service (the address where they should receive post to)"]
 }
