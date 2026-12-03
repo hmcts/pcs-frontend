@@ -54,7 +54,7 @@ function getJourneyFlag(path: string): string | undefined {
   return FLAGGED_STAFF_JOURNEYS.find(journey => journey.paths.some(pattern => pattern.test(path)))?.flag;
 }
 
-function getStaffRedirectUrl(path: string): string {
+export function getStaffRedirectUrl(path: string): string {
   const caseReference = CASE_PATH.exec(path)?.[1];
   if (caseReference) {
     const caseDetailsUrl = buildManageCaseDetailsRedirect(

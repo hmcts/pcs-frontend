@@ -3,11 +3,12 @@ import { Request } from 'express';
 import { caseNumberFormatter } from '../../utils/caseNumberFormatter';
 import { flowConfig } from '../flow.config';
 
-import { createFormStep } from '@modules/steps';
+import { clearFormData, createFormStep } from '@modules/steps';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 import { ccdCaseService } from '@services/ccdCaseService';
 import { formatAddress } from '@utils/ccdDashboardUtils';
 import { toPartyDisplayNames } from '@utils/partyNameUtils';
+import { getStepCancelUrl } from '@utils/xuiUtils';
 
 const STEP_NAME = 'add-note';
 const JOURNEY_NAME = 'addBailiffNote';
@@ -47,6 +48,7 @@ export const step: StepDefinition = createFormStep({
       claimantType: caseData?.claimantType?.value.label,
       claimantNames: toPartyDisplayNames(caseData?.allClaimants || []),
       defendantNames: toPartyDisplayNames(caseData?.allDefendants || []),
+      cancelUrl: getStepCancelUrl(req),
     };
   },
   beforeRedirect: async (req: Request) => {
@@ -62,5 +64,7 @@ export const step: StepDefinition = createFormStep({
     await ccdCaseService.startAndSubmitEvent(accessToken, caseReference, ADD_BAILIFF_NOTE_EVENT_ID, {
       sdkEventPayload: JSON.stringify(request),
     });
+
+    clearFormData(req);
   },
 });

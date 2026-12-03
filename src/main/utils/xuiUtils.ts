@@ -6,7 +6,10 @@ import { CallbackRejectedError, HTTPError } from '../HttpError';
 import { linkSignOutToLogout } from '../middleware/xuiUserHeaders';
 import { getUserRoles } from '../steps/utils';
 
+import { Logger } from '@modules/logger';
 import { buildManageCaseDetailsRedirect } from '@utils/manageCaseRedirect';
+
+const logger = Logger.getLogger('xuiUtils');
 
 export interface ValidationIssue {
   id: string;
@@ -73,4 +76,24 @@ export function xuiHeaderModel(req: Request, roleAssignments: string[] = []): Re
   headerModel.assetsPath = '/assets/ui-component-lib';
   linkSignOutToLogout(headerModel);
   return headerModel;
+}
+
+/**
+ * Builds the URL to be used in the Cancel link for decentralised events that
+ * are using the step based journeys.
+ * The request URL has a `cancel` query parameter appended to it, which
+ * will be detected and handled in the xuiEventCancelMiddleware
+ * @param req The current request
+ */
+export function getStepCancelUrl(req: Request): string | null {
+  const fullUrl = `${req.protocol}://${req.host}${req.originalUrl}`;
+  const url = URL.parse(fullUrl);
+
+  if (!url) {
+    logger.warn(`Unable to parse request URL ${fullUrl}`);
+    return null;
+  }
+
+  url.searchParams.set('cancel', 'true');
+  return `${url.pathname}${url.search}`;
 }

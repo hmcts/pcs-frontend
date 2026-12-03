@@ -7,6 +7,7 @@ import * as manageCaseRedirect from '@utils/manageCaseRedirect';
 import {
   ValidationIssue,
   errorSummary,
+  getStepCancelUrl,
   manageCaseDetailsUrl,
   mapXuiValidation,
   refusedXuiEvent,
@@ -220,6 +221,55 @@ describe('xuiUtils', () => {
 
       expect(headerModel.theme.key).toBe('judicial');
       expect(headerModel.title.text).toBe('Judicial Case Manager');
+    });
+  });
+
+  describe('getStepCancelUrl', () => {
+    it('should return null if request URL cannot be parsed', () => {
+      const cancelUrl = getStepCancelUrl({
+        protocol: 'http',
+        host: 'some.host',
+        originalUrl: 'invalid url path',
+      } as unknown as Request);
+
+      expect(cancelUrl).toBe(null);
+    });
+
+    it('should set the cancel parameter when no query params', () => {
+      const cancelUrl = getStepCancelUrl({
+        protocol: 'http',
+        host: 'some.host',
+        originalUrl: '/some/path',
+      } as unknown as Request);
+
+      expect(cancelUrl).toBe('/some/path?cancel=true');
+    });
+
+    it('should set the cancel parameter when existing query params', () => {
+      const cancelUrl = getStepCancelUrl({
+        protocol: 'http',
+        host: 'some.host',
+        originalUrl: '/some/path?foo=bar',
+      } as unknown as Request);
+
+      const [path, query] = cancelUrl!.split('?');
+
+      expect(path).toBe('/some/path');
+
+      const searchParams = new URLSearchParams(query);
+      expect(searchParams.size).toEqual(2);
+      expect(searchParams.get('foo')).toEqual('bar');
+      expect(searchParams.get('cancel')).toEqual('true');
+    });
+
+    it('should set the cancel parameter when already in query params', () => {
+      const cancelUrl = getStepCancelUrl({
+        protocol: 'http',
+        host: 'some.host',
+        originalUrl: '/some/path?cancel=false',
+      } as unknown as Request);
+
+      expect(cancelUrl).toBe('/some/path?cancel=true');
     });
   });
 });

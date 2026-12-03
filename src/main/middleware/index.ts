@@ -14,4 +14,5 @@ export * from './makeOrderFeature';
 export * from './formBody';
 export * from './citizenOnlyStepsAccess';
 export * from './featureFlagMiddleware';
+export * from './xuiEventCancelMiddleware';
 export * from './makeAClaimFeature';

@@ -9,6 +9,7 @@ import {
   oidcMiddleware,
   requireEventAccess,
   respondToClaimFeatureMiddleware,
+  xuiEventCancelMiddleware,
   xuiUserHeaderMiddleware,
 } from '../middleware';
 
@@ -59,6 +60,7 @@ function buildGetMiddleware(
     ? [
         stepContext,
         ...authMiddlewares,
+        xuiEventCancelMiddleware,
         dependencyCheck,
         ...stepMiddleware,
         legalRepresentativeSpecificStepsAccessMiddleware,
@@ -70,6 +72,7 @@ function buildGetMiddleware(
     : [
         stepContext,
         ...authMiddlewares,
+        xuiEventCancelMiddleware,
         dependencyCheck,
         legalRepresentativeSpecificStepsAccessMiddleware,
         citizenOnlyStepsAccessMiddleware,
