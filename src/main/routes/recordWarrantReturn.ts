@@ -4,7 +4,7 @@ import { DateTime } from 'luxon';
 
 import { CallbackRejectedError } from '../HttpError';
 import { RECORD_WARRANT_RETURN_ROUTE } from '../constants/caseRoutes';
-import { oidcMiddleware } from '../middleware';
+import { featureFlagMiddleware, oidcMiddleware } from '../middleware';
 
 import { CcdCaseData } from '@services/ccdCase.interface';
 import { ccdCaseService } from '@services/ccdCaseService';
