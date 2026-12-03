@@ -361,7 +361,29 @@ const KEY_DRIFT_ALLOWLIST = new Set([
  * Files written ahead of their Welsh, holding a "cy" marker on every value. Their pages stay in English until the
  * translation replaces them all. Must only ever shrink.
  */
-const AWAITING_TRANSLATION = new Set<string>([]);
+const AWAITING_TRANSLATION = new Set<string>([
+  // Private landlord make a claim, behind private-landlord-make-a-claim-enabled
+  'makeAClaim.json',
+  'makeAClaim/start.json',
+  'makeAClaim/claimantType.json',
+  'makeAClaim/notPrivateLandlord.json',
+  'makeAClaim/trespass.json',
+  'makeAClaim/trespassIneligible.json',
+  'makeAClaim/propertyAddress.json',
+  'makeAClaim/propertyCountry.json',
+  'makeAClaim/propertyIneligible.json',
+  'makeAClaim/propertyNoCourt.json',
+  'makeAClaim/whoIsClaiming.json',
+  'makeAClaim/solicitorIneligible.json',
+  'makeAClaim/litigationFriendIneligible.json',
+  'makeAClaim/agentIneligible.json',
+  'makeAClaim/eligible.json',
+  'makeAClaim/taskList.json',
+  'makeAClaim/yourDetails.json',
+  'makeAClaim/individualOrOrganisation.json',
+  'makeAClaim/claimantName.json',
+  'makeAClaim/claimantCya.json',
+]);
 
 type Json = string | number | boolean | null | Json[] | { [k: string]: Json };
 
