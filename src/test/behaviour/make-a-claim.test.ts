@@ -1116,6 +1116,7 @@ describe('saving the claim’s answers', () => {
       expect(question.querySelector('label[for="organisationName"]')?.textContent?.trim()).toBe(
         'Company or organisation’s name'
       );
+      expect(question.querySelector('input[name="organisationName"]')?.getAttribute('spellcheck')).toBe('false');
       expect(question.querySelector('.govuk-back-link')?.getAttribute('href')).toMatch(
         new RegExp(`^${claimPath('individual-or-organisation')}`)
       );
