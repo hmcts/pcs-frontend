@@ -160,6 +160,14 @@ describe('contact details', () => {
     expect(saved.claimant).toEqual({ contactByPhone: 'NO', phoneNumber: undefined });
     expect(answered).toBe(true);
   });
+
+  it('counts a Yes to calls unanswered until a phone number is kept', () => {
+    expect(roundTrip('claimant-phone', { contactByPhone: 'yes', action: 'saveForLater' }).answered).toBe(false);
+    expect(
+      roundTrip('claimant-phone', { contactByPhone: 'yes', 'contactByPhone.phoneNumber': '07700 900 982' }).answered
+    ).toBe(true);
+    expect(roundTrip('claimant-phone', {}).answered).toBe(false);
+  });
 });
 
 describe('other claimants', () => {

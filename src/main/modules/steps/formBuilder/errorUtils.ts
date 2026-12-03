@@ -6,6 +6,7 @@ import { getTranslationFunction } from '../i18n';
 
 import { parseNestedFieldName } from './conditionalFields';
 import type { DateFieldError } from './dateValidation';
+import { languageToggleFor } from './languageToggle';
 
 import type {
   FormFieldConfig,
@@ -163,7 +164,7 @@ export async function renderWithErrors(
     t,
     ccdId: req.res?.locals.validatedCase?.id,
     dashboardUrl: getDashboardUrl(req.res?.locals.validatedCase?.id),
-    languageToggle: t('languageToggle'),
+    languageToggle: languageToggleFor(req, t),
     showCancelButton,
   });
 }

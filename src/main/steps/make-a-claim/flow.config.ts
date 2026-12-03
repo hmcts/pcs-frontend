@@ -11,7 +11,7 @@ export { MAKE_A_CLAIM_ROUTE };
 
 export const MAKE_A_CLAIM_JOURNEY = 'makeAClaim';
 
-/** The additional claimant pages, which a later story builds. */
+/** Leaves the additional claimant pages out of the journey's page order. */
 const NOT_YET_BUILT = (): boolean => false;
 
 /** The pages the claimant is sent to by a redirect, never as the next page in order. */

@@ -1124,6 +1124,7 @@ describe('saving the claim’s answers', () => {
       expect(question.querySelector('label[for="organisationName"]')?.textContent?.trim()).toBe(
         'Company or organisation’s name'
       );
+      expect(question.querySelector('input[name="organisationName"]')?.getAttribute('spellcheck')).toBe('false');
       expect(question.querySelector('.govuk-back-link')?.getAttribute('href')).toMatch(
         new RegExp(`^${claimPath('individual-or-organisation')}`)
       );
@@ -1643,6 +1644,30 @@ describe('the claimant’s contact details', () => {
   });
 
   describe('the telephone question', () => {
+    it('keeps About you in progress, even once its summary is continued from, while Yes has no phone number', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({
+        ...NAMED,
+        claimant: { ...NAMED.claimant, ...ABOUT_YOU_AFTER_NAME },
+        confirmedSections: ['claimant-cya'],
+      });
+      const status = async () =>
+        text((await app.get(claimPath('task-list'))).text).match(
+          /About you and your contact preferences (In progress|Done)/
+        )?.[1];
+      expect(await status()).toBe('Done');
+      await app.post(claimPath('claimant-phone'), {
+        contactByPhone: 'yes',
+        'contactByPhone.phoneNumber': '',
+        action: 'saveForLater',
+      });
+      expect(storedClaim().claimant).toMatchObject({ contactByPhone: 'YES' });
+      expect(storedClaim().claimant.phoneNumber).toBeUndefined();
+      await app.post(claimPath('claimant-cya'), {});
+      expect(storedClaim().confirmedSections).toEqual(['claimant-cya']);
+      expect(await status()).toBe('In progress');
+    });
+
     it('asks whether the claimant can be phoned, and goes back to email updates', async () => {
       app = await bootMakeAClaim();
       givenClaim(NAMED);
@@ -2085,6 +2110,27 @@ describe('the defendants’ names and addresses for service', () => {
       givenClaim(query ? ONE_DEFENDANT : STARTED);
       const answered = await app.post(`${claimPath('defendant-name')}${query}`, body);
       expect(answered.location).toMatch(new RegExp(`^${claimPath('defendant-address')}${query.replace('?', '\\?')}`));
+    });
+
+    it('keeps a later defendant when the claimant switches language, and when the answer is refused', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({
+        ...ONE_DEFENDANT,
+        defendants: [...ONE_DEFENDANT.defendants, { id: 'second', value: { nameKnown: 'NO' } }],
+      });
+      const toggle = (document: Document) =>
+        document.querySelector('.govuk-language-toggle a, a.language')?.getAttribute('href');
+      const english = await page(`${claimPath('defendant-name')}?index=1`);
+      expect(toggle(english)).toBe('?index=1&lang=cy');
+
+      const welsh = await page(`${claimPath('defendant-name')}?index=1&lang=cy`);
+      expect(welsh.querySelector('h1')?.textContent?.trim()).toBe('cyDo you know the next defendant’s name?');
+      expect(welsh.querySelector<HTMLInputElement>('input[name="nameKnown"]:checked')?.value).toBe('no');
+      expect(toggle(welsh)).toBe('?index=1&lang=en');
+
+      const refused = new JSDOM((await app.post(`${claimPath('defendant-name')}?index=1`, {})).text).window.document;
+      expect(refused.querySelector('h1')?.textContent?.trim()).toBe('Do you know the next defendant’s name?');
+      expect(toggle(refused)).toBe('?index=1&lang=cy');
     });
 
     it('saves a known name, and no name when it is not known', async () => {
