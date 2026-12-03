@@ -64,6 +64,35 @@ describe('normaliseClaim', () => {
     ).toEqual({ claimant: { contactByPhone: 'NO', contactByText: 'NO' } });
   });
 
+  it('drops a defendant’s name they do not know, and their address when it is the property', () => {
+    expect(
+      normaliseClaim({
+        defendants: [
+          {
+            id: 'a',
+            value: {
+              nameKnown: 'NO',
+              firstName: 'Gone',
+              lastName: 'Gone',
+              addressSameAsProperty: 'YES',
+              address: { AddressLine1: '1' },
+            },
+          },
+          {
+            id: 'b',
+            value: { nameKnown: 'YES', firstName: 'Sam', addressSameAsProperty: 'NO', address: { AddressLine1: '2' } },
+          },
+        ],
+      }).defendants
+    ).toEqual([
+      { id: 'a', value: { nameKnown: 'NO', addressSameAsProperty: 'YES' } },
+      {
+        id: 'b',
+        value: { nameKnown: 'YES', firstName: 'Sam', addressSameAsProperty: 'NO', address: { AddressLine1: '2' } },
+      },
+    ]);
+  });
+
   it('keeps a registered company’s name', () => {
     const claim: CitizenPossessionClaim = {
       claimant: { individualOrOrganisation: 'ORGANISATION', organisationName: 'Lets Ltd' },

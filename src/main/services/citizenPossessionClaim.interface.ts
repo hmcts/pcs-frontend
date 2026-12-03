@@ -1,4 +1,4 @@
-import type { CcdCaseAddress } from './ccdCase.interface';
+import type { CcdCaseAddress, CcdCollectionItem } from './ccdCase.interface';
 
 /** The private landlord's possession claim as pcs-api's `citizenPossessionClaim` field holds it. */
 export type YesNo = 'YES' | 'NO';
@@ -80,6 +80,15 @@ export type LegislativeCountry = 'England' | 'Wales';
 
 export type ClaimantKind = 'INDIVIDUAL' | 'ORGANISATION';
 
+export interface CitizenDefendant {
+  nameKnown?: YesNo;
+  firstName?: string;
+  lastName?: string;
+  addressKnown?: YesNo;
+  addressSameAsProperty?: YesNo;
+  address?: CcdCaseAddress;
+}
+
 export interface CitizenPossessionClaim {
   /** The section check your answers pages the claimant has continued from since last changing those answers. */
   confirmedSections?: string[];
@@ -106,6 +115,9 @@ export interface CitizenPossessionClaim {
     textMessageNumber?: string;
     multipleClaimants?: YesNo;
   };
+  defendants?: CcdCollectionItem<CitizenDefendant>[];
+  /** Draft only: YES once the claimant has said there are no more defendants to add. */
+  defendantsConfirmed?: YesNo;
   tenancy?: {
     tenancyType?: CitizenTenancyType;
   };

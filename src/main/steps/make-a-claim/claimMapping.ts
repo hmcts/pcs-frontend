@@ -1,3 +1,5 @@
+import { randomUUID } from 'crypto';
+
 import type { Request } from 'express';
 
 import { FIELD_LIMITS } from './fieldLimits';
@@ -6,14 +8,15 @@ import {
   addressFromBody,
   addressToForm,
   fromYesNo,
+  indexFromQuery,
   isCompleteAddress,
   oneOf,
   text,
   toYesNo,
 } from './formValues';
 
-import type { CcdCaseAddress } from '@services/ccdCase.interface';
-import type { CitizenPossessionClaim } from '@services/citizenPossessionClaim.interface';
+import type { CcdCaseAddress, CcdCollectionItem } from '@services/ccdCase.interface';
+import type { CitizenDefendant, CitizenPossessionClaim } from '@services/citizenPossessionClaim.interface';
 
 /**
  * How each make a claim page reads its answers from the saved claim and writes them back. Every translation
@@ -40,6 +43,44 @@ export function accountEmailOf(req: Request): string | undefined {
 export function usableAccountEmailOf(req: Request): string | undefined {
   const email = accountEmailOf(req);
   return email && email.length <= FIELD_LIMITS.emailAddress ? email : undefined;
+}
+
+/** The defendant a page is about: ?index=n, or the first. */
+export function itemIndexFromQuery(req: Request): number {
+  return indexFromQuery(req.query?.index) ?? 0;
+}
+
+interface ItemTypes {
+  defendants: CitizenDefendant;
+}
+
+function itemAt<K extends keyof ItemTypes>(
+  claim: CitizenPossessionClaim,
+  key: K,
+  index: number
+): ItemTypes[K] | undefined {
+  return (claim[key] as CcdCollectionItem<ItemTypes[K]>[] | undefined)?.[index]?.value;
+}
+
+/** Updates the item at `index`, adding a new one when `index` is past the end. */
+function updateItem<K extends keyof ItemTypes>(
+  claim: CitizenPossessionClaim,
+  key: K,
+  index: number,
+  update: (item: ItemTypes[K]) => void
+): void {
+  const items = [...((claim[key] ?? []) as CcdCollectionItem<ItemTypes[K]>[])];
+  const position = Math.min(index, items.length);
+  const existing = items[position] ?? { id: newItemId(), value: {} as ItemTypes[K] };
+  const value = { ...existing.value };
+  update(value);
+  items[position] = { ...existing, value };
+  (claim as Record<K, unknown>)[key] = items;
+}
+
+/** A new collection item's id, which pcs-api keeps, so a page can name the item rather than its position. */
+function newItemId(): string {
+  return randomUUID();
 }
 
 function setNested<K extends keyof CitizenPossessionClaim>(
@@ -154,5 +195,49 @@ export const claimMappings: Record<string, StepMapping> = {
       }),
     // Yes is answered once the other claimants are, which the additional claimant pages ask about.
     isAnswered: claim => claim.claimant?.multipleClaimants === 'NO',
+  },
+
+  'defendant-name': {
+    toForm: (claim, req) => {
+      const defendant = itemAt(claim, 'defendants', itemIndexFromQuery(req));
+      return {
+        nameKnown: fromYesNo(defendant?.nameKnown),
+        'nameKnown.firstName': defendant?.firstName,
+        'nameKnown.lastName': defendant?.lastName,
+      };
+    },
+    fromForm: (claim, body, req) => {
+      if (itemIndexFromQuery(req) >= (claim.defendants?.length ?? 0)) {
+        claim.defendantsConfirmed = 'NO';
+      }
+      updateItem(claim, 'defendants', itemIndexFromQuery(req), defendant => {
+        defendant.nameKnown = toYesNo(body.nameKnown);
+        defendant.firstName = defendant.nameKnown === 'YES' ? text(body['nameKnown.firstName']) : undefined;
+        defendant.lastName = defendant.nameKnown === 'YES' ? text(body['nameKnown.lastName']) : undefined;
+      });
+    },
+    isAnswered: claim => itemAt(claim, 'defendants', 0)?.nameKnown !== undefined,
+  },
+
+  'defendant-address': {
+    toForm: (claim, req) => {
+      const defendant = itemAt(claim, 'defendants', itemIndexFromQuery(req));
+      if (defendant?.addressSameAsProperty === 'YES') {
+        return { sameAsProperty: 'yes' };
+      }
+      return defendant?.addressSameAsProperty === 'NO'
+        ? { sameAsProperty: 'no', ...addressToForm(defendant.address, 'defendant') }
+        : {};
+    },
+    fromForm: (claim, body, req) =>
+      updateItem(claim, 'defendants', itemIndexFromQuery(req), defendant => {
+        defendant.addressSameAsProperty = toYesNo(body.sameAsProperty);
+        defendant.address = defendant.addressSameAsProperty === 'NO' ? addressFromBody(body, 'defendant') : undefined;
+        defendant.addressKnown = defendant.addressSameAsProperty === 'YES' || defendant.address ? 'YES' : undefined;
+      }),
+    isAnswered: claim => {
+      const defendant = itemAt(claim, 'defendants', 0);
+      return defendant?.addressSameAsProperty === 'YES' || isCompleteAddress(defendant?.address);
+    },
   },
 };

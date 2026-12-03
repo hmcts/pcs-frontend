@@ -69,6 +69,7 @@
   "summary": {
     "change": "cyChange",
     "notAnswered": "cyNo answer provided",
+    "personsUnknown": "cyPersons unknown",
     "labels": {
       "individualOrOrganisation": "cyAre you claiming as an individual or a registered company?",
       "claimantName": "cyWhat is your name?",

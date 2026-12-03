@@ -82,6 +82,14 @@ export function addressToForm(address: CcdCaseAddress | undefined, prefix: strin
   };
 }
 
+export function indexFromQuery(value: unknown): number | undefined {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (typeof raw !== 'string' || !/^\d{1,3}$/.test(raw)) {
+    return undefined;
+  }
+  return Number(raw);
+}
+
 /**
  * Stands in for an answer that was given but could not be read, such as a date that does not exist or an
  * amount with letters in it. Before a save it becomes the answer saved before, so a Save for later (which skips

@@ -10,7 +10,7 @@ import { flowConfig } from './flow.config';
 
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
-import type { CitizenPossessionClaim, YesNo } from '@services/citizenPossessionClaim.interface';
+import type { CitizenDefendant, CitizenPossessionClaim, YesNo } from '@services/citizenPossessionClaim.interface';
 
 type CitizenClaimant = NonNullable<CitizenPossessionClaim['claimant']>;
 
@@ -24,6 +24,14 @@ export interface SummaryCard {
   id: string;
   title: string;
   rows: SummaryRow[];
+}
+
+export function defendantDisplayName(defendant: CitizenDefendant | undefined, req: Request): string {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  if (defendant?.nameKnown === 'YES' && (defendant.firstName || defendant.lastName)) {
+    return [defendant.firstName, defendant.lastName].filter(Boolean).join(' ');
+  }
+  return t('makeAClaim:summary.personsUnknown');
 }
 
 function isStepShown(req: Request, stepName: string): boolean {
