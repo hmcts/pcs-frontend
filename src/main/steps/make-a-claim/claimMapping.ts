@@ -61,21 +61,33 @@ function itemAt<K extends keyof ItemTypes>(
   return (claim[key] as CcdCollectionItem<ItemTypes[K]>[] | undefined)?.[index]?.value;
 }
 
-/** Updates the item at `index`, adding a new one when `index` is past the end. */
+/**
+ * Updates the item at `index`, adding a new one when `index` is past the end and the page gave it an answer.
+ * Returns whether an item was added.
+ */
 function updateItem<K extends keyof ItemTypes>(
   claim: CitizenPossessionClaim,
   key: K,
   index: number,
   update: (item: ItemTypes[K]) => void
-): void {
+): boolean {
   const items = [...((claim[key] ?? []) as CcdCollectionItem<ItemTypes[K]>[])];
   const position = Math.min(index, items.length);
+  const adding = position === items.length;
   const existing = items[position] ?? { id: newItemId(), value: {} as ItemTypes[K] };
   const value = { ...existing.value };
   update(value);
+  if (adding && Object.values(value).every(answer => answer === undefined)) {
+    return false;
+  }
   items[position] = { ...existing, value };
   (claim as Record<K, unknown>)[key] = items;
+  return adding;
 }
+
+export const defendantNameAnswered = (defendant: CitizenDefendant | undefined): boolean =>
+  defendant?.nameKnown === 'NO' ||
+  (defendant?.nameKnown === 'YES' && Boolean(defendant.firstName && defendant.lastName));
 
 export const defendantAddressAnswered = (defendant: CitizenDefendant | undefined): boolean =>
   defendant?.addressKnown !== undefined &&
@@ -231,16 +243,16 @@ export const claimMappings: Record<string, StepMapping> = {
       };
     },
     fromForm: (claim, body, req) => {
-      if (itemIndexFromQuery(req) >= (claim.defendants?.length ?? 0)) {
-        claim.defendantsConfirmed = 'NO';
-      }
-      updateItem(claim, 'defendants', itemIndexFromQuery(req), defendant => {
+      const added = updateItem(claim, 'defendants', itemIndexFromQuery(req), defendant => {
         defendant.nameKnown = toYesNo(body.nameKnown);
         defendant.firstName = defendant.nameKnown === 'YES' ? text(body['nameKnown.firstName']) : undefined;
         defendant.lastName = defendant.nameKnown === 'YES' ? text(body['nameKnown.lastName']) : undefined;
       });
+      if (added) {
+        claim.defendantsConfirmed = 'NO';
+      }
     },
-    isAnswered: claim => itemAt(claim, 'defendants', 0)?.nameKnown !== undefined,
+    isAnswered: claim => defendantNameAnswered(itemAt(claim, 'defendants', 0)),
   },
 
   'defendant-address': {
@@ -265,12 +277,17 @@ export const claimMappings: Record<string, StepMapping> = {
   'additional-defendants': {
     toForm: claim => (claim.defendantsConfirmed === 'YES' ? { additionalDefendants: 'no' } : {}),
     fromForm: (claim, body) => {
-      claim.defendantsConfirmed = body.additionalDefendants === 'no' ? 'YES' : 'NO';
+      const answer = toYesNo(body.additionalDefendants);
+      if (answer) {
+        claim.defendantsConfirmed = answer === 'NO' ? 'YES' : 'NO';
+      }
     },
     isAnswered: claim =>
       claim.defendantsConfirmed === 'YES' &&
       Boolean(claim.defendants?.length) &&
-      (claim.defendants ?? []).every(defendant => defendantAddressAnswered(defendant.value)),
+      (claim.defendants ?? []).every(
+        defendant => defendantNameAnswered(defendant.value) && defendantAddressAnswered(defendant.value)
+      ),
   },
 
   'remove-defendant': {

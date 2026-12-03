@@ -219,9 +219,14 @@ describe('defendants', () => {
     ).toBe('NO');
   });
 
-  it('counts the first defendant’s name answered once Yes or No is saved', () => {
+  it('counts the first defendant’s name answered for No, or Yes with both names', () => {
     expect(roundTrip('defendant-name', { nameKnown: 'no' }).answered).toBe(true);
     expect(roundTrip('defendant-name', {}).answered).toBe(false);
+    expect(roundTrip('defendant-name', { nameKnown: 'yes', 'nameKnown.firstName': 'Sam' }).answered).toBe(false);
+    expect(
+      roundTrip('defendant-name', { nameKnown: 'yes', 'nameKnown.firstName': 'Sam', 'nameKnown.lastName': 'Smith' })
+        .answered
+    ).toBe(true);
   });
 
   it('records that the defendant’s address for service is the property', () => {
@@ -264,6 +269,16 @@ describe('the defendants list', () => {
     expect(yes.form).toEqual({});
   });
 
+  it('adds no defendant for a page saved with no answer, and leaves the list as it was', () => {
+    const claim: CitizenPossessionClaim = {
+      defendants: [{ id: 'a', value: { nameKnown: 'NO' } }],
+      defendantsConfirmed: 'YES',
+    };
+    expect(roundTrip('defendant-name', {}, claim, at({ index: '1' })).saved).toEqual(claim);
+    expect(roundTrip('defendant-address', {}, claim, at({ index: '1' })).saved).toEqual(claim);
+    expect(roundTrip('additional-defendants', {}, claim).saved).toEqual(claim);
+  });
+
   it('counts the list answered once confirmed with every defendant’s address for service answered', () => {
     const answered = (claim: CitizenPossessionClaim) =>
       claimMappings['additional-defendants'].isAnswered!(claim, {} as Request);
@@ -273,6 +288,12 @@ describe('the defendants list', () => {
     expect(answered({ defendants: [], defendantsConfirmed: 'YES' })).toBe(false);
     expect(
       answered({ defendants: [{ value: served }, { value: { nameKnown: 'NO' } }], defendantsConfirmed: 'YES' })
+    ).toBe(false);
+    expect(
+      answered({
+        defendants: [{ value: served }, { value: { ...served, nameKnown: 'YES' } }],
+        defendantsConfirmed: 'YES',
+      })
     ).toBe(false);
   });
 

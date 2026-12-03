@@ -2486,6 +2486,29 @@ describe('adding, removing and checking the defendants', () => {
       ).toBeNull();
     });
 
+    it('goes back to the last defendant’s address for service', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(withDefendants(SAM, UNKNOWN));
+      expect(backLink(await page(claimPath('additional-defendants')))).toBe(
+        `${claimPath('defendant-address')}?index=1`
+      );
+      givenClaim(withDefendants(SAM));
+      expect(backLink(await page(claimPath('additional-defendants')))).toBe(claimPath('defendant-address'));
+    });
+
+    it.each([
+      ['additional-defendants', ''],
+      ['defendant-name', '?index=1'],
+      ['defendant-address', '?index=1'],
+    ])('adds nothing and keeps the list confirmed when %s%s is saved for later unanswered', async (step, query) => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...withDefendants(SAM), defendantsConfirmed: 'YES' });
+      const saved = await app.post(`${claimPath(step)}${query}`, { action: 'saveForLater' });
+      expect(saved.location).toBe(claimPath('task-list'));
+      expect(storedClaim().defendants.map((item: { id: string }) => item.id)).toEqual(['defendant-1']);
+      expect(storedClaim().defendantsConfirmed).toBe('YES');
+    });
+
     it('asks for an answer', async () => {
       app = await bootMakeAClaim();
       givenClaim(withDefendants(SAM));
@@ -2503,6 +2526,24 @@ describe('adding, removing and checking the defendants', () => {
       [
         'No to another, with a later defendant’s address unanswered',
         { ...withDefendants(SAM, { nameKnown: 'NO' }), defendantsConfirmed: 'YES' },
+        'In progress',
+      ],
+      [
+        'a later defendant said to be known but with no name saved',
+        {
+          ...withDefendants(SAM, { ...ALEX, firstName: undefined, lastName: undefined }),
+          defendantsConfirmed: 'YES',
+          confirmedSections: ['defendant-cya'],
+        },
+        'In progress',
+      ],
+      [
+        'the first defendant said to be known but with no name saved',
+        {
+          ...withDefendants({ ...SAM, lastName: undefined }),
+          defendantsConfirmed: 'YES',
+          confirmedSections: ['defendant-cya'],
+        },
         'In progress',
       ],
       [
@@ -2605,10 +2646,18 @@ describe('adding, removing and checking the defendants', () => {
         },
         {
           label: 'Do you need to add another defendant?',
-          value: 'Yes',
+          value: 'No',
           links: [change(claimPath('additional-defendants'), 'Do you need to add another defendant?')],
         },
       ]);
+    });
+
+    it('shows the claimant’s No to adding another defendant, however many were added', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(withDefendants(SAM, ALEX));
+      await app.post(claimPath('additional-defendants'), { additionalDefendants: 'no' });
+      const rows = await rowsOf(claimPath('defendant-cya'));
+      expect(rows.at(-1)).toMatchObject({ label: 'Do you need to add another defendant?', value: 'No' });
     });
 
     it('links a defendant saved without an id by position, and shows an unanswered address as Not answered', async () => {

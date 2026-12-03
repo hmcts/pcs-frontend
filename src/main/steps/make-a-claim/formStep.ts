@@ -172,7 +172,10 @@ export function createMakeAClaimStep(config: MakeAClaimStepConfig): StepDefiniti
     ...step,
     middleware: [...(step.middleware ?? []), guard],
     postController: post
-      ? { post: (req: Request, res: Response, next: NextFunction) => guard(req, res, () => post(req, res, next)) }
+      ? {
+          post: (req: Request, res: Response, next: NextFunction) =>
+            guard(req, res, () => Promise.resolve(post(req, res, next)).catch(next)),
+        }
       : undefined,
   };
 }

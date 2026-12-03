@@ -73,7 +73,6 @@
     "notAnswered": "cyNo answer provided",
     "personsUnknown": "cyPersons unknown",
     "theDefendant": "cythe defendant",
-    "nextDefendant": "cynext ",
     "addressNotAnswered": "cyNot answered",
     "labels": {
       "individualOrOrganisation": "cyAre you claiming as an individual or a registered company?",
@@ -84,7 +83,8 @@
       "emailAddressOther": "cyWhat email address do you want updates to be sent to?",
       "contactByPhone": "cyDo you want to be contacted by telephone?",
       "contactByText": "cyAre you happy to be contacted by text message?",
-      "defendantName": "cyDo you know the {{next}}defendant’s name?",
+      "defendantName": "cyDo you know the defendant’s name?",
+      "nextDefendantName": "cyDo you know the next defendant’s name?",
       "defendantAddress": "cyIs {{name}}’s address for service {{address}}?",
       "additionalDefendants": "cyDo you need to add another defendant?"
     },
