@@ -1264,6 +1264,20 @@ describe('saving the claim’s answers', () => {
           ?.value
       ).toBe('Acme Lettings Ltd');
     });
+
+    it('keeps the section in progress when only the first line of the address is saved', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(ANSWERED);
+      await app.post(claimPath('claimant-address'), {
+        'claimant-addressLine1': '1 Claimant Road',
+        'claimant-town': '',
+        'claimant-postcode': '',
+        action: 'saveForLater',
+      });
+      expect(storedClaim().claimant.address).toEqual({ AddressLine1: '1 Claimant Road' });
+      await app.post(claimPath('claimant-cya'), {});
+      expect(await taskListText()).toContain('About you and your contact preferences In progress');
+    });
   });
 
   describe('the draft version each page was shown with', () => {

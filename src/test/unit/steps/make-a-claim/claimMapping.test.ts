@@ -111,6 +111,17 @@ describe('contact details', () => {
     expect(answered).toBe(true);
   });
 
+  it.each([
+    ['only the first line', { 'claimant-addressLine1': '12 High Street' }],
+    ['no town', { 'claimant-addressLine1': '12 High Street', 'claimant-postcode': 'NW1 1AA' }],
+    ['no postcode', { 'claimant-addressLine1': '12 High Street', 'claimant-town': 'London' }],
+    ['no first line', { 'claimant-town': 'London', 'claimant-postcode': 'NW1 1AA' }],
+  ])('keeps an address saved for later with %s, and does not count it as answered', (_case, body) => {
+    const { saved, answered } = roundTrip('claimant-address', body);
+    expect(saved.claimant?.address).toBeDefined();
+    expect(answered).toBe(false);
+  });
+
   it('uses the account email when the claimant wants updates there, and their own otherwise', () => {
     expect(roundTrip('claimant-email', { useAccountEmail: 'yes' })).toMatchObject({
       saved: { claimant: { contactByEmail: 'YES', emailAddress: 'landlord@example.test' } },
