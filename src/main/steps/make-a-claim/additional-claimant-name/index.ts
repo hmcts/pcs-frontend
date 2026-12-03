@@ -21,6 +21,6 @@ export const step: StepDefinition = createAdditionalClaimantStep({
           : true,
     }),
   ],
-  previous: () => 'additional-claimant-type',
+  previous: () => 'multiple-claimants',
   next: () => 'additional-claimant-address',
 });

@@ -75,6 +75,9 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   if (claimant?.individualOrOrganisation === 'ORGANISATION') {
     delete claimant.firstName;
     delete claimant.lastName;
+    // A company claims alone, so it is never asked about other claimants
+    delete claimant.multipleClaimants;
+    delete normalised.additionalClaimants;
   }
   for (const defendant of normalised.defendants ?? []) {
     if (defendant.value.nameKnown === 'NO') {
@@ -88,15 +91,15 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   if (claimant?.multipleClaimants === 'NO') {
     delete normalised.additionalClaimants;
   }
+  if (normalised.additionalClaimants) {
+    // Additional claimants are always individuals; a company saved before that rule can no longer be edited
+    normalised.additionalClaimants = normalised.additionalClaimants.filter(
+      additional => additional.value.individualOrOrganisation !== 'ORGANISATION'
+    );
+  }
   for (const additional of normalised.additionalClaimants ?? []) {
     const value = additional.value;
-    if (value.individualOrOrganisation === 'INDIVIDUAL') {
-      delete value.organisationName;
-    }
-    if (value.individualOrOrganisation === 'ORGANISATION') {
-      delete value.firstName;
-      delete value.lastName;
-    }
+    delete value.organisationName;
     if (value.contactByPhone === 'NO') {
       delete value.phoneNumber;
     }

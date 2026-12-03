@@ -10,9 +10,6 @@ export const step: StepDefinition = createAdditionalClaimantStep({
   customTemplate: ADDRESS_TEMPLATE,
   fields: addressFields(ADDITIONAL_CLAIMANT_ADDRESS),
   extendGetContent: (req, formContent) => addressContent(req, ADDITIONAL_CLAIMANT_ADDRESS, formContent),
-  previous: claimant =>
-    claimant?.individualOrOrganisation === 'ORGANISATION'
-      ? 'additional-claimant-organisation-name'
-      : 'additional-claimant-name',
+  previous: () => 'additional-claimant-name',
   next: () => 'additional-claimant-email',
 });

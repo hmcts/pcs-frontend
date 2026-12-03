@@ -1,10 +1,8 @@
 import { step as additionalClaimantAddress } from './additional-claimant-address';
 import { step as additionalClaimantEmail } from './additional-claimant-email';
 import { step as additionalClaimantName } from './additional-claimant-name';
-import { step as additionalClaimantOrganisationName } from './additional-claimant-organisation-name';
 import { step as additionalClaimantPhone } from './additional-claimant-phone';
 import { step as additionalClaimantTextMessage } from './additional-claimant-text-message';
-import { step as additionalClaimantType } from './additional-claimant-type';
 import { step as additionalDefendants } from './additional-defendants';
 import { step as arrearsAtNotice } from './arrears-at-notice';
 import { step as arrearsCya } from './arrears-cya';
@@ -102,9 +100,7 @@ export const stepRegistry: Record<string, StepDefinition> = {
   'claimant-phone': claimantPhone,
   'claimant-text-message': claimantTextMessage,
   'multiple-claimants': multipleClaimants,
-  'additional-claimant-type': additionalClaimantType,
   'additional-claimant-name': additionalClaimantName,
-  'additional-claimant-organisation-name': additionalClaimantOrganisationName,
   'additional-claimant-address': additionalClaimantAddress,
   'additional-claimant-email': additionalClaimantEmail,
   'additional-claimant-phone': additionalClaimantPhone,

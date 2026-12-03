@@ -86,20 +86,17 @@ describe('additional claimants', () => {
   const at = (index: number) => request({ index: String(index) });
 
   it('saves each page onto the claimant its ?index names, adding a new one at the end', () => {
-    const first = roundTrip('additional-claimant-type', { individualOrOrganisation: 'ORGANISATION' }, {}, at(0));
+    const first = roundTrip('additional-claimant-name', { firstName: 'Jo', lastName: 'Smith' }, {}, at(0));
     expect(first.saved.additionalClaimants).toEqual([
-      { id: expect.any(String), value: { individualOrOrganisation: 'ORGANISATION' } },
+      { id: expect.any(String), value: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'Jo', lastName: 'Smith' } },
     ]);
-    const second = roundTrip(
-      'additional-claimant-type',
-      { individualOrOrganisation: 'INDIVIDUAL' },
-      first.saved,
-      at(7)
-    );
-    expect(second.saved.additionalClaimants?.map(claimant => claimant.value.individualOrOrganisation)).toEqual([
-      'ORGANISATION',
-      'INDIVIDUAL',
-    ]);
+    const second = roundTrip('additional-claimant-name', { firstName: 'Sam', lastName: 'Smith' }, first.saved, at(7));
+    expect(second.saved.additionalClaimants?.map(claimant => claimant.value.firstName)).toEqual(['Jo', 'Sam']);
+  });
+
+  it('records every additional claimant as an individual, since the type is not asked', () => {
+    const { saved } = roundTrip('additional-claimant-name', { firstName: 'Jo', lastName: 'Smith' }, {}, at(0));
+    expect(saved.additionalClaimants?.[0].value.individualOrOrganisation).toBe('INDIVIDUAL');
   });
 
   it('reads the details back for the page', () => {

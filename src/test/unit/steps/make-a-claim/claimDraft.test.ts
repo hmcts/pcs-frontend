@@ -224,8 +224,9 @@ describe('normaliseClaim', () => {
       additionalClaimants: [
         {
           value: {
-            individualOrOrganisation: 'ORGANISATION',
+            individualOrOrganisation: 'INDIVIDUAL',
             firstName: 'Jo',
+            lastName: 'Smith',
             organisationName: 'Acme Ltd',
             contactByPhone: 'NO',
             phoneNumber: '0123',
@@ -238,13 +239,34 @@ describe('normaliseClaim', () => {
     expect(additionalClaimants).toEqual([
       {
         value: {
-          individualOrOrganisation: 'ORGANISATION',
-          organisationName: 'Acme Ltd',
+          individualOrOrganisation: 'INDIVIDUAL',
+          firstName: 'Jo',
+          lastName: 'Smith',
           contactByPhone: 'NO',
           contactByText: 'NO',
         },
       },
     ]);
+  });
+
+  it('drops an additional claimant saved as a company, since only individuals can join a claim', () => {
+    const { additionalClaimants } = normaliseClaim({
+      claimant: { individualOrOrganisation: 'INDIVIDUAL', multipleClaimants: 'YES' },
+      additionalClaimants: [
+        { value: { individualOrOrganisation: 'ORGANISATION', organisationName: 'Acme Ltd' } },
+        { value: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'Jo', lastName: 'Smith' } },
+      ],
+    });
+    expect(additionalClaimants?.map(claimant => claimant.value.firstName)).toEqual(['Jo']);
+  });
+
+  it('drops other claimants when the claimant is a company, which claims alone', () => {
+    const { claimant, additionalClaimants } = normaliseClaim({
+      claimant: { individualOrOrganisation: 'ORGANISATION', organisationName: 'Acme Ltd', multipleClaimants: 'YES' },
+      additionalClaimants: [{ value: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'Jo', lastName: 'Smith' } }],
+    });
+    expect(claimant).not.toHaveProperty('multipleClaimants');
+    expect(additionalClaimants).toBeUndefined();
   });
 
   it('drops the additional claimants when no one else is claiming', () => {

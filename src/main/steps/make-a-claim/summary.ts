@@ -190,10 +190,7 @@ export function additionalClaimantDisplayName(
   req: Request
 ): string {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
-  const name =
-    claimant?.individualOrOrganisation === 'ORGANISATION'
-      ? claimant.organisationName
-      : [claimant?.firstName, claimant?.lastName].filter(Boolean).join(' ');
+  const name = [claimant?.firstName, claimant?.lastName].filter(Boolean).join(' ');
   return name || t('makeAClaim:summary.cards.additionalClaimant', { number: index + 1 });
 }
 
@@ -204,9 +201,9 @@ export function additionalClaimantCards(req: Request): SummaryCard[] {
     const claimant = item.value;
     const query = `?index=${index}`;
     const builder = new CardBuilder(req, t).add(
-      'additional-claimant-type',
-      'additionalClaimantType',
-      valueOf(t, 'individualOrOrganisation', claimant.individualOrOrganisation),
+      'additional-claimant-name',
+      'additionalClaimantName',
+      [claimant.firstName, claimant.lastName].filter(Boolean).join(' '),
       query
     );
     builder.withAction(
@@ -214,21 +211,6 @@ export function additionalClaimantCards(req: Request): SummaryCard[] {
       t('makeAClaim:summary.remove'),
       additionalClaimantDisplayName(claimant, index, req)
     );
-    if (claimant.individualOrOrganisation === 'INDIVIDUAL') {
-      builder.add(
-        'additional-claimant-name',
-        'additionalClaimantName',
-        [claimant.firstName, claimant.lastName].filter(Boolean).join(' '),
-        query
-      );
-    } else if (claimant.individualOrOrganisation === 'ORGANISATION') {
-      builder.add(
-        'additional-claimant-organisation-name',
-        'additionalClaimantOrganisationName',
-        claimant.organisationName,
-        query
-      );
-    }
     const rows = builder
       .add('additional-claimant-address', 'additionalClaimantAddress', address(claimant.address), query)
       .add(

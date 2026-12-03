@@ -176,15 +176,11 @@ function updateItem<K extends keyof ItemTypes>(
 
 /** Whether every question has been answered for an additional claimant. */
 export function additionalClaimantAnswered(claimant: CitizenAdditionalClaimant | undefined): boolean {
-  if (!claimant?.individualOrOrganisation) {
+  if (claimant?.individualOrOrganisation !== 'INDIVIDUAL') {
     return false;
   }
-  const named =
-    claimant.individualOrOrganisation === 'INDIVIDUAL'
-      ? Boolean(claimant.firstName && claimant.lastName)
-      : Boolean(claimant.organisationName);
   return (
-    named &&
+    Boolean(claimant.firstName && claimant.lastName) &&
     Boolean(claimant.address?.AddressLine1) &&
     claimant.emailAddress !== undefined &&
     (claimant.contactByPhone === 'NO' || (claimant.contactByPhone === 'YES' && Boolean(claimant.phoneNumber))) &&
@@ -477,16 +473,6 @@ export const claimMappings: Record<string, StepMapping> = {
         (claim.additionalClaimants ?? []).every(claimant => additionalClaimantAnswered(claimant.value))),
   },
 
-  'additional-claimant-type': {
-    toForm: (claim, req) => ({
-      individualOrOrganisation: itemAt(claim, 'additionalClaimants', itemIndexFromQuery(req))?.individualOrOrganisation,
-    }),
-    fromForm: (claim, body, req) =>
-      updateItem(claim, 'additionalClaimants', itemIndexFromQuery(req), claimant => {
-        claimant.individualOrOrganisation = oneOf(body.individualOrOrganisation, ORGANISATION_TYPES);
-      }),
-  },
-
   'additional-claimant-name': {
     toForm: (claim, req) => {
       const claimant = itemAt(claim, 'additionalClaimants', itemIndexFromQuery(req));
@@ -494,18 +480,10 @@ export const claimMappings: Record<string, StepMapping> = {
     },
     fromForm: (claim, body, req) =>
       updateItem(claim, 'additionalClaimants', itemIndexFromQuery(req), claimant => {
+        // Additional claimants are always individuals, so the type is not asked
+        claimant.individualOrOrganisation = 'INDIVIDUAL';
         claimant.firstName = text(body.firstName);
         claimant.lastName = text(body.lastName);
-      }),
-  },
-
-  'additional-claimant-organisation-name': {
-    toForm: (claim, req) => ({
-      organisationName: itemAt(claim, 'additionalClaimants', itemIndexFromQuery(req))?.organisationName,
-    }),
-    fromForm: (claim, body, req) =>
-      updateItem(claim, 'additionalClaimants', itemIndexFromQuery(req), claimant => {
-        claimant.organisationName = text(body.organisationName);
       }),
   },
 

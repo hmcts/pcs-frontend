@@ -12,6 +12,6 @@ export const step: StepDefinition = createMakeAClaimStep({
   fields: [yesNoQuestion('multipleClaimants')],
   resolveRedirectAfterPost: async req =>
     req.body?.multipleClaimants === 'yes'
-      ? additionalClaimantUrl(req, 'additional-claimant-type', nextAdditionalClaimantIndex(readClaim(req)))
+      ? additionalClaimantUrl(req, 'additional-claimant-name', nextAdditionalClaimantIndex(readClaim(req)))
       : undefined,
 });

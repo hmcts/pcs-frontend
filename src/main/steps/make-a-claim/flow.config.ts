@@ -48,6 +48,8 @@ export const flowConfig: JourneyFlowConfig = {
   steps: {
     'claimant-name': { showCondition: isIndividual },
     'organisation-name': { showCondition: isOrganisation },
+    // Only a claimant who is an individual can add other claimants, who are always individuals too
+    'multiple-claimants': { showCondition: isIndividual },
     'tenancy-type': { showCondition: isEnglandClaim },
     'tenancy-start-date': { showCondition: isEnglandClaim },
     'tenancy-agreement': { showCondition: isEnglandClaim },
@@ -88,9 +90,7 @@ export const flowConfig: JourneyFlowConfig = {
     'rent-statement-payment': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'rent-statement-due': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'rent-statement-remove-payment': { showCondition: REACHED_BY_REDIRECT_ONLY },
-    'additional-claimant-type': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'additional-claimant-name': { showCondition: REACHED_BY_REDIRECT_ONLY },
-    'additional-claimant-organisation-name': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'additional-claimant-address': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'additional-claimant-email': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'additional-claimant-phone': { showCondition: REACHED_BY_REDIRECT_ONLY },
