@@ -157,6 +157,22 @@ describe('contact details', () => {
   });
 });
 
+describe('other claimants', () => {
+  it('saves No and counts it as answered', () => {
+    const { saved, form, answered } = roundTrip('multiple-claimants', { multipleClaimants: 'no' });
+    expect(saved.claimant).toEqual({ multipleClaimants: 'NO' });
+    expect(form).toEqual({ multipleClaimants: 'no' });
+    expect(answered).toBe(true);
+  });
+
+  it('saves Yes, but does not count it as answered until the other claimants are', () => {
+    const { saved, form, answered } = roundTrip('multiple-claimants', { multipleClaimants: 'yes' });
+    expect(saved.claimant).toEqual({ multipleClaimants: 'YES' });
+    expect(form).toEqual({ multipleClaimants: 'yes' });
+    expect(answered).toBe(false);
+  });
+});
+
 describe('propertyAddressOf', () => {
   it('reads the claim’s property address, or else the case’s', () => {
     expect(propertyAddressOf(request({ propertyAddress: { AddressLine1: '1 Claim Street' } }))).toEqual({

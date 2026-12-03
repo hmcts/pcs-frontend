@@ -13,14 +13,15 @@ const PROPERTY = {
   'property-postcode': 'LU1 1AB',
 };
 
-/** The About you contact details, all answered, as they are saved on the claimant. */
-const CONTACT_DETAILS = {
+/** The About you answers after the claimant's name, all answered, as they are saved on the claimant. */
+const ABOUT_YOU_AFTER_NAME = {
   address: { AddressLine1: '1 Claimant Road', PostTown: 'Luton', PostCode: 'LU2 2CD' },
   contactByEmail: 'YES',
   emailAddress: 'pl-0001@example.test',
   contactByPhone: 'YES',
   phoneNumber: '07700 900 982',
   contactByText: 'NO',
+  multipleClaimants: 'NO',
 };
 
 function text(html: string): string {
@@ -924,7 +925,12 @@ describe('the task list', () => {
   it('shows a section as Done, in green, once its check your answers page is continued from', async () => {
     app = await bootMakeAClaim();
     givenClaim({
-      claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'Billy', lastName: 'Wright', ...CONTACT_DETAILS },
+      claimant: {
+        individualOrOrganisation: 'INDIVIDUAL',
+        firstName: 'Billy',
+        lastName: 'Wright',
+        ...ABOUT_YOU_AFTER_NAME,
+      },
       confirmedSections: ['claimant-cya'],
     });
     const about = rows(await taskList()).find(row => row.section === 'About you and your contact preferences');
@@ -1006,7 +1012,7 @@ describe('saving the claim’s answers', () => {
     ...STARTED,
     claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'Billy', lastName: 'Wright' },
   };
-  const ANSWERED = { ...STARTED, claimant: { ...NAMED.claimant, ...CONTACT_DETAILS } };
+  const ANSWERED = { ...STARTED, claimant: { ...NAMED.claimant, ...ABOUT_YOU_AFTER_NAME } };
 
   const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
   const buttons = (document: Document) =>
@@ -1061,7 +1067,7 @@ describe('saving the claim’s answers', () => {
   });
 
   describe('Save and continue', () => {
-    it('saves each answer to the draft and goes on through the About you pages built so far to their summary', async () => {
+    it('saves each answer to the draft and goes on through the About you pages to their summary', async () => {
       app = await bootMakeAClaim();
       givenClaim(STARTED);
       const typed = await app.post(claimPath('individual-or-organisation'), { individualOrOrganisation: 'INDIVIDUAL' });
@@ -1090,12 +1096,14 @@ describe('saving the claim’s answers', () => {
       });
       expect(phoned.location).toMatch(new RegExp(`^${claimPath('claimant-text-message')}`));
       const texted = await app.post(claimPath('claimant-text-message'), { contactByText: 'no' });
-      expect(texted.location).toMatch(new RegExp(`^${claimPath('claimant-cya')}`));
+      expect(texted.location).toMatch(new RegExp(`^${claimPath('multiple-claimants')}`));
+      const alone = await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'no' });
+      expect(alone.location).toMatch(new RegExp(`^${claimPath('claimant-cya')}`));
       expect(storedClaim().claimant).toEqual({
         individualOrOrganisation: 'INDIVIDUAL',
         firstName: 'Billy',
         lastName: 'Wright',
-        ...CONTACT_DETAILS,
+        ...ABOUT_YOU_AFTER_NAME,
       });
       expect(storedClaim().eligibility).toMatchObject(STARTED.eligibility);
       expect(lastSave().pageId).toBe('citizenMakePossessionClaimcitizenMakePossessionClaimDraftSavePage');
@@ -1533,7 +1541,7 @@ describe('the claimant’s contact details', () => {
 
     it('shows the saved address, with the manual fields open', async () => {
       app = await bootMakeAClaim();
-      givenClaim({ ...NAMED, claimant: { ...NAMED.claimant, address: CONTACT_DETAILS.address } });
+      givenClaim({ ...NAMED, claimant: { ...NAMED.claimant, address: ABOUT_YOU_AFTER_NAME.address } });
       const document = await page(claimPath('claimant-address'));
       expect(document.querySelector('#claimant-enterManuallyDetails')?.hasAttribute('open')).toBe(true);
       expect(document.querySelector<HTMLInputElement>('input[name="claimant-addressLine1"]')?.value).toBe(
@@ -1792,7 +1800,12 @@ describe('the claimant’s contact details', () => {
       );
     const claim = {
       ...NAMED,
-      claimant: { ...NAMED.claimant, ...CONTACT_DETAILS, contactByEmail: 'NO', emailAddress: 'updates@example.com' },
+      claimant: {
+        ...NAMED.claimant,
+        ...ABOUT_YOU_AFTER_NAME,
+        contactByEmail: 'NO',
+        emailAddress: 'updates@example.com',
+      },
     };
     app = await bootMakeAClaim({ email: 'billy.wright@email.com' });
     givenClaim(claim);
@@ -1814,5 +1827,161 @@ describe('the claimant’s contact details', () => {
     expect(text((await app.get(`${claimPath('claimant-phone')}?lang=cy`)).text)).toContain(
       'cyDo you want to be contacted by telephone?'
     );
+  });
+});
+
+describe('other claimants and the About you summary', () => {
+  const STARTED = { eligibility: { isTrespass: 'NO', whoIsClaiming: 'MYSELF' } };
+  const ANSWERED = {
+    ...STARTED,
+    claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'Jo', lastName: 'Smith', ...ABOUT_YOU_AFTER_NAME },
+  };
+  const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
+  const buttons = (document: Document) =>
+    [...document.querySelectorAll('form button')].map(button => button.textContent?.trim());
+  const backLink = (document: Document) =>
+    document.querySelector('.govuk-back-link')?.getAttribute('href')?.split('?')[0];
+  const rowsOf = async (path: string) =>
+    [...(await page(path)).querySelectorAll('.govuk-summary-list__row')].map(row => [
+      row.querySelector('.govuk-summary-list__key')?.textContent?.trim(),
+      row.querySelector('.govuk-summary-list__value')?.innerHTML.replace(/<br>/g, ' | ').trim(),
+    ]);
+  const statusOfAboutYou = async () =>
+    text((await app.get(claimPath('task-list'))).text).match(
+      /About you and your contact preferences (Available|In progress|Done)/
+    )?.[1];
+
+  describe('the multiple claimants question', () => {
+    it('is asked after the text message question, and goes back to it', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      const texted = await app.post(claimPath('claimant-text-message'), { contactByText: 'no' });
+      expect(texted.location).toMatch(new RegExp(`^${claimPath('multiple-claimants')}`));
+      const document = await page(claimPath('multiple-claimants'));
+      expect(document.title).toMatch(/^Do you want to add another claimant to this claim\? – /);
+      expect(document.querySelector('h1')?.textContent?.trim()).toBe(
+        'Do you want to add another claimant to this claim?'
+      );
+      expect(text(document.body.innerHTML)).toContain(
+        'As you are making this claim, you are a claimant. Other claimants might be people who share ownership of the property with you.'
+      );
+      expect(
+        [...document.querySelectorAll('input[name="multipleClaimants"] + label')].map(label =>
+          label.textContent?.trim()
+        )
+      ).toEqual(['Yes', 'No']);
+      expect(buttons(document)).toEqual(['Save and continue', 'Save for later']);
+      expect(backLink(document)).toBe(claimPath('claimant-text-message'));
+    });
+
+    it('saves No and goes on to the section’s check your answers', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      const answered = await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'no' });
+      expect(answered.location).toMatch(new RegExp(`^${claimPath('claimant-cya')}`));
+      expect(storedClaim().claimant).toEqual({ multipleClaimants: 'NO' });
+    });
+
+    it('saves Yes and goes on to the first additional claimant, leaving the section in progress', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...ANSWERED, claimant: { ...ANSWERED.claimant, multipleClaimants: undefined } });
+      const answered = await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'yes' });
+      expect(answered.location).toBe(`${claimPath('additional-claimant-type')}?index=0`);
+      expect(storedClaim().claimant.multipleClaimants).toBe('YES');
+      await app.post(claimPath('claimant-cya'), {});
+      expect(await statusOfAboutYou()).toBe('In progress');
+    });
+
+    it('returns to the task list on Save for later, whatever the answer', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      const saved = await app.post(claimPath('multiple-claimants'), {
+        multipleClaimants: 'yes',
+        action: 'saveForLater',
+      });
+      expect(saved.location).toBe(claimPath('task-list'));
+      expect(storedClaim().claimant).toEqual({ multipleClaimants: 'YES' });
+    });
+
+    it('asks for an answer', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      const refused = await app.post(claimPath('multiple-claimants'), {});
+      expect(refused.status).toBe(400);
+      expect(text(refused.text)).toContain('Select whether you want to add another claimant');
+      expect(ccd.draftSaves).toEqual([]);
+    });
+
+    it('shows the saved answer', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(ANSWERED);
+      expect(
+        (await page(claimPath('multiple-claimants'))).querySelector<HTMLInputElement>(
+          'input[name="multipleClaimants"]:checked'
+        )?.value
+      ).toBe('no');
+    });
+  });
+
+  describe('the About you check your answers page', () => {
+    it('shows one card, goes back to the multiple claimants question and returns to the task list as Done', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(ANSWERED);
+      const document = await page(claimPath('claimant-cya'));
+      expect(document.title).toMatch(/^Check your answers – /);
+      expect(document.querySelector('h1')?.textContent?.trim()).toBe('Check your answers');
+      expect(
+        [...document.querySelectorAll('.govuk-summary-card__title')].map(title => title.textContent?.trim())
+      ).toEqual(['About you and your contact preferences']);
+      expect(buttons(document)).toEqual(['Save and continue', 'Save for later']);
+      expect(backLink(document)).toBe(claimPath('multiple-claimants'));
+
+      expect((await app.post(claimPath('claimant-cya'), {})).location).toBe(claimPath('task-list'));
+      expect(await statusOfAboutYou()).toBe('Done');
+    });
+
+    it('has no row for the multiple claimants answer, and shows each answer on its own line', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({
+        ...ANSWERED,
+        claimant: {
+          ...ANSWERED.claimant,
+          contactByEmail: 'NO',
+          emailAddress: 'updates@example.com',
+          contactByText: 'YES',
+          textMessageNumber: '07700 900 111',
+        },
+      });
+      expect(await rowsOf(claimPath('claimant-cya'))).toEqual([
+        ['Are you claiming as an individual or a registered company?', 'An individual'],
+        ['What is your name?', 'Jo Smith'],
+        ['Your postal address', '1 Claimant Road | Luton | LU2 2CD'],
+        ['Do you want to receive email updates to pl-0001@example.test?', 'No | updates@example.com'],
+        ['Do you want to be contacted by telephone?', 'Yes | 07700 900 982'],
+        ['Are you happy to be contacted by text message?', 'Yes | 07700 900 111'],
+      ]);
+    });
+
+    it('shows No for a claimant who does not want calls', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...ANSWERED, claimant: { ...ANSWERED.claimant, contactByPhone: 'NO', phoneNumber: undefined } });
+      expect(await rowsOf(claimPath('claimant-cya'))).toContainEqual([
+        'Do you want to be contacted by telephone?',
+        'No',
+      ]);
+    });
+
+    it('shows neither name row until the claimant says whether they are an individual or a company', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      expect((await rowsOf(claimPath('claimant-cya'))).map(([label]) => label)).toEqual([
+        'Are you claiming as an individual or a registered company?',
+        'Your postal address',
+        'Do you want to receive email updates to pl-0001@example.test?',
+        'Do you want to be contacted by telephone?',
+        'Are you happy to be contacted by text message?',
+      ]);
+      expect((await rowsOf(claimPath('claimant-cya'))).every(([, value]) => value === 'No answer provided')).toBe(true);
+    });
   });
 });
