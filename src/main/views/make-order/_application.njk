@@ -143,19 +143,10 @@
         attributes: { "data-draft-order": application.draftOrderWording }
       }) }}
     </div>
-    {#
-      Wording inserted from the application stays in the order as the judge's own, whatever they then decide. Decided
-      any other way, the judge confirms the order still agrees with that decision before it is sent, keeping, removing
-      or changing the wording in the preview first (initApplicationDecisions in make-order.ts).
-    #}
-    {% set inserted = draftValue(prefix + "-wording-inserted") == "yes" %}
-    <input type="hidden" name="{{ prefix }}-wording-inserted" value="{{ 'yes' if inserted }}" data-wording-inserted>
-    <div data-wording-check {%- if not inserted or draftChecked(name, "applicant-wording") %} hidden{% endif %}>
+    {# Shown when the decision changes after the applicant's wording went in (initApplicationDecisions). #}
+    <div data-wording-warning hidden>
       {{ govukWarningText({
-        text: "The order still has the wording you inserted from application " + application.reference + ". Keep it only if it agrees with what you now decide. Remove or change it in the order preview if it does not."
-      }) }}
-      {{ compact.checkboxes(prefix + "-wording-checked", {
-        items: [{ value: "yes", text: "I have checked the wording from application " + application.reference + " agrees with my decision" }]
+        text: "The order still has the wording you inserted from application " + application.reference + ". Check it agrees with your decision, or remove it from the order."
       }) }}
     </div>
   {% endif %}
