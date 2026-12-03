@@ -1,7 +1,16 @@
 import type { Request } from 'express';
 
 import { FIELD_LIMITS } from './fieldLimits';
-import { type FormBody, addressFromBody, addressToForm, fromYesNo, oneOf, text, toYesNo } from './formValues';
+import {
+  type FormBody,
+  addressFromBody,
+  addressToForm,
+  fromYesNo,
+  isCompleteAddress,
+  oneOf,
+  text,
+  toYesNo,
+} from './formValues';
 
 import type { CcdCaseAddress } from '@services/ccdCase.interface';
 import type { CitizenPossessionClaim } from '@services/citizenPossessionClaim.interface';
@@ -78,7 +87,7 @@ export const claimMappings: Record<string, StepMapping> = {
       setNested(claim, 'claimant', claimant => {
         claimant.address = addressFromBody(body, 'claimant');
       }),
-    isAnswered: claim => Boolean(claim.claimant?.address?.AddressLine1),
+    isAnswered: claim => isCompleteAddress(claim.claimant?.address),
   },
 
   'claimant-email': {
