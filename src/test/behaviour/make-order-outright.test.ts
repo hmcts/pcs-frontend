@@ -73,6 +73,19 @@ describe('make an order: outright possession', () => {
     );
   });
 
+  it('words a pasted decimal comma as no amount, and a grouped amount as it was typed', async () => {
+    app = await bootApp();
+    const page = await openPage((await app.get(PAGE)).text);
+    check('costs', 'yes');
+    check('costs-choice', 'def-pay-cl-fixed');
+    type('costs-def-pay-cl-fixed-amount', '100,00');
+    expect(page.orderText()).toContain("The Defendant shall pay the Claimant's fixed costs of £[amount not provided].");
+    type('costs-def-pay-cl-fixed-amount', '1,250.00');
+    expect(page.orderText()).toContain("The Defendant shall pay the Claimant's fixed costs of £1,250.00.");
+    type('costs-def-pay-cl-fixed-amount', '12.50');
+    expect(page.orderText()).toContain("The Defendant shall pay the Claimant's fixed costs of £12.50.");
+  });
+
   it('takes the arrears from arrears today until the judge enters their own', async () => {
     app = await bootApp();
     const page = await openPage((await app.get(PAGE)).text);
