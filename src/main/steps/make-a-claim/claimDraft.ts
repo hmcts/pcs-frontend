@@ -37,6 +37,9 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   const normalised = cloneDeep(claim);
   const { claimant } = normalised;
 
+  if (claimant?.individualOrOrganisation === 'INDIVIDUAL') {
+    delete claimant.organisationName;
+  }
   if (claimant?.individualOrOrganisation === 'ORGANISATION') {
     delete claimant.firstName;
     delete claimant.lastName;

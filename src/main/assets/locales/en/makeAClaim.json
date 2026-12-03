@@ -71,7 +71,8 @@
     "notAnswered": "No answer provided",
     "labels": {
       "individualOrOrganisation": "Are you claiming as an individual or a registered company?",
-      "claimantName": "What is your name?"
+      "claimantName": "What is your name?",
+      "organisationName": "What is your company or organisation’s name?"
     },
     "cards": {
       "aboutYou": "About you and your contact preferences"

@@ -10,6 +10,7 @@ export const FIELD_LIMITS = {
   claimantFirstName: NAME,
   claimantLastName: NAME,
   claimantName: NAME,
+  organisationName: NAME,
   addressLine: ADDRESS_LINE,
   postcode: POSTCODE,
   defaultText: 100,

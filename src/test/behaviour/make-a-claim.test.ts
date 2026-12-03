@@ -1012,7 +1012,7 @@ describe('saving the claim’s answers', () => {
     it('offers Save and continue and Save for later on a question page', async () => {
       app = await bootMakeAClaim();
       givenClaim(STARTED);
-      for (const step of ['individual-or-organisation', 'claimant-name']) {
+      for (const step of ['individual-or-organisation', 'claimant-name', 'organisation-name']) {
         expect(buttons(await page(claimPath(step)))).toEqual(['Save and continue', 'Save for later']);
       }
     });
@@ -1068,14 +1068,65 @@ describe('saving the claim’s answers', () => {
       expect(lastSave().pageId).toBe('citizenMakePossessionClaimcitizenMakePossessionClaimDraftSavePage');
     });
 
-    it('asks a registered company for its name on a page still to be built', async () => {
+    it('asks a registered company for its name, and goes on to the section’s summary', async () => {
       app = await bootMakeAClaim();
-      givenClaim(NAMED);
+      givenClaim(STARTED);
       const typed = await app.post(claimPath('individual-or-organisation'), {
         individualOrOrganisation: 'ORGANISATION',
       });
       expect(typed.location).toMatch(new RegExp(`^${claimPath('organisation-name')}`));
       expect(storedClaim().claimant).toEqual({ individualOrOrganisation: 'ORGANISATION' });
+
+      const question = new JSDOM((await app.get(typed.location!)).text).window.document;
+      expect(question.title).toMatch(/^What is your company or organisation’s name\? – /);
+      expect(question.querySelector('h1')?.textContent?.trim()).toBe('What is your company or organisation’s name?');
+      expect(question.querySelector('label[for="organisationName"]')?.textContent?.trim()).toBe(
+        'Company or organisation’s name'
+      );
+      expect(question.querySelector('.govuk-back-link')?.getAttribute('href')).toMatch(
+        new RegExp(`^${claimPath('individual-or-organisation')}`)
+      );
+
+      const named = await app.post(claimPath('organisation-name'), { organisationName: ' Acme Lettings Ltd ' });
+      expect(named.location).toMatch(new RegExp(`^${claimPath('claimant-cya')}`));
+      expect(storedClaim().claimant).toEqual({
+        individualOrOrganisation: 'ORGANISATION',
+        organisationName: 'Acme Lettings Ltd',
+      });
+    });
+
+    it.each([
+      ['', 'Enter your company or organisation name'],
+      ['A'.repeat(61), 'Must be 60 characters or less'],
+      [
+        'Acme 🏠 Ltd',
+        'Company or organisation’s name must only include letters a to z, and special characters such as hyphens, spaces and apostrophes',
+      ],
+    ])('refuses the company name %j', async (organisationName, message) => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...STARTED, claimant: { individualOrOrganisation: 'ORGANISATION' } });
+      const refused = await app.post(claimPath('organisation-name'), { organisationName });
+      expect(refused.status).toBe(400);
+      expect(text(refused.text)).toContain(message);
+      expect(ccd.draftSaves).toEqual([]);
+    });
+
+    it.each([
+      [
+        'a registered company',
+        { individualOrOrganisation: 'INDIVIDUAL', firstName: 'Billy', lastName: 'Wright' },
+        'ORGANISATION',
+      ],
+      [
+        'an individual',
+        { individualOrOrganisation: 'ORGANISATION', organisationName: 'Acme Lettings Ltd' },
+        'INDIVIDUAL',
+      ],
+    ])('drops the other kind of name when the claimant changes to %s', async (_answer, claimant, changedTo) => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...STARTED, claimant });
+      await app.post(claimPath('individual-or-organisation'), { individualOrOrganisation: changedTo });
+      expect(storedClaim().claimant).toEqual({ individualOrOrganisation: changedTo });
     });
 
     it('still checks the answers, and saves nothing when one is missing', async () => {
@@ -1153,6 +1204,23 @@ describe('saving the claim’s answers', () => {
       const returned = await page(claimPath('claimant-name'));
       expect(returned.querySelector<HTMLInputElement>('input[name="firstName"]')?.value).toBe('Billy');
       expect(returned.querySelector<HTMLInputElement>('input[name="lastName"]')?.value).toBe('Wright');
+    });
+
+    it('shows the saved claimant type and company name when the claimant comes back', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({
+        ...STARTED,
+        claimant: { individualOrOrganisation: 'ORGANISATION', organisationName: 'Acme Lettings Ltd' },
+      });
+      expect(
+        (await page(claimPath('individual-or-organisation'))).querySelector<HTMLInputElement>(
+          'input[name="individualOrOrganisation"]:checked'
+        )?.value
+      ).toBe('ORGANISATION');
+      expect(
+        (await page(claimPath('organisation-name'))).querySelector<HTMLInputElement>('input[name="organisationName"]')
+          ?.value
+      ).toBe('Acme Lettings Ltd');
     });
   });
 
@@ -1260,6 +1328,28 @@ describe('saving the claim’s answers', () => {
           claimPath('individual-or-organisation'),
         ],
         ['What is your name?', 'Billy Wright', claimPath('claimant-name')],
+      ]);
+    });
+
+    it('shows a registered company’s name in place of a first and last name', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({
+        ...STARTED,
+        claimant: { individualOrOrganisation: 'ORGANISATION', organisationName: 'Acme Lettings Ltd' },
+      });
+      const summary = await page(claimPath('claimant-cya'));
+      const rows = [...summary.querySelectorAll('.govuk-summary-list__row')].map(row => [
+        row.querySelector('.govuk-summary-list__key')?.textContent?.trim(),
+        row.querySelector('.govuk-summary-list__value')?.textContent?.trim(),
+        row.querySelector('.govuk-summary-list__actions a')?.getAttribute('href'),
+      ]);
+      expect(rows).toEqual([
+        [
+          'Are you claiming as an individual or a registered company?',
+          'A registered company',
+          claimPath('individual-or-organisation'),
+        ],
+        ['What is your company or organisation’s name?', 'Acme Lettings Ltd', claimPath('organisation-name')],
       ]);
     });
 

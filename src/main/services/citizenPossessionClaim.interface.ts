@@ -96,6 +96,7 @@ export interface CitizenPossessionClaim {
     individualOrOrganisation?: ClaimantKind;
     firstName?: string;
     lastName?: string;
+    organisationName?: string;
   };
   tenancy?: {
     tenancyType?: CitizenTenancyType;
