@@ -46,6 +46,28 @@ jest.mock('../../../main/middleware', () => ({
   oidcMiddleware: jest.fn((_req: unknown, _res: unknown, next: () => void) => next()),
 }));
 
+// Replace the production Redis-backed lock with an in-process per-key serialiser.
+// The concurrency-safety tests below run several uploads/deletes in parallel
+// against `Promise.all`; we need real serialisation in tests for those assertions
+// to mean anything, but we can't (and shouldn't) stand up a real Redis here.
+jest.mock('../../../main/modules/redisLock', () => {
+  const tails = new Map<string, Promise<unknown>>();
+  return {
+    withRedisLock: jest.fn(async (_redis: unknown, key: string, _opts: unknown, fn: () => Promise<unknown>) => {
+      const previous = tails.get(key) ?? Promise.resolve();
+      const settled = previous.then(() => fn());
+      // Chain the next caller on us; swallow errors so one failing holder
+      // doesn't poison the queue.
+      tails.set(
+        key,
+        settled.catch(() => undefined)
+      );
+      return settled;
+    }),
+    RedisLockTimeoutError: class extends Error {},
+  };
+});
+
 import type { Application, Request, Response } from 'express';
 import multer from 'multer';
 
@@ -84,6 +106,7 @@ function makeReqWithDocs(overrides: Record<string, unknown>, docs: unknown[] = [
   return {
     session: { user: { accessToken: 'token' } },
     params: { caseReference: '123456', journey: 'respond-to-claim', step: 'upload-document' },
+    app: { locals: { redisClient: {} } },
     t: mockT,
     res: {
       locals: {
@@ -223,6 +246,30 @@ describe('documentProxyRoutes', () => {
       const file = { mimetype: 'application/pdf', originalname: 'test.pdf' } as Express.Multer.File;
       fileFilter({} as Request, file, cb);
       expect(cb).toHaveBeenCalledWith(null, true);
+    });
+
+    it('accepts a .doc for a step with no restriction, as respond to claim does', () => {
+      const cb = jest.fn();
+      const file = { mimetype: 'application/msword', originalname: 'letter.doc' } as Express.Multer.File;
+      fileFilter({ uploadValidation: { maxFilenameLength: 255 } } as unknown as Request, file, cb);
+      expect(cb).toHaveBeenCalledWith(null, true);
+    });
+
+    it('rejects a .doc for a step with a restriction, and accepts a PDF', () => {
+      const restriction = {
+        types: [{ extension: '.pdf', mimeType: 'application/pdf' }],
+        maxBytes: 20 * 1024 * 1024,
+        wrongTypeKey: 'testRestriction.wrongType',
+        tooLargeKey: 'testRestriction.tooLarge',
+      };
+      const req = { uploadValidation: { restriction } } as unknown as Request;
+      const refused = jest.fn();
+      fileFilter(req, { mimetype: 'application/msword', originalname: 'letter.doc' } as Express.Multer.File, refused);
+      expect(refused.mock.calls[0][0]).toBeInstanceOf(UploadValidationFailure);
+      expect(refused.mock.calls[0][0].validationError).toEqual({ kind: 'invalid_type' });
+      const accepted = jest.fn();
+      fileFilter(req, { mimetype: 'application/pdf', originalname: 'letter.pdf' } as Express.Multer.File, accepted);
+      expect(accepted).toHaveBeenCalledWith(null, true);
     });
 
     it('rejects blocked media with UploadValidationFailure(blocked_media)', () => {
@@ -554,6 +601,33 @@ describe('documentProxyRoutes', () => {
 
       const body = (res.json as jest.Mock).mock.calls[0][0];
       expect(body.document.index).toBe(1);
+    });
+
+    it('saves the CDAM hash token with the new document, and leaves it out when CDAM sent none', async () => {
+      const res = { json: jest.fn() } as unknown as Response;
+      const upload = {
+        file: { originalname: 'new.pdf', mimetype: 'application/pdf', buffer: Buffer.from(''), size: 1 },
+      };
+      const cdamDoc = {
+        document_url: 'http://dm/doc/new-uuid',
+        document_binary_url: 'http://dm/doc/new-uuid/binary',
+        document_filename: 'new.pdf',
+      };
+
+      // makeReqWithDocs wires its own storage mock, so the one asserted on is made after it.
+      const reqWithHash = makeReqWithDocs(upload, []);
+      const withHash = makeStorageMock([]);
+      mockUploadDocument.mockResolvedValue({ ...cdamDoc, document_hash: 'hash-123' });
+      await handler(reqWithHash, res);
+
+      expect(withHash.mockSave.mock.calls[0][1][0].value.document.document_hash).toBe('hash-123');
+
+      const reqWithoutHash = makeReqWithDocs(upload, []);
+      const withoutHash = makeStorageMock([]);
+      mockUploadDocument.mockResolvedValue(cdamDoc);
+      await handler(reqWithoutHash, res);
+
+      expect(withoutHash.mockSave.mock.calls[0][1][0].value.document).not.toHaveProperty('document_hash');
     });
 
     it('assigns a generated UUID id to the new collection item', async () => {
@@ -917,6 +991,7 @@ describe('documentProxyRoutes', () => {
       const req = {
         session: { user: { accessToken: 'token' } },
         params: { caseReference: '123', journey: 'respond-to-claim', step: 'upload-document' },
+        app: { locals: { redisClient: {} } },
         t: mockT,
         res: { locals: {} },
         body: { delete: 'unknown-id' },
@@ -977,6 +1052,7 @@ describe('documentProxyRoutes', () => {
       const baseReq = {
         session: { user: { accessToken: 'token' } },
         params: { caseReference: '123456', journey: 'respond-to-claim', step: 'upload-document' },
+        app: { locals: { redisClient: {} } },
         t: mockT,
         res: { locals: {} },
       };
@@ -1018,6 +1094,7 @@ describe('documentProxyRoutes', () => {
       const baseReq = {
         session: { user: { accessToken: 'token' } },
         params: { caseReference: '123456', journey: 'respond-to-claim', step: 'upload-document' },
+        app: { locals: { redisClient: {} } },
         t: mockT,
         res: { locals: {} },
       };
@@ -1059,6 +1136,7 @@ describe('documentProxyRoutes', () => {
       const baseReq = {
         session: { user: { accessToken: 'token' } },
         params: { caseReference: '123456', journey: 'respond-to-claim', step: 'upload-document' },
+        app: { locals: { redisClient: {} } },
         t: mockT,
         res: { locals: {} },
       };
@@ -1078,6 +1156,56 @@ describe('documentProxyRoutes', () => {
         (r.status as jest.Mock).mock.calls.some(([code]: [number]) => code === 400)
       );
       expect(rejected).toHaveLength(1);
+    });
+
+    const lockedReq = (caseReference: string, file: ReturnType<typeof makeFile>) =>
+      ({
+        session: { user: { accessToken: 'token' } },
+        params: { caseReference, journey: 'respond-to-claim', step: 'upload-document' },
+        app: { locals: { redisClient: {} } },
+        t: mockT,
+        res: { locals: {} },
+        file,
+      }) as unknown as Request;
+
+    it('keys the case lock on the normalised case reference', async () => {
+      const { withRedisLock } = jest.requireMock('../../../main/modules/redisLock');
+      const { findStep } = require('../../../main/steps/index');
+      (findStep as jest.Mock).mockReturnValue({
+        documentStorage: {
+          read: jest.fn().mockResolvedValue([]),
+          readFresh: jest.fn().mockResolvedValue([]),
+          save: jest.fn().mockResolvedValue(undefined),
+        },
+      });
+      mockUploadDocument.mockResolvedValue(makeCdamDoc('keyed', 'keyed.pdf', 10));
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await uploadHandler(lockedReq(' 1234567890123456 ', makeFile('keyed.pdf', 10)), res);
+
+      expect(withRedisLock).toHaveBeenCalledWith(
+        expect.anything(),
+        'pcs:case-documents:1234567890123456',
+        expect.objectContaining({ waitTimeoutMs: 60_000 }),
+        expect.any(Function)
+      );
+    });
+
+    it('deletes the uploaded CDAM document and returns 502 when the case lock times out', async () => {
+      const { withRedisLock, RedisLockTimeoutError } = jest.requireMock('../../../main/modules/redisLock');
+      const { findStep } = require('../../../main/steps/index');
+      (findStep as jest.Mock).mockReturnValue({
+        documentStorage: { read: jest.fn(), readFresh: jest.fn(), save: jest.fn() },
+      });
+      mockUploadDocument.mockResolvedValue(makeCdamDoc('timed-out', 'timed-out.pdf', 10));
+      mockDeleteDocument.mockResolvedValue(undefined);
+      (withRedisLock as jest.Mock).mockRejectedValueOnce(new RedisLockTimeoutError('lock timed out'));
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await uploadHandler(lockedReq('1234567890123456', makeFile('timed-out.pdf', 10)), res);
+
+      expect(mockDeleteDocument).toHaveBeenCalledWith('http://dm/doc/timed-out', 'token');
+      expect(res.status).toHaveBeenCalledWith(502);
     });
 
     it('readFresh is called inside the lock — fresh state used, not stale read', async () => {
@@ -1100,6 +1228,7 @@ describe('documentProxyRoutes', () => {
       const req = {
         session: { user: { accessToken: 'token' } },
         params: { caseReference: '123456', journey: 'respond-to-claim', step: 'upload-document' },
+        app: { locals: { redisClient: {} } },
         t: mockT,
         res: { locals: { validatedCase: {} } },
         file: makeFile('new.pdf', 99),

@@ -96,6 +96,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   await performAction('resetRTCAnswerStore');
   claimantName = submitCaseApiData.submitCasePayload.claimantName;
   process.env.CLAIMANT_NAME = claimantName;
+  process.env.WALES_POSTCODE = 'NO';
   if (testInfo.title.includes('NoticeServed - No')) {
     process.env.NOTICE_SERVED = 'NO';
   } else {
@@ -414,7 +415,6 @@ test.describe('Respond to a claim - e2e Journey @nightly', async () => {
     await performAction('enterPriorityDebtDetails', {
       totalAmount: priorityDebtDetails.totalAmountTextInput,
       payAmount: priorityDebtDetails.amountYouPayTextInput,
-      question: priorityDebtDetails.paidEveryParagraph,
       option: priorityDebtDetails.monthRadioOption,
     });
     await performAction('selectWhatOtherRegularExpensesDoYouHave', {
@@ -878,7 +878,6 @@ test.describe('Respond to a claim - e2e Journey @nightly', async () => {
     await performAction('enterPriorityDebtDetails', {
       totalAmount: priorityDebtDetails.totalAmountTextInput,
       payAmount: priorityDebtDetails.amountYouPayTextInput,
-      question: priorityDebtDetails.paidEveryParagraph,
       option: priorityDebtDetails.weekRadioOption,
     });
     await performAction('selectWhatOtherRegularExpensesDoYouHave');
@@ -1254,7 +1253,6 @@ test.describe('Respond to a claim - e2e Journey @nightly', async () => {
     await performAction('enterPriorityDebtDetails', {
       totalAmount: priorityDebtDetails.totalAmountTextInput,
       payAmount: priorityDebtDetails.amountYouPayTextInput,
-      question: priorityDebtDetails.paidEveryParagraph,
       option: priorityDebtDetails.monthRadioOption,
     });
     await performAction('selectWhatOtherRegularExpensesDoYouHave', {

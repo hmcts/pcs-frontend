@@ -1,0 +1,87 @@
+{
+  "buttons": {
+    "continue": "cyContinue",
+    "saveAndContinue": "cySave and continue",
+    "saveForLater": "cySave for later",
+    "cancel": "cyCancel"
+  },
+  "options": {
+    "yes": "cyYes",
+    "no": "cyNo"
+  },
+  "address": {
+    "labels": {
+      "addressLine1": "cyAddress line 1",
+      "addressLine2": "cyAddress line 2 (optional)",
+      "town": "cyTown or city",
+      "county": "cyCounty (optional)",
+      "postcode": "cyPostcode"
+    },
+    "finder": {
+      "enterPostcode": "cyEnter address details",
+      "postcodeHint": "cyEnter a UK postcode",
+      "findAddress": "cyFind address",
+      "selectAddress": "cySelect an address",
+      "enterManually": "cyEnter address manually",
+      "lookupPostcodeError": "cyEnter a postcode to find an address",
+      "postcodeNotFoundError": "cyWe could not find any addresses for that postcode",
+      "selectAddressError": "cySelect an address"
+    }
+  },
+  "taskList": {
+    "groups": {
+      "yourClaim": "cyYour claim",
+      "provideEvidence": "cyProvide evidence",
+      "reviewAndSubmit": "cyReview and submit"
+    },
+    "sections": {
+      "aboutYou": "cyAbout you and your contact preferences",
+      "defendants": "cyAbout the defendants",
+      "tenancyAndGrounds": "cyAbout the tenancy and your grounds for possession",
+      "notice": "cyAbout the notice you served",
+      "rentArrears": "cyProof of rent arrears",
+      "circumstances": "cyCircumstances",
+      "uploadDocuments": "cyUpload documents",
+      "checkAndSubmit": "cyCheck your answers and submit"
+    },
+    "status": {
+      "AVAILABLE": "cyAvailable",
+      "IN_PROGRESS": "cyIn progress",
+      "DONE": "cyDone",
+      "NOT_AVAILABLE_YET": "cyNot available yet"
+    },
+    "helpAndSupport": {
+      "heading": "cyHelp and support",
+      "fees": "cyHelp with fees",
+      "mediation": "cyFind out about mediation",
+      "hearing": "cyWhat to expect at a hearing",
+      "representYourself": "cyRepresent myself at a hearing",
+      "findLegalAdvice": "cyFind legal advice",
+      "findCourt": "cyFind information about my court"
+    }
+  },
+  "values": {
+    "individualOrOrganisation": {
+      "INDIVIDUAL": "cyAn individual",
+      "ORGANISATION": "cyA registered company"
+    }
+  },
+  "summary": {
+    "change": "cyChange",
+    "notAnswered": "cyNo answer provided",
+    "labels": {
+      "individualOrOrganisation": "cyAre you claiming as an individual or a registered company?",
+      "claimantName": "cyWhat is your name?"
+    },
+    "cards": {
+      "aboutYou": "cyAbout you and your contact preferences"
+    }
+  },
+  "startCheckYourAnswers": {
+    "pageTitle": "cyCheck your answers before you start your claim",
+    "heading": "cyCheck your answers before you start your claim",
+    "propertyAddress": "cyProperty address",
+    "warning": "cyYou cannot change these answers after you continue.",
+    "warningFallback": "cyWarning"
+  }
+}

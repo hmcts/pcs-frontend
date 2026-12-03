@@ -24,13 +24,13 @@ import type {
 } from '@services/ccdCase.interface';
 import { CcdCaseModel } from '@services/ccdCaseData.model';
 import { ccdCaseService } from '@services/ccdCaseService';
-import { sanitiseCaseReference } from '@utils/caseReference';
+import { formatCaseReferenceForDisplay, sanitiseCaseReference } from '@utils/caseReference';
 import { formatAddress } from '@utils/ccdDashboardUtils';
 import { findCaseDocumentById } from '@utils/documentUtils';
+import { RELEASE_1_4_ENABLED } from '@utils/featureFlags';
 import { formatLocalisedDate } from '@utils/formatLocalisedDate';
 import { getLaunchDarklyFlag } from '@utils/getLaunchDarklyFlag';
 import { isRespondToClaimEnabledForRelease } from '@utils/isRespondToClaimEnabledForUser';
-import { RELEASE_1_4_ENABLED } from '@utils/respondToClaimFlags';
 import { enumToSentence } from '@utils/viewTheClaim/viewTheClaimUtils';
 
 const logger = Logger.getLogger('viewTheResponse');
@@ -234,7 +234,8 @@ function buildDefendant1Details(
   t: TFunction,
   caseData: CcdCaseData,
   rankedDefendantNumbering: boolean,
-  lang: string
+  lang: string,
+  release14Enabled: boolean
 ): TitledSummarySection {
   const rows: SummaryRow[] = [];
   const party: CcdDefendantParty | undefined = caseData.possessionClaimResponse?.defendantContactDetails?.party;
@@ -245,6 +246,15 @@ function buildDefendant1Details(
   const phoneNumber = isYes(responses?.contactByPhone) ? party?.phoneNumber?.trim() : undefined;
   if (!addressUnknown && phoneNumber) {
     pushRow(rows, t('viewTheResponse:defendant.phone'), phoneNumber);
+  }
+  // HDPI-8891: gate EN SMS row until Welsh (HDPI-9746); release-1.4-enabled for now.
+  const smsMobileNumber =
+    release14Enabled && isYes(responses?.contactByText)
+      ? party?.textMessageNumber?.trim()?.replace(/\s+/g, '')
+      : undefined;
+  const normalizedPhoneNumber = phoneNumber?.replace(/\s+/g, '');
+  if (!addressUnknown && smsMobileNumber && smsMobileNumber !== normalizedPhoneNumber) {
+    pushRow(rows, t('viewTheResponse:defendant.smsMobileNumber'), smsMobileNumber);
   }
   const emailAddress = isYes(responses?.contactByEmail) ? party?.emailAddress?.trim() : undefined;
   if (emailAddress) {
@@ -704,7 +714,7 @@ export default function viewTheResponseRoutes(app: Application): void {
 
       const sections = {
         claimantDetails: buildClaimantDetails(t, caseData),
-        defendant1Details: buildDefendant1Details(t, caseData, rankedDefendantNumbering, lang),
+        defendant1Details: buildDefendant1Details(t, caseData, rankedDefendantNumbering, lang, release14Enabled),
         additionalDefendantDetails: rankedDefendantNumbering ? [] : buildAdditionalDefendantDetails(t, caseData, lang),
         responseToClaim: buildResponseToClaim(t, caseData, showExemptLandlord, lang),
         paymentsOrAgreements: buildPaymentsOrAgreements(t, caseData, dateIssued, lang),
@@ -719,7 +729,7 @@ export default function viewTheResponseRoutes(app: Application): void {
       return res.render('view-the-response', {
         t,
         propertyAddress: formatAddress(caseData.propertyAddress),
-        caseReferenceDisplay: caseReference.replace(/(\d{4})(?=\d)/g, '$1 '),
+        caseReferenceDisplay: formatCaseReferenceForDisplay(caseReference),
         caseDates: buildCaseDatesSummary(t, dateSubmitted, dateIssued),
         statementOfTruth: buildStatementOfTruthSummary(t, completedBy),
         dateSubmitted,
