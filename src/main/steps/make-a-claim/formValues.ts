@@ -64,6 +64,11 @@ export function addressFromBody(body: FormBody, prefix: string): CcdCaseAddress 
   return Object.keys(defined).length > 0 ? (defined as CcdCaseAddress) : undefined;
 }
 
+/** Whether an address has every part the address page makes mandatory. Save for later can keep a partial one. */
+export function isCompleteAddress(address: CcdCaseAddress | undefined): boolean {
+  return Boolean(address?.AddressLine1 && address.PostTown && address.PostCode);
+}
+
 export function addressToForm(address: CcdCaseAddress | undefined, prefix: string): FormBody {
   if (!address) {
     return {};
