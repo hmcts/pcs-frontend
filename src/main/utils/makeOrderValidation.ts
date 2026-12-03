@@ -35,6 +35,9 @@ export interface AttendanceParty {
   type: 'claimant' | 'defendant';
 }
 
+/** The attendance choices with no one acting for the party, whose representative name the form disables. */
+export const UNREPRESENTED_ATTENDANCE: readonly string[] = ['litigant-in-person', 'letter-only', 'not-present'];
+
 const ATTENDANCE_CHOICES: Record<AttendanceParty['type'], readonly string[]> = {
   claimant: [
     'counsel',
@@ -158,17 +161,10 @@ function validateCosts(formData: Record<string, unknown>, suspended: boolean): M
   return error ? [{ id, message: error }] : [];
 }
 
-/** The arrears a suspension is conditional on and how they are paid, asked with ids that start with the prefix. */
-function validatePaymentConditions(formData: Record<string, unknown>, prefix: string): MakeOrderValidationIssue[] {
-  const { issues, add, money, date, frequency } = validation(formData);
+/** The details of each payment chosen of a suspension's conditions, asked with ids that start with the prefix. */
+function validatePaymentTerms(formData: Record<string, unknown>, prefix: string): MakeOrderValidationIssue[] {
+  const { issues, money, date, frequency } = validation(formData);
   const terms = values(formData, `${prefix}-payment-terms`);
-
-  money(`${prefix}-arrears`, 'Enter valid arrears');
-  add(
-    terms.includes('one-off') || terms.includes('instalments'),
-    `${prefix}-payment-terms`,
-    'Select a one-off payment or instalments'
-  );
   if (terms.includes('one-off')) {
     money(`${prefix}-oneoff-amount`, 'Enter a valid one-off payment amount');
     date(`${prefix}-oneoff-date`, 'Enter a valid one-off payment date');
@@ -181,17 +177,49 @@ function validatePaymentConditions(formData: Record<string, unknown>, prefix: st
   return issues;
 }
 
+/**
+ * The conditions an application to suspend enforcement is suspended on: the arrears, and at least one payment towards
+ * them.
+ */
+function validatePaymentConditions(formData: Record<string, unknown>, prefix: string): MakeOrderValidationIssue[] {
+  const { issues, add, money } = validation(formData);
+  const terms = values(formData, `${prefix}-payment-terms`);
+  money(`${prefix}-arrears`, 'Enter valid arrears');
+  add(
+    terms.includes('one-off') || terms.includes('instalments'),
+    `${prefix}-payment-terms`,
+    'Select a one-off payment or instalments'
+  );
+  return [...issues, ...validatePaymentTerms(formData, prefix)];
+}
+
 /** The time possession is ordered by, which the judge may leave blank. */
 function possessionTime(formData: Record<string, unknown>, id: string): MakeOrderValidationIssue[] {
   const time = value(formData, id);
   return time && !parseTime(time) ? [{ id, message: 'Enter a valid time possession is ordered by, like 16:00' }] : [];
 }
 
+/**
+ * A suspended possession order may be conditional on a one-off payment, instalments, both or neither. The arrears
+ * are needed for a money judgment for them, and otherwise need only be valid if given.
+ */
 function validateSuspended(formData: Record<string, unknown>): MakeOrderValidationIssue[] {
-  const { issues, date } = validation(formData);
+  const { issues, add, date, money, optionalMoney } = validation(formData);
+  const options = values(formData, 'suspended-options');
+  const judgment = options.includes('money-judgment-arrears');
   date('suspended-by-date', 'Enter a valid possession date');
   issues.push(...possessionTime(formData, 'suspended-by-time'));
-  return [...issues, ...validatePaymentConditions(formData, 'suspended'), ...validateCosts(formData, true)];
+  if (judgment) {
+    money('suspended-arrears', 'Enter valid arrears for the money judgment');
+  } else {
+    optionalMoney('suspended-arrears', 'Enter valid arrears');
+  }
+  add(
+    !(judgment && options.includes('money-claim-adjourned')),
+    'suspended-options',
+    'Select either a money judgment or the money claim adjourned, not both'
+  );
+  return [...issues, ...validatePaymentTerms(formData, 'suspended'), ...validateCosts(formData, true)];
 }
 
 function validateOutright(formData: Record<string, unknown>): MakeOrderValidationIssue[] {
@@ -267,10 +295,13 @@ function validateListing(
   dateMessage: string
 ): MakeOrderValidationIssue[] {
   const { issues, add, date } = validation(formData);
-  const when = value(formData, `${prefix}-when`) || 'next-list';
-  const hearingDate = `${prefix}-hearing-date-${when}`;
+  const when = value(formData, `${prefix}-when`);
+  const hasListingOption = ['next-list', 'next-date', 'specific'].includes(when);
   const directions = values(formData, `${prefix}-directions`);
-  date(hearingDate, dateMessage);
+  add(hasListingOption, `${prefix}-when`, 'Select when the hearing should be listed');
+  if (hasListingOption) {
+    date(`${prefix}-hearing-date-${when}`, dateMessage);
+  }
   add(
     Boolean(timeEstimateOf(name => value(formData, name), prefix)),
     `${prefix}-time-estimate-days`,
@@ -380,6 +411,7 @@ export const APPLICATION_DECISIONS = [
   'strike-out',
   'list',
   'freeform',
+  'applicant-wording',
 ] as const;
 
 /** An open application the order can decide, whose answers start with `app-<id>`. */
@@ -390,11 +422,31 @@ export interface ApplicationToDecide {
   adjournment?: boolean;
   /** The application the judge's task asked them to decide, which the order may not leave as it is. */
   required?: boolean;
+  /** Whether the applicant supplied wording for the order, which the judge may decide to use. */
+  applicantWording?: boolean;
 }
 
 /** The prefix of an application's answers on the make order form. */
 export function applicationPrefix(application: { id: string }): string {
   return `app-${application.id}`;
+}
+
+/** A hearing the order was drafted to list the application at that has passed since is not one it can be heard at. */
+function hearingPassed(
+  formData: Record<string, unknown>,
+  application: ApplicationToDecide,
+  upcomingHearingIds: readonly string[]
+): MakeOrderValidationIssue[] {
+  const prefix = applicationPrefix(application);
+  const listAt = value(formData, `${prefix}-list-at`) || 'new';
+  return value(formData, `${prefix}-decision`) !== 'list' || listAt === 'new' || upcomingHearingIds.includes(listAt)
+    ? []
+    : [
+        {
+          id: `${prefix}-list-at`,
+          message: `The hearing application ${application.reference} is listed at has passed`,
+        },
+      ];
 }
 
 /**
@@ -418,6 +470,7 @@ function validateApplications(
       // Only enforcement is suspended on conditions, and only a hearing adjourned on an application to adjourn it.
       !(decision === 'suspend' && !application.enforcementSuspension) &&
       !(decision === 'adjourn' && !application.adjournment) &&
+      !(decision === 'applicant-wording' && !application.applicantWording) &&
       // Striking out is a decision on the papers, and never one on an application to suspend enforcement.
       !(decision === 'strike-out' && (!withoutHearing || application.enforcementSuspension));
     add(allowed, `${prefix}-decision`, `Select what you decide about application ${application.reference}`);
@@ -426,11 +479,11 @@ function validateApplications(
     if (decision === 'list' && listAt === 'new') {
       issues.push(...validateListing(formData, `${prefix}-list`, 'Enter a valid hearing date'));
     }
-    // A hearing the order was drafted to list it at that has passed since is not one it can be heard at.
-    add(
-      decision !== 'list' || listAt === 'new' || upcomingHearingIds.includes(listAt),
-      `${prefix}-list-at`,
-      `The hearing application ${application.reference} is listed at has passed. Select another hearing`
+    issues.push(
+      ...hearingPassed(formData, application, upcomingHearingIds).map(issue => ({
+        ...issue,
+        message: `${issue.message}. Select another hearing`,
+      }))
     );
     if (decision === 'suspend') {
       issues.push(...validatePaymentConditions(formData, `${prefix}-suspension`));
@@ -564,6 +617,18 @@ function validateNotice(formData: Record<string, unknown>): MakeOrderValidationI
   const today = new Date(`${DateTime.now().setZone('Europe/London').toISODate()}T00:00:00Z`);
   add(!applyBy || applyBy >= today, `${prefix}-day`, APPLY_BY_PASSED);
   return issues;
+}
+
+/** What an order the judge sent can no longer do once time has passed: list at a hearing, or give an apply-by date, gone by. */
+export function validateStillCurrent(
+  formData: Record<string, unknown>,
+  applications: readonly ApplicationToDecide[],
+  upcomingHearingIds: readonly string[]
+): MakeOrderValidationIssue[] {
+  return [
+    ...applications.flatMap(application => hearingPassed(formData, application, upcomingHearingIds)),
+    ...validateNotice(formData).filter(({ message }) => message === APPLY_BY_PASSED),
+  ];
 }
 
 export function validateMakeOrder(

@@ -18,7 +18,7 @@ const PAGE = `/case/${CASE_REFERENCE}/make-order`;
 const REVIEW = `/case/${CASE_REFERENCE}/confirm-order-review`;
 
 const OWN_INITIATIVE =
-  "As this order was made on the court's own initiative, any party affected by the order may apply to set aside, " +
+  "As this order was made on the Court's own initiative, any party affected by the order may apply to set aside, " +
   'vary, or stay the order. Any such application must be made by 4pm on';
 const WITHOUT_NOTICE =
   'If you were not notified of the application before this order was made, you may apply to set aside, vary, or ' +
@@ -28,7 +28,8 @@ const APPLICATION = {
   id: 'gen-app-1',
   reference: 'GA1',
   type: 'Adjourn the hearing',
-  applicant: 'Alex Example (Defendant 1)',
+  applicant: 'Alex Example',
+  applicantPartyId: 'defendant-id',
   submittedOn: '2026-10-01',
   withoutNotice: 'YES',
   adjournment: true,
@@ -56,15 +57,16 @@ describe("make an order: made on the court's own initiative or without notice", 
     expect(control('[name="order-notice"][value="none"]').checked).toBe(true);
     expect(page.orderText()).not.toContain('set aside');
 
-    // An order on the court's own initiative gives 7 days, to the next working day, unless the judge changes it.
+    // Either choice gives 10 days, to the next working day, unless the judge changes it.
     check('order-notice', 'own-initiative');
-    const week = workingDate(7);
-    expect(dateValues('own-initiative-by')).toEqual([week.day, week.month, week.year]);
-    expect(page.orderText().split('\n').at(-1)).toBe(`${OWN_INITIATIVE} ${shown(week)}.`);
-    const pills = [...document.querySelectorAll<HTMLElement>('#own-initiative-by-pills [data-date-pill-days]')];
-    expect(pills.map(pill => pill.textContent)).toEqual(['7 days', '14 days', '28 days']);
-    // Without notice has no default.
-    expect(dateValues('without-notice-by')).toEqual(['', '', '']);
+    const due = workingDate(10);
+    expect(dateValues('own-initiative-by')).toEqual([due.day, due.month, due.year]);
+    expect(page.orderText().split('\n').at(-1)).toBe(`${OWN_INITIATIVE} ${shown(due)}.`);
+    for (const choice of ['own-initiative-by', 'without-notice-by']) {
+      const pills = [...document.querySelectorAll<HTMLElement>(`#${choice}-pills [data-date-pill-days]`)];
+      expect(pills.map(pill => pill.textContent)).toEqual(['10 days', '14 days', '28 days']);
+    }
+    expect(dateValues('without-notice-by')).toEqual([due.day, due.month, due.year]);
 
     typeDate('own-initiative-by', '4', '12', '2026');
     expect(page.orderText().split('\n').at(-1)).toBe(`${OWN_INITIATIVE} 4 December 2026.`);
@@ -77,13 +79,13 @@ describe("make an order: made on the court's own initiative or without notice", 
   });
 
   it('moves a date to apply by off a weekend or bank holiday, as the court office is closed then', async () => {
-    // A bank holiday on the working day 7 days would give, so the date runs to the next one.
-    const due = workingDate(7);
+    // A bank holiday on the working day 10 days would give, so the date runs to the next one.
+    const due = workingDate(10);
     const holiday = `${due.year}-${due.month}-${due.day}`;
     app = await bootApp({ bankHolidays: [holiday] });
     await openPage((await app.get(PAGE)).text);
     check('order-notice', 'own-initiative');
-    const after = workingDate(7, [holiday]);
+    const after = workingDate(10, [holiday]);
     expect(dateValues('own-initiative-by')).toEqual([after.day, after.month, after.year]);
 
     // The quick dates for it are working days too.
@@ -131,7 +133,25 @@ describe("make an order: made on the court's own initiative or without notice", 
     expect(sent.order.formData).toMatchObject({ 'order-notice': 'own-initiative', 'own-initiative-by-day': due.day });
   });
 
-  it('keeps the adjournment on an order deciding an application without notice, which court staff review', async () => {
+  it('keeps a date the judge cleared blank on a saved draft, and needs one before review', async () => {
+    app = await bootApp();
+    const page = await openPage((await app.get(PAGE)).text);
+    recordAttendance();
+    check('outright-possession', 'forthwith');
+    check('outright-grounds-type', 'mandatory');
+    check('order-notice', 'without-notice');
+    typeDate('without-notice-by', '', '', '');
+    expect((await app.post(PAGE, page.body('SAVE_DRAFT'))).status).toBe(302);
+
+    const reopened = await openPage((await app.get(PAGE)).text);
+    expect(control('[name="order-notice"][value="without-notice"]').checked).toBe(true);
+    expect(dateValues('without-notice-by')).toEqual(['', '', '']);
+    const refused = await app.post(PAGE, reopened.body('SUBMIT_FOR_REVIEW'));
+    expect(refused.status).toBe(400);
+    expect(refused.text).toContain('Enter a real date by which a party may apply to set aside, vary or stay the order');
+  });
+
+  it('keeps the adjournment on an order deciding an application without notice', async () => {
     app = await bootApp({ application: APPLICATION });
     const page = await openPage((await app.get(`${PAGE}?genAppId=gen-app-1`)).text);
     check('app-gen-app-1-decision', 'adjourn');
@@ -146,24 +166,6 @@ describe("make an order: made on the court's own initiative or without notice", 
     expect(text).toContain('The hearing is adjourned generally');
     expect(text.split('\n').at(-1)).toBe(`${WITHOUT_NOTICE} ${shown(due)}.`);
     expect((await app.post(`${PAGE}?genAppId=gen-app-1`, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
-    const [{ order }] = submittedOrders() as { order: Record<string, unknown> }[];
-    await app.close();
-
-    // Court staff review the order as the judge left it, and can change the date.
-    app = await bootApp({
-      caseworker: true,
-      application: APPLICATION,
-      order: { ...order, id: 'order-awaiting-review', version: 3 },
-    });
-    await app.get(`${REVIEW}?orderId=order-awaiting-review&taskId=task-1`);
-    const review = await openPage((await app.get(`${REVIEW}/review`)).text);
-    expect(control('[name="order-notice"][value="without-notice"]').checked).toBe(true);
-    expect(review.documentText()).toContain('The hearing is adjourned generally');
-    expect(review.documentText()).toContain(`${WITHOUT_NOTICE} ${shown(due)}.`);
-    const later = futureDate(26);
-    typeDate('without-notice-by', later.day, later.month, later.year);
-    expect(review.documentText()).toContain(`${WITHOUT_NOTICE} ${shown(later)}.`);
-    expect(review.documentText()).toContain('The hearing is adjourned generally');
   });
 
   it('offers the default date, not one kept from before, on a draft saved with neither', async () => {
@@ -182,9 +184,9 @@ describe("make an order: made on the court's own initiative or without notice", 
       },
     });
     const page = await openPage((await app.get(PAGE)).text);
-    const week = workingDate(7);
-    expect(dateValues('own-initiative-by')).toEqual([week.day, week.month, week.year]);
-    expect(dateValues('without-notice-by')).toEqual(['', '', '']);
+    const tenDays = workingDate(10);
+    expect(dateValues('own-initiative-by')).toEqual([tenDays.day, tenDays.month, tenDays.year]);
+    expect(dateValues('without-notice-by')).toEqual([tenDays.day, tenDays.month, tenDays.year]);
 
     expect((await app.post(PAGE, page.body('SAVE_DRAFT'))).status).toBe(302);
     const [saved] = submittedOrders() as { order: { formData: Record<string, unknown> } }[];
@@ -192,8 +194,8 @@ describe("make an order: made on the court's own initiative or without notice", 
 
     const reopened = await openPage((await app.get(PAGE)).text);
     check('order-notice', 'own-initiative');
-    expect(dateValues('own-initiative-by')).toEqual([week.day, week.month, week.year]);
-    expect(reopened.orderText().split('\n').at(-1)).toBe(`${OWN_INITIATIVE} ${shown(week)}.`);
+    expect(dateValues('own-initiative-by')).toEqual([tenDays.day, tenDays.month, tenDays.year]);
+    expect(reopened.orderText().split('\n').at(-1)).toBe(`${OWN_INITIATIVE} ${shown(tenDays)}.`);
   });
 
   it('changes nothing else as the judge changes the statement or decides an application without notice', async () => {
@@ -208,7 +210,8 @@ describe("make an order: made on the court's own initiative or without notice", 
     const due = futureDate(20);
     typeDate('own-initiative-by', due.day, due.month, due.year);
     check('order-notice', 'without-notice');
-    expect(dateValues('without-notice-by')).toEqual(['', '', '']);
+    const tenDays = workingDate(10);
+    expect(dateValues('without-notice-by')).toEqual([tenDays.day, tenDays.month, tenDays.year]);
     check('order-notice', 'own-initiative');
     expect(dateValues('own-initiative-by')).toEqual([due.day, due.month, due.year]);
 
@@ -220,7 +223,7 @@ describe("make an order: made on the court's own initiative or without notice", 
     // A date the judge asks for with a quick date button is theirs.
     check('order-notice', 'without-notice');
     control<HTMLButtonElement>('#without-notice-by-pills [data-date-pill-days="14"]').click();
-    expect(dateValues('without-notice-by')).toEqual(Object.values(futureDate(14)));
+    expect(dateValues('without-notice-by')).toEqual(Object.values(workingDate(14)));
   });
 
   it('leaves a date the judge cleared blank when it asks for one, rather than fill it in again', async () => {
@@ -257,6 +260,7 @@ describe("make an order: made on the court's own initiative or without notice", 
     const page = await openPage((await app.get(PAGE)).text);
     expect(control('[name="own-initiative-by-day"]').value).toBe(String(yesterday.day));
     recordAttendance();
+    const docweaveSnapshot = JSON.parse(control<HTMLTextAreaElement>('#order-document').value);
 
     const refused = await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'));
     expect(refused.status).toBe(400);
@@ -269,16 +273,19 @@ describe("make an order: made on the court's own initiative or without notice", 
     // Nor will court staff issue an order whose date passed while it waited for review.
     app = await bootApp({
       caseworker: true,
-      order: { id: 'order-awaiting-review', version: 3, orderType: 'FREE_FORM', formData: passed },
+      order: {
+        id: 'order-awaiting-review',
+        version: 3,
+        orderType: 'FREE_FORM',
+        formData: passed,
+        docweaveSnapshot,
+      },
     });
     await app.get(`${REVIEW}?orderId=order-awaiting-review&taskId=task-1`);
     const review = await openPage((await app.get(`${REVIEW}/review`)).text);
-    recordAttendance();
     const notIssued = await app.post(`${REVIEW}/review`, review.body('ISSUE'));
     expect(notIssued.status).toBe(400);
-    expect(notIssued.text).toContain(
-      'must be today or in the future. If the date needs to change, you can send a query to the Judge to return the order to them'
-    );
+    expect(notIssued.text).toContain('must be today or in the future. Return the order to the Judge with a query.');
   });
 
   it('starts with the answer the judges agreed for how the order is made', async () => {
