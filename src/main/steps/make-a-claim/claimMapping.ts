@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 
-import { type FormBody, oneOf, text } from './formValues';
+import { FIELD_LIMITS } from './fieldLimits';
+import { type FormBody, addressFromBody, addressToForm, fromYesNo, oneOf, text, toYesNo } from './formValues';
 
 import type { CcdCaseAddress } from '@services/ccdCase.interface';
 import type { CitizenPossessionClaim } from '@services/citizenPossessionClaim.interface';
@@ -20,6 +21,16 @@ export const ORGANISATION_TYPES = ['INDIVIDUAL', 'ORGANISATION'] as const;
 export function propertyAddressOf(req: Request): CcdCaseAddress | undefined {
   const data = req.res?.locals.validatedCase?.data;
   return data?.citizenPossessionClaim?.propertyAddress ?? data?.propertyAddress;
+}
+
+export function accountEmailOf(req: Request): string | undefined {
+  return text(req.session?.user?.email);
+}
+
+/** The account's email when it is short enough for pcs-api to keep. */
+export function usableAccountEmailOf(req: Request): string | undefined {
+  const email = accountEmailOf(req);
+  return email && email.length <= FIELD_LIMITS.emailAddress ? email : undefined;
 }
 
 function setNested<K extends keyof CitizenPossessionClaim>(
@@ -59,5 +70,67 @@ export const claimMappings: Record<string, StepMapping> = {
         claimant.organisationName = text(body.organisationName);
       }),
     isAnswered: claim => Boolean(claim.claimant?.organisationName),
+  },
+
+  'claimant-address': {
+    toForm: claim => addressToForm(claim.claimant?.address, 'claimant'),
+    fromForm: (claim, body) =>
+      setNested(claim, 'claimant', claimant => {
+        claimant.address = addressFromBody(body, 'claimant');
+      }),
+    isAnswered: claim => Boolean(claim.claimant?.address?.AddressLine1),
+  },
+
+  'claimant-email': {
+    toForm: (claim, req) => {
+      const { contactByEmail, emailAddress } = claim.claimant ?? {};
+      return contactByEmail === 'NO' || !usableAccountEmailOf(req)
+        ? { useAccountEmail: 'no', 'useAccountEmail.emailAddress': emailAddress }
+        : { useAccountEmail: fromYesNo(contactByEmail) };
+    },
+    fromForm: (claim, body, req) =>
+      setNested(claim, 'claimant', claimant => {
+        claimant.contactByEmail = toYesNo(body.useAccountEmail);
+        if (claimant.contactByEmail === 'YES' && !usableAccountEmailOf(req)) {
+          claimant.contactByEmail = undefined;
+        }
+        claimant.emailAddress =
+          claimant.contactByEmail === 'YES'
+            ? usableAccountEmailOf(req)
+            : claimant.contactByEmail === 'NO'
+              ? text(body['useAccountEmail.emailAddress'])
+              : undefined;
+      }),
+    isAnswered: claim => Boolean(claim.claimant?.emailAddress),
+  },
+
+  'claimant-phone': {
+    toForm: claim => ({
+      contactByPhone: fromYesNo(claim.claimant?.contactByPhone),
+      'contactByPhone.phoneNumber': claim.claimant?.phoneNumber,
+    }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'claimant', claimant => {
+        claimant.contactByPhone = toYesNo(body.contactByPhone);
+        claimant.phoneNumber = claimant.contactByPhone === 'YES' ? text(body['contactByPhone.phoneNumber']) : undefined;
+      }),
+    isAnswered: claim => claim.claimant?.contactByPhone !== undefined,
+  },
+
+  'claimant-text-message': {
+    toForm: claim => ({
+      contactByText: fromYesNo(claim.claimant?.contactByText),
+      'contactByText.textMessageNumber': claim.claimant?.textMessageNumber,
+    }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'claimant', claimant => {
+        claimant.contactByText = toYesNo(body.contactByText);
+        claimant.textMessageNumber =
+          claimant.contactByText === 'YES' ? text(body['contactByText.textMessageNumber']) : undefined;
+      }),
+    isAnswered: claim => {
+      const { contactByText, textMessageNumber } = claim.claimant ?? {};
+      return contactByText === 'NO' || (contactByText === 'YES' && Boolean(textMessageNumber));
+    },
   },
 };

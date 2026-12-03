@@ -383,6 +383,10 @@ const AWAITING_TRANSLATION = new Set<string>([
   'makeAClaim/individualOrOrganisation.json',
   'makeAClaim/claimantName.json',
   'makeAClaim/organisationName.json',
+  'makeAClaim/claimantAddress.json',
+  'makeAClaim/claimantEmail.json',
+  'makeAClaim/claimantPhone.json',
+  'makeAClaim/claimantTextMessage.json',
   'makeAClaim/claimantCya.json',
 ]);
 

@@ -97,6 +97,13 @@ export interface CitizenPossessionClaim {
     firstName?: string;
     lastName?: string;
     organisationName?: string;
+    address?: CcdCaseAddress;
+    emailAddress?: string;
+    contactByEmail?: YesNo;
+    contactByPhone?: YesNo;
+    phoneNumber?: string;
+    contactByText?: YesNo;
+    textMessageNumber?: string;
   };
   tenancy?: {
     tenancyType?: CitizenTenancyType;

@@ -149,7 +149,9 @@ export interface TestApp {
 let backend: http.Server | undefined;
 afterAll(() => backend?.close());
 
-export async function bootMakeAClaim(options: { enabled?: boolean; signedIn?: boolean } = {}): Promise<TestApp> {
+export async function bootMakeAClaim(
+  options: { enabled?: boolean; email?: string; signedIn?: boolean } = {}
+): Promise<TestApp> {
   ccd.stored = undefined;
   ccd.createRequests = [];
   ccd.draftSaves = [];
@@ -200,7 +202,7 @@ export async function bootMakeAClaim(options: { enabled?: boolean; signedIn?: bo
   const user = {
     uid: 'landlord-uid',
     sub: 'landlord-uid',
-    email: 'pl-0001@example.test',
+    email: options.email ?? 'pl-0001@example.test',
     roles: ['citizen'],
   };
   const session: Record<string, unknown> = {

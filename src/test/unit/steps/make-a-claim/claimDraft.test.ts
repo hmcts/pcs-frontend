@@ -56,6 +56,14 @@ describe('normaliseClaim', () => {
     ).toEqual({ claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'A', lastName: 'B' } });
   });
 
+  it('drops the phone and mobile numbers once the claimant says No to calls and texts', () => {
+    expect(
+      normaliseClaim({
+        claimant: { contactByPhone: 'NO', phoneNumber: '1', contactByText: 'NO', textMessageNumber: '2' },
+      })
+    ).toEqual({ claimant: { contactByPhone: 'NO', contactByText: 'NO' } });
+  });
+
   it('keeps a registered company’s name', () => {
     const claim: CitizenPossessionClaim = {
       claimant: { individualOrOrganisation: 'ORGANISATION', organisationName: 'Lets Ltd' },

@@ -1,4 +1,5 @@
 import type { CcdCaseAddress } from '@services/ccdCase.interface';
+import type { YesNo } from '@services/citizenPossessionClaim.interface';
 
 export type FormBody = Record<string, unknown>;
 
@@ -8,6 +9,34 @@ export function text(value: unknown): string | undefined {
   }
   const trimmed = value.trim();
   return trimmed === '' ? undefined : trimmed;
+}
+
+export function toYesNo(value: unknown): YesNo | undefined {
+  if (value === 'yes') {
+    return 'YES';
+  }
+  if (value === 'no') {
+    return 'NO';
+  }
+  return undefined;
+}
+
+export function fromYesNo(value: YesNo | undefined): 'yes' | 'no' | undefined {
+  if (value === 'YES') {
+    return 'yes';
+  }
+  if (value === 'NO') {
+    return 'no';
+  }
+  return undefined;
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Checks an email address's format, when one is given. */
+export function emailValidator(errorKey: string) {
+  return (value: unknown): boolean | string =>
+    typeof value === 'string' && value.trim() && !EMAIL.test(value.trim()) ? errorKey : true;
 }
 
 export function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | undefined {
@@ -33,6 +62,19 @@ export function addressFromBody(body: FormBody, prefix: string): CcdCaseAddress 
   };
   const defined = Object.fromEntries(Object.entries(address).filter(([, value]) => value !== undefined));
   return Object.keys(defined).length > 0 ? (defined as CcdCaseAddress) : undefined;
+}
+
+export function addressToForm(address: CcdCaseAddress | undefined, prefix: string): FormBody {
+  if (!address) {
+    return {};
+  }
+  return {
+    [addressFieldName(prefix, 'addressLine1')]: address.AddressLine1 ?? '',
+    [addressFieldName(prefix, 'addressLine2')]: address.AddressLine2 ?? '',
+    [addressFieldName(prefix, 'town')]: address.PostTown ?? '',
+    [addressFieldName(prefix, 'county')]: address.County ?? '',
+    [addressFieldName(prefix, 'postcode')]: address.PostCode ?? '',
+  };
 }
 
 /**
