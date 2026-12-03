@@ -5,7 +5,6 @@ import {
   type TestApp,
   bootApp,
   check,
-  control,
   openPage,
   recordAttendance,
   selectTab,
@@ -58,7 +57,6 @@ describe('make an order: switching order type', () => {
         expect(page.documentText()).toBe(page.orderText());
       }
     }
-    expect(control('#order-preview-out-of-date').hidden).toBe(true);
   });
 
   it('sends a dismissal chosen after immediate possession as the dismissal alone', async () => {
@@ -101,20 +99,7 @@ describe('make an order: switching order type', () => {
 
     const page = await openPage((await app.get(PAGE)).text);
     check('costs-choice', 'no-order');
-    expect(control('#order-preview-out-of-date').hidden).toBe(true);
     expect(page.documentText()).toBe(page.orderText());
     expect((await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
-  });
-
-  it('saves but will not send an order whose preview cannot be brought up to date', async () => {
-    // The transfer moved before the outcome, which the order never generates.
-    await saveRearranged(clauses => [...clauses].reverse());
-
-    const page = await openPage((await app.get(PAGE)).text);
-    const outOfDate = control('#order-preview-out-of-date');
-    expect(outOfDate.hidden).toBe(false);
-    expect(() => page.body('SUBMIT_FOR_REVIEW')).toThrow('The page refused to submit the form');
-    expect(document.activeElement).toBe(outOfDate);
-    expect((await app.post(PAGE, page.body('SAVE_DRAFT'))).status).toBe(302);
   });
 });

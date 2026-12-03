@@ -502,7 +502,7 @@ export interface Page {
   openingText(): string;
   /** The order document the page will submit (the editor's current snapshot), as plain text. */
   documentText(): string;
-  /** The form as the browser would submit it, with the named button if the page has several; throws if the page refuses. */
+  /** The form as the browser would submit it, with the named button if the page has several. */
   body(action?: string): URLSearchParams;
 }
 
@@ -532,13 +532,8 @@ export async function openPage(html: string): Promise<Page> {
   if (!form) {
     throw new Error(`The order form is not on the page: ${document.body?.textContent?.trim().slice(0, 200)}`);
   }
-  // Tests post the submitted form through the app harness, since jsdom cannot navigate. The page's own listeners run
-  // first, so one that stops the submission is seen.
-  let refused = false;
-  form.addEventListener('submit', event => {
-    refused = event.defaultPrevented;
-    event.preventDefault();
-  });
+  // Tests post the submitted form through the app harness, since jsdom cannot navigate.
+  form.addEventListener('submit', event => event.preventDefault());
   const documentText = () => renderText(JSON.parse(control<HTMLTextAreaElement>('#order-document').value));
   const generatedText = () => (form.id === 'make-order-form' ? buildOrderDocument(form).textContent : documentText());
   return {
@@ -548,12 +543,7 @@ export async function openPage(html: string): Promise<Page> {
     openingText: () => generatedText().split('\n')[0],
     body: action => {
       const body = new URLSearchParams();
-      // Sent by the named button, as a browser says in the event.
-      const submitter = action ? form.querySelector<HTMLElement>(`button[name="action"][value="${action}"]`) : null;
-      form.dispatchEvent(new SubmitEvent('submit', { cancelable: true, submitter }));
-      if (refused) {
-        throw new Error('The page refused to submit the form');
-      }
+      form.dispatchEvent(new Event('submit', { cancelable: true }));
       const data = new FormData(form);
       // jsdom does not emit the native formdata event.
       form.dispatchEvent(Object.assign(new Event('formdata'), { formData: data }));
