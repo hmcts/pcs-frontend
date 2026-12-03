@@ -423,6 +423,19 @@ export function initMakeOrder(): void {
       showMadeAt(form);
     }
   });
+  // Below the tablet breakpoint, and when zoomed, GOV.UK tabs show every panel at once, so the judge can answer an order
+  // type's questions without opening its tab. Answering in a panel chooses its order type, as opening its tab does,
+  // so the order sent is the one being answered. Above the breakpoint only the open tab's panel can be answered.
+  const choosePanelType = ({ target }: Event): void => {
+    const panel = target instanceof Element ? target.closest<HTMLElement>('.govuk-tabs__panel') : null;
+    const tab = panel && tabs.find(candidate => candidate.hash === `#${panel.id}`);
+    if (tab && orderingOnClaim() && tab.dataset.orderType !== orderTypeField.value) {
+      window.history.replaceState(window.history.state, '', tab.hash);
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    }
+  };
+  form.addEventListener('input', choosePanelType);
+  form.addEventListener('change', choosePanelType);
   form.addEventListener('input', render);
   form.addEventListener('change', render);
   form.addEventListener('submit', followTab);
