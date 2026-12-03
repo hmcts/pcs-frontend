@@ -163,7 +163,10 @@ export const claimMappings: Record<string, StepMapping> = {
         claimant.contactByPhone = toYesNo(body.contactByPhone);
         claimant.phoneNumber = claimant.contactByPhone === 'YES' ? text(body['contactByPhone.phoneNumber']) : undefined;
       }),
-    isAnswered: claim => claim.claimant?.contactByPhone !== undefined,
+    isAnswered: claim => {
+      const { contactByPhone, phoneNumber } = claim.claimant ?? {};
+      return contactByPhone === 'NO' || (contactByPhone === 'YES' && Boolean(phoneNumber));
+    },
   },
 
   'claimant-text-message': {

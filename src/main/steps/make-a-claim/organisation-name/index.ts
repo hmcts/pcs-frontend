@@ -10,7 +10,7 @@ export const step: StepDefinition = createMakeAClaimStep({
   fields: [
     textField('organisationName', {
       maxLength: FIELD_LIMITS.organisationName,
-      attributes: { autocomplete: 'organization' },
+      attributes: { autocomplete: 'organization', spellcheck: false },
     }),
   ],
 });
