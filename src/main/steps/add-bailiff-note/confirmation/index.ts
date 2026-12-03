@@ -2,10 +2,10 @@ import config from 'config';
 import { Request } from 'express';
 
 import { createFormStep } from '../../../modules/steps';
-import { caseNumberFormatter } from '../../utils/caseNumberFormatter';
 import { flowConfig } from '../flow.config';
 
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
+import { formatCaseReferenceForDisplay } from '@utils/caseReference';
 import { formatAddress } from '@utils/ccdDashboardUtils';
 import { buildManageCaseDetailsRedirect } from '@utils/manageCaseRedirect';
 
@@ -31,7 +31,7 @@ export const step: StepDefinition = createFormStep({
       pageHeading: 'Bailiff note added',
       hideCaseTitle: true,
       confirmationPanelTitle,
-      caseReferenceDisplay: `Case number #${caseNumberFormatter(caseReference)}`,
+      caseReferenceDisplay: `Case number #${formatCaseReferenceForDisplay(caseReference)}`,
       propertyAddressDisplay: formatAddress(caseData?.propertyAddress),
       caseName: caseData?.caseNameHmctsInternal,
       caseOverviewUrl,

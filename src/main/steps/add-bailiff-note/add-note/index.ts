@@ -1,11 +1,11 @@
 import { Request } from 'express';
 
-import { caseNumberFormatter } from '../../utils/caseNumberFormatter';
 import { flowConfig } from '../flow.config';
 
 import { clearFormData, createFormStep } from '@modules/steps';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 import { ccdCaseService } from '@services/ccdCaseService';
+import { formatCaseReferenceForDisplay } from '@utils/caseReference';
 import { formatAddress } from '@utils/ccdDashboardUtils';
 import { toPartyDisplayNames } from '@utils/partyNameUtils';
 import { getStepCancelUrl } from '@utils/xuiUtils';
@@ -42,7 +42,7 @@ export const step: StepDefinition = createFormStep({
 
     return {
       pageHeading: 'Add bailiff note',
-      caseReferenceDisplay: caseNumberFormatter(caseReference),
+      caseReferenceDisplay: formatCaseReferenceForDisplay(caseReference),
       propertyAddressDisplay: formatAddress(caseData?.propertyAddress),
       caseName: caseData?.caseNameHmctsInternal,
       claimantType: caseData?.claimantType?.value.label,
