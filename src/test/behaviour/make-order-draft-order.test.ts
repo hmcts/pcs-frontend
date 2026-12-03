@@ -1,4 +1,16 @@
-import { CASE_REFERENCE, type TestApp, bootApp, check, control, openPage, recordAttendance } from './harness';
+import { type DocWeaveSnapshot, renderText } from '@hmcts-cft/docweave';
+
+import {
+  CASE_REFERENCE,
+  type TestApp,
+  bootApp,
+  check,
+  control,
+  openPage,
+  recordAttendance,
+  submittedOrders,
+  writeInPreview,
+} from './harness';
 
 const PAGE = `/case/${CASE_REFERENCE}/make-order`;
 const P = 'app-gen-app-1';
@@ -114,5 +126,66 @@ describe("make an order: the applicant's draft order", () => {
 
     expect(page.documentText()).toContain('The hearing is adjourned.');
     expect(page.documentText()).toContain('Costs reserved.');
+  });
+
+  it("will not send the applicant's wording with another decision until the judge checks it agrees", async () => {
+    const page = await openPage((await app.get(PAGE)).text);
+    recordAttendance();
+    const wordingCheck = (): HTMLElement => control(`[data-application-prefix="${P}"] [data-wording-check]`);
+    expect(wordingCheck().hidden).toBe(true);
+    addDraftOrder();
+    expect(wordingCheck().hidden).toBe(true);
+
+    check(`${P}-decision`, 'dismiss');
+    expect(wordingCheck().hidden).toBe(false);
+    expect(wordingCheck().textContent).toContain('The order still has the wording you inserted from application GA1');
+    const refused = await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'));
+    expect(refused.status).toBe(400);
+    expect(refused.text).toContain('Confirm the wording from application GA1 agrees with your decision');
+    expect(submittedOrders()).toEqual([]);
+
+    // Saved as a draft and opened again, the order still needs the check.
+    expect((await app.post(PAGE, page.body('SAVE_DRAFT'))).status).toBe(302);
+    const reopened = await openPage((await app.get(PAGE)).text);
+    expect(wordingCheck().hidden).toBe(false);
+    expect((await app.post(PAGE, reopened.body('SUBMIT_FOR_REVIEW'))).status).toBe(400);
+
+    check(`${P}-wording-checked`, 'yes');
+    // Another change of decision asks again.
+    check(`${P}-decision`, 'none');
+    expect(control<HTMLInputElement>(`[name="${P}-wording-checked"]`).checked).toBe(false);
+    expect((await app.post(PAGE, reopened.body('SUBMIT_FOR_REVIEW'))).status).toBe(400);
+    check(`${P}-decision`, 'dismiss');
+    check(`${P}-wording-checked`, 'yes');
+
+    expect((await app.post(PAGE, reopened.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
+    const sent = submittedOrders().at(-1) as { action: string; order: { docweaveSnapshot: DocWeaveSnapshot } };
+    expect(sent.action).toBe('SUBMIT_FOR_REVIEW');
+    expect(renderText(sent.order.docweaveSnapshot)).toContain('is dismissed.');
+  });
+
+  it("asks for no check once the decision is to use the applicant's wording again", async () => {
+    const page = await openPage((await app.get(PAGE)).text);
+    recordAttendance();
+    addDraftOrder();
+    check(`${P}-decision`, 'dismiss');
+    check(`${P}-decision`, 'applicant-wording');
+
+    expect(control(`[data-application-prefix="${P}"] [data-wording-check]`).hidden).toBe(true);
+    expect((await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
+  });
+
+  it("asks for no check of wording the judge wrote themselves, without inserting the applicant's", async () => {
+    const page = await openPage((await app.get(PAGE)).text);
+    recordAttendance();
+    check(`${P}-decision`, 'dismiss');
+    writeInPreview('The Defendant may apply again once the arrears are paid.');
+
+    expect(control(`[data-application-prefix="${P}"] [data-wording-check]`).hidden).toBe(true);
+    expect((await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
+    const sent = submittedOrders().at(-1) as { order: { docweaveSnapshot: DocWeaveSnapshot } };
+    expect(renderText(sent.order.docweaveSnapshot)).toContain(
+      'The Defendant may apply again once the arrears are paid.'
+    );
   });
 });

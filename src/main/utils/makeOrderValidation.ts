@@ -474,6 +474,15 @@ function validateApplications(
       // Striking out is a decision on the papers, and never one on an application to suspend enforcement.
       !(decision === 'strike-out' && (!withoutHearing || application.enforcementSuspension));
     add(allowed, `${prefix}-decision`, `Select what you decide about application ${application.reference}`);
+    // Wording inserted from the application stays in the order, so deciding it another way needs the judge to say
+    // the order still agrees with that decision.
+    if (decision !== 'applicant-wording' && value(formData, `${prefix}-wording-inserted`) === 'yes') {
+      add(
+        values(formData, `${prefix}-wording-checked`).includes('yes'),
+        `${prefix}-wording-checked`,
+        `Confirm the wording from application ${application.reference} agrees with your decision, or remove it from the order`
+      );
+    }
     // Listed at one of the case's hearings, the order only says which, so only a new hearing asks when.
     const listAt = value(formData, `${prefix}-list-at`) || 'new';
     if (decision === 'list' && listAt === 'new') {

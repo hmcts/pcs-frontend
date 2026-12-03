@@ -277,18 +277,26 @@ export function initAttendanceNames(form: HTMLFormElement): void {
   });
 }
 
-/** What follows a decision on an application, shown in its row while that decision is chosen. */
+/**
+ * What follows a decision on an application, shown in its row while that decision is chosen. Once the applicant's
+ * wording is inserted, any other decision asks the judge, afresh each time, to check the wording agrees with it.
+ */
 export function initApplicationDecisions(form: HTMLFormElement): void {
   form.addEventListener('change', ({ target }) => {
     if (!(target instanceof HTMLInputElement) || !target.name.endsWith('-decision')) {
       return;
     }
-    target
-      .closest('[data-application]')
-      ?.querySelectorAll<HTMLElement>('[data-decision-shows]')
-      .forEach(follows => {
-        follows.hidden = follows.dataset.decisionShows !== target.value;
-      });
+    const row = target.closest('[data-application]');
+    row?.querySelectorAll<HTMLElement>('[data-decision-shows]').forEach(follows => {
+      follows.hidden = follows.dataset.decisionShows !== target.value;
+    });
+    const check = row?.querySelector<HTMLElement>('[data-wording-check]');
+    if (check) {
+      check.hidden =
+        row!.querySelector<HTMLInputElement>('[data-wording-inserted]')!.value !== 'yes' ||
+        target.value === 'applicant-wording';
+      check.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach(box => (box.checked = false));
+    }
   });
 }
 
@@ -441,7 +449,12 @@ export function initMakeOrder(): void {
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     }
     if (editor.insertHtml(button.dataset.draftOrder!, { at: { after: 'paragraph:ordered-that' } })) {
-      const reference = button.closest<HTMLElement>('[data-application]')?.dataset.applicationReference;
+      const application = button.closest<HTMLElement>('[data-application]');
+      const reference = application?.dataset.applicationReference;
+      const inserted = application?.querySelector<HTMLInputElement>('[data-wording-inserted]');
+      if (inserted) {
+        inserted.value = 'yes';
+      }
       form.querySelector('#order-editor [role="status"]')!.textContent = filed
         ? `The draft from ${filed.dataset.party} is added.`
         : `The draft order from application ${reference} is added.`;
