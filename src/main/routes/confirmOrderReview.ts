@@ -109,9 +109,24 @@ function endReview(req: Request): void {
   delete req.session.orderReviews?.[caseReferenceOf(req)];
 }
 
+/**
+ * The review kept for the case, if the signed-in account opened it. Reviews another account opened in this browser
+ * session, before a change of account, go: their order and answers are not the signed-in account's to see.
+ */
+function keptReview(req: Request): OrderReviewSession | undefined {
+  const reviews = req.session.orderReviews ?? {};
+  const signedIn = req.session.user?.sub;
+  for (const [caseReference, review] of Object.entries(reviews)) {
+    if (!signedIn || review.reviewer !== signedIn) {
+      delete reviews[caseReference];
+    }
+  }
+  return reviews[caseReferenceOf(req)];
+}
+
 /** The review in progress on the case, if opening it started one that has not ended. */
 function reviewOf(req: Request): OrderReviewSession | undefined {
-  const review = req.session.orderReviews?.[caseReferenceOf(req)];
+  const review = keptReview(req);
   return review && !review.outcome ? review : undefined;
 }
 
@@ -578,7 +593,13 @@ export default function confirmOrderReviewRoutes(app: Application): void {
         throw new HTTPError('Not permitted to review an order on this case', 403);
       }
       const start = JSON.parse(payload as string) as OrderStart;
-      const review: OrderReviewSession = { ...start, eventToken: started.eventToken, answers: newAnswers(), taskId };
+      const review: OrderReviewSession = {
+        ...start,
+        reviewer: req.session.user!.sub,
+        eventToken: started.eventToken,
+        answers: newAnswers(),
+        taskId,
+      };
       req.session.orderReviews = { ...req.session.orderReviews, [caseReference]: review };
       // The review page, which a refresh shows again rather than starting the review afresh.
       res.redirect(pageUrl(caseReference, 'review'));
@@ -682,7 +703,7 @@ export default function confirmOrderReviewRoutes(app: Application): void {
   app.get(route('confirmed'), ...journey, (req: Request, res: Response) => {
     const caseReference = caseReferenceOf(req);
     const closeUrl = manageCaseDetailsUrl(caseReference);
-    const review = req.session.orderReviews?.[caseReference];
+    const review = keptReview(req);
     if (!review?.outcome) {
       // As in XUI, a confirmation with nothing to confirm returns the user to the case.
       return res.redirect(closeUrl);

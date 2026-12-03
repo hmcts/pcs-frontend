@@ -319,6 +319,11 @@ export interface HttpResponse {
 export interface TestApp {
   get(path: string): Promise<HttpResponse>;
   post(path: string, body: URLSearchParams): Promise<HttpResponse>;
+  /**
+   * Signs another account in to the same browser session, as the handover from XUI does when its account differs,
+   * keeping whatever else the session holds.
+   */
+  signInAs(user: { uid: string; sub: string; roles: string[] }): void;
   close(): Promise<void>;
 }
 
@@ -453,7 +458,11 @@ export async function bootApp(
   );
   // One signed-in session for the whole test, as the browser's session cookie would keep it.
   const user = options.caseworker ? CASEWORKER : options.judge === false ? CITIZEN : JUDGE;
-  const session = { user: { ...user, accessToken: jwt({ ...user, exp: Math.floor(Date.now() / 1000) + 3600 }) } };
+  const signedIn = (as: typeof user) => ({
+    ...as,
+    accessToken: jwt({ ...as, exp: Math.floor(Date.now() / 1000) + 3600 }),
+  });
+  const session = { user: signedIn(user) };
   app.use((req: Request, res: Response, next) => {
     Object.assign(req, { session });
     res.locals.csrfToken = 'csrf-test';
@@ -487,6 +496,9 @@ export async function bootApp(
   return {
     get: path => request('GET', path),
     post: (path, body) => request('POST', path, body.toString()),
+    signInAs: as => {
+      session.user = signedIn(as);
+    },
     close: () => {
       server.closeAllConnections();
       return new Promise<void>(resolve => server.close(() => resolve()));

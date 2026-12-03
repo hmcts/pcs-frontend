@@ -61,6 +61,8 @@ export interface OrderReviewAnswers {
  * the judge's order and the case it started with, the token to submit it with, and the answers given so far.
  */
 export interface OrderReviewSession extends OrderStart {
+  /** The subject of the signed-in account that opened the review, which no other account's pages continue. */
+  reviewer: string;
   eventToken: string;
   answers: OrderReviewAnswers;
   /** The Work Allocation task the caseworker came from, which pcs-api closes as the review ends. */

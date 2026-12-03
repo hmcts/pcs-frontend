@@ -455,6 +455,51 @@ describe('confirm order review', () => {
       expect(submittedReviews()).toEqual([]);
     });
 
+    it("does not show or continue another account's review once a different account signs in to the browser", async () => {
+      app = await caseworkerReviewing();
+      const firstAccount = { uid: 'caseworker-uid', sub: 'caseworker-uid', roles: ['caseworker', 'caseworker-pcs'] };
+      const page = await openReview(app);
+      writeInPreview('Wording only the first account has seen.');
+      const reviewBody = page.body('ISSUE');
+      expect((await app.post(REVIEW, reviewBody)).location).toBe(RECORD);
+      expect((await app.post(RECORD, recordAnswers({ seal: 'HIGH_COURT' }))).location).toBe(CHECK_YOUR_ANSWERS);
+
+      app.signInAs({
+        uid: 'other-caseworker-uid',
+        sub: 'other-caseworker-uid',
+        roles: ['caseworker', 'caseworker-pcs'],
+      });
+
+      for (const path of [REVIEW, RECORD, CHECK_YOUR_ANSWERS]) {
+        const shown = await app.get(path);
+        expect(shown.location).toBe(BASE);
+        expect(shown.text).not.toContain('Wording only the first account has seen.');
+      }
+      // Pages the first account left open submit nothing.
+      expect((await app.post(REVIEW, reviewBody)).location).toBe(BASE);
+      expect((await app.post(RECORD, recordAnswers())).location).toBe(BASE);
+      expect((await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }))).location).toBe(BASE);
+      expect(submittedReviews()).toEqual([]);
+      // The review is gone, not just hidden: the first account signing back in opens it afresh.
+      app.signInAs(firstAccount);
+      expect((await app.get(CHECK_YOUR_ANSWERS)).location).toBe(BASE);
+    });
+
+    it("does not show another account's confirmation once a different account signs in to the browser", async () => {
+      app = await caseworkerReviewing();
+      await issueFromReview(app);
+      await app.post(RECORD, recordAnswers());
+      expect((await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }))).location).toBe(`${BASE}/confirmed`);
+
+      app.signInAs({
+        uid: 'other-caseworker-uid',
+        sub: 'other-caseworker-uid',
+        roles: ['caseworker', 'caseworker-pcs'],
+      });
+
+      expect((await app.get(`${BASE}/confirmed`)).location).toBe(MANAGE_CASE_URL);
+    });
+
     it('takes an order whose wording outgrows an ordinary form', async () => {
       app = await caseworkerReviewing();
       const page = await openReview(app);
