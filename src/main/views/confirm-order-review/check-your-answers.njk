@@ -16,6 +16,7 @@
     <form method="post" action="{{ formAction }}" novalidate>
       {{ csrfProtection(csrfToken) }}
       <input type="hidden" name="reviewOrderId" value="{{ reviewOrderId }}">
+      <input type="hidden" name="answersVersion" value="{{ answersVersion }}">
 
       {% for section in sections %}
         <h2 class="govuk-heading-m">{{ section.heading }}</h2>

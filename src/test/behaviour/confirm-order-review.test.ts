@@ -166,6 +166,16 @@ async function issueFromReview(app: TestApp): Promise<void> {
   expect((await app.post(REVIEW, page.body('ISSUE'))).location).toBe(RECORD);
 }
 
+/** Issues the order from check your answers as it shows them, posting the page's form as a browser would. */
+async function issueAsShown(app: TestApp, page?: Document) {
+  const shown = page ?? parse((await app.get(CHECK_YOUR_ANSWERS)).text);
+  const body = new URLSearchParams({ action: 'continue' });
+  shown
+    .querySelectorAll<HTMLInputElement>('form input[type=hidden]')
+    .forEach(input => body.append(input.name, input.value));
+  return app.post(CHECK_YOUR_ANSWERS, body);
+}
+
 /** The record page's answers for an order with no money judgments or review dates, unless changed. */
 const recordAnswers = (answers: Record<string, string | string[]> = {}) => {
   const body = form({});
@@ -678,7 +688,7 @@ describe('confirm order review', () => {
       );
       expect(again.querySelector<HTMLInputElement>('#judgment-1-first-instalment-date-year')?.value).toBe('2027');
 
-      await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }));
+      await issueAsShown(app);
       const [review] = submittedReviews() as {
         issue: {
           claimOutcome: unknown;
@@ -782,7 +792,7 @@ describe('confirm order review', () => {
       'Paid by: Defendant 1: Alex ExamplePaid to: Claimant 1: Example HousingArrears: £400.00Interest or other sum: £45.00',
       'Paid by: Claimant 1: Example HousingPaid to: Defendant 1: Alex ExampleCosts: £120.00',
     ]);
-    await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }));
+    await issueAsShown(app);
     const [review] = submittedReviews() as { issue: { costs: string; moneyJudgments: unknown[] } }[];
     expect(review.issue.costs).toBe('CLAIMANT_PAYS_SUMMARY');
     expect(review.issue.moneyJudgments).toEqual([
@@ -1008,7 +1018,7 @@ describe('confirm order review', () => {
         })
       );
 
-      const submitted = await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }));
+      const submitted = await issueAsShown(app);
 
       expect(submitted.location).toBe(`${BASE}/confirmed`);
       expect(submittedReviews()).toEqual([
@@ -1051,10 +1061,52 @@ describe('confirm order review', () => {
       await app.post(RECORD, recordAnswers());
       refuseNextEvent('The order has been updated by another user. Reload it and try again');
 
-      const refused = await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }));
+      const refused = await issueAsShown(app);
 
       expect(refused.status).toBe(422);
       expect(errors(refused.text)).toEqual(['The order has been updated by another user. Reload it and try again']);
+    });
+
+    it('does not issue answers changed in another tab after the page showed them, showing the current answers to check', async () => {
+      await app.post(RECORD, recordAnswers());
+      const shown = parse((await app.get(CHECK_YOUR_ANSWERS)).text);
+      expect(shown.querySelector('#issue-answers')?.textContent).toContain('County Court seal');
+      await app.post(
+        RECORD,
+        recordAnswers({ seal: 'HIGH_COURT', 'serve-all-parties': 'no', 'parties-to-serve': 'defendant-id' })
+      );
+
+      const stale = await issueAsShown(app, shown);
+
+      expect(stale.status).toBe(409);
+      expect(submittedReviews()).toEqual([]);
+      expect(errors(stale.text)).toEqual([
+        'Your answers changed after this page was shown, such as in another tab. Check them again before you issue the order',
+      ]);
+      const current = parse(stale.text);
+      expect(current.querySelector('#issue-answers')?.textContent).toContain('High Court seal');
+      expect(current.querySelector('#issue-answers')?.textContent).toContain('Defendant 1: Alex Example');
+
+      expect((await issueAsShown(app, current)).location).toBe(`${BASE}/confirmed`);
+      expect(submittedReviews()).toMatchObject([
+        { issue: { seal: 'HIGH_COURT', serveAllParties: false, partiesToServe: ['defendant-id'] } },
+      ]);
+    });
+
+    it('does not issue wording changed in another tab after the page showed it', async () => {
+      await app.post(RECORD, recordAnswers());
+      const shown = parse((await app.get(CHECK_YOUR_ANSWERS)).text);
+      const page = await openPage((await app.get(REVIEW)).text);
+      writeInPreview('Wording changed in another tab.');
+      expect((await app.post(REVIEW, page.body('ISSUE'))).location).toBe(CHECK_YOUR_ANSWERS);
+
+      const stale = await issueAsShown(app, shown);
+
+      expect(stale.status).toBe(409);
+      expect(submittedReviews()).toEqual([]);
+      expect(parse(stale.text).querySelector('#issuing-order')?.textContent).toContain(
+        'Wording changed in another tab.'
+      );
     });
   });
 

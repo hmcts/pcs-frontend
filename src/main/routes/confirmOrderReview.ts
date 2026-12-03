@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { buildFooterModel } from '@hmcts-cft/cft-ui-component-lib';
 import { type DocWeaveSnapshot, describeChanges, parseSnapshot, renderHtml } from '@hmcts-cft/docweave';
 import { Application, Request, RequestHandler, Response } from 'express';
@@ -313,6 +315,19 @@ function checkYourAnswersContent(req: Request, review: OrderReviewSession): Reco
   };
 }
 
+export const ANSWERS_CHANGED =
+  'Your answers changed after this page was shown, such as in another tab. Check them again before you issue the order';
+
+/**
+ * A fingerprint of the order as issuing it would submit it, which check your answers posts back: so the order
+ * issued is the one the page showed, not answers changed since in another tab.
+ */
+function answersVersion(review: OrderReviewSession): string {
+  return createHash('sha256')
+    .update(JSON.stringify(reviewRequest(review, 'ISSUE')))
+    .digest('base64url');
+}
+
 /** The order as it will be issued, with any changes court staff made. */
 function issuingHtml(review: OrderReviewSession): string | undefined {
   return review.answers.orderDocumentJson ? renderHtml(parseSnapshot(review.answers.orderDocumentJson)) : undefined;
@@ -390,6 +405,7 @@ const VIEWS = {
     ...checkYourAnswersContent(req, review),
     staffMessage: staffMessage(review.order.formData),
     issuingHtml: issuingHtml(review),
+    answersVersion: answersVersion(review),
   }),
 } as const;
 
@@ -670,6 +686,15 @@ export default function confirmOrderReviewRoutes(app: Application): void {
     const incomplete = firstIncompletePage(review);
     if (incomplete) {
       return res.redirect(pageUrl(caseReference, incomplete));
+    }
+    if (req.body.answersVersion !== answersVersion(review)) {
+      return render(
+        req,
+        res,
+        'check-your-answers',
+        [{ id: 'confirm-order-review-form', message: ANSWERS_CHANGED }],
+        409
+      );
     }
     try {
       await submitReview(req, review, 'ISSUE');
