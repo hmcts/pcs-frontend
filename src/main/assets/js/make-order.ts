@@ -443,10 +443,6 @@ export function initMakeOrder(): void {
   initSuspendedMoneyOptions(form);
   initEnforcementTransfer(form);
   initAttendanceNames(form);
-  const suspendedBy = dateParts(form, 'suspended-by-date');
-  if (suspendedBy && !suspendedBy.some(part => part.value)) {
-    setDate(suspendedBy, daysFromToday(14));
-  }
 
   const orderTypeField = form.querySelector<HTMLInputElement>('#order-type');
   const editor = bindOrderEditor(form, {
