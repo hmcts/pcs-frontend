@@ -6,8 +6,9 @@ import { claimMappings, propertyAddressOf } from '../../../../main/steps/make-a-
 const CASE = '1777027600017761';
 const PROPERTY = { AddressLine1: '15 Garden Drive', PostTown: 'Luton', PostCode: 'LU1 1AB' };
 
-function request(citizenPossessionClaim: CitizenPossessionClaim = {}): Request {
+function request(citizenPossessionClaim: CitizenPossessionClaim = {}, email = 'landlord@example.test'): Request {
   return {
+    session: { user: { email } },
     res: { locals: { validatedCase: { id: CASE, data: { propertyAddress: PROPERTY, citizenPossessionClaim } } } },
   } as unknown as Request;
 }
@@ -79,6 +80,99 @@ describe('claim mappings', () => {
     );
     expect(saved.claimant).toEqual({ individualOrOrganisation: 'ORGANISATION', organisationName: undefined });
     expect(answered).toBe(false);
+  });
+});
+
+describe('contact details', () => {
+  it('saves an address from the postcode finder fields', () => {
+    const { saved, form, answered } = roundTrip('claimant-address', {
+      'claimant-addressLine1': '12 High Street',
+      'claimant-addressLine2': '',
+      'claimant-town': 'London',
+      'claimant-postcode': 'nw1 1aa',
+    });
+    expect(saved.claimant?.address).toEqual({
+      AddressLine1: '12 High Street',
+      PostTown: 'London',
+      PostCode: 'NW1 1AA',
+    });
+    expect(form).toEqual({
+      'claimant-addressLine1': '12 High Street',
+      'claimant-addressLine2': '',
+      'claimant-town': 'London',
+      'claimant-county': '',
+      'claimant-postcode': 'NW1 1AA',
+    });
+    expect(answered).toBe(true);
+  });
+
+  it.each([
+    ['only the first line', { 'claimant-addressLine1': '12 High Street' }],
+    ['no town', { 'claimant-addressLine1': '12 High Street', 'claimant-postcode': 'NW1 1AA' }],
+    ['no postcode', { 'claimant-addressLine1': '12 High Street', 'claimant-town': 'London' }],
+    ['no first line', { 'claimant-town': 'London', 'claimant-postcode': 'NW1 1AA' }],
+  ])('keeps an address saved for later with %s, and does not count it as answered', (_case, body) => {
+    const { saved, answered } = roundTrip('claimant-address', body);
+    expect(saved.claimant?.address).toBeDefined();
+    expect(answered).toBe(false);
+  });
+
+  it('uses the account email when the claimant wants updates there, and their own otherwise', () => {
+    expect(roundTrip('claimant-email', { useAccountEmail: 'yes' })).toMatchObject({
+      saved: { claimant: { contactByEmail: 'YES', emailAddress: 'landlord@example.test' } },
+      form: { useAccountEmail: 'yes' },
+      answered: true,
+    });
+    expect(
+      roundTrip('claimant-email', { useAccountEmail: 'no', 'useAccountEmail.emailAddress': 'other@example.test' })
+    ).toMatchObject({
+      saved: { claimant: { contactByEmail: 'NO', emailAddress: 'other@example.test' } },
+      form: { useAccountEmail: 'no', 'useAccountEmail.emailAddress': 'other@example.test' },
+    });
+  });
+
+  it('never saves an account email too long to keep, and asks for another', () => {
+    const req = request({}, `pl-${'x'.repeat(250)}@example.test`);
+    const { saved, form, answered } = roundTrip('claimant-email', { useAccountEmail: 'yes' }, {}, req);
+    expect(saved.claimant).toEqual({ contactByEmail: undefined, emailAddress: undefined });
+    expect(form).toEqual({ useAccountEmail: 'no', 'useAccountEmail.emailAddress': undefined });
+    expect(answered).toBe(false);
+  });
+
+  it('keeps the text message number even when it is the phone number', () => {
+    const phone: CitizenPossessionClaim = { claimant: { phoneNumber: '07700900982' } };
+    expect(
+      roundTrip(
+        'claimant-text-message',
+        { contactByText: 'yes', 'contactByText.textMessageNumber': '07700900982' },
+        phone
+      ).saved.claimant?.textMessageNumber
+    ).toBe('07700900982');
+  });
+
+  it('counts a Yes to text messages unanswered until a mobile number is kept', () => {
+    const answered = (claimant: CitizenPossessionClaim['claimant']) =>
+      claimMappings['claimant-text-message'].isAnswered!({ claimant }, {} as Request);
+    expect(answered({ contactByText: 'YES', phoneNumber: '07700900982' })).toBe(false);
+    expect(answered({ contactByText: 'YES', textMessageNumber: '07700900111' })).toBe(true);
+    expect(answered({ contactByText: 'NO' })).toBe(true);
+  });
+
+  it('drops the phone number when the claimant does not want calls', () => {
+    const { saved, answered } = roundTrip('claimant-phone', {
+      contactByPhone: 'no',
+      'contactByPhone.phoneNumber': '0123',
+    });
+    expect(saved.claimant).toEqual({ contactByPhone: 'NO', phoneNumber: undefined });
+    expect(answered).toBe(true);
+  });
+
+  it('counts a Yes to calls unanswered until a phone number is kept', () => {
+    expect(roundTrip('claimant-phone', { contactByPhone: 'yes', action: 'saveForLater' }).answered).toBe(false);
+    expect(
+      roundTrip('claimant-phone', { contactByPhone: 'yes', 'contactByPhone.phoneNumber': '07700 900 982' }).answered
+    ).toBe(true);
+    expect(roundTrip('claimant-phone', {}).answered).toBe(false);
   });
 });
 

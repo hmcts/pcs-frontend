@@ -72,7 +72,12 @@
     "labels": {
       "individualOrOrganisation": "cyAre you claiming as an individual or a registered company?",
       "claimantName": "cyWhat is your name?",
-      "organisationName": "cyWhat is your company or organisation’s name?"
+      "organisationName": "cyWhat is your company or organisation’s name?",
+      "claimantAddress": "cyYour postal address",
+      "emailAddress": "cyDo you want to receive email updates to {{accountEmail}}?",
+      "emailAddressOther": "cyWhat email address do you want updates to be sent to?",
+      "contactByPhone": "cyDo you want to be contacted by telephone?",
+      "contactByText": "cyAre you happy to be contacted by text message?"
     },
     "cards": {
       "aboutYou": "cyAbout you and your contact preferences"

@@ -44,6 +44,12 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
     delete claimant.firstName;
     delete claimant.lastName;
   }
+  if (claimant?.contactByText === 'NO') {
+    delete claimant.textMessageNumber;
+  }
+  if (claimant?.contactByPhone === 'NO') {
+    delete claimant.phoneNumber;
+  }
   return normalised;
 }
 
