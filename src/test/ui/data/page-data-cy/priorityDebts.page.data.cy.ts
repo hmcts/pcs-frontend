@@ -17,7 +17,7 @@ export const priorityDebts = {
   saveAndContinueButton: `Cadw a pharhau`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
   backLink: `Yn ôl`,
-  cymraegLink: `English`,
+  cymraegLink: `Cymraeg`,
   errorValidationHeader: `Mae yna broblem`,
   selectIfYouHaveErrorMessage: `Nodwch os oes gennych unrhyw ddyledion blaenoriaeth`,
 };
