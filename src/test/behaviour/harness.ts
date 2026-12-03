@@ -502,7 +502,7 @@ export interface Page {
   openingText(): string;
   /** The order document the page will submit (the editor's current snapshot), as plain text. */
   documentText(): string;
-  /** The form as the browser would submit it, with the named button if the page has several. */
+  /** The form as the browser would submit it, with the named button if the page has several; throws if the page refuses. */
   body(action?: string): URLSearchParams;
 }
 
@@ -532,8 +532,13 @@ export async function openPage(html: string): Promise<Page> {
   if (!form) {
     throw new Error(`The order form is not on the page: ${document.body?.textContent?.trim().slice(0, 200)}`);
   }
-  // Tests post the submitted form through the app harness, since jsdom cannot navigate.
-  form.addEventListener('submit', event => event.preventDefault());
+  // Tests post the submitted form through the app harness, since jsdom cannot navigate. The page's own listeners run
+  // first, so one that stops the submission is seen.
+  let refused = false;
+  form.addEventListener('submit', event => {
+    refused = event.defaultPrevented;
+    event.preventDefault();
+  });
   const documentText = () => renderText(JSON.parse(control<HTMLTextAreaElement>('#order-document').value));
   const generatedText = () => (form.id === 'make-order-form' ? buildOrderDocument(form).textContent : documentText());
   return {
@@ -544,6 +549,9 @@ export async function openPage(html: string): Promise<Page> {
     body: action => {
       const body = new URLSearchParams();
       form.dispatchEvent(new Event('submit', { cancelable: true }));
+      if (refused) {
+        throw new Error('The page refused to submit the form');
+      }
       const data = new FormData(form);
       // jsdom does not emit the native formdata event.
       form.dispatchEvent(Object.assign(new Event('formdata'), { formData: data }));
