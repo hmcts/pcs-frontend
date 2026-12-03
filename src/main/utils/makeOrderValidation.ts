@@ -249,11 +249,8 @@ function validateOutright(formData: Record<string, unknown>): MakeOrderValidatio
 
   if (options.includes('money-judgment')) {
     const sections = values(formData, 'outright-mj-sections');
-    add(
-      sections.includes('arrears') || sections.includes('payment-plan'),
-      'outright-mj-sections',
-      'Select what the money judgment covers'
-    );
+    // A money judgment is a judgment for arrears; how the sums must be paid is optional.
+    add(sections.includes('arrears'), 'outright-mj-sections', 'Select judgment for arrears');
     if (sections.includes('arrears')) {
       money('outright-mj-arrears', 'Enter a valid arrears amount');
       optionalMoney('outright-mj-interest', 'Enter a valid interest amount');

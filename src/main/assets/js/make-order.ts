@@ -47,16 +47,115 @@ function monthsFromToday(months: number): Date {
   return date;
 }
 
+/** The day quick dates in a control count from: the chosen hearing's date where the control asks for it, else today. */
+function quickDateBase(form: HTMLFormElement, control: Element): Date {
+  if (control.closest('[data-pills-from="hearing"]')) {
+    const context = readOrderContext(form);
+    const day = context.hearings.find(({ id }) => id === chosenMadeAt(form, context))?.day;
+    if (day) {
+      const [year, month, date] = day.split('-').map(Number);
+      return new Date(year, month - 1, date);
+    }
+  }
+  const today = new Date();
+  return new Date(today.getFullYear(), today.getMonth(), today.getDate());
+}
+
+function daysAfter(base: Date, days: number): Date {
+  const date = new Date(base);
+  date.setDate(date.getDate() + days);
+  return date;
+}
+
+function sameDay(parts: DateParts, date: Date): boolean {
+  const [day, month, year] = parts.map(part => Number(part.value));
+  return day === date.getDate() && month === date.getMonth() + 1 && year === date.getFullYear();
+}
+
 /** Quick dates: "14 days" pills, and shorthand such as 2w or 3m typed into the day field. */
 export function initDatePills(form: HTMLFormElement): void {
   const { bankHolidays } = readOrderContext(form);
-  form.addEventListener('input', event => {
-    const day = event.target;
-    if (!(day instanceof HTMLInputElement) || !day.name.endsWith('-day')) {
+  let filling = false;
+  const controls = (): HTMLElement[] => [...form.querySelectorAll<HTMLElement>('.pcs-date-with-pills')];
+  const partsOf = (control: HTMLElement): DateParts | undefined => {
+    const day = control.querySelector<HTMLInputElement>('input[name$="-day"]');
+    return day ? dateParts(control, day.name.slice(0, -'-day'.length)) : undefined;
+  };
+  const pills = (control: HTMLElement): HTMLElement[] => [
+    ...control.querySelectorAll<HTMLElement>('[data-date-pill-days]'),
+  ];
+  // The pill the date came from shows as chosen, until the judge types a date of their own.
+  const press = (control: HTMLElement, chosen?: HTMLElement): void =>
+    pills(control).forEach(pill => pill.setAttribute('aria-pressed', String(pill === chosen)));
+  const pressed = (control: HTMLElement): HTMLElement | undefined =>
+    pills(control).find(pill => pill.getAttribute('aria-pressed') === 'true');
+  const fill = (control: HTMLElement, pill: HTMLElement): void => {
+    const parts = partsOf(control);
+    if (!parts) {
       return;
     }
-    const shorthand = /^(\d+)\s*([dwm])$/i.exec(day.value.trim());
-    const parts = shorthand && dateParts(form, day.name.slice(0, -'-day'.length));
+    const date = daysAfter(quickDateBase(form, control), Number(pill.dataset.datePillDays));
+    setDate(parts, quickDate(pill, date, bankHolidays));
+    filling = true;
+    try {
+      parts[0].dispatchEvent(new Event('input', { bubbles: true }));
+    } finally {
+      filling = false;
+    }
+    press(control, pill);
+  };
+  // An empty date that has a default is given it once the judge can see it, as when they choose the option it is for.
+  const fillDefaults = (): void =>
+    controls().forEach(control => {
+      const parts = partsOf(control);
+      const pill = pills(control).find(({ dataset }) => dataset.datePillDays === control.dataset.defaultPill);
+      if (pill && parts && !parts.some(part => part.value) && !control.closest('.govuk-radios__conditional--hidden')) {
+        fill(control, pill);
+      }
+    });
+
+  // A saved date that is one of the quick dates shows that pill as chosen.
+  controls().forEach(control => {
+    const parts = partsOf(control);
+    const base = quickDateBase(form, control);
+    if (parts && !control.closest('[data-working-days]')) {
+      press(
+        control,
+        pills(control).find(pill => sameDay(parts, daysAfter(base, Number(pill.dataset.datePillDays))))
+      );
+    }
+  });
+  fillDefaults();
+
+  form.addEventListener('change', event => {
+    const target = event.target as HTMLInputElement;
+    if (target.name === 'made-at') {
+      // A date from a pill counts from the hearing, so it moves with the judge's choice of hearing.
+      controls()
+        .filter(control => control.dataset.pillsFrom === 'hearing')
+        .forEach(control => {
+          const pill = pressed(control);
+          if (pill) {
+            fill(control, pill);
+          }
+        });
+    }
+    if (target.type === 'radio' || target.type === 'checkbox') {
+      fillDefaults();
+    }
+  });
+
+  form.addEventListener('input', event => {
+    const field = event.target;
+    if (!(field instanceof HTMLInputElement) || !/-(day|month|year)$/.test(field.name) || filling) {
+      return;
+    }
+    const control = field.closest<HTMLElement>('.pcs-date-with-pills');
+    if (control) {
+      press(control);
+    }
+    const shorthand = field.name.endsWith('-day') && /^(\d+)\s*([dwm])$/i.exec(field.value.trim());
+    const parts = shorthand && dateParts(form, field.name.slice(0, -'-day'.length));
     if (!shorthand || !parts || !Number.isSafeInteger(Number(shorthand[1]))) {
       return;
     }
@@ -65,7 +164,7 @@ export function initDatePills(form: HTMLFormElement): void {
     setDate(
       parts,
       quickDate(
-        day,
+        field,
         unit === 'm' ? monthsFromToday(amount) : daysFromToday(amount * (unit === 'w' ? 7 : 1)),
         bankHolidays
       )
@@ -75,13 +174,9 @@ export function initDatePills(form: HTMLFormElement): void {
   form.addEventListener('click', event => {
     const pill = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-date-pill-days]') : null;
     const control = pill?.closest<HTMLElement>('.pcs-date-with-pills');
-    const day = control?.querySelector<HTMLInputElement>('input[name$="-day"]');
-    const parts = day && dateParts(control!, day.name.slice(0, -'-day'.length));
-    if (!pill || !parts) {
-      return;
+    if (pill && control) {
+      fill(control, pill);
     }
-    setDate(parts, quickDate(pill, daysFromToday(Number(pill.dataset.datePillDays)), bankHolidays));
-    parts[0].dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
 

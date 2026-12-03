@@ -127,6 +127,58 @@ describe('make an order: outright possession', () => {
     expect(page.orderText()).toContain('This order for possession was made on mandatory grounds.');
   });
 
+  it('gives possession 14 days after the hearing unless the judge chooses 28 or 42 days or a date of their own', async () => {
+    // The order is made at the hearing on 13 October 2026.
+    app = await bootApp();
+    const page = await openPage((await app.get(PAGE)).text);
+    const pill = (days: number): HTMLButtonElement =>
+      control<HTMLButtonElement>(`#outright-by-date-pills [data-date-pill-days="${days}"]`);
+    const chosen = (): string[] =>
+      [14, 28, 42].filter(days => pill(days).getAttribute('aria-pressed') === 'true').map(String);
+
+    check('outright-possession', 'by');
+    expect(page.orderText()).toContain('on or before 4pm on 27 October 2026.');
+    expect(chosen()).toEqual(['14']);
+
+    pill(28).click();
+    expect(page.orderText()).toContain('on or before 4pm on 10 November 2026.');
+    pill(42).click();
+    expect(page.orderText()).toContain('on or before 4pm on 24 November 2026.');
+    expect(chosen()).toEqual(['42']);
+
+    // A date of the judge's own, past or future, deselects the quick date and is not overwritten.
+    typeDate('outright-by-date', '1', '9', '2026');
+    expect(chosen()).toEqual([]);
+    expect(page.orderText()).toContain('on or before 4pm on 1 September 2026.');
+    check('outright-possession', 'forthwith');
+    check('outright-possession', 'by');
+    expect(page.orderText()).toContain('on or before 4pm on 1 September 2026.');
+  });
+
+  it('counts the quick possession dates from the hearing the judge chooses to make the order at', async () => {
+    app = await bootApp({ hearings: [{ id: 2, date: '2026-11-20T14:00:00', caseFacts: {} }] });
+    const page = await openPage((await app.get(PAGE)).text);
+    check('outright-possession', 'by');
+    expect(page.orderText()).toContain('on or before 4pm on 27 October 2026.');
+    check('made-at', '2');
+    expect(page.orderText()).toContain('on or before 4pm on 4 December 2026.');
+  });
+
+  it('requires judgment for arrears with a money judgment, and the payment terms only if the judge gives them', async () => {
+    app = await bootApp();
+    const page = await openPage((await app.get(PAGE)).text);
+    check('outright-possession', 'forthwith');
+    check('outright-grounds-type', 'mandatory');
+    check('outright-options', 'money-judgment');
+    check('outright-mj-sections', 'payment-plan');
+    check('outright-mj-plan', 'instalments');
+    type('outright-mj-inst-amount', '50');
+    typeDate('outright-mj-inst-date', '8', '10', '2026');
+    const rejected = await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'));
+    expect(rejected.status).toBe(400);
+    expect(rejected.text).toContain('Select judgment for arrears');
+  });
+
   it('gives possession by 4pm unless the judge changes or clears the time', async () => {
     app = await bootApp();
     const page = await openPage((await app.get(PAGE)).text);
