@@ -93,6 +93,14 @@ describe('normaliseClaim', () => {
     ]);
   });
 
+  it('says there are additional defendants exactly when there is more than one', () => {
+    expect(normaliseClaim({ defendants: [{ value: {} }] }).additionalDefendants).toBe('NO');
+    expect(
+      normaliseClaim({ defendants: [{ value: {} }, { value: {} }], additionalDefendants: 'NO' }).additionalDefendants
+    ).toBe('YES');
+    expect(normaliseClaim({}).additionalDefendants).toBeUndefined();
+  });
+
   it('keeps a registered company’s name', () => {
     const claim: CitizenPossessionClaim = {
       claimant: { individualOrOrganisation: 'ORGANISATION', organisationName: 'Lets Ltd' },

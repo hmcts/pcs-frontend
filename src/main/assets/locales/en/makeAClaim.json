@@ -68,8 +68,13 @@
   },
   "summary": {
     "change": "Change",
+    "remove": "Remove",
+    "removeDefendantHidden": "Defendant {{number}} name {{name}}",
     "notAnswered": "No answer provided",
     "personsUnknown": "Persons unknown",
+    "theDefendant": "the defendant",
+    "nextDefendant": "next ",
+    "addressNotAnswered": "Not answered",
     "labels": {
       "individualOrOrganisation": "Are you claiming as an individual or a registered company?",
       "claimantName": "What is your name?",
@@ -78,10 +83,14 @@
       "emailAddress": "Do you want to receive email updates to {{accountEmail}}?",
       "emailAddressOther": "What email address do you want updates to be sent to?",
       "contactByPhone": "Do you want to be contacted by telephone?",
-      "contactByText": "Are you happy to be contacted by text message?"
+      "contactByText": "Are you happy to be contacted by text message?",
+      "defendantName": "Do you know the {{next}}defendant’s name?",
+      "defendantAddress": "Is {{name}}’s address for service {{address}}?",
+      "additionalDefendants": "Do you need to add another defendant?"
     },
     "cards": {
-      "aboutYou": "About you and your contact preferences"
+      "aboutYou": "About you and your contact preferences",
+      "defendants": "About the defendants"
     }
   },
   "startCheckYourAnswers": {

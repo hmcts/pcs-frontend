@@ -391,6 +391,9 @@ const AWAITING_TRANSLATION = new Set<string>([
   'makeAClaim/defendantDetails.json',
   'makeAClaim/defendantName.json',
   'makeAClaim/defendantAddress.json',
+  'makeAClaim/additionalDefendants.json',
+  'makeAClaim/removeDefendant.json',
+  'makeAClaim/defendantCya.json',
   'makeAClaim/claimantCya.json',
 ]);
 

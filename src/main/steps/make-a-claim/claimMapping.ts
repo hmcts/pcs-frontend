@@ -77,6 +77,31 @@ function updateItem<K extends keyof ItemTypes>(
   (claim as Record<K, unknown>)[key] = items;
 }
 
+export const defendantAddressAnswered = (defendant: CitizenDefendant | undefined): boolean =>
+  defendant?.addressKnown !== undefined &&
+  (defendant.addressKnown === 'NO' || defendant.addressSameAsProperty !== undefined);
+
+/**
+ * The item a remove page is about: by ?id=, so repeating the request once it is gone changes nothing, or by
+ * position for an item saved before it had an id.
+ */
+export function itemIndexOf(req: Request, items: CcdCollectionItem<unknown>[] | undefined): number | undefined {
+  const id = Array.isArray(req.query?.id) ? req.query.id[0] : req.query?.id;
+  if (typeof id === 'string') {
+    const index = (items ?? []).findIndex(item => item.id === id);
+    return index === -1 ? undefined : index;
+  }
+  const index = indexFromQuery(req.query?.index);
+  return index !== undefined && index < (items ?? []).length && !items?.[index]?.id ? index : undefined;
+}
+
+/** Removes a defendant after the first, for the defendants list's remove link. */
+export function removeDefendant(claim: CitizenPossessionClaim, index: number): void {
+  if (index > 0) {
+    claim.defendants = (claim.defendants ?? []).filter((_, i) => i !== index);
+  }
+}
+
 /** A new collection item's id, which pcs-api keeps, so a page can name the item rather than its position. */
 function newItemId(): string {
   return randomUUID();
@@ -232,5 +257,25 @@ export const claimMappings: Record<string, StepMapping> = {
         defendant.addressKnown = defendant.addressSameAsProperty === 'YES' || defendant.address ? 'YES' : undefined;
       }),
     isAnswered: claim => itemAt(claim, 'defendants', 0)?.addressSameAsProperty !== undefined,
+  },
+
+  'additional-defendants': {
+    toForm: claim => (claim.defendantsConfirmed === 'YES' ? { additionalDefendants: 'no' } : {}),
+    fromForm: (claim, body) => {
+      claim.defendantsConfirmed = body.additionalDefendants === 'no' ? 'YES' : 'NO';
+    },
+    isAnswered: claim =>
+      claim.defendantsConfirmed === 'YES' &&
+      Boolean(claim.defendants?.length) &&
+      (claim.defendants ?? []).every(defendant => defendantAddressAnswered(defendant.value)),
+  },
+
+  'remove-defendant': {
+    fromForm: (claim, body, req) => {
+      const index = itemIndexOf(req, claim.defendants);
+      if (body.confirmRemove === 'yes' && index !== undefined) {
+        removeDefendant(claim, index);
+      }
+    },
   },
 };

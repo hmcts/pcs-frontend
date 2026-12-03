@@ -244,6 +244,60 @@ describe('defendants', () => {
   });
 });
 
+describe('the defendants list', () => {
+  const at = (query: Record<string, string>) => request({}, undefined, query);
+
+  it('confirms the list on No only, and shows only No when the claimant comes back', () => {
+    const no = roundTrip('additional-defendants', { additionalDefendants: 'no' });
+    expect(no.saved.defendantsConfirmed).toBe('YES');
+    expect(no.form).toEqual({ additionalDefendants: 'no' });
+    const yes = roundTrip('additional-defendants', { additionalDefendants: 'yes' }, no.saved);
+    expect(yes.saved.defendantsConfirmed).toBe('NO');
+    expect(yes.form).toEqual({});
+  });
+
+  it('counts the list answered once confirmed with every defendant’s address for service answered', () => {
+    const answered = (claim: CitizenPossessionClaim) =>
+      claimMappings['additional-defendants'].isAnswered!(claim, {} as Request);
+    const served = { nameKnown: 'NO', addressKnown: 'YES', addressSameAsProperty: 'YES' } as const;
+    expect(answered({ defendants: [{ value: served }], defendantsConfirmed: 'YES' })).toBe(true);
+    expect(answered({ defendants: [{ value: served }], defendantsConfirmed: 'NO' })).toBe(false);
+    expect(answered({ defendants: [], defendantsConfirmed: 'YES' })).toBe(false);
+    expect(
+      answered({ defendants: [{ value: served }, { value: { nameKnown: 'NO' } }], defendantsConfirmed: 'YES' })
+    ).toBe(false);
+  });
+
+  it('removes an item by its id, so repeating the removal changes nothing', () => {
+    const claim: CitizenPossessionClaim = {
+      defendants: [
+        { id: 'first', value: { nameKnown: 'NO' } },
+        { id: 'second', value: { nameKnown: 'YES' } },
+        { id: 'third', value: { nameKnown: 'YES' } },
+      ],
+    };
+    const once = roundTrip('remove-defendant', { confirmRemove: 'yes' }, claim, at({ id: 'second' })).saved;
+    expect(once.defendants?.map(item => item.id)).toEqual(['first', 'third']);
+    const twice = roundTrip('remove-defendant', { confirmRemove: 'yes' }, once, at({ id: 'second' })).saved;
+    expect(twice.defendants?.map(item => item.id)).toEqual(['first', 'third']);
+    expect(roundTrip('remove-defendant', { confirmRemove: 'yes' }, claim, at({ id: 'first' })).saved).toEqual(claim);
+    expect(roundTrip('remove-defendant', { confirmRemove: 'yes' }, claim, at({ index: '1' })).saved).toEqual(claim);
+  });
+
+  it('removes a defendant after the first only when confirmed', () => {
+    const claim: CitizenPossessionClaim = {
+      defendants: [{ value: { nameKnown: 'NO' } }, { value: { nameKnown: 'YES' } }],
+    };
+    expect(roundTrip('remove-defendant', { confirmRemove: 'no' }, claim, at({ index: '1' })).saved).toEqual(claim);
+    expect(roundTrip('remove-defendant', { confirmRemove: 'yes' }, claim, at({ index: '1' })).saved.defendants).toEqual(
+      [{ value: { nameKnown: 'NO' } }]
+    );
+    expect(
+      roundTrip('remove-defendant', { confirmRemove: 'yes' }, claim, at({ index: '0' })).saved.defendants
+    ).toHaveLength(2);
+  });
+});
+
 describe('propertyAddressOf', () => {
   it('reads the claim’s property address, or else the case’s', () => {
     expect(propertyAddressOf(request({ propertyAddress: { AddressLine1: '1 Claim Street' } }))).toEqual({
