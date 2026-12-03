@@ -53,6 +53,9 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
       delete defendant.value.address;
     }
   }
+  if (normalised.defendants?.length) {
+    normalised.additionalDefendants = normalised.defendants.length > 1 ? 'YES' : 'NO';
+  }
   if (claimant?.contactByText === 'NO') {
     delete claimant.textMessageNumber;
   }

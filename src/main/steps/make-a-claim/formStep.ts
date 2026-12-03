@@ -1,4 +1,4 @@
-import type { Request } from 'express';
+import type { NextFunction, Request, RequestHandler, Response } from 'express';
 
 import { parseDraftVersion } from '../utils/buildDraftDefendantResponse';
 
@@ -23,6 +23,8 @@ type MakeAClaimStepConfig = Omit<FormBuilderConfig, 'journeyFolder' | 'flowConfi
   stepDir?: string;
   /** A page with nothing to answer: one Continue button and no Save for later. */
   interstitial?: boolean;
+  /** Where to send a request the page cannot be shown for, such as one naming an item that does not exist. */
+  redirectWhen?: (req: Request) => string | undefined | Promise<string | undefined>;
 };
 
 /** Labels and links every make a claim page uses, so templates need no knowledge of the journey's routes. */
@@ -61,6 +63,21 @@ function labelTextQuestionsAsPageHeading(formContent: BuiltFormContent): void {
       label.classes = 'govuk-label--l';
     }
   }
+}
+
+/** Sends the request elsewhere when `redirectWhen` says the page cannot be shown for it. */
+function redirectGuard(redirectWhen: NonNullable<MakeAClaimStepConfig['redirectWhen']>): RequestHandler {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const redirect = await redirectWhen(req);
+      if (redirect) {
+        return res.redirect(303, redirect);
+      }
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
 }
 
 const NOT_PAGE_TEXT = ['errors', 'error', 'fields', 'backUrl'];
@@ -121,8 +138,9 @@ async function saveAnswers(req: Request, stepName: string, apply: (claim: Citize
 export function createMakeAClaimStep(config: MakeAClaimStepConfig): StepDefinition {
   const mapping = claimMappings[config.stepName];
   const sectionCya = isSectionCya(config.stepName) ? config.stepName : undefined;
+  const { redirectWhen, ...stepConfig } = config;
 
-  return createFormStep({
+  const step = createFormStep({
     customTemplate: QUESTION_TEMPLATE,
     stepDir: __dirname,
     getInitialFormData: mapping?.toForm ? req => mapping.toForm!(readClaim(req), req) : undefined,
@@ -133,7 +151,7 @@ export function createMakeAClaimStep(config: MakeAClaimStepConfig): StepDefiniti
         : undefined,
     isAnswered: mapping?.isAnswered ? req => mapping.isAnswered!(readClaim(req), req) : undefined,
     resolveRedirectAfterPost: sectionCya ? async (req: Request) => taskListPath(caseReferenceOf(req)) : undefined,
-    ...config,
+    ...stepConfig,
     extendGetContent: async (req: Request, formContent: BuiltFormContent) => {
       labelTextQuestionsAsPageHeading(formContent);
       return {
@@ -146,4 +164,20 @@ export function createMakeAClaimStep(config: MakeAClaimStepConfig): StepDefiniti
     basePath: MAKE_A_CLAIM_ROUTE,
     flowConfig,
   });
+
+  if (!redirectWhen) {
+    return step;
+  }
+  const guard = redirectGuard(redirectWhen);
+  const post = step.postController?.post;
+  return {
+    ...step,
+    middleware: [...(step.middleware ?? []), guard],
+    postController: post
+      ? {
+          post: (req: Request, res: Response, next: NextFunction) =>
+            guard(req, res, () => Promise.resolve(post(req, res, next)).catch(next)),
+        }
+      : undefined,
+  };
 }
