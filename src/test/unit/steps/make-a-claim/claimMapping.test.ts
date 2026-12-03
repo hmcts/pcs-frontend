@@ -6,8 +6,13 @@ import { claimMappings, propertyAddressOf } from '../../../../main/steps/make-a-
 const CASE = '1777027600017761';
 const PROPERTY = { AddressLine1: '15 Garden Drive', PostTown: 'Luton', PostCode: 'LU1 1AB' };
 
-function request(citizenPossessionClaim: CitizenPossessionClaim = {}, email = 'landlord@example.test'): Request {
+function request(
+  citizenPossessionClaim: CitizenPossessionClaim = {},
+  email = 'landlord@example.test',
+  query: Record<string, string> = {}
+): Request {
   return {
+    query,
     session: { user: { email } },
     res: { locals: { validatedCase: { id: CASE, data: { propertyAddress: PROPERTY, citizenPossessionClaim } } } },
   } as unknown as Request;
@@ -170,6 +175,72 @@ describe('other claimants', () => {
     expect(saved.claimant).toEqual({ multipleClaimants: 'YES' });
     expect(form).toEqual({ multipleClaimants: 'yes' });
     expect(answered).toBe(false);
+  });
+});
+
+describe('defendants', () => {
+  it('saves each defendant at its own position', () => {
+    const first = roundTrip('defendant-name', {
+      nameKnown: 'yes',
+      'nameKnown.firstName': 'Brian',
+      'nameKnown.lastName': 'Springford',
+    }).saved;
+    const { saved, form } = roundTrip(
+      'defendant-name',
+      { nameKnown: 'no' },
+      first,
+      request({}, undefined, { index: '1' })
+    );
+    expect(saved.defendants).toEqual([
+      { id: expect.any(String), value: { nameKnown: 'YES', firstName: 'Brian', lastName: 'Springford' } },
+      { id: expect.any(String), value: { nameKnown: 'NO', firstName: undefined, lastName: undefined } },
+    ]);
+    expect(saved.defendants?.[0].id).not.toBe(saved.defendants?.[1].id);
+    expect(form).toEqual({ nameKnown: 'no', 'nameKnown.firstName': undefined, 'nameKnown.lastName': undefined });
+  });
+
+  it('reopens the defendants list when a defendant is added, but not when one is changed', () => {
+    const claim: CitizenPossessionClaim = {
+      defendants: [{ id: 'a', value: { nameKnown: 'NO' } }],
+      defendantsConfirmed: 'YES',
+    };
+    expect(roundTrip('defendant-name', { nameKnown: 'no' }, claim).saved.defendantsConfirmed).toBe('YES');
+    expect(
+      roundTrip('defendant-name', { nameKnown: 'no' }, claim, request({}, undefined, { index: '1' })).saved
+        .defendantsConfirmed
+    ).toBe('NO');
+  });
+
+  it('counts the first defendant’s name answered once Yes or No is saved', () => {
+    expect(roundTrip('defendant-name', { nameKnown: 'no' }).answered).toBe(true);
+    expect(roundTrip('defendant-name', {}).answered).toBe(false);
+  });
+
+  it('records that the defendant’s address for service is the property', () => {
+    const { saved, form, answered } = roundTrip('defendant-address', {
+      sameAsProperty: 'yes',
+      'defendant-addressLine1': 'ignored',
+    });
+    expect(saved.defendants?.[0].value).toEqual({
+      addressSameAsProperty: 'YES',
+      addressKnown: 'YES',
+      address: undefined,
+    });
+    expect(form).toEqual({ sameAsProperty: 'yes' });
+    expect(answered).toBe(true);
+  });
+
+  it('reads a different defendant address back as a different address', () => {
+    const { form } = roundTrip('defendant-address', {
+      sameAsProperty: 'no',
+      'defendant-addressLine1': '2 Other Road',
+      'defendant-town': 'Luton',
+      'defendant-postcode': 'LU2 2BB',
+    });
+    expect(form).toMatchObject({ sameAsProperty: 'no', 'defendant-addressLine1': '2 Other Road' });
+    expect(
+      roundTrip('defendant-address', { sameAsProperty: 'no' }).saved.defendants?.[0].value.addressKnown
+    ).toBeUndefined();
   });
 });
 

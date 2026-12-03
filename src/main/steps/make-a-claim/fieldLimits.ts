@@ -14,6 +14,8 @@ export const FIELD_LIMITS = {
   emailAddress: 254,
   phoneNumber: 20,
   textMessageNumber: 20,
+  defendantFirstName: NAME,
+  defendantLastName: NAME,
   addressLine: ADDRESS_LINE,
   postcode: POSTCODE,
   defaultText: 100,
