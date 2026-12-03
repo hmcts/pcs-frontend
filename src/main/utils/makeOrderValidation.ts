@@ -295,10 +295,13 @@ function validateListing(
   dateMessage: string
 ): MakeOrderValidationIssue[] {
   const { issues, add, date } = validation(formData);
-  const when = value(formData, `${prefix}-when`) || 'next-list';
-  const hearingDate = `${prefix}-hearing-date-${when}`;
+  const when = value(formData, `${prefix}-when`);
+  const hasListingOption = ['next-list', 'next-date', 'specific'].includes(when);
   const directions = values(formData, `${prefix}-directions`);
-  date(hearingDate, dateMessage);
+  add(hasListingOption, `${prefix}-when`, 'Select when the hearing should be listed');
+  if (hasListingOption) {
+    date(`${prefix}-hearing-date-${when}`, dateMessage);
+  }
   add(
     Boolean(timeEstimateOf(name => value(formData, name), prefix)),
     `${prefix}-time-estimate-days`,

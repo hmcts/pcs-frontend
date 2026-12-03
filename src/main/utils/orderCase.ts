@@ -6,7 +6,8 @@ import type { Request, Response } from 'express';
 import { CallbackRejectedError, HTTPError } from '../HttpError';
 import { linkSignOutToLogout } from '../middleware';
 import { getUserRoles } from '../steps/utils';
-import { caseNumberFormatter } from '../steps/utils/caseNumberFormatter';
+
+import { formatCaseReferenceForDisplay } from './caseReference';
 
 import { formatAddress } from '@utils/makeOrderFormat';
 import type { MakeOrderType } from '@utils/makeOrderValidation';
@@ -156,7 +157,7 @@ export interface OrderConfirmationHeader {
 /** The case as a confirmation panel shows it: its number, property, and case name. */
 export function confirmationHeader(caseReference: string, caseContext: OrderCaseContext): OrderConfirmationHeader {
   return {
-    caseReference: caseNumberFormatter(caseReference),
+    caseReference: formatCaseReferenceForDisplay(caseReference),
     propertyAddress: formatAddress(caseContext.propertyAddress),
     caseName: caseContext.caseName,
   };
@@ -165,7 +166,7 @@ export function confirmationHeader(caseReference: string, caseContext: OrderCase
 /** The case as the top of an order page shows it. */
 export function caseHeader(caseContext: OrderCaseContext): Record<string, string> {
   return {
-    caseReferenceDisplay: caseNumberFormatter(caseContext.caseReference),
+    caseReferenceDisplay: formatCaseReferenceForDisplay(String(caseContext.caseReference)),
     propertyAddressDisplay: formatAddress(caseContext.propertyAddress),
     caseName: caseContext.caseName,
   };
