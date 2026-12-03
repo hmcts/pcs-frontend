@@ -6,7 +6,7 @@ import { setFormData } from '../../../../main/modules/steps';
 import type { BuiltFormContent } from '../../../../main/modules/steps/formBuilder/formFieldConfig.interface';
 import { GenAppState } from '../../../../main/services/ccdCase.interface';
 import { ccdCaseService } from '../../../../main/services/ccdCaseService';
-import { getFee } from '../../../../main/services/feeLookupService';
+import { FeeType, getFee } from '../../../../main/services/feeLookupService';
 import { findStep } from '../../../../main/steps';
 import { setApplicationId } from '../../../../main/steps/make-an-application/session';
 
@@ -100,11 +100,50 @@ describe.each([false, true])('adjourn content with cui-genapp-set-aside = %s', e
   });
 });
 
-it('keeps the existing Welsh hearing hint when cui-genapp-set-aside is disabled', async () => {
-  const { getContent } = await createRequest('is-the-court-hearing-in-the-next-14-days', false, 'cy');
-  const content = await getContent();
-  expect(content.fields[0].component?.hint).toEqual({
-    text: 'Bydd hyn yn effeithio ar y ffi y byddwch yn ei thalu. Nid ydych angen talu ffi os yw eich gwrandawiad llys (o leiaf) 14 diwrnod i ffwrdd.',
+describe.each([false, true])('Welsh adjourn content with cui-genapp-set-aside = %s', enabled => {
+  it('renders Welsh fee content with the correct consent condition and dynamic amounts', async () => {
+    jest.mocked(getFee).mockImplementation(async feeType => (feeType === FeeType.genAppStandardFee ? 126 : 321));
+    const { req, step, getContent } = await createRequest('ask-to-adjourn-the-court-hearing', enabled, 'cy');
+    const content = await getContent();
+    expect(content.freeIfAtLeast14DaysAway).toBe(
+      enabled
+        ? "Mae'n rhad ac am ddim gwneud cais os yw'r gwrandawiad llys o leiaf 14 diwrnod i ffwrdd ac os yw'r holl bartïon eraill wedi cytuno iddo."
+        : 'Gellir gwneud cais am ddim os yw eich gwrandawiad llys o leiaf 14 diwrnod i ffwrdd.'
+    );
+    const html = req.app.locals.nunjucksEnv.render(step.view, content) as string;
+    expect(html).toContain('Os bydd eich gwrandawiad llys yn gynharach, bydd angen i chi dalu £126.');
+    expect(html).toContain('Bydd y ffi&#39;n cynyddu i £321 os:');
+    expect(html).toContain('ni wnaeth y parti arall gytuno iddo (mae hyn yn golygu eu bod wedi ei wrthwynebu)');
+    expect(html).not.toContain('It’s free to apply');
+    expect(html).not.toContain('{{standardFee');
+    expect(html).not.toContain('{{maxFee');
+  });
+
+  it.each(['GET', 'invalid POST'])('renders the Welsh hearing question and hint on %s', async method => {
+    const { req, res, step, getContent, getRenderedContent } = await createRequest(
+      'is-the-court-hearing-in-the-next-14-days',
+      enabled,
+      'cy'
+    );
+    if (method === 'GET') {
+      await getContent();
+    } else {
+      await step.postController!.post(req, res, jest.fn());
+    }
+    expect(jest.mocked(res.status).mock.calls).toEqual(method === 'GET' ? [] : [[400]]);
+    const content = getRenderedContent();
+    expect(content.fields[0].component?.hint).toEqual({
+      text: enabled
+        ? "Bydd hyn yn effeithio ar y ffi y byddwch yn ei thalu. Ni fydd angen i chi dalu ffi os yw eich gwrandawiad llys (o leiaf) 14 diwrnod i ffwrdd ac mae'r holl bartïon eraill wedi cytuno iddo."
+        : 'Bydd hyn yn effeithio ar y ffi y byddwch yn ei thalu. Nid ydych angen talu ffi os yw eich gwrandawiad llys (o leiaf) 14 diwrnod i ffwrdd.',
+    });
+    const html = req.app.locals.nunjucksEnv.render(step.view, content) as string;
+    expect(html).toContain('A yw&#39;r gwrandawiad llys yn ystod yr 14 diwrnod nesaf?');
+    expect(html.includes('sefydliadau eraill a enwir ar y ffurflen hawlio')).toBe(enabled);
+    expect(html.includes('Bydd angen i bob parti arall gytuno')).toBe(enabled);
+    expect(html).not.toContain('This will affect the fee');
+    expect(html).not.toContain('The ‘other parties’');
+    expect(html).not.toContain('Every other party');
   });
 });
 
