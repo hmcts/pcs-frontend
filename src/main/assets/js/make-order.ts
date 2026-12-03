@@ -366,9 +366,8 @@ export function initMakeOrder(): void {
 
   // One document whatever the order type: switching type changes the generated clauses in place, so wording the
   // judge inserted stays, but their edits to a type's own clauses go with them. DocWeave refuses a regenerated order
-  // it cannot fit to the judge's document, such as one saved before its clauses changed places, and keeps the order
-  // it had: the preview then no longer says what the answers do, so the order can be neither saved nor sent until the
-  // judge changes the answer back or starts the order again from their answers.
+  // it cannot fit to the judge's document and keeps the one it had, which then no longer says what the answers do:
+  // the order cannot be sent until a render succeeds.
   const outOfDate = form.querySelector<HTMLElement>('#order-preview-out-of-date');
   let previewCurrent = true;
   const render = (): void => {
@@ -382,10 +381,6 @@ export function initMakeOrder(): void {
       outOfDate.hidden = previewCurrent;
     }
   };
-  form.querySelector('#order-preview-start-again')?.addEventListener('click', () => {
-    editor.load();
-    render();
-  });
   // The claim's order type last chosen, for when the open tab is the parties' drafts, which is not an order type.
   let claimType: OrderType | undefined;
   const selectOrderType = (type: OrderType): void => {
@@ -446,7 +441,7 @@ export function initMakeOrder(): void {
   form.addEventListener('change', render);
   form.addEventListener('submit', followTab);
   form.addEventListener('submit', event => {
-    if (!previewCurrent) {
+    if (!previewCurrent && (event as SubmitEvent).submitter?.getAttribute('value') === 'SUBMIT_FOR_REVIEW') {
       event.preventDefault();
       outOfDate?.focus();
     }

@@ -548,7 +548,9 @@ export async function openPage(html: string): Promise<Page> {
     openingText: () => generatedText().split('\n')[0],
     body: action => {
       const body = new URLSearchParams();
-      form.dispatchEvent(new Event('submit', { cancelable: true }));
+      // Sent by the named button, as a browser says in the event.
+      const submitter = action ? form.querySelector<HTMLElement>(`button[name="action"][value="${action}"]`) : null;
+      form.dispatchEvent(new SubmitEvent('submit', { cancelable: true, submitter }));
       if (refused) {
         throw new Error('The page refused to submit the form');
       }

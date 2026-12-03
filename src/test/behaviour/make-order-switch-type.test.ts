@@ -18,6 +18,11 @@ const TABS = ['tab-outright', 'tab-suspended', 'tab-adjournment', 'tab-strike-ou
 const TRANSFER =
   'Enforcement of the Order of Possession is transferred to the High Court pursuant to section 42 of the County Courts Act 1984.';
 
+interface ClauseNode {
+  attrs: { id: string };
+  content?: ClauseNode[];
+}
+
 interface SentOrder {
   action: string;
   order: { orderType: string; formData: Record<string, string>; docweaveSnapshot: DocWeaveSnapshot };
@@ -71,38 +76,45 @@ describe('make an order: switching order type', () => {
     expect(wording).not.toContain('give up possession');
   });
 
-  it('will not save or send an order whose preview cannot be brought up to date, until the judge starts it again', async () => {
-    let page = await openPage((await app.get(PAGE)).text);
+  /** Saves the strike out/dismiss order, then has the case hold it with its claim's clauses rearranged as given. */
+  async function saveRearranged(rearrange: (clauses: ClauseNode[]) => ClauseNode[]): Promise<void> {
+    const page = await openPage((await app.get(PAGE)).text);
     answerEveryOrderType();
     selectTab('tab-strike-out');
     expect((await app.post(PAGE, page.body('SAVE_DRAFT'))).status).toBe(302);
-
-    // A draft saved with its transfer before its costs, the other way round from the order generated now.
-    const [saved] = submittedOrders() as unknown as SentOrder[];
-    const snapshot = saved.order.docweaveSnapshot;
+    const snapshot = (submittedOrders()[0] as unknown as SentOrder).order.docweaveSnapshot;
     for (const document of [snapshot.current, snapshot.generated]) {
-      const claimClauses = (document.content as { attrs: { id: string }; content: { attrs: { id: string } }[] }[]).find(
+      const claimClauses = (document.content as ClauseNode[]).find(
         node => node.attrs.id === 'ordered-list:claim-clauses'
       )!;
-      const costs = claimClauses.content.findIndex(item => item.attrs.id.endsWith(':costs'));
-      claimClauses.content.push(...claimClauses.content.splice(costs, 1));
+      claimClauses.content = rearrange(claimClauses.content!);
     }
     startWithOrder({ docweaveSnapshot: snapshot });
+  }
 
-    page = await openPage((await app.get(PAGE)).text);
-    const outOfDate = control('#order-preview-out-of-date');
-    expect(outOfDate.hidden).toBe(false);
-    expect(outOfDate.textContent).toContain('The order preview could not be updated to match your answers');
-    expect(() => page.body('SUBMIT_FOR_REVIEW')).toThrow('The page refused to submit the form');
-    expect(document.activeElement).toBe(outOfDate);
-    expect(() => page.body('SAVE_DRAFT')).toThrow('The page refused to submit the form');
+  it('updates a draft saved with its costs after the transfer, as they were before', async () => {
+    await saveRearranged(clauses => {
+      const old = JSON.parse(JSON.stringify(clauses).replaceAll('claim-costs', 'costs')) as ClauseNode[];
+      const costs = old.findIndex(item => item.attrs.id.endsWith(':costs'));
+      return [...old.filter((_, index) => index !== costs), old[costs]];
+    });
+
+    const page = await openPage((await app.get(PAGE)).text);
     check('costs-choice', 'no-order');
-    expect(outOfDate.hidden).toBe(false);
-    expect(() => page.body('SUBMIT_FOR_REVIEW')).toThrow('The page refused to submit the form');
-
-    control<HTMLButtonElement>('#order-preview-start-again').click();
-    expect(outOfDate.hidden).toBe(true);
+    expect(control('#order-preview-out-of-date').hidden).toBe(true);
     expect(page.documentText()).toBe(page.orderText());
     expect((await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
+  });
+
+  it('saves but will not send an order whose preview cannot be brought up to date', async () => {
+    // The transfer moved before the outcome, which the order never generates.
+    await saveRearranged(clauses => [...clauses].reverse());
+
+    const page = await openPage((await app.get(PAGE)).text);
+    const outOfDate = control('#order-preview-out-of-date');
+    expect(outOfDate.hidden).toBe(false);
+    expect(() => page.body('SUBMIT_FOR_REVIEW')).toThrow('The page refused to submit the form');
+    expect(document.activeElement).toBe(outOfDate);
+    expect((await app.post(PAGE, page.body('SAVE_DRAFT'))).status).toBe(302);
   });
 });

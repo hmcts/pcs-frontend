@@ -122,17 +122,10 @@
 {% include "make-order/_editor.njk" %}
 
 {# Shown while the preview cannot be updated to match the answers (initMakeOrder), which stops the order being sent. #}
-<div class="govuk-!-margin-top-4" id="order-preview-out-of-date" tabindex="-1" hidden>
-  <div class="govuk-warning-text">
-    <span class="govuk-warning-text__icon" aria-hidden="true">!</span>
-    <strong class="govuk-warning-text__text">
-      <span class="govuk-visually-hidden">Warning</span>
-      The order preview could not be updated to match your answers, so the order cannot be saved or sent. Change your
-      last answer back, or start the order again from your answers. Starting again removes any wording you have added
-      or changed in the preview.
-    </strong>
-  </div>
-  <button type="button" class="govuk-button govuk-button--secondary" id="order-preview-start-again">
-    Start the order again from your answers
-  </button>
+<div class="govuk-warning-text" id="order-preview-out-of-date" tabindex="-1" hidden>
+  <span class="govuk-warning-text__icon" aria-hidden="true">!</span>
+  <strong class="govuk-warning-text__text">
+    <span class="govuk-visually-hidden">Warning</span>
+    The order preview no longer matches your answers, so the order cannot be sent. Change your last answer back.
+  </strong>
 </div>
