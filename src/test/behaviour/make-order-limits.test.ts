@@ -115,6 +115,34 @@ describe('make an order: limits', () => {
     ]);
   });
 
+  it('asks for pence after a full stop rather than guess at a decimal comma', async () => {
+    const judgment = {
+      'outright-possession': 'forthwith',
+      'outright-grounds-type': 'mandatory',
+      'outright-options': 'money-judgment',
+      'outright-mj-sections': 'arrears',
+      costs: 'yes',
+      'costs-choice': 'def-pay-cl-fixed',
+    };
+    expect(
+      await errors('tab-outright', {
+        ...judgment,
+        'outright-mj-arrears': '12,50',
+        'costs-def-pay-cl-fixed-amount': '100,00',
+      })
+    ).toEqual([
+      'Enter a valid arrears amount using numbers and a full stop for pence, like 12.50',
+      'Enter a valid costs amount using numbers and a full stop for pence, like 12.50',
+    ]);
+    expect(
+      await errors('tab-outright', {
+        ...judgment,
+        'outright-mj-arrears': '1,000.50',
+        'costs-def-pay-cl-fixed-amount': '1,250.00',
+      })
+    ).toEqual([]);
+  });
+
   it('takes adjourned payments every week, fortnight or month', async () => {
     const payments = {
       'adj-type': 'generally',

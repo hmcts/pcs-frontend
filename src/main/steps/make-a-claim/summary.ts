@@ -1,11 +1,18 @@
+import escapeHtml from 'escape-html';
 import type { Request } from 'express';
 import type { TFunction } from 'i18next';
 
+import { formatCcdAddress, formatCcdAddressLines } from '../utils/ccdAddress';
+
 import { readClaim } from './claimDraft';
+import { accountEmailOf, propertyAddressOf, usableAccountEmailOf } from './claimMapping';
 import { flowConfig } from './flow.config';
 
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
+import type { CitizenDefendant, CitizenPossessionClaim, YesNo } from '@services/citizenPossessionClaim.interface';
+
+type CitizenClaimant = NonNullable<CitizenPossessionClaim['claimant']>;
 
 export interface SummaryRow {
   key: { text: string };
@@ -19,9 +26,21 @@ export interface SummaryCard {
   rows: SummaryRow[];
 }
 
+export function defendantDisplayName(defendant: CitizenDefendant | undefined, req: Request): string {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  if (defendant?.nameKnown === 'YES' && (defendant.firstName || defendant.lastName)) {
+    return [defendant.firstName, defendant.lastName].filter(Boolean).join(' ');
+  }
+  return t('makeAClaim:summary.personsUnknown');
+}
+
 function isStepShown(req: Request, stepName: string): boolean {
   const showCondition = flowConfig.steps[stepName]?.showCondition;
   return !showCondition || showCondition(req);
+}
+
+function linesHtml(lines: string[]): string {
+  return lines.map(line => escapeHtml(line)).join('<br>');
 }
 
 class CardBuilder {
@@ -33,17 +52,24 @@ class CardBuilder {
   ) {}
 
   /** Adds a row for an answer given on `stepName`, unless the claimant was not asked that question. */
-  add(stepName: string, labelKey: string, value: string | undefined): this {
-    if (!isStepShown(this.req, stepName)) {
+  add(stepName: string, labelKey: string, value: string | string[] | undefined, query = '', label?: string): this {
+    if (!isStepShown(this.req, stepName) && !query) {
       return this;
     }
-    const text = this.t(`makeAClaim:summary.labels.${labelKey}`);
-    const href = getStepUrl(stepName, flowConfig, this.req.res?.locals.validatedCase?.id);
+    const text = label ?? this.t(`makeAClaim:summary.labels.${labelKey}`);
+    const empty = this.t('makeAClaim:summary.notAnswered');
+    const href = `${getStepUrl(stepName, flowConfig, this.req.res?.locals.validatedCase?.id)}${query}`;
     this.rows.push({
       key: { text },
-      value: { text: value || this.t('makeAClaim:summary.notAnswered') },
+      value: Array.isArray(value) ? { html: value.length ? linesHtml(value) : empty } : { text: value || empty },
       actions: { items: [{ href, text: this.t('makeAClaim:summary.change'), visuallyHiddenText: text }] },
     });
+    return this;
+  }
+
+  /** Adds another action, such as Remove, to the row added last. */
+  withAction(href: string, text: string, visuallyHiddenText: string): this {
+    this.rows[this.rows.length - 1]?.actions?.items.push({ href, text, visuallyHiddenText });
     return this;
   }
 
@@ -52,8 +78,29 @@ class CardBuilder {
   }
 }
 
+function yesNo(t: TFunction, value: YesNo | undefined): string | undefined {
+  return value ? t(`makeAClaim:options.${value === 'YES' ? 'yes' : 'no'}`) : undefined;
+}
+
 function valueOf(t: TFunction, group: string, value: string | undefined): string | undefined {
   return value ? t(`makeAClaim:values.${group}.${value}`) : undefined;
+}
+
+/** The email question as the claimant saw it: the account email, or the plain question when it was too long to use. */
+function emailLabel(t: TFunction, req: Request): string {
+  const email = usableAccountEmailOf(req);
+  return email
+    ? t('makeAClaim:summary.labels.emailAddress', { accountEmail: email })
+    : t('makeAClaim:summary.labels.emailAddressOther');
+}
+
+function emailValue(t: TFunction, claimant: CitizenClaimant, req: Request): string | string[] | undefined {
+  if (claimant.contactByEmail === 'NO') {
+    return accountEmailOf(req) && !usableAccountEmailOf(req)
+      ? claimant.emailAddress
+      : [yesNo(t, 'NO') ?? '', claimant.emailAddress ?? ''];
+  }
+  return yesNo(t, claimant.contactByEmail);
 }
 
 export function aboutYouCard(req: Request): SummaryCard {
@@ -66,6 +113,76 @@ export function aboutYouCard(req: Request): SummaryCard {
       valueOf(t, 'individualOrOrganisation', claimant.individualOrOrganisation)
     )
     .add('claimant-name', 'claimantName', [claimant.firstName, claimant.lastName].filter(Boolean).join(' '))
+    .add('organisation-name', 'organisationName', claimant.organisationName)
+    .add('claimant-address', 'claimantAddress', formatCcdAddressLines(claimant.address))
+    .add('claimant-email', 'emailAddress', emailValue(t, claimant, req), '', emailLabel(t, req))
+    .add(
+      'claimant-phone',
+      'contactByPhone',
+      claimant.contactByPhone === 'YES'
+        ? [yesNo(t, 'YES') ?? '', claimant.phoneNumber ?? '']
+        : yesNo(t, claimant.contactByPhone)
+    )
+    .add(
+      'claimant-text-message',
+      'contactByText',
+      claimant.textMessageNumber
+        ? [yesNo(t, claimant.contactByText) ?? '', claimant.textMessageNumber]
+        : yesNo(t, claimant.contactByText)
+    )
     .build();
   return { id: 'aboutYou', title: t('makeAClaim:summary.cards.aboutYou'), rows };
+}
+
+export function defendantsCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const claim = readClaim(req);
+  const defendants = claim.defendants ?? [];
+  const builder = new CardBuilder(req, t);
+  defendants.forEach((defendant, index) => {
+    const query = index > 0 ? `?index=${index}` : '';
+    const nameKnown = defendant.value.nameKnown === 'YES' && defendantDisplayName(defendant.value, req);
+    const nameLabel = t(`makeAClaim:summary.labels.${index > 0 ? 'nextDefendantName' : 'defendantName'}`);
+    const addressLabel = t('makeAClaim:summary.labels.defendantAddress', {
+      name: nameKnown || t('makeAClaim:summary.theDefendant'),
+      address: formatCcdAddress(propertyAddressOf(req)),
+    });
+    const { addressSameAsProperty, address: otherAddress } = defendant.value;
+    builder.add(
+      'defendant-name',
+      'defendantName',
+      defendant.value.nameKnown === 'YES' && nameKnown
+        ? `${yesNo(t, 'YES')}, ${nameKnown}`
+        : yesNo(t, defendant.value.nameKnown),
+      query,
+      nameLabel
+    );
+    if (index > 0) {
+      builder.withAction(
+        `${getStepUrl('remove-defendant', flowConfig, req.res?.locals.validatedCase?.id)}?${defendant.id ? `id=${defendant.id}` : `index=${index}`}`,
+        t('makeAClaim:summary.remove'),
+        t('makeAClaim:summary.removeDefendantHidden', {
+          number: index + 1,
+          name: defendantDisplayName(defendant.value, req),
+        })
+      );
+    }
+    builder.add(
+      'defendant-address',
+      'defendantAddress',
+      addressSameAsProperty === 'NO' && otherAddress
+        ? [yesNo(t, 'NO') ?? '', ...formatCcdAddressLines(otherAddress)]
+        : (yesNo(t, addressSameAsProperty) ?? t('makeAClaim:summary.addressNotAnswered')),
+      query,
+      addressLabel
+    );
+  });
+  if (defendants.length > 0) {
+    builder.add(
+      'additional-defendants',
+      'additionalDefendants',
+      yesNo(t, claim.defendantsConfirmed === 'YES' ? 'NO' : undefined)
+    );
+  }
+  return { id: 'defendants', title: t('makeAClaim:summary.cards.defendants'), rows: builder.build() };
 }
