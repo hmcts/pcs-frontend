@@ -40,6 +40,11 @@ export interface OrderCaseContext {
   hearings: { id: number; date: string }[];
   /** The court managing the case, as an order names where the judge sits, or a placeholder for them to fill in. */
   court: string;
+  /**
+   * Whether an order issued now goes to the Welsh Language Unit to be translated, not to the parties, because the case
+   * needs Welsh; absent from a pcs-api that does not say.
+   */
+  referToWelshLanguageUnit?: boolean;
 }
 
 export interface OrderCaseBundle {

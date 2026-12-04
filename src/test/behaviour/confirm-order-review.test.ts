@@ -982,6 +982,19 @@ describe('confirm order review', () => {
       expect((await app.post(CHECK_YOUR_ANSWERS, form({ action: 'previous' }))).location).toBe(RECORD);
     });
 
+    it('confirms an order on a case needing Welsh was referred to the Welsh Language Unit, not issued', async () => {
+      app = await bootApp({ caseworker: true, order: await awaitingReview(), referToWelshLanguageUnit: true });
+      await issueFromReview(app);
+      await app.post(RECORD, recordAnswers());
+
+      expect((await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }))).location).toBe(`${BASE}/confirmed`);
+
+      const confirmation = parse((await app.get(`${BASE}/confirmed`)).text);
+      expect(confirmation.querySelector('.govuk-panel__title')?.textContent?.trim()).toBe(
+        'Order referred to the Welsh Language Unit'
+      );
+    });
+
     it("issues the order with the caseworker's changes and answers, submitting the event that opening the review started", async () => {
       const page = await openPage((await app.get(REVIEW)).text);
       const deadline = document.querySelector('#order-editor [data-generated-text$=":deadline"]');
