@@ -12,7 +12,7 @@ export const contactPreferencesTelephone = {
   invalidUkPhoneNumberTextInput: `07ab0z90*2&`,
   saveAndContinueButton: `Cadw a pharhau`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
-  cymraegLink: `English`,
+  cymraegLink: `Cymraeg`,
   thereIsAProblemErrorMessageHeader: `Mae yna broblem`,
   selectWhetherHappyToBeContactedByTelephoneErrorMessage: `Dewiswch a ydych chi’n hapus i ni gysylltu â chi dros y ffôn`,
   enterUKPhoneNumberErrorMessage: `Nodwch rif ffôn yn y DU`,

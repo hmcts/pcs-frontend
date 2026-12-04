@@ -10,7 +10,7 @@ export const yourHouseholdAndCircumstances = {
   theClaimantWillBeParagraph: `Bydd yr hawlydd yn gallu gweld eich atebion.`,
   continueButton: `Parhau`,
   cancelLink: `Canslo`,
-  cymraegLink: `English`,
+  cymraegLink: `Cymraeg`,
   backLink: `Yn ôl`,
   feedbackLink: `adborth (yn agor mewn tab newydd)`,
   pageSlug: `your-household-and-circumstances`,

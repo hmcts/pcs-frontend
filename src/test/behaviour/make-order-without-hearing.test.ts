@@ -26,6 +26,19 @@ const APPLICATION = {
   documents: [],
 };
 
+describe('make an order: case heading', () => {
+  let app: TestApp;
+  afterEach(() => app.close());
+
+  it('shows the case name pcs-api gives', async () => {
+    app = await bootApp({ caseName: 'Example Housing vs Emma Brown, James Johnson and Others' });
+    await openPage((await app.get(PAGE)).text);
+
+    const caseName = document.querySelector('#make-order-form > p[class~="govuk-!-font-weight-bold"]');
+    expect(caseName?.textContent?.trim()).toBe('Example Housing vs Emma Brown, James Johnson and Others');
+  });
+});
+
 describe('make an order: without a hearing or an application', () => {
   let app: TestApp;
   beforeEach(async () => {
@@ -149,7 +162,7 @@ describe('make an order: without a hearing or an application', () => {
     incomplete.set('action', 'SUBMIT_FOR_REVIEW');
     const rejected = await app.post(PAGE, incomplete);
     expect(rejected.status).toBe(400);
-    expect(rejected.text).toContain('Enter a valid hearing date');
+    expect(rejected.text).toContain('Select when the hearing should be listed');
 
     typeDate('list-hearing-date-next-list', '2', '11', '2026');
     type('list-time-estimate-hours', '1');
