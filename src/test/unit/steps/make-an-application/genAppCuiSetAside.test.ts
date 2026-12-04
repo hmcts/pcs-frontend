@@ -111,9 +111,9 @@ describe.each([false, true])('Welsh adjourn content with cui-genapp-set-aside = 
         : 'Gellir gwneud cais am ddim os yw eich gwrandawiad llys o leiaf 14 diwrnod i ffwrdd.'
     );
     const html = req.app.locals.nunjucksEnv.render(step.view, content) as string;
-    expect(html).toContain('Os bydd eich gwrandawiad llys yn gynharach, bydd angen i chi dalu £126.');
-    expect(html).toContain('Bydd y ffi&#39;n cynyddu i £321 os:');
-    expect(html).toContain('ni wnaeth y parti arall gytuno iddo (mae hyn yn golygu eu bod wedi ei wrthwynebu)');
+    expect(html).toContain('Os bydd eich gwrandawiad llys yn gynt, byddwch angen talu £126.');
+    expect(html).toContain('Bydd y ffi yn cynyddu i £321 os:');
+    expect(html).toContain('ni wnaethant gytuno iddo (mae hyn yn golygu eu bod wedi ei wrthwynebu)');
     expect(html).not.toContain('It’s free to apply');
     expect(html).not.toContain('{{standardFee');
     expect(html).not.toContain('{{maxFee');
@@ -138,7 +138,7 @@ describe.each([false, true])('Welsh adjourn content with cui-genapp-set-aside = 
         : 'Bydd hyn yn effeithio ar y ffi y byddwch yn ei thalu. Nid ydych angen talu ffi os yw eich gwrandawiad llys (o leiaf) 14 diwrnod i ffwrdd.',
     });
     const html = req.app.locals.nunjucksEnv.render(step.view, content) as string;
-    expect(html).toContain('A yw&#39;r gwrandawiad llys yn ystod yr 14 diwrnod nesaf?');
+    expect(html).toContain('A yw’r gwrandawiad llys yn ystod y 14 diwrnod nesaf?');
     expect(html.includes('sefydliadau eraill a enwir ar y ffurflen hawlio')).toBe(enabled);
     expect(html.includes('Bydd angen i bob parti arall gytuno')).toBe(enabled);
     expect(html).not.toContain('This will affect the fee');
