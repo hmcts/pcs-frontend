@@ -43,6 +43,71 @@ describe('normaliseClaim', () => {
     ).toEqual({ claimant: { individualOrOrganisation: 'ORGANISATION' } });
   });
 
+  it('drops the company name once the claimant says they are an individual', () => {
+    expect(
+      normaliseClaim({
+        claimant: {
+          individualOrOrganisation: 'INDIVIDUAL',
+          firstName: 'A',
+          lastName: 'B',
+          organisationName: 'Lets Ltd',
+        },
+      })
+    ).toEqual({ claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'A', lastName: 'B' } });
+  });
+
+  it('drops the phone and mobile numbers once the claimant says No to calls and texts', () => {
+    expect(
+      normaliseClaim({
+        claimant: { contactByPhone: 'NO', phoneNumber: '1', contactByText: 'NO', textMessageNumber: '2' },
+      })
+    ).toEqual({ claimant: { contactByPhone: 'NO', contactByText: 'NO' } });
+  });
+
+  it('drops a defendant’s name they do not know, and their address when it is the property', () => {
+    expect(
+      normaliseClaim({
+        defendants: [
+          {
+            id: 'a',
+            value: {
+              nameKnown: 'NO',
+              firstName: 'Gone',
+              lastName: 'Gone',
+              addressSameAsProperty: 'YES',
+              address: { AddressLine1: '1' },
+            },
+          },
+          {
+            id: 'b',
+            value: { nameKnown: 'YES', firstName: 'Sam', addressSameAsProperty: 'NO', address: { AddressLine1: '2' } },
+          },
+        ],
+      }).defendants
+    ).toEqual([
+      { id: 'a', value: { nameKnown: 'NO', addressSameAsProperty: 'YES' } },
+      {
+        id: 'b',
+        value: { nameKnown: 'YES', firstName: 'Sam', addressSameAsProperty: 'NO', address: { AddressLine1: '2' } },
+      },
+    ]);
+  });
+
+  it('says there are additional defendants exactly when there is more than one', () => {
+    expect(normaliseClaim({ defendants: [{ value: {} }] }).additionalDefendants).toBe('NO');
+    expect(
+      normaliseClaim({ defendants: [{ value: {} }, { value: {} }], additionalDefendants: 'NO' }).additionalDefendants
+    ).toBe('YES');
+    expect(normaliseClaim({}).additionalDefendants).toBeUndefined();
+  });
+
+  it('keeps a registered company’s name', () => {
+    const claim: CitizenPossessionClaim = {
+      claimant: { individualOrOrganisation: 'ORGANISATION', organisationName: 'Lets Ltd' },
+    };
+    expect(normaliseClaim(claim)).toEqual(claim);
+  });
+
   it('keeps an individual’s name, and leaves the claim it was given alone', () => {
     const claim: CitizenPossessionClaim = {
       claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'A', lastName: 'B' },
@@ -261,6 +326,12 @@ describe('answersChanged', () => {
       answersChanged(
         { claimant: { individualOrOrganisation: 'ORGANISATION' } },
         { claimant: { individualOrOrganisation: 'ORGANISATION', firstName: 'Gone' } }
+      )
+    ).toBe(false);
+    expect(
+      answersChanged(
+        { claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'A' } },
+        { claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'A', organisationName: 'Gone Ltd' } }
       )
     ).toBe(false);
     expect(answersChanged({ claimant: { firstName: 'A' } }, { claimant: { firstName: 'B' } })).toBe(true);

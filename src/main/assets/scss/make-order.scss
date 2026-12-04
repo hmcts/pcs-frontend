@@ -361,6 +361,12 @@ $pcs-case-facts-collapsed-reserve: calc(24px + #{govuk-spacing(3) * 2 + 2px});
     background: govuk-colour('black', $variant: 'tint-95');
   }
 
+  &[aria-pressed='true'] {
+    border-color: $govuk-link-colour;
+    color: govuk-colour('white');
+    background: $govuk-link-colour;
+  }
+
   &:active {
     border-color: $govuk-link-colour;
     color: govuk-colour('white');

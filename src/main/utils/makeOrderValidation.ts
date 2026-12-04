@@ -5,6 +5,7 @@ import {
   MAX_MONEY,
   NOTICE_DATE_PREFIXES,
   exceedsMaxMoney,
+  misplacedComma,
   parseDate,
   parseMoney,
   parseTime,
@@ -88,6 +89,9 @@ function moneyError(formData: Record<string, unknown>, name: string, message: st
   const raw = value(formData, name);
   if (parseMoney(raw) !== undefined) {
     return undefined;
+  }
+  if (misplacedComma(raw)) {
+    return `${message} using numbers and a full stop for pence, like 12.50`;
   }
   if (!exceedsMaxMoney(raw)) {
     return message;
@@ -222,9 +226,6 @@ function validateSuspended(formData: Record<string, unknown>): MakeOrderValidati
   return [...issues, ...validatePaymentTerms(formData, 'suspended'), ...validateCosts(formData, true)];
 }
 
-/** The costs an outright order can have the defendant pay the claimant, the way its other sums are paid. */
-const DEFENDANT_PAYS_COSTS = ['def-pay-cl-fixed', 'def-pay-cl-summary'];
-
 function validateOutright(formData: Record<string, unknown>): MakeOrderValidationIssue[] {
   const { issues, add, money, optionalMoney, date, frequency, maxLength } = validation(formData);
   const possession = value(formData, 'outright-possession');
@@ -252,24 +253,14 @@ function validateOutright(formData: Record<string, unknown>): MakeOrderValidatio
 
   if (options.includes('money-judgment')) {
     const sections = values(formData, 'outright-mj-sections');
-    add(
-      sections.includes('arrears') || sections.includes('payment-plan'),
-      'outright-mj-sections',
-      'Select what the money judgment covers'
-    );
+    // A money judgment is a judgment for arrears; how the sums must be paid is optional.
+    add(sections.includes('arrears'), 'outright-mj-sections', 'Select judgment for arrears');
     if (sections.includes('arrears')) {
       money('outright-mj-arrears', 'Enter a valid arrears amount');
       optionalMoney('outright-mj-interest', 'Enter a valid interest amount');
     }
     if (sections.includes('payment-plan')) {
       const plans = values(formData, 'outright-mj-plan');
-      // The plan is how the defendant pays the claimant: costs the claimant pays the defendant are not among its sums.
-      add(
-        sections.includes('arrears') ||
-          (values(formData, 'costs').includes('yes') && DEFENDANT_PAYS_COSTS.includes(value(formData, 'costs-choice'))),
-        'outright-mj-sections',
-        'The above sums must include judgment for arrears or costs the defendant pays the claimant'
-      );
       add(
         plans.includes('lump') || plans.includes('instalments'),
         'outright-mj-plan',

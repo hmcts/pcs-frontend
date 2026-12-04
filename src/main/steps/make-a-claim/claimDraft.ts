@@ -37,9 +37,30 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   const normalised = cloneDeep(claim);
   const { claimant } = normalised;
 
+  if (claimant?.individualOrOrganisation === 'INDIVIDUAL') {
+    delete claimant.organisationName;
+  }
   if (claimant?.individualOrOrganisation === 'ORGANISATION') {
     delete claimant.firstName;
     delete claimant.lastName;
+  }
+  for (const defendant of normalised.defendants ?? []) {
+    if (defendant.value.nameKnown === 'NO') {
+      delete defendant.value.firstName;
+      delete defendant.value.lastName;
+    }
+    if (defendant.value.addressSameAsProperty === 'YES') {
+      delete defendant.value.address;
+    }
+  }
+  if (normalised.defendants?.length) {
+    normalised.additionalDefendants = normalised.defendants.length > 1 ? 'YES' : 'NO';
+  }
+  if (claimant?.contactByText === 'NO') {
+    delete claimant.textMessageNumber;
+  }
+  if (claimant?.contactByPhone === 'NO') {
+    delete claimant.phoneNumber;
   }
   return normalised;
 }
