@@ -2,6 +2,8 @@ import type { Request, RequestHandler } from 'express';
 
 import { makeAClaimFeatureMiddleware } from '../middleware/makeAClaimFeature';
 
+import { flowConfig as addBailiffNoteFlowConfig } from './add-bailiff-note/flow.config';
+import { stepRegistry as addBailiffNoteStepRegistry } from './add-bailiff-note/stepRegistry';
 import { flowConfig as uploadAdditionalDocumentsFlowConfig } from './case-tasks/upload-additional-documents/flow.config';
 import { stepRegistry as uploadAdditionalDocumentsStepRegistry } from './case-tasks/upload-additional-documents/stepRegistry';
 import { MAKE_A_CLAIM_DRAFT_EVENT } from './make-a-claim/claimDraft';
@@ -92,6 +94,14 @@ export const journeyRegistry: Record<string, JourneyConfig> = {
     default: {
       flowConfig: uploadAdditionalDocumentsFlowConfig,
       stepRegistry: uploadAdditionalDocumentsStepRegistry,
+    },
+  },
+  addBailiffNote: {
+    name: 'addBailiffNote',
+    slug: 'add-bailiff-note',
+    default: {
+      flowConfig: addBailiffNoteFlowConfig,
+      stepRegistry: addBailiffNoteStepRegistry,
     },
   },
 };

@@ -13,5 +13,6 @@ export * from './staffXuiRedirect';
 export * from './makeOrderFeature';
 export * from './formBody';
 export * from './citizenOnlyStepsAccess';
+export * from './xuiEventCancelMiddleware';
 export * from './makeAClaimFeature';
 export * from './featureFlagMiddleware';
