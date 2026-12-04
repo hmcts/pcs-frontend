@@ -1,5 +1,6 @@
 import type { Request } from 'express';
 
+import type { CcdCaseAddress } from '../../../../main/services/ccdCase.interface';
 import {
   type CitizenPossessionClaim,
   groundsNeedingReasons,
@@ -128,6 +129,18 @@ describe('additional claimants', () => {
     expect(additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, lastName: undefined })).toBe(false);
     expect(additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, emailAddress: undefined })).toBe(false);
     expect(additionalClaimantAnswered(undefined)).toBe(false);
+  });
+
+  it('counts a claimant unanswered while their address is saved for later without line 1, town and postcode', () => {
+    expect(additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, address: { AddressLine1: '15 Garden Drive' } })).toBe(
+      false
+    );
+    expect(
+      additionalClaimantAnswered({
+        ...ANSWERED_ADDITIONAL,
+        address: { AddressLine1: '15 Garden Drive', PostTown: 'Luton' },
+      })
+    ).toBe(false);
   });
 
   it('asks about the first claimant not yet answered, else a new one', () => {
@@ -267,6 +280,17 @@ describe('claim mappings', () => {
     });
   });
 
+  it.each([
+    ['only the first line', { 'claimant-addressLine1': '12 High Street' }],
+    ['no town', { 'claimant-addressLine1': '12 High Street', 'claimant-postcode': 'NW1 1AA' }],
+    ['no postcode', { 'claimant-addressLine1': '12 High Street', 'claimant-town': 'London' }],
+    ['no first line', { 'claimant-town': 'London', 'claimant-postcode': 'NW1 1AA' }],
+  ])('keeps an address saved for later with %s, and does not count it as answered', (_case, body) => {
+    const { saved, answered } = roundTrip('claimant-address', body);
+    expect(saved.claimant?.address).toBeDefined();
+    expect(answered).toBe(false);
+  });
+
   it('uses the account email when the claimant wants updates there, and their own otherwise', () => {
     expect(roundTrip('claimant-email', { useAccountEmail: 'yes' })).toMatchObject({
       saved: { claimant: { contactByEmail: 'YES', emailAddress: 'landlord@example.test' } },
@@ -304,6 +328,14 @@ describe('claim mappings', () => {
     expect(saved.claimant).toEqual({ contactByPhone: 'NO', phoneNumber: undefined });
   });
 
+  it('counts a Yes to calls unanswered until a phone number is kept', () => {
+    expect(roundTrip('claimant-phone', { contactByPhone: 'yes', action: 'saveForLater' }).answered).toBe(false);
+    expect(
+      roundTrip('claimant-phone', { contactByPhone: 'yes', 'contactByPhone.phoneNumber': '07700 900 982' }).answered
+    ).toBe(true);
+    expect(roundTrip('claimant-phone', {}).answered).toBe(false);
+  });
+
   it('saves each defendant at its own position', () => {
     const first = roundTrip('defendant-name', {
       nameKnown: 'yes',
@@ -316,6 +348,16 @@ describe('claim mappings', () => {
       { id: expect.any(String), value: { nameKnown: 'NO', firstName: undefined, lastName: undefined } },
     ]);
     expect(form).toEqual({ nameKnown: 'no', 'nameKnown.firstName': undefined, 'nameKnown.lastName': undefined });
+  });
+
+  it('counts the first defendant’s name answered for No, or Yes with both names', () => {
+    expect(roundTrip('defendant-name', { nameKnown: 'no' }).answered).toBe(true);
+    expect(roundTrip('defendant-name', {}).answered).toBe(false);
+    expect(roundTrip('defendant-name', { nameKnown: 'yes', 'nameKnown.firstName': 'Sam' }).answered).toBe(false);
+    expect(
+      roundTrip('defendant-name', { nameKnown: 'yes', 'nameKnown.firstName': 'Sam', 'nameKnown.lastName': 'Smith' })
+        .answered
+    ).toBe(true);
   });
 
   it('records that the defendant’s address for service is the property', () => {
@@ -342,6 +384,59 @@ describe('claim mappings', () => {
     expect(
       roundTrip('defendant-address', { sameAsProperty: 'no' }).saved.defendants?.[0].value.addressKnown
     ).toBeUndefined();
+  });
+
+  it('counts a different address for service answered only once line 1, town and postcode are all saved', () => {
+    const address = { 'defendant-addressLine1': '2 Other Road', 'defendant-town': 'Luton' };
+    expect(roundTrip('defendant-address', { sameAsProperty: 'no' }).answered).toBe(false);
+    expect(roundTrip('defendant-address', { sameAsProperty: 'no', ...address }).answered).toBe(false);
+    expect(
+      roundTrip('defendant-address', { sameAsProperty: 'no', ...address, 'defendant-postcode': 'LU2 2BB' }).answered
+    ).toBe(true);
+  });
+
+  it('adds no defendant for a page saved with no answer, and leaves the list as it was', () => {
+    const claim: CitizenPossessionClaim = {
+      defendants: [{ id: 'a', value: { nameKnown: 'NO' } }],
+      defendantsConfirmed: 'YES',
+    };
+    expect(roundTrip('defendant-name', {}, claim, request({ index: '1' })).saved).toEqual(claim);
+    expect(roundTrip('defendant-address', {}, claim, request({ index: '1' })).saved).toEqual(claim);
+    expect(roundTrip('additional-defendants', {}, claim).saved).toEqual(claim);
+  });
+
+  it('counts the defendants list answered once confirmed with every defendant’s name and address answered', () => {
+    const answered = (claim: CitizenPossessionClaim) =>
+      claimMappings['additional-defendants'].isAnswered!(claim, {} as Request);
+    const served = { nameKnown: 'NO', addressKnown: 'YES', addressSameAsProperty: 'YES' } as const;
+    expect(answered({ defendants: [{ value: served }], defendantsConfirmed: 'YES' })).toBe(true);
+    expect(answered({ defendants: [{ value: served }], defendantsConfirmed: 'NO' })).toBe(false);
+    expect(
+      answered({ defendants: [{ value: served }, { value: { nameKnown: 'NO' } }], defendantsConfirmed: 'YES' })
+    ).toBe(false);
+    expect(
+      answered({
+        defendants: [{ value: served }, { value: { ...served, nameKnown: 'YES' } }],
+        defendantsConfirmed: 'YES',
+      })
+    ).toBe(false);
+  });
+
+  it('counts a later defendant’s different address for service answered only once it is complete', () => {
+    const answered = (address: CcdCaseAddress) =>
+      claimMappings['additional-defendants'].isAnswered!(
+        {
+          defendants: [
+            { value: { nameKnown: 'NO', addressKnown: 'YES', addressSameAsProperty: 'YES' } },
+            { value: { nameKnown: 'NO', addressKnown: 'YES', addressSameAsProperty: 'NO', address } },
+          ],
+          defendantsConfirmed: 'YES',
+        },
+        {} as Request
+      );
+    expect(answered({ AddressLine1: '2 Other Road' })).toBe(false);
+    expect(answered({ AddressLine1: '2 Other Road', PostTown: 'Luton' })).toBe(false);
+    expect(answered({ AddressLine1: '2 Other Road', PostTown: 'Luton', PostCode: 'LU2 2BB' })).toBe(true);
   });
 
   it('adds and removes defendants after the first', () => {

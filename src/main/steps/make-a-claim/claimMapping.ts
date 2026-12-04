@@ -15,6 +15,7 @@ import {
   dateFromBody,
   fromYesNo,
   indexFromQuery,
+  isCompleteAddress,
   isReadable,
   oneOf,
   readDate,
@@ -158,20 +159,28 @@ function itemAt<K extends keyof ItemTypes>(
   return (claim[key] as CcdCollectionItem<ItemTypes[K]>[] | undefined)?.[index]?.value;
 }
 
-/** Updates the item at `index`, adding a new one when `index` is past the end. */
+/**
+ * Updates the item at `index`, adding a new one when `index` is past the end and the page gave it an answer.
+ * Returns whether an item was added.
+ */
 function updateItem<K extends keyof ItemTypes>(
   claim: CitizenPossessionClaim,
   key: K,
   index: number,
   update: (item: ItemTypes[K]) => void
-): void {
+): boolean {
   const items = [...((claim[key] ?? []) as CcdCollectionItem<ItemTypes[K]>[])];
   const position = Math.min(index, items.length);
+  const adding = position === items.length;
   const existing = items[position] ?? { id: newItemId(), value: {} as ItemTypes[K] };
   const value = { ...existing.value };
   update(value);
+  if (adding && Object.values(value).every(answer => answer === undefined)) {
+    return false;
+  }
   items[position] = { ...existing, value };
   (claim as Record<K, unknown>)[key] = items;
+  return adding;
 }
 
 /** Whether every question has been answered for an additional claimant. */
@@ -185,7 +194,7 @@ export function additionalClaimantAnswered(claimant: CitizenAdditionalClaimant |
       : Boolean(claimant.organisationName);
   return (
     named &&
-    Boolean(claimant.address?.AddressLine1) &&
+    isCompleteAddress(claimant.address) &&
     claimant.emailAddress !== undefined &&
     (claimant.contactByPhone === 'NO' || (claimant.contactByPhone === 'YES' && Boolean(claimant.phoneNumber))) &&
     (claimant.contactByText === 'NO' || (claimant.contactByText === 'YES' && Boolean(claimant.textMessageNumber)))
@@ -274,9 +283,15 @@ export function rentStatementRange(claim: CitizenPossessionClaim, req: Request):
   return statementStart ? { statementStart, statementEnd: todayInLondon() } : undefined;
 }
 
+export const defendantNameAnswered = (defendant: CitizenDefendant | undefined): boolean =>
+  defendant?.nameKnown === 'NO' ||
+  (defendant?.nameKnown === 'YES' && Boolean(defendant.firstName && defendant.lastName));
+
 export const defendantAddressAnswered = (defendant: CitizenDefendant | undefined): boolean =>
   defendant?.addressKnown !== undefined &&
-  (defendant.addressKnown === 'NO' || defendant.addressSameAsProperty !== undefined);
+  (defendant.addressKnown === 'NO' ||
+    defendant.addressSameAsProperty === 'YES' ||
+    (defendant.addressSameAsProperty === 'NO' && isCompleteAddress(defendant.address)));
 
 /** Remembers the date the claimant gave for this claim's rent statement to start, which the claim itself has no field for. */
 function rememberStatementStart(req: Request, statementStart: string): void {
@@ -396,7 +411,7 @@ export const claimMappings: Record<string, StepMapping> = {
       setNested(claim, 'claimant', claimant => {
         claimant.address = addressFromBody(body, 'claimant');
       }),
-    isAnswered: claim => Boolean(claim.claimant?.address?.AddressLine1),
+    isAnswered: claim => isCompleteAddress(claim.claimant?.address),
   },
 
   'claimant-email': {
@@ -432,7 +447,10 @@ export const claimMappings: Record<string, StepMapping> = {
         claimant.contactByPhone = toYesNo(body.contactByPhone);
         claimant.phoneNumber = claimant.contactByPhone === 'YES' ? text(body['contactByPhone.phoneNumber']) : undefined;
       }),
-    isAnswered: claim => claim.claimant?.contactByPhone !== undefined,
+    isAnswered: claim => {
+      const { contactByPhone, phoneNumber } = claim.claimant ?? {};
+      return contactByPhone === 'NO' || (contactByPhone === 'YES' && Boolean(phoneNumber));
+    },
   },
 
   'claimant-text-message': {
@@ -572,16 +590,16 @@ export const claimMappings: Record<string, StepMapping> = {
       };
     },
     fromForm: (claim, body, req) => {
-      if (itemIndexFromQuery(req) >= (claim.defendants?.length ?? 0)) {
-        claim.defendantsConfirmed = 'NO';
-      }
-      updateItem(claim, 'defendants', itemIndexFromQuery(req), defendant => {
+      const added = updateItem(claim, 'defendants', itemIndexFromQuery(req), defendant => {
         defendant.nameKnown = toYesNo(body.nameKnown);
         defendant.firstName = defendant.nameKnown === 'YES' ? text(body['nameKnown.firstName']) : undefined;
         defendant.lastName = defendant.nameKnown === 'YES' ? text(body['nameKnown.lastName']) : undefined;
       });
+      if (added) {
+        claim.defendantsConfirmed = 'NO';
+      }
     },
-    isAnswered: claim => itemAt(claim, 'defendants', 0)?.nameKnown !== undefined,
+    isAnswered: claim => defendantNameAnswered(itemAt(claim, 'defendants', 0)),
   },
 
   'defendant-address': {
@@ -600,18 +618,26 @@ export const claimMappings: Record<string, StepMapping> = {
         defendant.address = defendant.addressSameAsProperty === 'NO' ? addressFromBody(body, 'defendant') : undefined;
         defendant.addressKnown = defendant.addressSameAsProperty === 'YES' || defendant.address ? 'YES' : undefined;
       }),
-    isAnswered: claim => itemAt(claim, 'defendants', 0)?.addressSameAsProperty !== undefined,
+    isAnswered: claim => {
+      const defendant = itemAt(claim, 'defendants', 0);
+      return defendant?.addressSameAsProperty === 'YES' || isCompleteAddress(defendant?.address);
+    },
   },
 
   'additional-defendants': {
     toForm: claim => (claim.defendantsConfirmed === 'YES' ? { additionalDefendants: 'no' } : {}),
     fromForm: (claim, body) => {
-      claim.defendantsConfirmed = body.additionalDefendants === 'no' ? 'YES' : 'NO';
+      const answer = toYesNo(body.additionalDefendants);
+      if (answer) {
+        claim.defendantsConfirmed = answer === 'NO' ? 'YES' : 'NO';
+      }
     },
     isAnswered: claim =>
       claim.defendantsConfirmed === 'YES' &&
       Boolean(claim.defendants?.length) &&
-      (claim.defendants ?? []).every(defendant => defendantAddressAnswered(defendant.value)),
+      (claim.defendants ?? []).every(
+        defendant => defendantNameAnswered(defendant.value) && defendantAddressAnswered(defendant.value)
+      ),
   },
 
   'tenancy-type': {

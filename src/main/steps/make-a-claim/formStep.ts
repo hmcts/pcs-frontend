@@ -5,6 +5,7 @@ import { parseDraftVersion } from '../utils/buildDraftDefendantResponse';
 import { answeredClaim, readClaim, saveClaimDraft } from './claimDraft';
 import { claimMappings } from './claimMapping';
 import { MAKE_A_CLAIM_JOURNEY, MAKE_A_CLAIM_ROUTE, flowConfig, taskListPath } from './flow.config';
+import { languageToggleFor } from './languageToggle';
 import {
   type ReturnToStep,
   cardsReturningTo,
@@ -51,6 +52,7 @@ export function sharedPageContent(req: Request, interstitial = false): Record<st
     dashboardUrl: req.res?.locals.validatedCase?.id ? taskListPath(req.res.locals.validatedCase.id) : '/',
     signedIn: Boolean(req.session?.user),
     contactUsForHelp: t('contactUsForHelp'),
+    pageLanguageToggle: languageToggleFor(req, t),
     draftVersion:
       req.method === 'POST'
         ? parseDraftVersion(req.body?.draftVersion)
@@ -247,7 +249,10 @@ export function createMakeAClaimStep(config: MakeAClaimStepConfig): StepDefiniti
     ...step,
     middleware: [...(step.middleware ?? []), guard],
     postController: post
-      ? { post: (req: Request, res: Response, next: NextFunction) => guard(req, res, () => post(req, res, next)) }
+      ? {
+          post: (req: Request, res: Response, next: NextFunction) =>
+            guard(req, res, () => Promise.resolve(post(req, res, next)).catch(next)),
+        }
       : undefined,
   };
 }

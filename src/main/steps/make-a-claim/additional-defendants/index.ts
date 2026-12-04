@@ -13,10 +13,16 @@ export const step: StepDefinition = createMakeAClaimStep({
   stepDir: __dirname,
   // The question is the page's H1, shown above the defendants list, so the radios' legend repeats it unseen.
   fields: [yesNoQuestion('additionalDefendants', { isPageHeading: false, legendClasses: 'govuk-visually-hidden' })],
-  extendGetContent: req => ({
-    heading: getTranslationFunction(req)('question'),
-    listItems: (readClaim(req).defendants ?? []).map(defendant => defendantDisplayName(defendant.value, req)),
-  }),
+  extendGetContent: req => {
+    const defendants = readClaim(req).defendants ?? [];
+    const lastIndex = defendants.length - 1;
+    const addressUrl = getStepUrl('defendant-address', flowConfig, req.res?.locals.validatedCase?.id);
+    return {
+      heading: getTranslationFunction(req)('question'),
+      listItems: defendants.map(defendant => defendantDisplayName(defendant.value, req)),
+      backUrl: lastIndex > 0 ? `${addressUrl}?index=${lastIndex}` : addressUrl,
+    };
+  },
   resolveRedirectAfterPost: async req => {
     if (req.body?.additionalDefendants !== 'yes') {
       return undefined;

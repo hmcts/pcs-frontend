@@ -30,16 +30,18 @@ export const step: StepDefinition = createMakeAClaimStep({
   ],
   extendGetContent: (req, formContent) => {
     if (itemIndexFromQuery(req) === 0) {
-      return { next: '' };
+      return {};
     }
+    const t = getTranslationFunction(req);
     const question = formContent.fields?.find(field => field.name === 'nameKnown')?.component as
-      { hint?: unknown } | undefined;
+      { hint?: unknown; fieldset?: { legend?: { text?: string } } } | undefined;
     if (question) {
       delete question.hint;
     }
-    const t = getTranslationFunction(req);
+    if (question?.fieldset?.legend) {
+      question.fieldset.legend.text = t('nextQuestion');
+    }
     return {
-      next: t('nextDefendant'),
       pageTitle: t('nextPageTitle'),
       backUrl: getStepUrl('additional-defendants', flowConfig, req.res?.locals.validatedCase?.id),
     };

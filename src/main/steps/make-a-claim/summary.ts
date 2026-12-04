@@ -274,9 +274,7 @@ export function defendantsCard(req: Request, opensWithAdultsStatement = false): 
   defendants.forEach((defendant, index) => {
     const query = index > 0 ? `?index=${index}` : '';
     const nameKnown = defendant.value.nameKnown === 'YES' && defendantDisplayName(defendant.value, req);
-    const nameLabel = t('makeAClaim:summary.labels.defendantName', {
-      next: index > 0 ? t('makeAClaim:summary.nextDefendant') : '',
-    });
+    const nameLabel = t(`makeAClaim:summary.labels.${index > 0 ? 'nextDefendantName' : 'defendantName'}`);
     const addressLabel = t('makeAClaim:summary.labels.defendantAddress', {
       name: nameKnown || t('makeAClaim:summary.theDefendant'),
       address: formatCcdAddress(propertyAddressOf(req)),
@@ -312,7 +310,11 @@ export function defendantsCard(req: Request, opensWithAdultsStatement = false): 
     );
   });
   if (defendants.length > 0) {
-    builder.add('additional-defendants', 'additionalDefendants', yesNo(t, claim.additionalDefendants));
+    builder.add(
+      'additional-defendants',
+      'additionalDefendants',
+      yesNo(t, claim.defendantsConfirmed === 'YES' ? 'NO' : undefined)
+    );
   }
   return { id: 'defendants', title: t('makeAClaim:summary.cards.defendants'), rows: builder.build() };
 }
