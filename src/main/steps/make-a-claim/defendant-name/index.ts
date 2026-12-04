@@ -1,4 +1,5 @@
-import { itemIndexFromQuery } from '../claimMapping';
+import { readClaim } from '../claimDraft';
+import { defendantAddressAnswered, itemIndexFromQuery } from '../claimMapping';
 import { textField, yesNoQuestion } from '../fieldBuilders';
 import { FIELD_LIMITS } from '../fieldLimits';
 import { flowConfig } from '../flow.config';
@@ -45,6 +46,8 @@ export const step: StepDefinition = createMakeAClaimStep({
       backUrl: getStepUrl('additional-defendants', flowConfig, req.res?.locals.validatedCase?.id),
     };
   },
+  keepsOwnRedirectOnReturn: req =>
+    !defendantAddressAnswered(readClaim(req).defendants?.[itemIndexFromQuery(req)]?.value),
   resolveRedirectAfterPost: async req => {
     const index = itemIndexFromQuery(req);
     const url = getStepUrl('defendant-address', flowConfig, req.res?.locals.validatedCase?.id);

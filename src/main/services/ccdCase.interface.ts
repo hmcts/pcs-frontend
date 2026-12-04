@@ -312,6 +312,9 @@ export interface CcdCaseData {
   noticeServed?: string;
   walesNoticeServed?: string;
   propertyAddress?: CcdCaseAddress;
+  // Read views of the property address that pcs-api fills on every case read, which a citizen can see.
+  detailsTab_PropertyAddress?: CcdCaseAddress;
+  postCode?: string;
   claimGroundSummaries?: CcdClaimGroundSummaryItem[];
   userPcqId?: string;
   userPcqIdSet?: string;
@@ -388,6 +391,7 @@ export interface RelatedApplicationOption {
 export interface CcdCase {
   id: string;
   data: CcdCaseData;
+  state?: string;
   after_submit_callback_response?: {
     confirmation_header?: string | null;
     confirmation_body?: string | null;
@@ -493,6 +497,22 @@ export interface ClaimSummary {
   caseReference?: string;
   claimantName?: string;
   propertyPostcode?: string;
+}
+
+export interface ClaimantClaimSummary {
+  caseReference?: string;
+  /** The CCD case state; AWAITING_SUBMISSION_TO_HMCTS while the claim is a draft. */
+  state?: string;
+  /** The claim fee's payment status; absent until a fee has been requested. */
+  paymentStatus?: string | null;
+  propertyAddress?: {
+    addressLine1?: string;
+    addressLine2?: string;
+    addressLine3?: string;
+    postTown?: string;
+    county?: string;
+    postcode?: string;
+  };
 }
 
 export enum GenAppState {

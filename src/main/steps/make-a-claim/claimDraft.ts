@@ -10,7 +10,14 @@ import type { CcdDraftEvent } from '@modules/documents/storage';
 import type { CcdCase } from '@services/ccdCase.interface';
 import { CcdCaseModel } from '@services/ccdCaseData.model';
 import { ccdCaseService } from '@services/ccdCaseService';
-import type { CitizenPossessionClaim } from '@services/citizenPossessionClaim.interface';
+import {
+  type CitizenPossessionClaim,
+  NOTICE_METHOD_DETAILS,
+  type NoticeMethod,
+  OTHER_GROUND,
+  claimsRentArrears,
+  isExcludedClaim,
+} from '@services/citizenPossessionClaim.interface';
 
 export const MAKE_A_CLAIM_EVENT_ID = 'citizenMakePossessionClaim';
 
@@ -29,13 +36,38 @@ export function draftClaim(req: Request): CitizenPossessionClaim {
   return cloneDeep(readClaim(req));
 }
 
+/** The rent history each way of proving the arrears keeps; the evidence of the others is dropped. */
+const PROOF_EVIDENCE = {
+  UPLOAD_STATEMENT: 'rentStatementDocuments',
+  TABLE: 'rentHistoryTable',
+} as const;
+
+function keepOnlyProof(rentArrears: NonNullable<CitizenPossessionClaim['rentArrears']>): void {
+  for (const [proofType, evidence] of Object.entries(PROOF_EVIDENCE)) {
+    if (proofType !== rentArrears.proofType) {
+      delete rentArrears[evidence];
+    }
+  }
+}
+
+/** Each required document question for a property in Wales, its documents and its reason for having none. */
+const REQUIRED_DOCUMENTS = [
+  ['hasEnergyPerformanceCertificate', 'energyPerformanceDocuments', 'noEnergyPerformanceCertificateReason'],
+  ['hasGasSafetyReport', 'gasSafetyReportDocuments', 'noGasSafetyReportReason'],
+  [
+    'hasElectricalInstallationConditionReport',
+    'electricalInstallationDocuments',
+    'noElectricalInstallationConditionReason',
+  ],
+] as const;
+
 /**
  * Drops answers a later change made unreachable, so the saved claim never holds details for a question the
  * claimant no longer sees.
  */
 export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossessionClaim {
   const normalised = cloneDeep(claim);
-  const { claimant } = normalised;
+  const { claimant, tenancy, grounds, notice, otherInformation } = normalised;
 
   if (claimant?.individualOrOrganisation === 'INDIVIDUAL') {
     delete claimant.organisationName;
@@ -53,14 +85,148 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
       delete defendant.value.address;
     }
   }
-  if (normalised.defendants?.length) {
-    normalised.additionalDefendants = normalised.defendants.length > 1 ? 'YES' : 'NO';
+  if (claimant?.multipleClaimants === 'NO') {
+    delete normalised.additionalClaimants;
+  }
+  for (const additional of normalised.additionalClaimants ?? []) {
+    const value = additional.value;
+    if (value.individualOrOrganisation === 'INDIVIDUAL') {
+      delete value.organisationName;
+    }
+    if (value.individualOrOrganisation === 'ORGANISATION') {
+      delete value.firstName;
+      delete value.lastName;
+    }
+    if (value.contactByPhone === 'NO') {
+      delete value.phoneNumber;
+    }
+    if (value.contactByText === 'NO') {
+      delete value.textMessageNumber;
+    }
   }
   if (claimant?.contactByText === 'NO') {
     delete claimant.textMessageNumber;
   }
   if (claimant?.contactByPhone === 'NO') {
     delete claimant.phoneNumber;
+  }
+  if (tenancy?.tenancyType && tenancy.tenancyType !== 'OTHER') {
+    delete tenancy.otherTenancyTypeDetails;
+  }
+  if (tenancy?.occupationContractType && tenancy.occupationContractType !== 'OTHER') {
+    delete tenancy.otherOccupationContractDetails;
+  }
+  if (tenancy?.tenancyAgreementAvailable === 'NO') {
+    delete tenancy.tenancyAgreementDocuments;
+  }
+  if (tenancy?.tenancyAgreementAvailable === 'YES') {
+    delete tenancy.noTenancyAgreementReason;
+  }
+  if (isExcludedClaim(normalised)) {
+    if (grounds) {
+      delete grounds.hasRentArrearsGrounds;
+      delete grounds.rentArrearsGrounds;
+      delete grounds.hasOtherGrounds;
+      delete grounds.otherGrounds;
+      delete grounds.otherGroundsDetails;
+      delete grounds.groundReasons;
+      if (grounds.hasExcludedGrounds !== 'YES') {
+        delete grounds.excludedGrounds;
+      }
+      if (!grounds.excludedGrounds?.includes('OTHER')) {
+        delete grounds.excludedOtherGroundDetails;
+      }
+    }
+    if (!claimsRentArrears(normalised)) {
+      delete normalised.rentArrears;
+    }
+  } else if (grounds) {
+    delete grounds.hasExcludedGrounds;
+    delete grounds.excludedGrounds;
+    delete grounds.excludedOtherGroundDetails;
+    delete grounds.excludedReason;
+  }
+  for (const [answer, documents, reason] of REQUIRED_DOCUMENTS) {
+    if (tenancy?.[answer] === 'NO') {
+      delete tenancy[documents];
+    }
+    if (tenancy?.[answer] === 'YES') {
+      delete tenancy[reason];
+    }
+  }
+  if (grounds?.hasRentArrearsGrounds === 'NO') {
+    delete grounds.rentArrearsGrounds;
+    delete grounds.hasOtherGrounds;
+    if (!claimsRentArrears(normalised)) {
+      delete normalised.rentArrears;
+    }
+  }
+  const { rentArrears } = normalised;
+  if (grounds?.otherGrounds && !grounds.otherGrounds.includes(OTHER_GROUND)) {
+    delete grounds.otherGroundsDetails;
+  }
+  if (grounds?.hasOtherGrounds === 'NO') {
+    delete grounds.otherGrounds;
+    delete grounds.otherGroundsDetails;
+    delete grounds.groundReasons;
+  }
+  if (notice?.noticeServed === 'NO') {
+    normalised.notice = { noticeServed: 'NO', noNoticeReason: notice.noNoticeReason };
+    if (normalised.rentArrears) {
+      delete normalised.rentArrears.arrearsAtNoticeDate;
+    }
+  }
+  if (notice?.noticeMethods) {
+    const details = notice as Record<string, unknown>;
+    for (const [method, { date, details: detail }] of Object.entries(NOTICE_METHOD_DETAILS)) {
+      if (!notice.noticeMethods.includes(method as NoticeMethod)) {
+        delete details[date];
+        if (detail) {
+          delete details[detail];
+        }
+      }
+    }
+  }
+  if (notice?.noticeType && notice.noticeType !== 'OTHER') {
+    delete notice.noticeTypeOther;
+  }
+  if (notice?.noticeAvailable === 'NO') {
+    delete notice.noticeDocuments;
+  }
+  if (notice?.noticeAvailable === 'YES') {
+    delete notice.noticeUnavailableReason;
+  }
+  if (rentArrears) {
+    delete rentArrears.otherFrequencyDetails;
+  }
+  if (rentArrears?.rentFrequency && rentArrears.rentFrequency !== 'OTHER') {
+    delete rentArrears.rentPaymentPattern;
+  }
+  if (rentArrears?.rentFrequency && rentArrears.rentFrequency !== 'MONTHLY') {
+    delete rentArrears.rentDueDay;
+  }
+  if (rentArrears?.rentFrequency && rentArrears.rentFrequency !== 'WEEKLY') {
+    delete rentArrears.rentDueWeekday;
+  }
+  if (rentArrears?.rentFrequency === 'OTHER' && rentArrears.rentPaymentPattern !== 'FIXED_INTERVALS') {
+    rentArrears.proofType = 'UPLOAD_STATEMENT';
+  }
+  if (rentArrears && rentArrears.proofType !== 'TABLE') {
+    delete rentArrears.rentDueDay;
+    delete rentArrears.rentDueWeekday;
+  }
+  if (rentArrears && (rentArrears.proofType !== 'TABLE' || rentArrears.rentFrequency !== 'OTHER')) {
+    delete rentArrears.rentIntervalCount;
+    delete rentArrears.rentIntervalUnit;
+  }
+  if (rentArrears?.proofType) {
+    keepOnlyProof(rentArrears);
+  }
+  if (normalised.defendants?.length) {
+    normalised.additionalDefendants = normalised.defendants.length > 1 ? 'YES' : 'NO';
+  }
+  if (otherInformation?.hasOtherReasons === 'NO') {
+    delete otherInformation.otherReasonsDetail;
   }
   return normalised;
 }
@@ -127,13 +293,29 @@ function sendDraft(accessToken: string, caseId: string, normalised: CitizenPosse
   });
 }
 
+/** Saves the whole claim as the case's draft. The draft save replaces what was saved before. */
+export async function saveClaimDraftForCase(
+  accessToken: string,
+  caseId: string,
+  claim: CitizenPossessionClaim
+): Promise<CcdCase> {
+  return sendDraft(accessToken, caseId, normaliseClaim(claim));
+}
+
 /**
  * The claimant's answers alone: without what pcs-api owns, without which summaries they confirmed and without
  * collection ids, which each request makes, and with lists of choices in a fixed order, since pcs-api keeps them as
  * sets and returns them in any order.
  */
 function answersOf(claim: CitizenPossessionClaim | undefined): unknown {
-  const { draftVersion: _version, propertyAddress: _address, confirmedSections: _confirmed, ...answers } = claim ?? {};
+  const {
+    draftVersion: _version,
+    propertyAddress: _address,
+    confirmedSections: _confirmed,
+    submission,
+    ...answers
+  } = claim ?? {};
+  const { serviceRequestReference: _reference, feeAmount: _fee, paymentStatus: _status, ...signed } = submission ?? {};
   const withoutIds = (value: unknown): unknown => {
     if (Array.isArray(value)) {
       const items = value.map(withoutIds);
@@ -148,7 +330,7 @@ function answersOf(claim: CitizenPossessionClaim | undefined): unknown {
     }
     return value;
   };
-  return withoutIds(answers);
+  return withoutIds({ ...answers, submission: signed });
 }
 
 /** Whether saving `updated` over `saved` would change any of the claimant's answers. */
@@ -201,4 +383,48 @@ export async function saveClaimDraft(
       data: { ...validatedCase.data, citizenPossessionClaim: saved ?? normalised },
     });
   }
+}
+
+interface ClaimFee {
+  serviceRequestReference: string;
+  feeAmount: string;
+}
+
+/** The claim fee pcs-api's submit created, from the confirmation it answers with or the claim it returns. */
+function claimFeeFrom(submitted: CcdCase): ClaimFee | undefined {
+  const body = submitted.after_submit_callback_response?.confirmation_body;
+  let confirmation: Partial<ClaimFee> = {};
+  if (body) {
+    try {
+      confirmation = JSON.parse(body) as Partial<ClaimFee>;
+    } catch {
+      confirmation = {};
+    }
+  }
+  const submission = submitted.data?.citizenPossessionClaim?.submission;
+  const serviceRequestReference = confirmation.serviceRequestReference ?? submission?.serviceRequestReference;
+  const feeAmount = confirmation.feeAmount ?? submission?.feeAmount;
+  return serviceRequestReference && feeAmount ? { serviceRequestReference, feeAmount: String(feeAmount) } : undefined;
+}
+
+/**
+ * Submits the claim. pcs-api submits the saved draft, not what the submit sends, so the last answers are saved
+ * first and the submit names the draft version that save left. It answers with the claim fee's service request when there is a fee to pay.
+ */
+export async function submitClaim(req: Request, claim: CitizenPossessionClaim): Promise<ClaimFee | undefined> {
+  const accessToken = req.session?.user?.accessToken;
+  const caseId = req.res?.locals.validatedCase?.id;
+  if (!accessToken || !caseId) {
+    throw new HTTPError('Cannot submit the claim without a signed-in user and a case', 500);
+  }
+  await saveClaimDraft(req, claim);
+  const started = await ccdCaseService.startCaseEvent(accessToken, caseId, MAKE_A_CLAIM_EVENT_ID);
+  const submitted = await ccdCaseService.submitCaseEvent(
+    accessToken,
+    caseId,
+    MAKE_A_CLAIM_EVENT_ID,
+    started.eventToken,
+    { citizenPossessionClaim: { draftVersion: readClaim(req).draftVersion } }
+  );
+  return claimFeeFrom(submitted);
 }

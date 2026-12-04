@@ -1,0 +1,13 @@
+{
+  "pageTitle": "cyHow often should rent be paid?",
+  "question": "cyHow often should rent be paid?",
+  "options": {
+    "WEEKLY": "cyWeekly",
+    "MONTHLY": "cyMonthly",
+    "OTHER": "cyOther"
+  },
+  "errors": {
+    "rentFrequency": "cySelect how often rent should be paid",
+    "tooManyPeriods": "cyThe rent statement would then cover more than {{limit}} rent periods. Change the start date to a later one first"
+  }
+}

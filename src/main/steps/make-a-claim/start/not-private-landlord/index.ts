@@ -1,5 +1,7 @@
+import { turnedAwayInWales } from '../propertyCountry';
 import { EXIT_URL, INFO_TEMPLATE, createStartStep } from '../startStep';
 
+import { getStepTranslations } from '@modules/steps';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 
 export const step: StepDefinition = createStartStep({
@@ -7,5 +9,8 @@ export const step: StepDefinition = createStartStep({
   stepDir: __dirname,
   fields: [],
   customTemplate: INFO_TEMPLATE,
-  extendGetContent: () => ({ exitUrl: EXIT_URL }),
+  extendGetContent: req => ({
+    exitUrl: EXIT_URL,
+    ...(turnedAwayInWales(req) ? { paragraphs: getStepTranslations(req).walesParagraphs } : {}),
+  }),
 });
