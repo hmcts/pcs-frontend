@@ -71,7 +71,7 @@ export function addSuspendedOpening(order: DocBuilder, data: OrderData): void {
     });
 
     if (options.includes('money-claim-adjourned')) {
-      list.item('suspended-money-claim-adjourned', 'The money claim is adjourned generally with liberty to restore.');
+      list.item('suspended-money-claim-adjourned', 'The money claim is adjourned generally.');
     } else if (judgment) {
       list.item('suspended-money-judgment', content => {
         content

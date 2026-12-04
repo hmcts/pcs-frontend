@@ -162,7 +162,7 @@ describe('make an order: without a hearing or an application', () => {
     incomplete.set('action', 'SUBMIT_FOR_REVIEW');
     const rejected = await app.post(PAGE, incomplete);
     expect(rejected.status).toBe(400);
-    expect(rejected.text).toContain('Enter a valid hearing date');
+    expect(rejected.text).toContain('Select when the hearing should be listed');
 
     typeDate('list-hearing-date-next-list', '2', '11', '2026');
     type('list-time-estimate-hours', '1');

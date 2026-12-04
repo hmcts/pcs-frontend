@@ -5,6 +5,7 @@ import {
   MAX_MONEY,
   NOTICE_DATE_PREFIXES,
   exceedsMaxMoney,
+  misplacedComma,
   parseDate,
   parseMoney,
   parseTime,
@@ -88,6 +89,9 @@ function moneyError(formData: Record<string, unknown>, name: string, message: st
   const raw = value(formData, name);
   if (parseMoney(raw) !== undefined) {
     return undefined;
+  }
+  if (misplacedComma(raw)) {
+    return `${message} using numbers and a full stop for pence, like 12.50`;
   }
   if (!exceedsMaxMoney(raw)) {
     return message;
@@ -249,11 +253,8 @@ function validateOutright(formData: Record<string, unknown>): MakeOrderValidatio
 
   if (options.includes('money-judgment')) {
     const sections = values(formData, 'outright-mj-sections');
-    add(
-      sections.includes('arrears') || sections.includes('payment-plan'),
-      'outright-mj-sections',
-      'Select what the money judgment covers'
-    );
+    // A money judgment is a judgment for arrears; how the sums must be paid is optional.
+    add(sections.includes('arrears'), 'outright-mj-sections', 'Select judgment for arrears');
     if (sections.includes('arrears')) {
       money('outright-mj-arrears', 'Enter a valid arrears amount');
       optionalMoney('outright-mj-interest', 'Enter a valid interest amount');
@@ -295,10 +296,13 @@ function validateListing(
   dateMessage: string
 ): MakeOrderValidationIssue[] {
   const { issues, add, date } = validation(formData);
-  const when = value(formData, `${prefix}-when`) || 'next-list';
-  const hearingDate = `${prefix}-hearing-date-${when}`;
+  const when = value(formData, `${prefix}-when`);
+  const hasListingOption = ['next-list', 'next-date', 'specific'].includes(when);
   const directions = values(formData, `${prefix}-directions`);
-  date(hearingDate, dateMessage);
+  add(hasListingOption, `${prefix}-when`, 'Select when the hearing should be listed');
+  if (hasListingOption) {
+    date(`${prefix}-hearing-date-${when}`, dateMessage);
+  }
   add(
     Boolean(timeEstimateOf(name => value(formData, name), prefix)),
     `${prefix}-time-estimate-days`,
