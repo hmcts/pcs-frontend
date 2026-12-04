@@ -1,5 +1,6 @@
 import type { Request, RequestHandler } from 'express';
 
+import { genAppCuiSetAsideFeatureMiddleware } from '../middleware/genAppCuiSetAsideFeatureMiddleware';
 import { makeAClaimFeatureMiddleware } from '../middleware/makeAClaimFeature';
 
 import { flowConfig as uploadAdditionalDocumentsFlowConfig } from './case-tasks/upload-additional-documents/flow.config';
@@ -67,6 +68,7 @@ export const journeyRegistry: Record<string, JourneyConfig> = {
   },
   makeAnApplication: {
     name: 'makeAnApplication',
+    routeMiddleware: [genAppCuiSetAsideFeatureMiddleware],
     slug: 'make-an-application',
     // draftEvent omitted until BE confirms gen-app draft event/page id.
     // Activating gen-app uploads also requires teaching caseReferenceParamMiddleware
