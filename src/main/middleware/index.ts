@@ -14,3 +14,4 @@ export * from './makeOrderFeature';
 export * from './formBody';
 export * from './citizenOnlyStepsAccess';
 export * from './makeAClaimFeature';
+export * from './featureFlagMiddleware';
