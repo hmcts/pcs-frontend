@@ -149,7 +149,6 @@ export class PageContentValidation implements IValidation {
 
   async validateCurrentPage(page: Page, pageName: string): Promise<void> {
     await page.waitForLoadState('load');
-    // WebKit can fire 'load' before the page is painted; wait for the GOV.UK heading before checking content.
     await page
       .locator('h1')
       .first()
@@ -291,7 +290,6 @@ export class PageContentValidation implements IValidation {
     }
     try {
       const locator = pattern(page, expectedValue);
-      // isVisible() ignores its timeout and returns immediately; waitFor() actually waits.
       await locator
         .filter({ visible: true })
         .first()
