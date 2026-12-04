@@ -355,6 +355,8 @@ export async function bootApp(
     judge?: string;
     /** The court managing the case as pcs-api names it, over the default. */
     court?: string;
+    /** Whether pcs-api says an order issued now goes to the Welsh Language Unit; not said by default. */
+    referToWelshLanguageUnit?: boolean;
     /** The bank holidays pcs-api sends, as ISO days; none by default. */
     bankHolidays?: string[];
   } = {}
@@ -365,6 +367,9 @@ export async function bootApp(
   }
   if (options.court !== undefined) {
     envelope.caseContext.court = options.court;
+  }
+  if (options.referToWelshLanguageUnit !== undefined) {
+    envelope.caseContext.referToWelshLanguageUnit = options.referToWelshLanguageUnit;
   }
   envelope.bankHolidays = options.bankHolidays ?? [];
   if (options.caseName !== undefined) {

@@ -229,6 +229,15 @@ async function submitReview(req: Request, review: OrderReviewSession, action: 'R
   review.outcome = action === 'ISSUE' ? 'ISSUED' : 'RETURNED_TO_JUDGE';
 }
 
+/** What the review's confirmation says happened to the order. */
+function confirmationTitle(review: OrderReviewSession): string {
+  if (review.outcome !== 'ISSUED') {
+    return 'Referred to Judge';
+  }
+  // On a case needing Welsh the order goes to the Welsh Language Unit, not to the parties.
+  return review.caseContext.referToWelshLanguageUnit ? 'Order referred to the Welsh Language Unit' : 'Order issued';
+}
+
 /** Where each section of the record page starts, which check your answers changes it at. */
 const SECTIONS = {
   orderDetails: 'order-details',
@@ -690,7 +699,7 @@ export default function confirmOrderReviewRoutes(app: Application): void {
     res.render('order-confirmation', {
       headerModel: xuiHeaderModel(req),
       footerModel: buildFooterModel(),
-      title: review.outcome === 'ISSUED' ? 'Order issued' : 'Referred to Judge',
+      title: confirmationTitle(review),
       ...confirmationHeader(caseReference, review.caseContext),
       closeText: 'Close and return to case summary',
       closeUrl,
