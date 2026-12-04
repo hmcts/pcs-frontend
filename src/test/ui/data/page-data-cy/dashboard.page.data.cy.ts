@@ -12,7 +12,7 @@ export const dashboard = {
   askTheCourtToMakeAnOrderLink: `Gofyn i’r llys wneud gorchymyn (gwneud cais cyffredinol)`,
   uploadAdditionalDocumentsLink: `Uwchlwytho dogfennau ychwanegol`,
   helpAndSupportHeader: `Cymorth a chefnogaeth`,
-  helpWithFeesLink: `Help i dalu ffioedd`,
+  helpWithFeesLink: `Help i Dalu Ffioedd`,
   getHelpPayingCourtFeesHeader: `Cael help i dalu ffioedd llys a thribiwnlys`,
   whatToExpectAtHearingLink: `Beth i’w ddisgwyl mewn gwrandawiad`,
   whatToExpectComingCourtHeader: `Beth i’w ddisgwyl wrth ddod i lys neu dribiwnlys`,

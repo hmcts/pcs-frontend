@@ -1,6 +1,6 @@
 export const counterClaimFee = {
   mainHeader: `Ffi gwrth-hawliad`,
-  helpWithCourtFeesHeader: `Help gyda ffioedd llys`,
+  helpWithCourtFeesHeader: `Help gyda Ffioedd llys`,
   youMayBeAbleParagraph: `Efallai y gallwch gael help i dalu'r ffi os ydych chi (os yw un neu fwy o’r canlynol yn berthnasol):`,
   areOnBenefitList: `yn cael budd-daliadau penodol`,
   haveLittleList: `gyda dim ond ychydig neu dim cynilion`,
