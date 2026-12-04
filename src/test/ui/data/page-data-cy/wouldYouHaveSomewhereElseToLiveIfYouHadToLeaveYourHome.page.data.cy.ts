@@ -9,7 +9,7 @@ export const wouldYouHaveSomewhereElseToLiveIfYouHadToLeaveYourHome = {
   noRadioOption: `Na fyddai`,
   iamNotSureRadioOption: `Nid wyf yn siŵr`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
-  cymraegLink: `English`,
+  cymraegLink: `Cymraeg`,
   saveAndContinueButton: `Cadw a pharhau`,
   selectIfYouHadAlternativeAccommodationErrorMessage: `Dewiswch a oes gennych rywle arall i fyw os fyddai’n rhaid i chi adael eich cartref`,
   thereIsAProblemErrorMessageHeader: `Mae yna broblem`,

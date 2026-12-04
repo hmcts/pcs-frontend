@@ -13,7 +13,12 @@ import { addOutrightClauses } from './outright';
 import { addStrikeOutDismissalClauses } from './strike-out';
 import { addSuspendedClauses, addSuspendedOpening } from './suspended';
 
-/** What each order type orders on the claim. A possession order places its own costs among its clauses. */
+/**
+ * What each order type orders on the claim. A possession order places its own costs among its clauses; any other puts
+ * them straight after its own, so costs always come before the transfer to the High Court. The preview keeps the
+ * judge's edits by matching clauses across order types, which it cannot do for clauses that change places, so the
+ * other types' costs clause has its own id: a draft saved when it followed the transfer still updates.
+ */
 const CLAIM_CLAUSES: Record<MakeOrderType, (list: OrderedListBuilder, data: OrderData) => void> = {
   OUTRIGHT_POSSESSION: addOutrightClauses,
   SUSPENDED_POSSESSION: addSuspendedClauses,
@@ -44,10 +49,10 @@ export function buildOrder(type: MakeOrderType, data: OrderData): DocWeaveDocume
     }
     order.orderedList('claim-clauses', list => {
       CLAIM_CLAUSES[type](list, data);
-      addEnforcementTransfer(list, data);
       if (onClaim && ordersCosts) {
-        list.item('costs', content => addCosts(content, data, costs));
+        list.item('claim-costs', content => addCosts(content, data, costs));
       }
+      addEnforcementTransfer(list, data);
     });
     addApplicationDecisions(order, data);
     if (!onClaim && ordersCosts) {

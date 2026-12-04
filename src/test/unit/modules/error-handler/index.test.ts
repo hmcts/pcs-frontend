@@ -1,6 +1,7 @@
 /* eslint-disable import/order */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import express from 'express';
+import i18next from 'i18next';
 import type { Express, NextFunction, Request, Response } from 'express';
 import { ApplicationError, ApplicationErrorCode } from '../../../../main/ApplicationError';
 import { HTTPError } from '../../../../main/HttpError';
@@ -550,22 +551,89 @@ describe('error-handler', () => {
       expect(res.locals.t('errorPages.accessDenied.title')).toBe('You do not have access to this page');
     });
 
-    it('should use fallback translation function if i18n is not available', () => {
-      const errorHandler = createErrorHandler('test');
-      const err = new HTTPError('Test error', 500);
-      const req = {} as any;
+    describe('when the i18n middleware has not run', () => {
+      const getFixedT = jest.fn();
+
+      beforeEach(() => {
+        getFixedT.mockReset().mockImplementation((lang: string) => (key: string) => `${lang}:${key}`);
+        (i18next as any).isInitialized = true;
+        jest.spyOn(i18next, 'getFixedT').mockImplementation(getFixedT);
+      });
+
+      afterEach(() => {
+        (i18next as any).isInitialized = false;
+        jest.restoreAllMocks();
+      });
+
+      const handle = (req: any) => {
+        const res = {
+          status: jest.fn().mockReturnThis(),
+          render: jest.fn().mockReturnThis(),
+          locals: {},
+          headersSent: false,
+        } as any;
+        createErrorHandler('test')(new HTTPError('Test error', 500), req, res, jest.fn() as NextFunction);
+        return res;
+      };
+
+      it('sets t from the global i18next instance, with lang and htmlLang defaulting to en', () => {
+        const res = handle({});
+
+        expect(getFixedT).toHaveBeenCalledWith('en', ['common']);
+        expect(res.locals.t('errorPages.technicalError.title')).toBe('en:errorPages.technicalError.title');
+        expect(res.locals.lang).toBe('en');
+        expect(res.locals.htmlLang).toBe('en');
+      });
+
+      it('uses the lang cookie when there is no query or body language', () => {
+        const res = handle({ cookies: { lang: 'cy' } });
+
+        expect(getFixedT).toHaveBeenCalledWith('cy', ['common']);
+        expect(res.locals.lang).toBe('cy');
+        expect(res.locals.htmlLang).toBe('cy');
+      });
+
+      it('ignores an unsupported lang cookie', () => {
+        const res = handle({ cookies: { lang: 'fr' } });
+
+        expect(res.locals.lang).toBe('en');
+      });
+    });
+
+    it('should use fallback translation function if i18next is not initialised', () => {
       const res = {
         status: jest.fn().mockReturnThis(),
         render: jest.fn().mockReturnThis(),
         locals: {},
         headersSent: false,
       } as any;
-      const next = jest.fn() as NextFunction;
 
-      errorHandler(err, req, res, next);
+      createErrorHandler('test')(new HTTPError('Test error', 500), {} as any, res, jest.fn() as NextFunction);
 
       expect(res.render).toHaveBeenCalledWith('error');
       expect(res.locals.errorPageKey).toBe('technicalError');
+      expect(res.locals.t('some.key')).toBe('some.key');
+    });
+
+    it('should not overwrite a res.locals.t already set by the i18n middleware', () => {
+      const errorHandler = createErrorHandler('test');
+      const err = new HTTPError('Test error', 500);
+      const existingT = createMockTranslation();
+      const req = {
+        i18n: { getFixedT: () => createMockTranslation() },
+        language: 'cy',
+      } as any;
+      const res = {
+        status: jest.fn().mockReturnThis(),
+        render: jest.fn().mockReturnThis(),
+        locals: { t: existingT, lang: 'cy' },
+        headersSent: false,
+      } as any;
+
+      errorHandler(err, req, res, jest.fn() as NextFunction);
+
+      expect(res.locals.t).toBe(existingT);
+      expect(res.locals.lang).toBe('cy');
     });
 
     it('should handle application error with custom error codes', () => {

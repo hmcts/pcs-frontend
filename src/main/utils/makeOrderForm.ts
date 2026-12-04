@@ -408,8 +408,8 @@ export interface OrderContext {
   before: Omit<OrderBefore, 'date'>;
   /** Where the order is made as the page opens: a hearing's id, or without one. The judge's choice on the page wins. */
   madeAt: string;
-  /** The hearings the order can be made at, each with the date an order made at it names. */
-  hearings: { id: string; date: string }[];
+  /** The hearings the order can be made at, each with the date an order made at it names and that day as an ISO date. */
+  hearings: { id: string; date: string; day: string }[];
   /** The date an order made without a hearing names: the day it was sent for review, or else today. */
   today: string;
   /** Every party, for the wording of an order made without anyone's attendance to name them. */
@@ -434,7 +434,11 @@ export function orderContext(start: OrderStart, formData: FormData = {}, now = D
     propertyAddress: formatAddress(start.caseContext.propertyAddress),
     before: { judge: start.judge, court: start.caseContext.court },
     madeAt: madeAtValue(start.hearing),
-    hearings: hearingChoices(start).map(hearing => ({ id: String(hearing.id), date: displayDate(hearing.date) })),
+    hearings: hearingChoices(start).map(hearing => ({
+      id: String(hearing.id),
+      date: displayDate(hearing.date),
+      day: DateTime.fromISO(hearing.date, { zone: 'Europe/London' }).toISODate()!,
+    })),
     // TODO: what date and court an order made without a hearing names, once the Service team have said.
     today: displayDate(start.order.madeOn ?? now.setZone('Europe/London').toISO()!),
     parties: attendanceParties(start).map(({ partyId, name, type }) => ({ id: partyId, name, kind: type })),
