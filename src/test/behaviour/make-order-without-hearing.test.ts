@@ -34,7 +34,7 @@ describe('make an order: case heading', () => {
     app = await bootApp({ caseName: 'Example Housing vs Emma Brown, James Johnson and Others' });
     await openPage((await app.get(PAGE)).text);
 
-    const caseName = document.querySelector('#make-order-form > p[class~="govuk-!-font-weight-bold"]');
+    const caseName = document.querySelector('#make-order-form .pcs-case-title__name');
     expect(caseName?.textContent?.trim()).toBe('Example Housing vs Emma Brown, James Johnson and Others');
   });
 });
