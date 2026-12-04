@@ -92,10 +92,10 @@ export function addOutrightClauses(list: OrderedListBuilder, data: OrderData): v
   }
   if (plans.includes('lump') || plans.includes('instalments')) {
     list.item('payment-terms', content => {
-      // Costs the claimant pays the defendant are not paid this way: the plan is for the judgment alone.
+      // Costs the claimant pays the defendant are not paid this way, so they are left out of the plan.
       const claimantPaysCosts = hasCosts(data, costs) && value(data, 'costs-choice') === 'cl-pay-def-summary';
       content.text(
-        `${claimantPaysCosts ? 'The sum in the judgment above is' : 'The sums ordered above are'} to be paid by ${defendant} to ${claimant} `
+        `${claimantPaysCosts ? 'The sums ordered above, other than costs, are' : 'The sums ordered above are'} to be paid by ${defendant} to ${claimant} `
       );
       if (plans.includes('lump')) {
         addPaymentTerm(content, data, {

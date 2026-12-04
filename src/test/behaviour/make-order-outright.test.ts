@@ -112,7 +112,7 @@ describe('make an order: outright possession', () => {
     expect(submittedOrders()).toEqual([]);
   });
 
-  it('pays only the arrears judgment by the plan when the claimant pays the defendant costs', async () => {
+  it('leaves the defendant costs out of the plan when the claimant pays them', async () => {
     app = await bootApp();
     const page = await openPage((await app.get(PAGE)).text);
     claimantPaysCostsWithPaymentPlan();
@@ -123,9 +123,9 @@ describe('make an order: outright possession', () => {
     expect(text).toContain('There is judgment for the Claimant against the Defendant in the sum of £500.00.');
     expect(text).toContain("The Claimant shall pay the Defendant's costs summarily assessed in the sum of £100.00.");
     expect(text).toContain(
-      'The sum in the judgment above is to be paid by the Defendant to the Claimant by a payment of £100.00'
+      'The sums ordered above, other than costs, are to be paid by the Defendant to the Claimant by a payment of £100.00'
     );
-    expect(text).not.toContain('The sums ordered above');
+    expect(text).not.toContain('The sums ordered above are');
 
     expect((await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
     // Court staff start from judgments that agree with the wording: the plan is the arrears', the costs paid the other way.
