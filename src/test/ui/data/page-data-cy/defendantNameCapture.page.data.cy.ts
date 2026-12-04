@@ -5,7 +5,7 @@ export const defendantNameCapture = {
   lastNameTextLabel: `Cyfenw`,
   saveAndContinueButton: `Cadw a pharhau`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
-  cymraegLink: `English`,
+  cymraegLink: `Cymraeg`,
   firstNameTextInput: `John`,
   lastNameTextInput: `Doe`,
   thereIsAProblemErrorMessageHeader: `Mae yna broblem`,

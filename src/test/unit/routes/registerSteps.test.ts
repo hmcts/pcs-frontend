@@ -151,6 +151,8 @@ import {
 } from '../../../main/middleware';
 import { registerSteps } from '../../../main/routes/registerSteps';
 
+import { journeyRegistry } from '@steps';
+
 describe('registerSteps', () => {
   const mockGet = jest.fn();
   const mockPost = jest.fn();
@@ -402,6 +404,24 @@ describe('registerSteps', () => {
 
     expect(testApp.get).not.toHaveBeenCalled();
     expect(testApp.post).not.toHaveBeenCalled();
+  });
+
+  it("gates a journey's steps with its own featureMiddleware instead of respondToClaimFeatureMiddleware", () => {
+    const journeyFeatureMiddleware = jest.fn((_req, _res, next) => next());
+    journeyRegistry.respondToClaim.featureMiddleware = journeyFeatureMiddleware;
+
+    try {
+      registerSteps(app);
+    } finally {
+      delete journeyRegistry.respondToClaim.featureMiddleware;
+    }
+
+    const getCall = mockGet.mock.calls.find(call => call[0] === '/steps/protected');
+    const postCall = mockPost.mock.calls.find(call => call[0] === '/steps/protected');
+    expect(getCall).toContain(journeyFeatureMiddleware);
+    expect(getCall).not.toContain(respondToClaimFeatureMiddleware);
+    expect(postCall).toContain(journeyFeatureMiddleware);
+    expect(postCall).not.toContain(respondToClaimFeatureMiddleware);
   });
 
   it('should throw error when specific journey not found in registry', () => {

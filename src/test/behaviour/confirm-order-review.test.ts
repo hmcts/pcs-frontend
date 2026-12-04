@@ -136,7 +136,8 @@ const APPLICATIONS = [
     reference: 'GA1',
     type: 'Something else',
     somethingElseDetails: 'Relief from sanctions',
-    applicant: 'Alex Example (Defendant 1)',
+    applicant: 'Alex Example',
+    applicantPartyId: 'defendant-id',
     submittedOn: '2026-10-19',
     whatOrderWanted: 'I missed the deadline through illness.',
     documents: [],
@@ -145,7 +146,8 @@ const APPLICATIONS = [
     id: 'gen-app-2',
     reference: 'GA2',
     type: 'Adjourn the hearing',
-    applicant: 'Example Housing (Claimant 1)',
+    applicant: 'Example Housing',
+    applicantPartyId: 'claimant-id',
     submittedOn: '2026-10-21',
     whatOrderWanted: null,
     documents: [],
@@ -237,8 +239,8 @@ describe('confirm order review', () => {
       const lines = page.documentText().split('\n');
       expect(lines.slice(lines.indexOf('IT IS ORDERED THAT:'))).toEqual([
         'IT IS ORDERED THAT:',
-        "The defendant's application dated 19 October 2026 is dismissed.",
-        "The claimant's application dated 21 October 2026 is dismissed.",
+        "The Defendant's application dated 19 October 2026 is dismissed.",
+        "The Claimant's application dated 21 October 2026 is dismissed.",
       ]);
 
       // The caseworker can go on to issue it as it is.
@@ -266,7 +268,7 @@ describe('confirm order review', () => {
 
       expect(document.querySelector('[name="app-gen-app-2-list-at"]')).toBeNull();
       expect(page.documentText()).toContain(
-        "The claimant's application dated 21 October 2026 shall be heard at the hearing on 12 January 2099 at 10:00am."
+        "The Claimant's application dated 21 October 2026 shall be heard at the hearing on 12 January 2099 at 10:00am."
       );
       expect(errors((await app.post(REVIEW, page.body('ISSUE'))).text)).toEqual([
         'The hearing application GA2 is listed at has passed. Return the order to the Judge with a query.',
@@ -395,7 +397,7 @@ describe('confirm order review', () => {
       );
       expect(editor.querySelector('.docweave-clause--modified')?.textContent).toContain('Wording the judge rewrote');
       expect(document.querySelector('input[name$="-attendance"]')).toBeNull();
-      expect(page.documentText()).toContain('Alex Example did not attend the hearing');
+      expect(page.documentText()).toContain('to the Claimant immediately.');
       expect(page.documentText()).toContain('Wording the judge rewrote');
     });
 
@@ -983,7 +985,7 @@ describe('confirm order review', () => {
     it("issues the order with the caseworker's changes and answers, submitting the event that opening the review started", async () => {
       const page = await openPage((await app.get(REVIEW)).text);
       const deadline = document.querySelector('#order-editor [data-generated-text$=":deadline"]');
-      expect(deadline?.textContent).toBe('forthwith');
+      expect(deadline?.textContent).toBe('immediately');
       expect(deadline?.getAttribute('contenteditable')).toBe('false');
       writeInPreview('The claimant may apply to restore the claim.');
       const body = page.body('ISSUE');
@@ -1060,7 +1062,13 @@ describe('confirm order review', () => {
     const MIXED = [
       { ...APPLICATIONS[0], withoutNotice: 'YES' },
       { ...APPLICATIONS[1], withoutNotice: 'NO' },
-      { ...APPLICATIONS[1], id: 'gen-app-3', reference: 'GA3', withoutNotice: null },
+      {
+        ...APPLICATIONS[1],
+        id: 'gen-app-3',
+        reference: 'GA3',
+        withoutNotice: null,
+        draftOrderWording: '<p>The hearing is adjourned.</p>',
+      },
     ];
 
     function summary(html: string): string[][] {
@@ -1082,6 +1090,7 @@ describe('confirm order review', () => {
           decide: () => {
             check('app-gen-app-1-decision', 'freeform');
             check('app-gen-app-2-decision', 'dismiss');
+            check('app-gen-app-3-decision', 'applicant-wording');
             check('order-notice', 'without-notice');
             typeDate('without-notice-by', judgeDate.day, judgeDate.month, judgeDate.year);
           },
@@ -1112,6 +1121,7 @@ describe('confirm order review', () => {
           'Applications this order decides',
           'GA1: Something else – Freeform – Without notice requested',
           'GA2: Adjourn the hearing – Dismissed – Without notice not requested',
+          "GA3: Adjourn the hearing – Use the applicant's wording – Notice request not recorded",
         ],
         ['Message from the Judge', 'Serve the defendant by hand'],
       ];
