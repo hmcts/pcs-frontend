@@ -112,7 +112,7 @@ function isExternalPage(previousPageUrl: string, currentPageUrl: string): boolea
 }
 
 async function validatePageIfNavigated(action: string): Promise<void> {
-  if (action.includes('click') || action.includes('navigateToUrl')) {
+  if (action.includes('click') || action.includes('navigateToUrl') || /statementoftruth/i.test(action)) {
     const pageNavigated = await detectPageNavigation();
     const executor = getExecutor();
     if (pageNavigated) {
