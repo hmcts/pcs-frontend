@@ -4,7 +4,7 @@
 #}
 {% extends "govuk/template.njk" %}
 {% from "govuk/components/header/macro.njk" import govukHeader %}
-{% from "govuk/components/phase-banner/macro.njk" import govukPhaseBanner %}
+{% from "components/pcs-phase-banner.njk" import pcsPhaseBanner %}
 {% from "govuk/components/service-navigation/macro.njk" import govukServiceNavigation %}
 
 {% block head %}
@@ -29,17 +29,12 @@
 {% endblock %}
 
 {% block beforeContent %}
-  {{ govukPhaseBanner({
+  {{ pcsPhaseBanner({
     tag: {
       text: t('phase')
     },
     text: phaseBannerText
-  }) }}
-  {% if showLanguageToggle %}
-    <div class="govuk-language-toggle">
-      {{ t('languageToggle') | safe }}
-    </div>
-  {% endif %}
+  }, t('languageToggle') if showLanguageToggle) }}
 {% endblock %}
 
 {% block bodyEnd %}

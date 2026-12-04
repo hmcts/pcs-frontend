@@ -1,0 +1,8 @@
+{
+  "pageTitle": "You cannot use this service",
+  "heading": "You cannot use this service",
+  "paragraphs": [
+    "Solicitors must make possession claims using <a class=\"govuk-link\" href=\"https://manage-case.platform.hmcts.net\">MyHMCTS</a>."
+  ],
+  "exitText": "Close and return to GOV.UK"
+}

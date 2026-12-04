@@ -11,9 +11,14 @@ import { addFreeFormClauses } from './free-form';
 import { addNoticeStatement } from './notice';
 import { addOutrightClauses } from './outright';
 import { addStrikeOutDismissalClauses } from './strike-out';
-import { addSuspendedClauses } from './suspended';
+import { addSuspendedClauses, addSuspendedOpening } from './suspended';
 
-/** What each order type orders on the claim. A possession order places its own costs among its clauses. */
+/**
+ * What each order type orders on the claim. A possession order places its own costs among its clauses; any other puts
+ * them straight after its own, so costs always come before the transfer to the High Court. The preview keeps the
+ * judge's edits by matching clauses across order types, which it cannot do for clauses that change places, so the
+ * other types' costs clause has its own id: a draft saved when it followed the transfer still updates.
+ */
 const CLAIM_CLAUSES: Record<MakeOrderType, (list: OrderedListBuilder, data: OrderData) => void> = {
   OUTRIGHT_POSSESSION: addOutrightClauses,
   SUSPENDED_POSSESSION: addSuspendedClauses,
@@ -26,10 +31,9 @@ const CLAIM_CLAUSES: Record<MakeOrderType, (list: OrderedListBuilder, data: Orde
 const OWN_COSTS: readonly MakeOrderType[] = ['OUTRIGHT_POSSESSION', 'SUSPENDED_POSSESSION'];
 
 /**
- * The order the form's answers make, one document whatever its type: the preamble, the claim's clauses, then each
- * application's. The claim's clauses are always one list, so switching type changes the clauses within it and keeps
- * whatever the judge wrote around them. An order that leaves the claim as it is orders the costs of the application,
- * after the decisions. Any order ends with what a party may do about it if it was made on the court's own initiative
+ * The order the form's answers make, one document whatever its type: the preamble, a suspended possession order's
+ * suspension, the claim's clauses, then each application's. An order that leaves the claim as it is orders the costs
+ * of the application, after the decisions. Any order ends with what a party may do about it if it was made on the court's own initiative
  * or without notice.
  */
 export function buildOrder(type: MakeOrderType, data: OrderData): DocWeaveDocument {
@@ -40,12 +44,15 @@ export function buildOrder(type: MakeOrderType, data: OrderData): DocWeaveDocume
 
   return buildDoc(order => {
     addPreamble(order, data);
+    if (type === 'SUSPENDED_POSSESSION') {
+      addSuspendedOpening(order, data);
+    }
     order.orderedList('claim-clauses', list => {
       CLAIM_CLAUSES[type](list, data);
-      addEnforcementTransfer(list, data);
       if (onClaim && ordersCosts) {
-        list.item('costs', content => addCosts(content, data, costs));
+        list.item('claim-costs', content => addCosts(content, data, costs));
       }
+      addEnforcementTransfer(list, data);
     });
     addApplicationDecisions(order, data);
     if (!onClaim && ordersCosts) {

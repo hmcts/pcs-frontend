@@ -322,8 +322,8 @@ describe('documentUtils', () => {
     ]);
   });
 
-  it('formats case references with spaces', () => {
-    expect(formatCaseReferenceForDisplay('1777570813792018')).toBe('1777 5708 1379 2018');
+  it('formats case references with hyphens', () => {
+    expect(formatCaseReferenceForDisplay('1777570813792018')).toBe('1777-5708-1379-2018');
   });
 
   it('extracts direct links from allDocuments only', () => {
