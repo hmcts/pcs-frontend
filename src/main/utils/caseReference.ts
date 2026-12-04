@@ -32,5 +32,5 @@ export function toCaseReference16(value: unknown): string | null {
 }
 
 export function formatCaseReferenceForDisplay(caseReference: string): string {
-  return caseReference.replace(/(\d{4})(?=\d)/g, '$1 ');
+  return caseReference.replace(/(\d{4})(?=\d)/g, '$1-');
 }

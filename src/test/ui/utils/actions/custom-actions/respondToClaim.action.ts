@@ -1199,8 +1199,9 @@ export class RespondToClaimAction implements IAction {
     await performValidation('summaryListValue', counterClaimApplicationFeeAmount.counterClaimAmountLabel, {
       value: feeData.amount ?? '',
     });
+    const feeValue = String(feeData.fee).replace(/^\s*£/, '');
     await performValidation('summaryListValue', counterClaimApplicationFeeAmount.counterClaimFeeLabel, {
-      value: `£${String(feeData.fee)}`,
+      value: formatPoundsValue(feeValue),
     });
     await performValidation('text', {
       elementType: 'linkOrButton',
@@ -1401,7 +1402,7 @@ export class RespondToClaimAction implements IAction {
   }
 
   private async taskList(taskListData: actionRecord): Promise<void> {
-    const caseNumber = `${process.env.CASE_NUMBER?.replace(/(\d{4})(?=\d)/g, '$1 ').trim()}`;
+    const caseNumber = `${process.env.CASE_NUMBER?.replace(/(\d{4})(?=\d)/g, '$1-').trim()}`;
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
     // if (taskListData.subSection !== taskList.readInformationAboutLink) {
     //   await performValidation('text', taskListData.subSection, { elementType: 'taskListStatus', text: 'Available' });
