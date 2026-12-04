@@ -3,19 +3,22 @@
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
 {% from "macros/caseTitle.njk" import caseTitle %}
 
+{#
+  Every page of the review: the case it is on in a line, then the page, which shows the order above its questions
+  with the order panel in _order-panel.njk.
+#}
 {% block content %}
   {% if errorSummary %}
     {{ govukErrorSummary(errorSummary) }}
   {% endif %}
 
-  <div id="confirm-order-review-form">
+  <div id="confirm-order-review-form" class="pcs-review-header">
     {{ caseTitle({
       eventName: "Confirm order review",
       heading: pageHeading,
       caseReference: caseReferenceDisplay,
       propertyAddress: propertyAddressDisplay,
-      claimantNames: claimantNames,
-      defendantNames: defendantNames
+      caseName: caseName
     }) }}
   </div>
 

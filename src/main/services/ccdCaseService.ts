@@ -40,6 +40,7 @@ import { http } from '@modules/http';
 import { Logger } from '@modules/logger';
 import { MakeAnApplicationResponse } from '@services/ccdCase.interface';
 import type { CcdCase, CcdCaseData, CcdPartySupportEntry, StartCallbackData } from '@services/ccdCase.interface';
+import type { CitizenPossessionClaim } from '@services/citizenPossessionClaim.interface';
 import type { CcdFlags } from '@services/cuiRa/cuiRa.interface';
 import type {
   DashboardNotification,
@@ -190,6 +191,29 @@ function convertReadErrorToHttpError(error: unknown, context: string): HTTPError
  * because the SUBMIT phase returns the authoritative merged data.
  *
  * @param userToken - User's OIDC access token
+ * @param url - CCD event trigger URL
+ * @returns Event token for SUBMIT phase
+ */
+async function getEventToken(userToken: string, url: string, timeout?: number): Promise<string> {
+  try {
+    logger.info(`Calling getEventToken with URL: ${url}`);
+    const response = await http.get<EventTokenResponse>(url, { ...getCaseHeaders(userToken), timeout });
+    return response.data.token;
+  } catch (error) {
+    throw convertAxiosErrorToHttpError(error, 'getEventToken');
+  }
+}
+
+/**
+ * START Phase: Get event token from CCD
+ *
+ * This is the first phase of the CCD event lifecycle.
+ * CCD validates permissions and returns a one-time event token.
+ *
+ * Note: The response also includes current case data, but we don't use it
+ * because the SUBMIT phase returns the authoritative merged data.
+ *
+ * @param userToken - User's OIDC access token
  * @param caseId - CCD case ID
  * @param eventId - CCD event ID
  * @returns Event token for SUBMIT phase
@@ -207,6 +231,32 @@ async function startEvent(userToken: string, caseId: string, eventId: string): P
     return response.data.token;
   } catch (error) {
     throw convertAxiosErrorToHttpError(error, 'startEvent');
+  }
+}
+
+async function submitCreationEvent(
+  userToken: string,
+  url: string,
+  eventId: string,
+  eventToken: string,
+  data: CcdCaseData | Record<string, unknown>,
+  timeout?: number
+): Promise<CcdCase> {
+  const payload = {
+    data: data as Record<string, unknown>,
+    event: {
+      id: eventId,
+    },
+    event_token: eventToken,
+    ignore_warning: false,
+  };
+
+  try {
+    logger.info(`Calling submitEvent with URL: ${url}, eventId: ${eventId}`);
+    const response = await http.post<CcdCase>(url, payload, { ...getCaseHeaders(userToken), timeout });
+    return response.data;
+  } catch (error) {
+    throw convertAxiosErrorToHttpError(error, 'submitEvent');
   }
 }
 
@@ -228,12 +278,13 @@ async function startEvent(userToken: string, caseId: string, eventId: string): P
  * @param data - Incremental changes only (not full case data)
  * @returns Merged case data from CCD (authoritative source of truth)
  */
-async function submitEvent(
+async function submitUpdateEvent(
   userToken: string,
   caseId: string,
   eventId: string,
   eventToken: string,
-  data: CcdCaseData | Record<string, unknown>
+  data: CcdCaseData | Record<string, unknown>,
+  timeout?: number
 ): Promise<CcdCase> {
   const payload = {
     data: data as Record<string, unknown>,
@@ -253,7 +304,7 @@ async function submitEvent(
 
   try {
     logger.info(`Calling submitEvent with URL: ${url}, eventId: ${eventId}`);
-    const response = await http.post<CcdCase>(url, payload, getCaseHeaders(userToken));
+    const response = await http.post<CcdCase>(url, payload, { ...getCaseHeaders(userToken), timeout });
     return response.data;
   } catch (error) {
     throw convertAxiosErrorToHttpError(error, 'submitEvent');
@@ -261,6 +312,16 @@ async function submitEvent(
 }
 
 export const DEFENDANT_SUPPORT_EVENT_ID = 'requestSupport';
+
+export const CITIZEN_CREATE_POSSESSION_CLAIM_EVENT_ID = 'citizenCreatePossessionClaim';
+
+/** The longest each of the create event's two CCD calls may take, so a stuck creation fails rather than hangs. */
+const CREATE_POSSESSION_CLAIM_TIMEOUT_MS = 30_000;
+
+/** What the citizen create event takes: the property and eligibility answers, inside the claim pcs-api starts. */
+export interface CitizenCreatePossessionClaimData {
+  citizenPossessionClaim: Required<Pick<CitizenPossessionClaim, 'propertyAddress' | 'eligibility'>>;
+}
 
 export interface DefendantSupport {
   partyId: string;
@@ -390,6 +451,25 @@ export const ccdCaseService = {
     }
   },
 
+  /**
+   * Creates a private landlord's possession claim through the case-type-level citizen create event. The
+   * creating citizen holds the case's [CREATOR] role as soon as CCD answers.
+   */
+  async createPossessionClaim(accessToken: string, data: CitizenCreatePossessionClaimData): Promise<CcdCase> {
+    const eventUrl = `${getBaseUrl()}/case-types/${getCaseTypeId()}/event-triggers/${CITIZEN_CREATE_POSSESSION_CLAIM_EVENT_ID}`;
+    const eventToken = await getEventToken(accessToken, eventUrl, CREATE_POSSESSION_CLAIM_TIMEOUT_MS);
+
+    const url = `${getBaseUrl()}/case-types/${getCaseTypeId()}/cases`;
+    return submitCreationEvent(
+      accessToken,
+      url,
+      CITIZEN_CREATE_POSSESSION_CLAIM_EVENT_ID,
+      eventToken,
+      { ...data },
+      CREATE_POSSESSION_CLAIM_TIMEOUT_MS
+    );
+  },
+
   async submitGeneralApplication(accessToken: string, ccdCase: CcdCase): Promise<MakeAnApplicationResponse> {
     return this.startAndSubmitEvent(accessToken, ccdCase.id, 'makeAnApplication', ccdCase.data).then(
       (responseData: CcdCase) => {
@@ -414,7 +494,7 @@ export const ccdCaseService = {
     eventData: CcdCaseData
   ): Promise<CcdCase> {
     const eventToken = await startEvent(accessToken, caseId, eventId);
-    return submitEvent(accessToken, caseId, eventId, eventToken, eventData);
+    return submitUpdateEvent(accessToken, caseId, eventId, eventToken, eventData);
   },
 
   /**
@@ -443,7 +523,7 @@ export const ccdCaseService = {
     const { eventToken, partyId } = await startDefendantSupport(accessToken, safeCaseId);
     const partySupport: CcdPartySupportEntry[] = [{ id: partyId, value: { supportFlags } }];
 
-    return submitEvent(accessToken, caseId, DEFENDANT_SUPPORT_EVENT_ID, eventToken, { partySupport });
+    return submitUpdateEvent(accessToken, caseId, DEFENDANT_SUPPORT_EVENT_ID, eventToken, { partySupport });
   },
 
   /** Submits an event with the token from the `startCaseEvent` the change was based on. */
@@ -454,7 +534,7 @@ export const ccdCaseService = {
     eventToken: string,
     data: Record<string, unknown>
   ): Promise<CcdCase> {
-    return submitEvent(accessToken, caseId, eventId, eventToken, data);
+    return submitUpdateEvent(accessToken, caseId, eventId, eventToken, data);
   },
 
   async getExistingCaseData(

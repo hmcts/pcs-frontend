@@ -4,10 +4,12 @@ import config from 'config';
 import type { Request, Response } from 'express';
 
 import { CallbackRejectedError, HTTPError } from '../HttpError';
-import { linkSignOutToLogout } from '../middleware/legalRepresentativeHeaders';
+import { linkSignOutToLogout } from '../middleware';
 import { getUserRoles } from '../steps/utils';
-import { caseNumberFormatter } from '../steps/utils/caseNumberFormatter';
 
+import { formatCaseReferenceForDisplay } from './caseReference';
+
+import { formatAddress } from '@utils/makeOrderFormat';
 import type { MakeOrderType } from '@utils/makeOrderValidation';
 import { buildManageCaseDetailsRedirect } from '@utils/manageCaseRedirect';
 
@@ -22,13 +24,22 @@ export interface OrderParty {
 export interface OrderCaseContext {
   caseReference: number;
   propertyAddress?: Record<string, string | undefined>;
+  /** The case name as pcs-api gives it, such as "Example Housing vs Alex Example and Others". */
+  caseName: string;
   claimants: OrderParty[];
   defendants: OrderParty[];
-  openCounterclaim?: boolean;
+  /** The parties, by id, whose counterclaims are open; none when the case has none. */
+  counterclaimants: string[];
   /** The case's open applications, any of which the order can decide, oldest first. */
-  applications?: OrderApplication[];
+  applications: OrderApplication[];
+  /** The draft orders the parties have filed, newest first; none from a pcs-api that does not send them. */
+  drafts?: OrderDraft[];
   /** The case bundle, every document on the case in one PDF, for a judge once one has been made. */
   caseBundle?: OrderCaseBundle | null;
+  /** The case's hearings that have not been cancelled, earliest first, which a judge can make the order at. */
+  hearings: { id: number; date: string }[];
+  /** The court managing the case, as an order names where the judge sits, or a placeholder for them to fill in. */
+  court: string;
 }
 
 export interface OrderCaseBundle {
@@ -40,24 +51,43 @@ export interface OrderCaseBundle {
 /** A general application as the judge deciding it reads it, with what court staff said when they referred it. */
 export interface OrderApplication {
   id: string;
-  /** An application to suspend enforcement, which granting suspends on conditions. */
-  enforcementSuspension?: boolean;
+  /** An application to suspend enforcement, which an order can suspend on conditions. */
+  enforcementSuspension: boolean;
+  /** An application to adjourn a hearing, which an order can adjourn. */
+  adjournment: boolean;
+  /** Whether an issued order has listed it for a hearing, where it is still to be decided. */
+  listed: boolean;
   reference: string;
   type: string;
   somethingElseDetails?: string | null;
-  applicant?: string | null;
-  submittedOn?: string | null;
+  /** The party who made it, one of the claimants or defendants, by id, and their name. */
+  applicantPartyId: string;
+  applicant: string;
+  submittedOn: string;
   within14Days?: 'YES' | 'NO' | null;
   otherPartiesAgreed?: 'YES' | 'NO' | null;
   withoutNotice?: 'YES' | 'NO' | null;
   withoutNoticeReason?: string | null;
   whatOrderWanted?: string | null;
+  /** The applicant's draft order as rich text (HTML), cleaned by pcs-api when stored. */
+  draftOrderWording?: string | null;
   documents: { id: string; fileName: string }[];
+}
+
+/** A draft order a party filed: the order they propose, as rich text (HTML) cleaned by pcs-api when stored. */
+export interface OrderDraft {
+  id: string;
+  /** Who filed it, one of the claimants or defendants, by id, and their name. */
+  partyId: string;
+  party: string;
+  /** When it was filed (ISO instant). */
+  submittedAt: string;
+  wording: string;
 }
 
 /** A judicial note on the case, with the hearing it was made at, if any. */
 export interface JudicialNote {
-  by?: string | null;
+  by: string;
   createdOn: string;
   hearingDate?: string | null;
   note: string;
@@ -74,24 +104,28 @@ export interface OrderHearing {
   inWales?: boolean;
   version?: number | null;
   caseFacts?: Record<string, unknown>;
-  recorded?: { by?: string | null; on: string } | null;
+  recorded?: { by: string; on: string } | null;
   note?: string | null;
   earlierNotes: JudicialNote[];
 }
 
 /**
  * What an order event sends when it starts: the order, and the case it is made on. The make order event
- * sends the judge their working order, if any, or the order a caseworker returned to them with its query; the
- * confirm order review event sends the caseworker the order awaiting review.
+ * sends the judge their one draft on the case, if they have one, or the order a caseworker returned to them with its
+ * query; the confirm order review event sends the caseworker the order awaiting review.
  */
 export interface OrderStart {
   order: {
     id?: string;
     version: number;
+    /** Where the order is; none until it is first saved. Only a draft can be discarded. */
+    state?: 'DRAFT' | 'SUBMITTED_FOR_REVIEW' | 'RETURNED_TO_JUDGE' | 'ISSUED' | 'DISCARDED' | null;
     orderType?: MakeOrderType;
-    formData?: FormData;
+    formData: FormData;
     docweaveSnapshot?: DocWeaveSnapshot | null;
     queryFromCaseworker?: string | null;
+    /** The day an order sent for review is made (ISO), which its wording names; none while the judge makes it. */
+    madeOn?: string | null;
   };
   caseContext: OrderCaseContext;
   /**
@@ -99,15 +133,19 @@ export interface OrderStart {
    * is, without its facts and notes, which are the judge's to record.
    */
   hearing?: OrderHearing | null;
+  /**
+   * The case's other hearings a judge can choose to make the order at instead, each with its facts and notes as they
+   * would start an order for it. Court staff reviewing an order choose no hearing, so are sent none.
+   */
+  otherHearings: OrderHearing[];
   /** The application the judge's task asked them to decide, which the order must decide. */
   taskGenAppId?: string | null;
-}
-
-export function formatAddress(address: Record<string, string | undefined> = {}): string {
-  return ['AddressLine1', 'AddressLine2', 'AddressLine3', 'PostTown', 'County', 'PostCode', 'Country']
-    .map(key => address[key])
-    .filter(Boolean)
-    .join(', ');
+  /**
+   * The judge the order is made by, as it names them: the judge making it, or the one who made the order under review.
+   */
+  judge: string;
+  /** The coming year's England and Wales bank holidays, as ISO days, which a date to apply by moves off. */
+  bankHolidays: string[];
 }
 
 export interface OrderConfirmationHeader {
@@ -116,24 +154,21 @@ export interface OrderConfirmationHeader {
   caseName: string;
 }
 
-/** The case as a confirmation panel shows it: its number, property, and the claimant against the primary defendant. */
+/** The case as a confirmation panel shows it: its number, property, and case name. */
 export function confirmationHeader(caseReference: string, caseContext: OrderCaseContext): OrderConfirmationHeader {
-  const claimant = caseContext.claimants[0]?.name;
-  const primaryDefendant = caseContext.defendants[0]?.name;
   return {
-    caseReference: caseNumberFormatter(caseReference),
+    caseReference: formatCaseReferenceForDisplay(caseReference),
     propertyAddress: formatAddress(caseContext.propertyAddress),
-    caseName: [claimant, primaryDefendant].filter(Boolean).join(' vs '),
+    caseName: caseContext.caseName,
   };
 }
 
 /** The case as the top of an order page shows it. */
 export function caseHeader(caseContext: OrderCaseContext): Record<string, string> {
   return {
-    caseReferenceDisplay: caseNumberFormatter(caseContext.caseReference),
+    caseReferenceDisplay: formatCaseReferenceForDisplay(String(caseContext.caseReference)),
     propertyAddressDisplay: formatAddress(caseContext.propertyAddress),
-    claimantNames: caseContext.claimants.map(party => party.name).join(', '),
-    defendantNames: caseContext.defendants.map(party => party.name).join(', '),
+    caseName: caseContext.caseName,
   };
 }
 

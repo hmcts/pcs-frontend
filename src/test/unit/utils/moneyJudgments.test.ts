@@ -99,7 +99,7 @@ describe('moneyJudgments', () => {
   it('asks who pays and is paid each judgment, its sum, and each way it is paid in full', () => {
     expect(validateMoneyJudgments({ judgments: [] }).map(issue => issue.message)).toEqual([
       'Select what the order says about costs',
-      'Select if the order makes a money judgment',
+      'Add the money judgments the order makes, or select that it makes none',
     ]);
 
     const incomplete = {
@@ -117,12 +117,28 @@ describe('moneyJudgments', () => {
     ).toEqual([
       ['judgment-1-debtors', 'Select who must pay money judgment 1'],
       ['judgment-1-creditors', 'Select who is paid money judgment 1'],
-      ['judgment-1-arrears', 'Enter the sum of money judgment 1'],
+      ['judgment-1-amounts', 'Enter at least one amount for money judgment 1'],
       ['judgment-1-one-off-date-day', 'Enter a real date the one-off payment is due for money judgment 1'],
       ['judgment-1-instalment-amount', 'Enter a valid instalment for money judgment 1'],
       ['judgment-1-instalment-frequency', 'Select how often instalments of money judgment 1 are paid'],
       ['judgment-1-first-instalment-date-day', 'Enter a real date the first instalment is due for money judgment 1'],
       ['judgment-2-creditors', 'A party cannot both pay and be paid money judgment 2'],
+    ]);
+  });
+
+  it('refuses a decimal comma in a sum court staff record, and records a grouped sum as typed', () => {
+    const ambiguous = { ...blankJudgment(sides), arrears: '12,50', costs: '100,00' };
+    expect(
+      validateMoneyJudgments({ costs: 'NONE', hasMoneyJudgments: 'yes', judgments: [ambiguous] }).map(
+        issue => issue.message
+      )
+    ).toEqual(['Enter a valid arrears for money judgment 1', 'Enter a valid costs for money judgment 1']);
+
+    const grouped = { ...blankJudgment(sides), arrears: '1,000.50', costs: '12.50' };
+    const answers = { costs: 'NONE', hasMoneyJudgments: 'yes' as const, judgments: [grouped] };
+    expect(validateMoneyJudgments(answers)).toEqual([]);
+    expect(moneyJudgmentsRequest(answers).moneyJudgments).toEqual([
+      expect.objectContaining({ arrears: 1000.5, costs: 12.5 }),
     ]);
   });
 

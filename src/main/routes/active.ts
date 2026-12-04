@@ -3,8 +3,10 @@ import { Application, Request, Response } from 'express';
 
 export default function (app: Application): void {
   app.get('/active', (req: Request, res: Response) => {
-    // check session exists
-    if (!req.session || !req.session.cookie) {
+    // Only extend a session that has completed sign-in. With rolling sessions, express-session renews the cookie and
+    // store expiry of any session on the response, such as one /login saved before sign-in, so detach it first.
+    if (!req.session?.user) {
+      delete (req as Partial<Request>).session;
       return res.status(401).send('No active session');
     }
 

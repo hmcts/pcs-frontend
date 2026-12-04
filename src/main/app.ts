@@ -12,6 +12,7 @@ import {
   caseReferenceParamMiddleware,
   formBodyMiddleware,
   legalRepresentativeAccessMiddleware,
+  makeAClaimPathsFeatureMiddleware,
   pageTrackingUrlMiddleware,
   staffXuiRedirectMiddleware,
 } from './middleware';
@@ -55,6 +56,7 @@ app.use((req, res, next) => {
 app.use(pageTrackingUrlMiddleware);
 app.use(legalRepresentativeAccessMiddleware);
 app.use(staffXuiRedirectMiddleware);
+app.use(makeAClaimPathsFeatureMiddleware);
 
 // param middleware for caseReference
 app.param('caseReference', caseReferenceParamMiddleware);

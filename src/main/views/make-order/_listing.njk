@@ -9,6 +9,7 @@
   its fields are marked required. Hidden legends keep every control named for assistive
   technology.
 #}
+{% from "govuk/components/error-message/macro.njk" import govukErrorMessage %}
 {% import "make-order/_compact.njk" as compact with context %}
 
 {% macro whenRow(prefix, id, value, text, checked, extraHtml) %}
@@ -41,12 +42,16 @@
     }) }}
   {% endset %}
 
-  <div class="govuk-form-group">
-    <fieldset class="govuk-fieldset" role="group">
+  {% set listingError = validationErrors[prefix + "-when"] %}
+  <div class="govuk-form-group{% if listingError %} govuk-form-group--error{% endif %}">
+    <fieldset class="govuk-fieldset" role="group"{% if listingError %} aria-describedby="{{ prefix }}-when-error"{% endif %}>
       <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ legend }}</legend>
+      {% if listingError %}
+        {{ govukErrorMessage({ id: prefix + "-when-error", text: listingError.text }) }}
+      {% endif %}
       <div class="govuk-radios govuk-radios--small pcs-option-rows">
         {{ whenRow(prefix, prefix + "-when", "next-list", labels[0],
-          draftChecked(prefix + "-when", "next-list") or not draftValue(prefix + "-when")) }}
+          draftChecked(prefix + "-when", "next-list")) }}
         {{ whenRow(prefix, prefix + "-when-2", "next-date", labels[1],
           draftChecked(prefix + "-when", "next-date")) }}
         {{ whenRow(prefix, prefix + "-when-3", "specific", labels[2],
@@ -55,23 +60,20 @@
     </fieldset>
   </div>
 
+  {# Days, hours and minutes, as HMC and List Assist take a hearing's duration. #}
   <div id="{{ prefix }}-time-estimate-group" class="govuk-form-group pcs-section-break">
     <fieldset class="govuk-fieldset" role="group">
       <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Time estimate</legend>
       {% call compact.row() %}
-        {{ compact.text(prefix + "-time-estimate", {
-          label: "Length",
-          labelHidden: true,
-          classes: "govuk-input--width-3",
-          spellcheck: false,
-          inputmode: "numeric"
-        }) }}
-        {{ compact.select(prefix + "-time-estimate-unit", {
-          label: "Unit",
-          labelHidden: true,
-          items: [{ value: "minutes", text: "Minutes" }, { value: "hours", text: "Hours" }],
-          default: "minutes"
-        }) }}
+        {% for part in ["days", "hours", "minutes"] %}
+          {{ compact.text(prefix + "-time-estimate-" + part, {
+            label: part | capitalize,
+            classes: "govuk-input--width-3",
+            spellcheck: false,
+            inputmode: "numeric",
+            optional: true
+          }) }}
+        {% endfor %}
       {% endcall %}
     </fieldset>
   </div>
@@ -90,9 +92,9 @@
 
   {% set directionItems = [] %}
   {% for direction in [
-    { value: "defence", text: "The defendant must submit a defence" },
-    { value: "counterclaim", text: "The defendant must submit a defence and any counterclaim" },
-    { value: "claimant-reply", text: "The claimant must submit a defence to the counterclaim and any reply" }
+    { value: "defence", text: "The Defendant must submit a defence" },
+    { value: "counterclaim", text: "The Defendant must submit a defence and any counterclaim" },
+    { value: "claimant-reply", text: "The Claimant must submit a defence to the counterclaim and any reply" }
   ] %}
     {% set directionItems = directionItems.concat([{
       value: direction.value,

@@ -64,9 +64,26 @@ describe('make an order: outright possession', () => {
     check('outright-mj-sections', 'arrears');
     type('outright-mj-arrears', '500');
     type('outright-mj-interest', '2,000,000,000');
-    expect(page.orderText()).toContain('Judgment for the claimant(s) in the total sum of £[amount not provided].');
+    expect(page.orderText()).toContain(
+      'There is judgment for the Claimant against the Defendant in the sum of £[amount not provided].'
+    );
     type('outright-mj-interest', '');
-    expect(page.orderText()).toContain('Judgment for the claimant(s) in the sum of £500.00.');
+    expect(page.orderText()).toContain(
+      'There is judgment for the Claimant against the Defendant in the sum of £500.00.'
+    );
+  });
+
+  it('words a pasted decimal comma as no amount, and a grouped amount as it was typed', async () => {
+    app = await bootApp();
+    const page = await openPage((await app.get(PAGE)).text);
+    check('costs', 'yes');
+    check('costs-choice', 'def-pay-cl-fixed');
+    type('costs-def-pay-cl-fixed-amount', '100,00');
+    expect(page.orderText()).toContain("The Defendant shall pay the Claimant's fixed costs of £[amount not provided].");
+    type('costs-def-pay-cl-fixed-amount', '1,250.00');
+    expect(page.orderText()).toContain("The Defendant shall pay the Claimant's fixed costs of £1,250.00.");
+    type('costs-def-pay-cl-fixed-amount', '12.50');
+    expect(page.orderText()).toContain("The Defendant shall pay the Claimant's fixed costs of £12.50.");
   });
 
   it('takes the arrears from arrears today until the judge enters their own', async () => {
@@ -75,14 +92,16 @@ describe('make an order: outright possession', () => {
     check('outright-options', 'money-judgment');
     check('outright-mj-sections', 'arrears');
     // A keystroke alone fires input, so the preview must follow without a change event.
-    const arrearsToday = control('[name="arrears-today"]');
+    const arrearsToday = control('[name="hearing-1-arrears-today"]');
     arrearsToday.value = '5000';
     arrearsToday.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(page.documentText()).toContain('Judgment for the claimant(s) in the sum of £5,000.00.');
+    expect(page.documentText()).toContain(
+      'There is judgment for the Claimant against the Defendant in the sum of £5,000.00.'
+    );
     expect(control('[name="suspended-arrears"]').value).toBe('5000');
 
     type('outright-mj-arrears', '4000');
-    type('arrears-today', '6000');
+    type('hearing-1-arrears-today', '6000');
     expect(control('[name="outright-mj-arrears"]').value).toBe('4000');
     expect(control('[name="suspended-arrears"]').value).toBe('6000');
 
@@ -91,7 +110,7 @@ describe('make an order: outright possession', () => {
     body.set('action', 'SAVE_DRAFT');
     expect((await app.post(PAGE, body)).status).toBe(302);
     await openPage((await app.get(PAGE)).text);
-    type('arrears-today', '7000');
+    type('hearing-1-arrears-today', '7000');
     expect(control('[name="outright-mj-arrears"]').value).toBe('4000');
     expect(control('[name="suspended-arrears"]').value).toBe('7000');
   });
@@ -99,14 +118,14 @@ describe('make an order: outright possession', () => {
   it('works out the daily rate for damages from the rent until the judge enters their own', async () => {
     app = await bootApp();
     await openPage((await app.get(PAGE)).text);
-    type('rent-frequency', 'WEEKLY');
-    type('current-rent', '102.50');
+    type('hearing-1-rent-frequency', 'WEEKLY');
+    type('hearing-1-current-rent', '102.50');
     expect(control('[name="outright-use-occupation-rate"]').value).toBe('14.64');
-    type('rent-frequency', 'MONTHLY');
+    type('hearing-1-rent-frequency', 'MONTHLY');
     expect(control('[name="outright-use-occupation-rate"]').value).toBe('3.37');
 
     type('outright-use-occupation-rate', '15');
-    type('current-rent', '900');
+    type('hearing-1-current-rent', '900');
     expect(control('[name="outright-use-occupation-rate"]').value).toBe('15');
   });
 
@@ -115,10 +134,95 @@ describe('make an order: outright possession', () => {
     const page = await openPage((await app.get(PAGE)).text);
     expect(page.orderText()).toBe('IT IS ORDERED THAT:');
     check('outright-possession', 'forthwith');
-    expect(page.orderText()).toContain('to the claimant(s) forthwith.');
+    expect(page.orderText()).toContain('to the Claimant immediately.');
     expect(page.orderText()).not.toContain('grounds');
     check('outright-grounds-type', 'mandatory');
     expect(page.orderText()).toContain('This order for possession was made on mandatory grounds.');
+  });
+
+  it('gives possession 14 days after the hearing unless the judge chooses 28 or 42 days or a date of their own', async () => {
+    // The order is made at the hearing on 13 October 2026.
+    app = await bootApp();
+    const page = await openPage((await app.get(PAGE)).text);
+    const pill = (days: number): HTMLButtonElement =>
+      control<HTMLButtonElement>(`#outright-by-date-pills [data-date-pill-days="${days}"]`);
+    const chosen = (): string[] =>
+      [14, 28, 42].filter(days => pill(days).getAttribute('aria-pressed') === 'true').map(String);
+
+    check('outright-possession', 'by');
+    expect(page.orderText()).toContain('on or before 4pm on 27 October 2026.');
+    expect(chosen()).toEqual(['14']);
+
+    pill(28).click();
+    expect(page.orderText()).toContain('on or before 4pm on 10 November 2026.');
+    pill(42).click();
+    expect(page.orderText()).toContain('on or before 4pm on 24 November 2026.');
+    expect(chosen()).toEqual(['42']);
+
+    // A date of the judge's own, past or future, deselects the quick date and is not overwritten.
+    typeDate('outright-by-date', '1', '9', '2026');
+    expect(chosen()).toEqual([]);
+    expect(page.orderText()).toContain('on or before 4pm on 1 September 2026.');
+    check('outright-possession', 'forthwith');
+    check('outright-possession', 'by');
+    expect(page.orderText()).toContain('on or before 4pm on 1 September 2026.');
+  });
+
+  it('counts the quick possession dates from the hearing the judge chooses to make the order at', async () => {
+    app = await bootApp({ hearings: [{ id: 2, date: '2026-11-20T14:00:00', caseFacts: {} }] });
+    const page = await openPage((await app.get(PAGE)).text);
+    check('outright-possession', 'by');
+    expect(page.orderText()).toContain('on or before 4pm on 27 October 2026.');
+    check('made-at', '2');
+    expect(page.orderText()).toContain('on or before 4pm on 4 December 2026.');
+  });
+
+  it('requires judgment for arrears with a money judgment, and the payment terms only if the judge gives them', async () => {
+    app = await bootApp();
+    const page = await openPage((await app.get(PAGE)).text);
+    check('outright-possession', 'forthwith');
+    check('outright-grounds-type', 'mandatory');
+    check('outright-options', 'money-judgment');
+    check('outright-mj-sections', 'payment-plan');
+    check('outright-mj-plan', 'instalments');
+    type('outright-mj-inst-amount', '50');
+    typeDate('outright-mj-inst-date', '8', '10', '2026');
+    const rejected = await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'));
+    expect(rejected.status).toBe(400);
+    expect(rejected.text).toContain('Select judgment for arrears');
+  });
+
+  it('gives possession by 4pm unless the judge changes or clears the time', async () => {
+    app = await bootApp();
+    const page = await openPage((await app.get(PAGE)).text);
+    check('outright-possession', 'by');
+    typeDate('outright-by-date', '1', '10', '2026');
+    expect(control('[name="outright-by-time"]').value).toBe('16:00');
+    expect(page.orderText()).toContain('on or before 4pm on 1 October 2026.');
+
+    type('outright-by-time', '10:30');
+    expect(page.orderText()).toContain('on or before 10:30am on 1 October 2026.');
+    type('outright-by-time', '');
+    expect(page.orderText()).toContain('on or before 1 October 2026.');
+
+    type('outright-by-time', '25:00');
+    check('outright-grounds-type', 'mandatory');
+    const rejected = await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'));
+    expect(rejected.status).toBe(400);
+    expect(rejected.text).toContain('Enter a valid time possession is ordered by, like 16:00');
+  });
+
+  it('keeps a time the judge cleared when the draft is opened again', async () => {
+    app = await bootApp({
+      order: {
+        id: 'order-saved',
+        version: 1,
+        orderType: 'OUTRIGHT_POSSESSION',
+        formData: { 'outright-possession': 'by', 'outright-by-time': '' },
+      },
+    });
+    await openPage((await app.get(`${PAGE}?orderId=order-saved`)).text);
+    expect(control('[name="outright-by-time"]').value).toBe('');
   });
 
   it('starts a blank draft, builds the order from the form and sends it for review', async () => {
@@ -130,12 +234,12 @@ describe('make an order: outright possession', () => {
     expect(document.querySelector('h1')?.textContent).toContain('Make an order');
     expect(document.body.textContent).toContain('10 Test Street, Bristol, BS1 1AA');
     expect(document.body.textContent).toContain('Example Housing vs Alex Example');
-    expect(control('[name="current-rent"]').value).toBe('750');
+    expect(control('[name="hearing-1-current-rent"]').value).toBe('750');
     // The judge works out the arrears on issue for themselves, even if pcs-api sends the claim's.
-    expect(control('[name="arrears-issue"]').value).toBe('');
-    expect(control('[name="date-tenancy-day"]').value).toBe('9');
-    expect(control('[name="date-tenancy-month"]').value).toBe('1');
-    expect(control('[name="date-tenancy-year"]').value).toBe('2024');
+    expect(control('[name="hearing-1-arrears-issue"]').value).toBe('');
+    expect(control('[name="hearing-1-date-tenancy-day"]').value).toBe('9');
+    expect(control('[name="hearing-1-date-tenancy-month"]').value).toBe('1');
+    expect(control('[name="hearing-1-date-tenancy-year"]').value).toBe('2024');
 
     check('claimant-claimant-id-attendance', 'solicitor');
     type('claimant-claimant-id-name', 'Sam Solicitor');
@@ -166,14 +270,13 @@ describe('make an order: outright possession', () => {
 
     expect(page.orderText()).toBe(
       [
-        'The Court heard from Sam Solicitor, solicitor for the claimant.',
-        'Alex Example did not attend the hearing, but the Court was satisfied they had received notice of the hearing, and it was reasonable to proceed in their absence.',
+        'The Court heard from Sam Solicitor, the solicitor for the Claimant and the Defendant did not attend.',
         'IT IS ORDERED THAT:',
-        'The defendant(s) must give up possession of 10 Test Street, Bristol, BS1 1AA to the claimant(s) on or before 1 October 2026.',
+        'The Defendant must leave and give up possession of 10 Test Street, Bristol, BS1 1AA to the Claimant on or before 4pm on 1 October 2026.',
         'This order for possession was made on mandatory grounds, namely Ground 8.',
-        'Judgment for the claimant(s) in the total sum of £2,500.00.',
-        "The defendant(s) must pay the claimant(s)' fixed costs of £300.00.",
-        'The above sums must be paid by the defendant(s) to the claimant(s) by instalment payments of £50.00 every week, the first instalment to be paid on or before 8 October 2026.',
+        'There is judgment for the Claimant against the Defendant in the sum of £2,500.00.',
+        "The Defendant shall pay the Claimant's fixed costs of £300.00.",
+        'The sums ordered above are to be paid by the Defendant to the Claimant by instalment payments of £50.00 every week, the first instalment to be paid on or before 8 October 2026.',
       ].join('\n')
     );
 

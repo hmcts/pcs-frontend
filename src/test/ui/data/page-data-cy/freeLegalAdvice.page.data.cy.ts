@@ -20,7 +20,7 @@ export const freeLegalAdvice = {
   preferNotToSayRadioOption: `Mae’n well gen i beidio dweud`,
   saveAndContinueButton: `Cadw a pharhau`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
-  cymraegLink: `English`,
+  cymraegLink: `Cymraeg`,
   backLink: `Yn ôl`,
   youMustSayAboutFreeLegalAdviceErrorMessage: `Mae’n rhaid i chi ddweud os ydych wedi cael unrhyw gyngor cyfreithiol am ddim`,
   thereIsAProblemErrorMessageHeader: `Mae yaw broblem`,
