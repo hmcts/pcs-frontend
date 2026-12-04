@@ -107,7 +107,7 @@ describe.each([false, true])('Welsh adjourn content with cui-genapp-set-aside = 
     const content = await getContent();
     expect(content.freeIfAtLeast14DaysAway).toBe(
       enabled
-        ? "Mae'n rhad ac am ddim gwneud cais os yw'r gwrandawiad llys o leiaf 14 diwrnod i ffwrdd ac os yw'r holl bartïon eraill wedi cytuno iddo."
+        ? 'Mae’n rhad ac am ddim gwneud cais os yw’r gwrandawiad llys o leiaf 14 diwrnod i ffwrdd ac os yw’r holl bartïon eraill wedi cytuno iddo.'
         : 'Gellir gwneud cais am ddim os yw eich gwrandawiad llys o leiaf 14 diwrnod i ffwrdd.'
     );
     const html = req.app.locals.nunjucksEnv.render(step.view, content) as string;
@@ -134,7 +134,7 @@ describe.each([false, true])('Welsh adjourn content with cui-genapp-set-aside = 
     const content = getRenderedContent();
     expect(content.fields[0].component?.hint).toEqual({
       text: enabled
-        ? "Bydd hyn yn effeithio ar y ffi y byddwch yn ei thalu. Ni fydd angen i chi dalu ffi os yw eich gwrandawiad llys (o leiaf) 14 diwrnod i ffwrdd ac mae'r holl bartïon eraill wedi cytuno iddo."
+        ? 'Bydd hyn yn effeithio ar y ffi y byddwch yn ei thalu. Ni fydd angen i chi dalu ffi os yw eich gwrandawiad llys (o leiaf) 14 diwrnod i ffwrdd ac mae’r holl bartïon eraill wedi cytuno iddo.'
         : 'Bydd hyn yn effeithio ar y ffi y byddwch yn ei thalu. Nid ydych angen talu ffi os yw eich gwrandawiad llys (o leiaf) 14 diwrnod i ffwrdd.',
     });
     const html = req.app.locals.nunjucksEnv.render(step.view, content) as string;
