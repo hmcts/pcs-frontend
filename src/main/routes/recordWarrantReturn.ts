@@ -223,7 +223,7 @@ function checkYourAnswersModel(req: Request): Record<string, unknown> | undefine
   }
 
   return {
-    caseReferenceDisplay: caseNumberFormatter(caseReference),
+    caseReferenceDisplay: formatCaseReferenceForDisplay(caseReference),
     ...caseDetails,
     answerRows: checkYourAnswersRows(caseReference, warrantReturn),
   };
@@ -355,7 +355,7 @@ export default function recordWarrantReturnRoutes(app: Application): void {
 
     delete req.session.warrantReturnCaseDetails?.[caseReference];
     delete req.session.warrantReturnConfirmation?.[caseReference];
-    const caseNumber = caseNumberFormatter(caseReference);
+    const caseNumber = formatCaseReferenceForDisplay(caseReference);
     req.session.save(error =>
       error
         ? next(error)
