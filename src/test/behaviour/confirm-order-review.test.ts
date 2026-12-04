@@ -14,6 +14,7 @@ import {
   refuseNextEvent,
   refuseNextStart,
   selectTab,
+  startWithLiveParts,
   startWithOrder,
   submittedEventTokens,
   submittedReviews,
@@ -125,9 +126,10 @@ async function awaitingReview(order?: Order) {
 
 async function caseworkerReviewing(
   order?: Order,
-  applications?: (Record<string, unknown> & { id: string })[]
+  applications?: (Record<string, unknown> & { id: string })[],
+  liveParts?: { kind: string; id: string; label: string }[]
 ): Promise<TestApp> {
-  return bootApp({ caseworker: true, order: await awaitingReview(order), applications });
+  return bootApp({ caseworker: true, order: await awaitingReview(order), applications, liveParts });
 }
 
 const APPLICATIONS = [
@@ -560,7 +562,10 @@ describe('confirm order review', () => {
     const freeFormOrder = () =>
       judgesOrder({
         tab: 'tab-free-form',
-        edit: () => writeInPreview('Possession of the property on or before 4 December 2026.'),
+        edit: () => {
+          check('transfer-enforcement', 'yes');
+          writeInPreview('Possession of the property on or before 4 December 2026.');
+        },
       });
 
     beforeEach(async () => {
@@ -646,6 +651,7 @@ describe('confirm order review', () => {
           'outright-grounds': 'mandatory',
           'outright-grounds-details': ' Ground 8 ',
           'outright-transfer': 'no',
+          'final-order': 'yes',
           costs: 'DEFENDANT_PAYS_FIXED',
           'judgment-1-debtors': 'defendant-id',
           'judgment-1-creditors': 'claimant-id',
@@ -682,6 +688,8 @@ describe('confirm order review', () => {
       const [review] = submittedReviews() as {
         issue: {
           claimOutcome: unknown;
+          finalOrder: boolean;
+          enforcementTransferred: boolean;
           costs: string;
           moneyJudgments: unknown[];
           order: { orderType: string; html: string };
@@ -707,8 +715,45 @@ describe('confirm order review', () => {
         grounds: 'MANDATORY',
         groundsDetails: 'Ground 8',
       });
+      // The reviewer answered No after the judge selected transfer on the original order.
+      expect(review.issue.finalOrder).toBe(true);
+      expect(review.issue.enforcementTransferred).toBe(false);
       expect(review.issue.order.orderType).toBe('FREE_FORM');
       expect(review.issue.order.html).toContain('Possession of the property on or before 4 December 2026.');
+    });
+
+    it('records a High Court transfer when staff answer Yes for an outright order', async () => {
+      const recorded = await app.post(
+        RECORD,
+        recordAnswers({
+          'order-does': 'outright',
+          'outright-possession': 'forthwith',
+          'outright-grounds': 'mandatory',
+          'outright-transfer': 'yes',
+        })
+      );
+      expect(recorded.location).toBe(CHECK_YOUR_ANSWERS);
+      await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }));
+      const [review] = submittedReviews() as { issue: Record<string, unknown> }[];
+      expect(review.issue).toMatchObject({ finalOrder: false, enforcementTransferred: true });
+    });
+
+    it('omits the transfer answer when staff change the outcome to adjournment', async () => {
+      // Going back can leave the earlier outright answer in the form.
+      const recorded = await app.post(
+        RECORD,
+        recordAnswers({
+          'order-does': 'adjournment',
+          adjournment: 'generally',
+          'outright-transfer': 'yes',
+          'final-order': 'yes',
+        })
+      );
+      expect(recorded.location).toBe(CHECK_YOUR_ANSWERS);
+      await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }));
+      const [review] = submittedReviews() as { issue: Record<string, unknown> }[];
+      expect(review.issue.finalOrder).toBe(true);
+      expect(review.issue).not.toHaveProperty('enforcementTransferred');
     });
   });
 
@@ -944,6 +989,126 @@ describe('confirm order review', () => {
     });
   });
 
+  describe('the parts a final order resolves', () => {
+    const MAIN_CLAIM = { kind: 'MAIN_CLAIM', id: 'claim-id', label: 'Main claim' };
+    const GA1 = { kind: 'GENERAL_APPLICATION', id: 'gen-app-1', label: 'General application GA1 - Defendant 1' };
+    const GA2 = { kind: 'GENERAL_APPLICATION', id: 'gen-app-2', label: 'General application GA2 - Claimant 1' };
+    const COUNTERCLAIM = { kind: 'COUNTERCLAIM', id: 'counterclaim-id', label: 'Counterclaim CC1 - Defendant 1' };
+
+    const reviewing = async (liveParts: (typeof MAIN_CLAIM)[]) => {
+      app = await caseworkerReviewing(undefined, undefined, liveParts);
+      await issueFromReview(app);
+    };
+    const issued = async () => {
+      await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }));
+      return (submittedReviews()[0] as { issue: Record<string, unknown> }).issue;
+    };
+    /** The lines of a check your answers row, if it is shown. */
+    const answerRow = async (key: string) =>
+      [...parse((await app.get(CHECK_YOUR_ANSWERS)).text).querySelectorAll('.govuk-summary-list__row')]
+        .find(row => row.querySelector('.govuk-summary-list__key')?.textContent?.trim() === key)
+        ?.querySelector('.pcs-preserve-lines')
+        ?.innerHTML.split('<br>');
+
+    it('asks which live parts when there are several, and issues the chosen ones by kind and id', async () => {
+      await reviewing([MAIN_CLAIM, GA1, GA2, COUNTERCLAIM]);
+      const page = parse((await app.get(RECORD)).text);
+      expect(
+        [...page.querySelectorAll('#conditional-final-order input[name="final-parts"]')].map(input =>
+          page.querySelector(`label[for="${input.id}"]`)?.textContent?.trim()
+        )
+      ).toEqual([MAIN_CLAIM.label, GA1.label, GA2.label, COUNTERCLAIM.label]);
+
+      const unchosen = await app.post(RECORD, recordAnswers({ 'final-order': 'yes' }));
+      expect(errors(unchosen.text)).toEqual(['Select which parts of the claim the final order refers to']);
+      expect(parse(unchosen.text).querySelector<HTMLInputElement>('#final-order')?.checked).toBe(true);
+
+      const chosen = {
+        'final-order': 'yes',
+        'final-parts': ['GENERAL_APPLICATION:gen-app-2', 'COUNTERCLAIM:counterclaim-id'],
+      };
+      expect((await app.post(RECORD, recordAnswers(chosen))).location).toBe(CHECK_YOUR_ANSWERS);
+      expect(await answerRow('Which parts of the claim does the final order refer to?')).toEqual([
+        GA2.label,
+        COUNTERCLAIM.label,
+      ]);
+      // Changing the answer shows the parts chosen.
+      const change = parse((await app.get(RECORD)).text);
+      expect(
+        [...change.querySelectorAll<HTMLInputElement>('input[name="final-parts"]:checked')].map(input => input.value)
+      ).toEqual(chosen['final-parts']);
+
+      expect(await issued()).toMatchObject({
+        finalOrder: true,
+        finalParts: [
+          { kind: 'GENERAL_APPLICATION', id: 'gen-app-2' },
+          { kind: 'COUNTERCLAIM', id: 'counterclaim-id' },
+        ],
+      });
+    });
+
+    it('issues an order changed from Yes to No as resolving no parts', async () => {
+      await reviewing([MAIN_CLAIM, GA1]);
+      await app.post(RECORD, recordAnswers({ 'final-order': 'yes', 'final-parts': 'MAIN_CLAIM:claim-id' }));
+      // The hidden checkboxes are still posted.
+      await app.post(RECORD, recordAnswers({ 'final-order': 'no', 'final-parts': 'MAIN_CLAIM:claim-id' }));
+
+      expect(await answerRow('Which parts of the claim does the final order refer to?')).toBeUndefined();
+      expect(await issued()).toMatchObject({ finalOrder: false, finalParts: [] });
+    });
+
+    it('does not ask about the only live part, which a final order resolves', async () => {
+      await reviewing([MAIN_CLAIM]);
+      expect(parse((await app.get(RECORD)).text).querySelector('input[name="final-parts"]')).toBeNull();
+
+      await app.post(RECORD, recordAnswers({ 'final-order': 'yes' }));
+
+      expect(await answerRow('Which parts of the claim does the final order refer to?')).toEqual(['Main claim']);
+      expect(await issued()).toMatchObject({ finalParts: [{ kind: 'MAIN_CLAIM', id: 'claim-id' }] });
+    });
+
+    it('keeps the answers from a review opened before the API supplied open parts', async () => {
+      app = await caseworkerReviewing();
+      startWithLiveParts();
+      await issueFromReview(app);
+      startWithLiveParts([MAIN_CLAIM, GA1]);
+
+      const oldForm = await app.post(RECORD, recordAnswers({ 'final-order': 'yes', seal: 'HIGH_COURT' }));
+      expect(oldForm.location).toBe(RECORD);
+      const refreshed = parse((await app.get(RECORD)).text);
+      expect(refreshed.querySelectorAll('input[name="final-parts"]')).toHaveLength(2);
+      expect(refreshed.querySelector<HTMLInputElement>('input[value="HIGH_COURT"]')?.checked).toBe(true);
+      expect((await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }))).location).toBe(RECORD);
+      expect(submittedReviews()).toHaveLength(0);
+    });
+
+    it('does not issue a final order when no part of the case is live, or with a part that is not', async () => {
+      await reviewing([]);
+      expect(errors((await app.post(RECORD, recordAnswers({ 'final-order': 'yes' }))).text)).toEqual([
+        'There are no open parts of the case for this order to finally resolve. Select No, or return the order to the Judge',
+      ]);
+      await app.close();
+
+      await reviewing([MAIN_CLAIM, GA1]);
+      const tampered = await app.post(
+        RECORD,
+        recordAnswers({ 'final-order': 'yes', 'final-parts': 'MAIN_CLAIM:other' })
+      );
+      expect(errors(tampered.text)).toEqual(['Select which parts of the claim the final order refers to']);
+      // A part that closed since the review opened: pcs-api refuses it, and nothing is issued.
+      await app.post(RECORD, recordAnswers({ 'final-order': 'yes', 'final-parts': 'GENERAL_APPLICATION:gen-app-1' }));
+      const stale = 'A part of the case you selected is no longer open. Reload the order and choose the parts again';
+      startWithLiveParts([MAIN_CLAIM]);
+      refuseNextEvent(stale);
+      const refused = await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }));
+      expect(errors(refused.text)).toEqual([stale]);
+      expect(parse(refused.text).querySelector('input[name="final-order"]:checked')).toBeNull();
+      expect((await app.get(CHECK_YOUR_ANSWERS)).location).toBe(RECORD);
+      await app.post(RECORD, recordAnswers({ 'final-order': 'yes' }));
+      expect(await answerRow('Which parts of the claim does the final order refer to?')).toEqual(['Main claim']);
+    });
+  });
+
   describe('check your answers', () => {
     beforeEach(async () => {
       app = await caseworkerReviewing();
@@ -1029,6 +1194,8 @@ describe('confirm order review', () => {
             reviewDates: [{ date: '2027-03-05', reason: 'UNLESS_ORDER', description: 'Check compliance' }],
             moneyJudgments: [],
             restitutionPermitted: true,
+            finalOrder: true,
+            finalParts: [{ kind: 'MAIN_CLAIM', id: 'claim-id' }],
             nextStepsComplete: true,
             serveAllParties: true,
             partiesToServe: [],
