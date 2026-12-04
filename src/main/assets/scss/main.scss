@@ -16,6 +16,24 @@
   background: $govuk-error-colour;
 }
 
+.xui-page-width {
+  box-sizing: border-box;
+  padding: 0 15px;
+}
+
+@media (min-width: 920px) {
+  .xui-page-width {
+    width: 900px;
+    float: left;
+  }
+}
+
+@media (min-width: 700px) {
+  .xui-confirmation-panel {
+    width: 630px;
+  }
+}
+
 .dashboard-notifications {
   .govuk-notification-banner {
     margin-bottom: govuk-spacing(4);

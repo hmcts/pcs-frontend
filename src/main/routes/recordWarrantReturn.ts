@@ -363,6 +363,7 @@ export default function recordWarrantReturnRoutes(app: Application): void {
             ...pageModel(req),
             headerModel: xuiHeaderModel(req),
             caseReferenceDisplay: caseNumber,
+            hideCaseTitle: true,
             ...caseDetails,
             title: `Outcome recorded as ${returnNameLabel(confirmation)}`,
             bodyLines: [`Case number: ${caseNumber}`],
