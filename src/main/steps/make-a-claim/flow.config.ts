@@ -2,9 +2,9 @@ import { MAKE_A_CLAIM_ROUTE } from '../../constants/makeAClaimRoutes';
 
 import { MAKE_A_CLAIM_EVENT_ID } from './claimDraft';
 import {
-  asksAssuredGrounds,
   asksEnglandOtherGrounds,
   asksEnglandRentArrearsGrounds,
+  asksOwedRent,
   asksProofType,
   asksRentDueDay,
   asksRentDueWeekday,
@@ -18,6 +18,7 @@ import {
   isExcludedTenancy,
   isIndividual,
   isOrganisation,
+  isRegulatedTenancy,
   isWalesClaim,
   needsGroundReasons,
   noticeServed,
@@ -66,7 +67,8 @@ export const flowConfig: JourneyFlowConfig = {
     'upload-gas-safety': { showCondition: hasWalesDocument('hasGasSafetyReport') },
     'eicr-available': { showCondition: isWalesClaim },
     'upload-eicr': { showCondition: hasWalesDocument('hasElectricalInstallationConditionReport') },
-    'rent-arrears-claim': { showCondition: req => isEnglandClaim(req) && asksAssuredGrounds(req) },
+    'regulated-grounds': { showCondition: isRegulatedTenancy },
+    'rent-arrears-claim': { showCondition: asksOwedRent },
     'rent-arrears-grounds': { showCondition: asksEnglandRentArrearsGrounds },
     'other-grounds-claim': { showCondition: asksEnglandRentArrearsGrounds },
     'other-grounds': { showCondition: asksEnglandOtherGrounds },

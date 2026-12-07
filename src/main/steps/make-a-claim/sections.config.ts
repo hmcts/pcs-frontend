@@ -66,6 +66,7 @@ export const makeAClaimSections: readonly SectionConfig[] = [
       'excluded-grounds-claim',
       'excluded-grounds',
       'excluded-reason',
+      'regulated-grounds',
       'rent-arrears-claim',
       'rent-arrears-grounds',
       'other-grounds-claim',

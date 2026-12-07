@@ -16,7 +16,9 @@ import {
   type NoticeMethod,
   OTHER_GROUND,
   claimsRentArrears,
+  hasRegulatedRentArrearsGround,
   isExcludedClaim,
+  isRegulatedClaim,
 } from '@services/citizenPossessionClaim.interface';
 
 export const MAKE_A_CLAIM_EVENT_ID = 'citizenMakePossessionClaim';
@@ -122,6 +124,25 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   }
   if (tenancy?.tenancyAgreementAvailable === 'YES') {
     delete tenancy.noTenancyAgreementReason;
+  }
+  if (isRegulatedClaim(normalised)) {
+    if (grounds) {
+      delete grounds.rentArrearsGrounds;
+      delete grounds.hasOtherGrounds;
+      delete grounds.groundReasons;
+      if (!hasRegulatedRentArrearsGround(normalised)) {
+        delete grounds.hasRentArrearsGrounds;
+      }
+      if (grounds.otherGrounds) {
+        grounds.otherGrounds = grounds.otherGrounds.filter(ground => ground === OTHER_GROUND);
+      }
+    }
+    if (!claimsRentArrears(normalised)) {
+      delete normalised.rentArrears;
+    }
+  } else if (grounds) {
+    delete grounds.regulatedGrounds;
+    delete grounds.regulatedGroundReasons;
   }
   if (isExcludedClaim(normalised)) {
     if (grounds) {

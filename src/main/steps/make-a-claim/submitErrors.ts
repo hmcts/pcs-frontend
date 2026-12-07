@@ -3,7 +3,7 @@ import type { Request } from 'express';
 import { CallbackRejectedError } from '../../HttpError';
 import { MAKE_A_CLAIM_START_ROUTE, PROPERTY_INELIGIBLE_URL } from '../../constants/makeAClaimRoutes';
 
-import { isWalesClaim } from './conditions';
+import { isRegulatedTenancy, isWalesClaim } from './conditions';
 import { flowConfig, taskListPath } from './flow.config';
 import { withReturnTo } from './returnTo';
 
@@ -46,8 +46,10 @@ const STEP_FOR_PATH: [pattern: RegExp, step: string][] = [
   [/^grounds\.hasExcludedGrounds$/, 'excluded-grounds-claim'],
   [/^grounds\.(excludedGrounds|excludedOtherGroundDetails)$/, 'excluded-grounds'],
   [/^grounds\.excludedReason$/, 'excluded-reason'],
-  [/^grounds\.(groundReasons|walesGroundReasons)(\.[A-Z0-9_]+|\.reason)?$/, 'ground-reason'],
+  [/^grounds\.(groundReasons|walesGroundReasons|regulatedGroundReasons)(\.[A-Z0-9_]+|\.reason)?$/, 'ground-reason'],
   [/^grounds\.(walesDiscretionaryGrounds|walesMandatoryGrounds)$/, 'wales-grounds'],
+  [/^grounds\.regulatedGrounds$/, 'regulated-grounds'],
+  [/^grounds\.hasRentArrearsGrounds$/, 'rent-arrears-claim'],
   [/^rentArrears\.currentArrears$/, 'current-arrears'],
   [/^rentArrears\.rentAmount$/, 'rent-amount'],
   [/^rentArrears\.arrearsAtNoticeDate$/, 'arrears-at-notice'],
@@ -83,6 +85,12 @@ const WALES_STEPS: Record<string, string> = {
   'upload-tenancy-agreement': 'upload-occupation-contract',
   'rent-arrears-claim': 'wales-grounds',
   'other-grounds': 'wales-grounds',
+};
+
+/** The page that asks a regulated tenancy the grounds the assured tenancy pages ask. */
+const REGULATED_STEPS: Record<string, string> = {
+  'rent-arrears-claim': 'regulated-grounds',
+  'other-grounds': 'regulated-grounds',
 };
 
 /** Refusals that mean the claimant cannot use the service, by where they are told so. */
@@ -129,12 +137,25 @@ interface ErrorSummaryItem {
   href?: string;
 }
 
-function stepForPath(path: string, caseId: string, wales: boolean): { step: string; href: string } | undefined {
+/** The pages that ask this claim's tenancy the answers the assured tenancy pages ask, where they differ. */
+function stepsInPlaceOf(req: Request): Record<string, string> {
+  if (isWalesClaim(req)) {
+    return WALES_STEPS;
+  }
+  return isRegulatedTenancy(req) ? REGULATED_STEPS : {};
+}
+
+function stepForPath(
+  path: string,
+  caseId: string,
+  inPlaceOf: Record<string, string>
+): { step: string; href: string } | undefined {
   const englandStep = STEP_FOR_PATH.find(([pattern]) => pattern.test(path))?.[1];
   if (!englandStep) {
     return undefined;
   }
-  const step = (wales && WALES_STEPS[englandStep]) || englandStep;
+  // Whether rent is owed is asked on its own page on a regulated tenancy, after Ground 1.
+  const step = /^grounds\.hasRentArrearsGrounds$/.test(path) ? englandStep : inPlaceOf[englandStep] || englandStep;
   if (step === 'check-your-answers') {
     return { step, href: path.endsWith('Agreed') ? '#statementOfTruth' : `#${path.split('.').pop()}` };
   }
@@ -150,7 +171,7 @@ function answerUrl(step: string, caseId: string, query = ''): string {
 function queryForPath(path: string): string {
   const defendant = Number(/^(?:defendants|additionalClaimants)\[(\d+)\]/.exec(path)?.[1] ?? 0);
   const row = /^rentArrears\.rentHistoryTable\[(\d+)\]\.(datePaid|amountPaid)$/.exec(path)?.[1];
-  const ground = /^grounds\.(?:groundReasons|walesGroundReasons)\.([A-Z0-9_]+)$/.exec(path)?.[1];
+  const ground = /^grounds\.(?:groundReasons|walesGroundReasons|regulatedGroundReasons)\.([A-Z0-9_]+)$/.exec(path)?.[1];
   if (ground) {
     return `?ground=${ground}`;
   }
@@ -167,7 +188,7 @@ export function submitErrorItems(req: Request, codes: string[]): ErrorSummaryIte
   const items = codes.map((code): ErrorSummaryItem => {
     const answer = ANSWER_REFUSAL.exec(code);
     if (answer) {
-      const target = stepForPath(answer[2], caseId, isWalesClaim(req));
+      const target = stepForPath(answer[2], caseId, stepsInPlaceOf(req));
       if (target) {
         const page = t(`makeAClaim:submitErrors.pages.${target.step}`);
         return {

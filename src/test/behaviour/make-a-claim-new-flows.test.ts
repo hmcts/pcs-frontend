@@ -471,6 +471,330 @@ describe('grounds for possession on an excluded tenancy', () => {
   });
 });
 
+describe('grounds for possession on a regulated tenancy', () => {
+  const REGULATED = {
+    eligibility: ELIGIBILITY,
+    tenancy: { tenancyType: 'REGULATED', tenancyStartDate: '2018-01-15', tenancyAgreementAvailable: 'NO' },
+  };
+  const AGREEMENT = {
+    value: { document_url: 'http://dm/1', document_binary_url: 'http://dm/1/binary', document_filename: 'tenancy.pdf' },
+  };
+
+  const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
+  const labelsIn = (fieldset: Element | undefined) =>
+    [...(fieldset?.querySelectorAll('.govuk-checkboxes__label') ?? [])].map(label => label.textContent?.trim());
+
+  it('goes from the agreement pages straight to the regulated grounds, whether or not it can upload (AC21)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...REGULATED, tenancy: { tenancyType: 'REGULATED', tenancyStartDate: '2018-01-15' } });
+    const cannot = await app.post(claimPath('tenancy-agreement'), {
+      tenancyAgreementAvailable: 'no',
+      'tenancyAgreementAvailable.noTenancyAgreementReason': 'Lost in a flood',
+    });
+    expect(cannot.location).toMatch(new RegExp(`^${claimPath('regulated-grounds')}`));
+
+    givenClaim({
+      ...REGULATED,
+      tenancy: { tenancyType: 'REGULATED', tenancyAgreementAvailable: 'YES', tenancyAgreementDocuments: [AGREEMENT] },
+    });
+    const can = await app.post(claimPath('upload-tenancy-agreement'), {});
+    expect(can.location).toMatch(new RegExp(`^${claimPath('regulated-grounds')}`));
+  });
+
+  it('shows the grounds page content with the regulated tenancy grounds only (AC22 to AC25)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(REGULATED);
+    const grounds = await page(claimPath('regulated-grounds'));
+    expect(grounds.title).toMatch(/^What are your grounds for possession\?/);
+    expect(grounds.querySelector('h1')?.textContent?.trim()).toBe('What are your grounds for possession?');
+    const body = text(grounds.body.innerHTML);
+    expect(body).toContain(
+      'Select the grounds you want to use for this claim. These may be the same grounds you included in the notice you served.'
+    );
+    expect(body).toContain(
+      'If you want to rely on additional grounds for possession since serving the notice, you can select them here.'
+    );
+    expect(body).toContain('Read guidance about possession grounds (opens in new tab).');
+    const fieldsets = [...grounds.querySelectorAll('fieldset')];
+    expect(fieldsets.map(fieldset => fieldset.querySelector('legend')?.textContent?.trim())).toEqual([
+      'Mandatory grounds',
+      'Discretionary grounds',
+    ]);
+    expect(body).toContain(
+      'If you make a claim on mandatory grounds, the court will accept your reasons for possession if they can be proven. Select all that apply.'
+    );
+    expect(body).toContain(
+      'If you make a claim on discretionary grounds, a judge can decide whether to grant possession. You will need to demonstrate that possession is reasonable. Select all that apply.'
+    );
+    expect(labelsIn(fieldsets[0])).toEqual([
+      'Returning owner occupier (Ground 11)',
+      'Landlord’s retirement home (Ground 12)',
+      'Holiday let (Ground 13)',
+      'Student let (Ground 14)',
+      'Minister of religion (Ground 15)',
+      'Agricultural employee (Ground 16)',
+      'Letting by armed forces personnel (Ground 20)',
+      'Others',
+    ]);
+    expect(labelsIn(fieldsets[1])).toEqual([
+      'Rent arrears or breach of the tenancy (Ground 1)',
+      'Nuisance, annoyance, illegal or immoral use of the property (Ground 2)',
+      'Deterioration in the condition of the property (Ground 3)',
+      'Deterioration of furniture (Ground 4)',
+      'Tenant’s notice to quit (Ground 5)',
+      'Assignment or sublet without consent (Ground 6)',
+      'Former employee of the landlord (Ground 8)',
+      'Occupation by landlord or family member (Ground 9)',
+      'Tenant has overcharged subtenant (Ground 10)',
+      'No right to rent (Ground 10A)',
+      'Others',
+    ]);
+    expect(grounds.querySelectorAll('input[type="checkbox"]:checked')).toHaveLength(0);
+    expect(body).not.toContain('Redevelopment (Ground 6)');
+    expect(body).not.toContain('Breach of tenancy (Ground 12)');
+    expect(buttons(grounds.body.innerHTML)).toContain('Save and continue');
+  });
+
+  it('needs a ground, and the details of Others in a 500 character field (AC26)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(REGULATED);
+    const grounds = await page(claimPath('regulated-grounds'));
+    expect(grounds.querySelector('label[for="mandatoryGrounds.otherGroundsDetails"]')?.textContent?.trim()).toBe(
+      'Give details of your other grounds for possession'
+    );
+    expect(grounds.querySelector('[data-module="govuk-character-count"]')?.getAttribute('data-maxlength')).toBe('500');
+    expect(text((await app.post(claimPath('regulated-grounds'), {})).text)).toContain(
+      'Select at least one ground for possession'
+    );
+    expect(text((await app.post(claimPath('regulated-grounds'), { discretionaryGrounds: ['OTHER'] })).text)).toContain(
+      'Give details of your other grounds for possession'
+    );
+  });
+
+  it.each([
+    [{ discretionaryGrounds: ['REGULATED_GROUND_1'] }, 'rent-arrears-claim'],
+    [{ mandatoryGrounds: ['REGULATED_GROUND_13'], discretionaryGrounds: ['REGULATED_GROUND_1'] }, 'rent-arrears-claim'],
+    [{ mandatoryGrounds: ['REGULATED_GROUND_13'] }, 'ground-reason'],
+    [{ mandatoryGrounds: ['OTHER'], 'mandatoryGrounds.otherGroundsDetails': 'Subletting' }, 'tenancy-cya'],
+  ])('goes from the grounds page with %j to %s (AC27)', async (body, next) => {
+    app = await bootMakeAClaim();
+    givenClaim(REGULATED);
+    expect((await app.post(claimPath('regulated-grounds'), body)).location).toBe(`${claimPath(next)}?nav=1`);
+  });
+
+  it('asks whether rent is owed after Ground 1, then for the reason for Ground 1 (AC28, AC29)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...REGULATED, grounds: { regulatedGrounds: ['REGULATED_GROUND_1'] } });
+    const owedRent = await page(claimPath('rent-arrears-claim'));
+    expect(owedRent.querySelector('h1')?.textContent?.trim()).toBe(
+      'Are you claiming possession because you’re owed rent?'
+    );
+    expect(text(owedRent.body.innerHTML)).toContain('This is known as ‘rent arrears’.');
+    expect(owedRent.querySelectorAll('input[type="radio"]:checked')).toHaveLength(0);
+    expect(owedRent.querySelector('.govuk-back-link')?.getAttribute('href')).toMatch(
+      new RegExp(`^${claimPath('regulated-grounds')}`)
+    );
+
+    const tasks = async () => text((await app.get(claimPath('task-list'))).text);
+    const yes = await app.post(claimPath('rent-arrears-claim'), { hasRentArrearsGrounds: 'yes' });
+    expect(yes.location).toBe(`${claimPath('ground-reason')}?nav=1`);
+    expect(await tasks()).toContain('Proof of rent arrears');
+    expect(text((await app.get(claimPath('ground-reason'))).text)).toContain(
+      'Why are you making a claim for possession under ground 1 (rent arrears or breach of the tenancy)?'
+    );
+
+    const no = await app.post(claimPath('rent-arrears-claim'), { hasRentArrearsGrounds: 'no' });
+    expect(no.location).toBe(`${claimPath('ground-reason')}?nav=1`);
+    expect(await tasks()).not.toContain('Proof of rent arrears');
+  });
+
+  it('asks a reason for each ground but Others, mandatory first, then goes to the summary (AC30)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(REGULATED);
+    expect(
+      (
+        await app.post(claimPath('regulated-grounds'), {
+          mandatoryGrounds: ['REGULATED_GROUND_13', 'OTHER'],
+          'mandatoryGrounds.otherGroundsDetails': 'Subletting',
+          discretionaryGrounds: ['REGULATED_GROUND_9'],
+        })
+      ).location
+    ).toBe(`${claimPath('ground-reason')}?nav=1`);
+    expect(text((await app.get(claimPath('ground-reason'))).text)).toContain(
+      'Why are you making a claim for possession under ground 13 (holiday let)?'
+    );
+    expect(
+      (await app.post(`${claimPath('ground-reason')}?ground=REGULATED_GROUND_13`, { groundReason: 'Holiday home' }))
+        .location
+    ).toBe(`${claimPath('ground-reason')}?ground=REGULATED_GROUND_9`);
+    expect(
+      (await app.post(`${claimPath('ground-reason')}?ground=REGULATED_GROUND_9`, { groundReason: 'My son' })).location
+    ).toMatch(new RegExp(`^${claimPath('tenancy-cya')}`));
+    expect((await app.get(`${claimPath('ground-reason')}?ground=OTHER`)).location).toBe(
+      `${claimPath('ground-reason')}?ground=REGULATED_GROUND_13`
+    );
+    expect(storedClaim().grounds).toEqual({
+      regulatedGrounds: ['REGULATED_GROUND_13', 'REGULATED_GROUND_9'],
+      otherGrounds: ['OTHER'],
+      otherGroundsDetails: 'Subletting',
+      regulatedGroundReasons: [
+        expect.objectContaining({ value: { ground: 'REGULATED_GROUND_13', reason: 'Holiday home' } }),
+        expect.objectContaining({ value: { ground: 'REGULATED_GROUND_9', reason: 'My son' } }),
+      ],
+    });
+  });
+
+  it('shows the grounds, owed rent and reason rows on the summary, and no rent arrears grounds row (AC31)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...REGULATED,
+      grounds: {
+        regulatedGrounds: ['REGULATED_GROUND_1', 'REGULATED_GROUND_13'],
+        hasRentArrearsGrounds: 'YES',
+        otherGrounds: ['OTHER'],
+        otherGroundsDetails: 'Subletting',
+        regulatedGroundReasons: [
+          { id: 'a', value: { ground: 'REGULATED_GROUND_13', reason: 'Holiday home' } },
+          { id: 'b', value: { ground: 'REGULATED_GROUND_1', reason: 'Rent unpaid' } },
+        ],
+      },
+    });
+    const summary = await page(claimPath('tenancy-cya'));
+    const rows = [...summary.querySelectorAll('.govuk-summary-list__row')].map(row => ({
+      key: row.querySelector('.govuk-summary-list__key')?.textContent?.trim(),
+      value: [...(row.querySelector('.govuk-summary-list__value')?.childNodes ?? [])]
+        .map(node => node.textContent?.trim())
+        .filter(Boolean),
+      href: row.querySelector('.govuk-summary-list__actions a')?.getAttribute('href'),
+    }));
+    const grounds = rows.find(row => row.key === 'What are your grounds for possession?');
+    expect(grounds?.value).toEqual([
+      'Holiday let (Ground 13)',
+      'Rent arrears or breach of the tenancy (Ground 1)',
+      'Others',
+      'Subletting',
+    ]);
+    expect(grounds?.href).toMatch(new RegExp(`^${claimPath('regulated-grounds')}`));
+    expect(rows.find(row => row.key === 'Are you claiming possession because you’re owed rent?')?.value).toEqual([
+      'Yes',
+    ]);
+    expect(
+      rows.find(
+        row =>
+          row.key ===
+          'Why are you making a claim for possession under Rent arrears or breach of the tenancy (Ground 1)?'
+      )?.href
+    ).toMatch(new RegExp(`^${claimPath('ground-reason')}\\?ground=REGULATED_GROUND_1`));
+    expect(rows.map(row => row.key)).not.toContain('What are your rent arrears grounds for possession?');
+    expect(rows.map(row => row.key)).not.toContain('Do you have any other grounds for possession?');
+    expect(summary.querySelector('.govuk-back-link')?.getAttribute('href')).toBe(
+      `${claimPath('ground-reason')}?ground=REGULATED_GROUND_1`
+    );
+
+    givenClaim({
+      ...REGULATED,
+      grounds: {
+        regulatedGrounds: ['REGULATED_GROUND_13'],
+        regulatedGroundReasons: [{ id: 'a', value: { ground: 'REGULATED_GROUND_13', reason: 'Holiday home' } }],
+      },
+    });
+    expect(text((await app.get(claimPath('tenancy-cya'))).text)).not.toContain(
+      'Are you claiming possession because you’re owed rent?'
+    );
+  });
+
+  it('deletes the owed rent answer and the rent arrears answers when Ground 1 is unticked (AC32)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...REGULATED,
+      grounds: {
+        regulatedGrounds: ['REGULATED_GROUND_1', 'REGULATED_GROUND_13'],
+        hasRentArrearsGrounds: 'YES',
+        regulatedGroundReasons: [
+          { id: 'a', value: { ground: 'REGULATED_GROUND_13', reason: 'Holiday home' } },
+          { id: 'b', value: { ground: 'REGULATED_GROUND_1', reason: 'Rent unpaid' } },
+        ],
+      },
+      rentArrears: { rentAmount: '100000', rentFrequency: 'MONTHLY' },
+    });
+    expect(text((await app.get(claimPath('task-list'))).text)).toContain('Proof of rent arrears');
+
+    await app.post(claimPath('regulated-grounds'), { mandatoryGrounds: ['REGULATED_GROUND_13'] });
+    expect(storedClaim().grounds).toEqual({
+      regulatedGrounds: ['REGULATED_GROUND_13'],
+      otherGrounds: [],
+      regulatedGroundReasons: [
+        expect.objectContaining({ value: { ground: 'REGULATED_GROUND_13', reason: 'Holiday home' } }),
+      ],
+    });
+    expect(storedClaim().rentArrears).toBeUndefined();
+    expect(text((await app.get(claimPath('task-list'))).text)).not.toContain('Proof of rent arrears');
+  });
+
+  it('deletes the grounds of the other tenancy type on changing to or from a regulated tenancy (AC33)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...REGULATED,
+      tenancy: { tenancyType: 'ASSURED' },
+      grounds: {
+        hasRentArrearsGrounds: 'YES',
+        rentArrearsGrounds: ['GROUND_8'],
+        hasOtherGrounds: 'YES',
+        otherGrounds: ['GROUND_6'],
+        groundReasons: [{ id: 'a', value: { ground: 'GROUND_6', reason: 'Works' } }],
+      },
+      rentArrears: { rentAmount: '100000' },
+    });
+    await app.post(claimPath('tenancy-type'), { tenancyType: 'REGULATED' });
+    expect(storedClaim().grounds ?? {}).toEqual({});
+    expect(storedClaim().rentArrears).toBeUndefined();
+    const grounds = text((await app.get(claimPath('regulated-grounds'))).text);
+    expect(grounds).toContain('Holiday let (Ground 13)');
+
+    givenClaim({
+      ...REGULATED,
+      grounds: {
+        regulatedGrounds: ['REGULATED_GROUND_1'],
+        hasRentArrearsGrounds: 'YES',
+        regulatedGroundReasons: [{ id: 'b', value: { ground: 'REGULATED_GROUND_1', reason: 'Rent unpaid' } }],
+      },
+      rentArrears: { rentAmount: '100000' },
+    });
+    await app.post(claimPath('tenancy-type'), { tenancyType: 'ASSURED' });
+    expect(storedClaim().grounds ?? {}).toEqual({});
+    expect(storedClaim().rentArrears).toBeUndefined();
+    expect(
+      (
+        await app.post(claimPath('tenancy-agreement'), {
+          tenancyAgreementAvailable: 'no',
+          'tenancyAgreementAvailable.noTenancyAgreementReason': 'Lost in a flood',
+        })
+      ).location
+    ).toMatch(new RegExp(`^${claimPath('rent-arrears-claim')}`));
+  });
+
+  it('shows the saved grounds and details again (AC34)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...REGULATED,
+      grounds: {
+        regulatedGrounds: ['REGULATED_GROUND_13'],
+        otherGrounds: ['OTHER'],
+        otherGroundsDetails: 'Subletting',
+      },
+    });
+    const grounds = await page(claimPath('regulated-grounds'));
+    const ticked = [...grounds.querySelectorAll('input[type="checkbox"]:checked')].map(input =>
+      input.getAttribute('value')
+    );
+    expect(ticked).toEqual(['REGULATED_GROUND_13', 'OTHER']);
+    expect(
+      (grounds.querySelector('textarea[name="mandatoryGrounds.otherGroundsDetails"]') as HTMLTextAreaElement | null)
+        ?.value
+    ).toBe('Subletting');
+  });
+});
+
 describe('the hand-off to Your Support', () => {
   const CLAIM = { eligibility: ELIGIBILITY, claimant: CLAIMANT };
 

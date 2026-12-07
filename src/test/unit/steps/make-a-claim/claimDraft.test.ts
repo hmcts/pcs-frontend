@@ -75,6 +75,72 @@ describe('normaliseClaim', () => {
     });
   });
 
+  describe('on a regulated tenancy', () => {
+    const REGULATED = { tenancy: { tenancyType: 'REGULATED' as const } };
+
+    it('keeps the regulated grounds, Others and the owed rent answer with Ground 1, and drops the assured grounds', () => {
+      expect(
+        normaliseClaim({
+          ...REGULATED,
+          grounds: {
+            hasRentArrearsGrounds: 'YES',
+            rentArrearsGrounds: ['GROUND_8'],
+            hasOtherGrounds: 'YES',
+            otherGrounds: ['GROUND_6', 'OTHER'],
+            otherGroundsDetails: 'Subletting',
+            groundReasons: [{ id: 'a', value: { ground: 'GROUND_6', reason: 'Stale' } }],
+            regulatedGrounds: ['REGULATED_GROUND_1', 'REGULATED_GROUND_13'],
+            regulatedGroundReasons: [{ id: 'b', value: { ground: 'REGULATED_GROUND_13', reason: 'Holiday let' } }],
+          },
+          rentArrears: { rentAmount: '100000' },
+        })
+      ).toEqual({
+        ...REGULATED,
+        grounds: {
+          hasRentArrearsGrounds: 'YES',
+          otherGrounds: ['OTHER'],
+          otherGroundsDetails: 'Subletting',
+          regulatedGrounds: ['REGULATED_GROUND_1', 'REGULATED_GROUND_13'],
+          regulatedGroundReasons: [{ id: 'b', value: { ground: 'REGULATED_GROUND_13', reason: 'Holiday let' } }],
+        },
+        rentArrears: { rentAmount: '100000' },
+      });
+    });
+
+    it('drops the owed rent answer and the rent arrears answers without Ground 1', () => {
+      expect(
+        normaliseClaim({
+          ...REGULATED,
+          grounds: { hasRentArrearsGrounds: 'YES', regulatedGrounds: ['REGULATED_GROUND_13'] },
+          rentArrears: { rentAmount: '100000' },
+        })
+      ).toEqual({ ...REGULATED, grounds: { regulatedGrounds: ['REGULATED_GROUND_13'] } });
+    });
+
+    it('drops the rent arrears answers when no rent is owed under Ground 1', () => {
+      expect(
+        normaliseClaim({
+          ...REGULATED,
+          grounds: { hasRentArrearsGrounds: 'NO', regulatedGrounds: ['REGULATED_GROUND_1'] },
+          rentArrears: { rentAmount: '100000' },
+        })
+      ).toEqual({ ...REGULATED, grounds: { hasRentArrearsGrounds: 'NO', regulatedGrounds: ['REGULATED_GROUND_1'] } });
+    });
+
+    it('drops the regulated grounds on any other tenancy', () => {
+      expect(
+        normaliseClaim({
+          tenancy: { tenancyType: 'ASSURED' },
+          grounds: {
+            otherGrounds: ['GROUND_6'],
+            regulatedGrounds: ['REGULATED_GROUND_13'],
+            regulatedGroundReasons: [{ id: 'b', value: { ground: 'REGULATED_GROUND_13', reason: 'Holiday let' } }],
+          },
+        }).grounds
+      ).toEqual({ otherGrounds: ['GROUND_6'] });
+    });
+  });
+
   it('drops the documents or the reason of a required document question for a property in Wales', () => {
     expect(
       normaliseClaim({

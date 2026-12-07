@@ -28,6 +28,7 @@ import {
   type YesNo,
   groundReasonsOf,
   groundsNeedingReasons,
+  regulatedGroundsOf,
 } from '@services/citizenPossessionClaim.interface';
 
 type CitizenClaimant = NonNullable<CitizenPossessionClaim['claimant']>;
@@ -396,6 +397,11 @@ export function tenancyCard(req: Request, agreementFilesOnQuestion = false): Sum
       ...(grounds.excludedOtherGroundDetails ? [grounds.excludedOtherGroundDetails] : []),
     ])
     .add('excluded-reason', 'excludedReason', grounds.excludedReason)
+    .add('regulated-grounds', 'regulatedGrounds', [
+      ...regulatedGroundsOf(claim).map(g => t(`makeAClaim:grounds.${g}`)),
+      ...(grounds.otherGrounds?.includes(OTHER_GROUND) ? [t('makeAClaim:groundsOnList.OTHER')] : []),
+      ...(grounds.otherGroundsDetails ? [grounds.otherGroundsDetails] : []),
+    ])
     .add('rent-arrears-claim', 'hasRentArrearsGrounds', yesNo(t, grounds.hasRentArrearsGrounds))
     .add(
       'rent-arrears-grounds',

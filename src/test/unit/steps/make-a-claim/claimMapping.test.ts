@@ -750,6 +750,108 @@ describe('claim mappings', () => {
     });
   });
 
+  describe('regulated tenancy grounds', () => {
+    const regulated: CitizenPossessionClaim = {
+      eligibility: { legislativeCountry: 'England' },
+      tenancy: { tenancyType: 'REGULATED' },
+    };
+    const chosen = roundTrip(
+      'regulated-grounds',
+      {
+        mandatoryGrounds: ['REGULATED_GROUND_13', 'OTHER', 'GROUND_6'],
+        'mandatoryGrounds.otherGroundsDetails': 'Subletting',
+        discretionaryGrounds: ['REGULATED_GROUND_9', 'REGULATED_GROUND_1', 'GROUND_12'],
+      },
+      regulated
+    );
+
+    it('saves only the regulated grounds as pcs-api’s codes, keeping Others with its details', () => {
+      expect(chosen.saved.grounds).toEqual({
+        regulatedGrounds: ['REGULATED_GROUND_13', 'REGULATED_GROUND_9', 'REGULATED_GROUND_1'],
+        otherGrounds: ['OTHER'],
+        otherGroundsDetails: 'Subletting',
+        regulatedGroundReasons: [],
+      });
+      expect(chosen.form).toEqual({
+        mandatoryGrounds: ['REGULATED_GROUND_13', 'OTHER'],
+        'mandatoryGrounds.otherGroundsDetails': 'Subletting',
+        discretionaryGrounds: ['REGULATED_GROUND_9', 'REGULATED_GROUND_1'],
+        'discretionaryGrounds.otherGroundsDetails': 'Subletting',
+      });
+      expect(chosen.answered).toBe(true);
+    });
+
+    it('asks a reason for every regulated ground but Others, mandatory grounds first, in the page order', () => {
+      expect(groundsNeedingReasons(chosen.saved)).toEqual([
+        'REGULATED_GROUND_13',
+        'REGULATED_GROUND_1',
+        'REGULATED_GROUND_9',
+      ]);
+      expect(groundForReasonOf(request({ ground: 'OTHER' }), chosen.saved)).toBeUndefined();
+    });
+
+    it('keeps the reasons with the regulated grounds, and drops those of grounds no longer chosen', () => {
+      const reason = roundTrip(
+        'ground-reason',
+        { groundReason: 'Let as a holiday home' },
+        chosen.saved,
+        request({ ground: 'REGULATED_GROUND_13' })
+      );
+      expect(reason.saved.grounds?.regulatedGroundReasons).toEqual([
+        { id: expect.any(String), value: { ground: 'REGULATED_GROUND_13', reason: 'Let as a holiday home' } },
+      ]);
+      expect(reason.saved.grounds?.groundReasons).toBeUndefined();
+
+      const dropped = roundTrip('regulated-grounds', { discretionaryGrounds: ['REGULATED_GROUND_1'] }, reason.saved);
+      expect(dropped.saved.grounds?.regulatedGroundReasons).toEqual([]);
+    });
+
+    it('deletes the owed rent answer when Ground 1 is unticked', () => {
+      const owed = { ...chosen.saved, grounds: { ...chosen.saved.grounds, hasRentArrearsGrounds: 'YES' as const } };
+      expect(
+        roundTrip('regulated-grounds', { discretionaryGrounds: ['REGULATED_GROUND_1'] }, owed).saved.grounds
+          ?.hasRentArrearsGrounds
+      ).toBe('YES');
+      expect(
+        roundTrip('regulated-grounds', { mandatoryGrounds: ['REGULATED_GROUND_13'] }, owed).saved.grounds
+          ?.hasRentArrearsGrounds
+      ).toBeUndefined();
+    });
+
+    it.each([
+      ['ASSURED', 'REGULATED'],
+      ['REGULATED', 'ASSURED'],
+      ['REGULATED', 'EXCLUDED'],
+    ] as const)('forgets the grounds, reasons, owed rent and rent arrears on changing from %s to %s', (from, to) => {
+      const claim: CitizenPossessionClaim = {
+        tenancy: { tenancyType: from },
+        grounds: {
+          hasRentArrearsGrounds: 'YES',
+          rentArrearsGrounds: ['GROUND_8'],
+          hasOtherGrounds: 'YES',
+          otherGrounds: ['GROUND_6', 'OTHER'],
+          otherGroundsDetails: 'Subletting',
+          groundReasons: [{ id: 'a', value: { ground: 'GROUND_6', reason: 'Works' } }],
+          regulatedGrounds: ['REGULATED_GROUND_1'],
+          regulatedGroundReasons: [{ id: 'b', value: { ground: 'REGULATED_GROUND_1', reason: 'Arrears' } }],
+          hasExcludedGrounds: 'YES',
+        },
+        rentArrears: { rentAmount: '100000' },
+      };
+      const { saved } = roundTrip('tenancy-type', { tenancyType: to }, claim);
+      expect(saved.grounds).toEqual({ hasExcludedGrounds: 'YES' });
+      expect(saved.rentArrears).toBeUndefined();
+    });
+
+    it('keeps the grounds when the tenancy type changes between two that are not regulated', () => {
+      const claim: CitizenPossessionClaim = {
+        tenancy: { tenancyType: 'ASSURED' },
+        grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_6'] },
+      };
+      expect(roundTrip('tenancy-type', { tenancyType: 'OTHER' }, claim).saved.grounds).toEqual(claim.grounds);
+    });
+  });
+
   describe('Wales grounds', () => {
     const wales: CitizenPossessionClaim = { eligibility: { legislativeCountry: 'Wales' } };
     const chosen = roundTrip(

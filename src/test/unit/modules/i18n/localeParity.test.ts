@@ -441,6 +441,7 @@ const AWAITING_TRANSLATION = new Set<string>([
   'makeAClaim/rentArrearsGrounds.json',
   'makeAClaim/otherGroundsClaim.json',
   'makeAClaim/otherGrounds.json',
+  'makeAClaim/regulatedGrounds.json',
   'makeAClaim/groundReason.json',
   'makeAClaim/tenancyCya.json',
   'makeAClaim/noticeDetails.json',

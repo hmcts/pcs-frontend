@@ -3,7 +3,13 @@ import type { Request } from 'express';
 import { readClaim } from './claimDraft';
 import { TABLE_FREQUENCIES } from './rentHistory';
 
-import { type ProofType, groundsNeedingReasons, isExcludedClaim } from '@services/citizenPossessionClaim.interface';
+import {
+  type ProofType,
+  groundsNeedingReasons,
+  hasRegulatedRentArrearsGround,
+  isExcludedClaim,
+  isRegulatedClaim,
+} from '@services/citizenPossessionClaim.interface';
 
 export const isIndividual = (req: Request): boolean =>
   readClaim(req).claimant?.individualOrOrganisation === 'INDIVIDUAL';
@@ -24,7 +30,16 @@ export const isExcludedTenancy = (req: Request): boolean => isExcludedClaim(read
 export const hasExcludedGrounds = (req: Request): boolean =>
   isExcludedTenancy(req) && readClaim(req).grounds?.hasExcludedGrounds === 'YES';
 
-export const asksAssuredGrounds = (req: Request): boolean => !isExcludedTenancy(req);
+export const isRegulatedTenancy = (req: Request): boolean => isRegulatedClaim(readClaim(req));
+
+export const asksAssuredGrounds = (req: Request): boolean => !isExcludedTenancy(req) && !isRegulatedTenancy(req);
+
+/** A regulated tenancy is asked whether rent is owed after its grounds, and only when it chose Ground 1. */
+const asksRegulatedOwedRent = (req: Request): boolean => hasRegulatedRentArrearsGround(readClaim(req));
+
+/** Whether rent is owed is asked before the assured grounds, or after a regulated tenancy's Ground 1. */
+export const asksOwedRent = (req: Request): boolean =>
+  isEnglandClaim(req) && (asksAssuredGrounds(req) || asksRegulatedOwedRent(req));
 
 export const hasRentArrearsGrounds = (req: Request): boolean =>
   asksAssuredGrounds(req) && readClaim(req).grounds?.hasRentArrearsGrounds === 'YES';
@@ -102,4 +117,4 @@ export const asksRentInterval = (req: Request): boolean =>
   usesTable(req) && rentArrearsOf(req)?.rentFrequency === 'OTHER';
 
 export const needsGroundReasons = (req: Request): boolean =>
-  asksOtherGrounds(req) && groundsNeedingReasons(readClaim(req)).length > 0;
+  (asksOtherGrounds(req) || isRegulatedTenancy(req)) && groundsNeedingReasons(readClaim(req)).length > 0;

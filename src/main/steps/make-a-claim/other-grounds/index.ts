@@ -47,13 +47,19 @@ const group = (name: string, translationPrefix: string, grounds: readonly string
     ...extra,
   }) as FormFieldConfig;
 
+/** A mandatory and a discretionary group of grounds, each ending with "Others"; one ground in either is enough. */
+export const groundsPageFields = (
+  mandatory: readonly string[],
+  discretionary: readonly string[]
+): FormFieldConfig[] => [
+  group('mandatoryGrounds', 'mandatory', mandatory, {
+    required: formData => noneChosen(formData.discretionaryGrounds),
+  }),
+  group('discretionaryGrounds', 'discretionary', discretionary, {}),
+];
+
 export const step: StepDefinition = createMakeAClaimStep({
   stepName: 'other-grounds',
   stepDir: __dirname,
-  fields: [
-    group('mandatoryGrounds', 'mandatory', MANDATORY_GROUNDS_LISTED, {
-      required: formData => noneChosen(formData.discretionaryGrounds),
-    }),
-    group('discretionaryGrounds', 'discretionary', DISCRETIONARY_GROUNDS_LISTED, {}),
-  ],
+  fields: groundsPageFields(MANDATORY_GROUNDS_LISTED, DISCRETIONARY_GROUNDS_LISTED),
 });

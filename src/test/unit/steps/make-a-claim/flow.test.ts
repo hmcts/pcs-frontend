@@ -228,6 +228,66 @@ describe('the claim journey', () => {
     await expect(next(upload, 'arrears-proof')).resolves.toBe('upload-rent-statement');
   });
 
+  describe('on a regulated tenancy', () => {
+    const regulated = (grounds: CitizenPossessionClaim['grounds'] = {}): CitizenPossessionClaim => ({
+      tenancy: { tenancyType: 'REGULATED', tenancyAgreementAvailable: 'NO' },
+      grounds,
+    });
+
+    it.each([
+      ['tenancy-agreement', regulated(), 'regulated-grounds'],
+      ['upload-tenancy-agreement', regulated(), 'regulated-grounds'],
+      ['regulated-grounds', regulated({ regulatedGrounds: ['REGULATED_GROUND_1'] }), 'rent-arrears-claim'],
+      [
+        'regulated-grounds',
+        regulated({ regulatedGrounds: ['REGULATED_GROUND_1', 'REGULATED_GROUND_13'] }),
+        'rent-arrears-claim',
+      ],
+      ['regulated-grounds', regulated({ regulatedGrounds: ['REGULATED_GROUND_13'] }), 'ground-reason'],
+      ['regulated-grounds', regulated({ otherGrounds: ['OTHER'] }), 'tenancy-cya'],
+      [
+        'rent-arrears-claim',
+        regulated({ regulatedGrounds: ['REGULATED_GROUND_1'], hasRentArrearsGrounds: 'YES' }),
+        'ground-reason',
+      ],
+      [
+        'rent-arrears-claim',
+        regulated({ regulatedGrounds: ['REGULATED_GROUND_1'], hasRentArrearsGrounds: 'NO' }),
+        'ground-reason',
+      ],
+      [
+        'notice-cya',
+        regulated({ regulatedGrounds: ['REGULATED_GROUND_1'], hasRentArrearsGrounds: 'YES' }),
+        'rent-arrears',
+      ],
+      [
+        'notice-cya',
+        regulated({ regulatedGrounds: ['REGULATED_GROUND_1'], hasRentArrearsGrounds: 'NO' }),
+        'circumstances',
+      ],
+      [
+        'notice-cya',
+        regulated({ regulatedGrounds: ['REGULATED_GROUND_13'], hasRentArrearsGrounds: 'YES' }),
+        'circumstances',
+      ],
+    ] as [string, CitizenPossessionClaim, string][])('goes from %s with %j to %s', async (step, claim, expected) => {
+      await expect(next(claim, step)).resolves.toBe(expected);
+    });
+
+    it('goes back from the grounds to the agreement pages, and from the owed rent question to the grounds', async () => {
+      await expect(previous(regulated(), 'regulated-grounds')).resolves.toBe('tenancy-agreement');
+      await expect(
+        previous(
+          { ...regulated(), tenancy: { tenancyType: 'REGULATED', tenancyAgreementAvailable: 'YES' } },
+          'regulated-grounds'
+        )
+      ).resolves.toBe('upload-tenancy-agreement');
+      await expect(
+        previous(regulated({ regulatedGrounds: ['REGULATED_GROUND_1'] }), 'rent-arrears-claim')
+      ).resolves.toBe('regulated-grounds');
+    });
+  });
+
   it('goes back through the new question order', async () => {
     const other: CitizenPossessionClaim = {
       rentArrears: { rentFrequency: 'OTHER', rentPaymentPattern: 'INFORMAL' },

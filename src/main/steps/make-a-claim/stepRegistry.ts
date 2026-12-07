@@ -54,6 +54,7 @@ import { step as otherGroundsClaim } from './other-grounds-claim';
 import { step as otherInformation } from './other-information';
 import { step as otherReasons } from './other-reasons';
 import { step as recoverySteps } from './recovery-steps';
+import { step as regulatedGrounds } from './regulated-grounds';
 import { step as removeClaimant } from './remove-claimant';
 import { step as removeDefendant } from './remove-defendant';
 import { step as rentAmount } from './rent-amount';
@@ -127,6 +128,7 @@ export const stepRegistry: Record<string, StepDefinition> = {
   'excluded-grounds-claim': excludedGroundsClaim,
   'excluded-grounds': excludedGrounds,
   'excluded-reason': excludedReason,
+  'regulated-grounds': regulatedGrounds,
   'rent-arrears-claim': rentArrearsClaim,
   'rent-arrears-grounds': rentArrearsGrounds,
   'other-grounds-claim': otherGroundsClaim,

@@ -67,6 +67,29 @@ describe('submitErrorItems', () => {
   const items = (...codes: string[]) => submitErrorItems(request(), codes);
 
   it.each([
+    ['REQUIRED:grounds', claimPage('regulated-grounds')],
+    ['REQUIRED:grounds.regulatedGrounds', claimPage('regulated-grounds')],
+    ['TOO_LONG:grounds.otherGroundsDetails', claimPage('regulated-grounds')],
+    ['REQUIRED:grounds.hasRentArrearsGrounds', claimPage('rent-arrears-claim')],
+    [
+      'REQUIRED:grounds.regulatedGroundReasons.REGULATED_GROUND_13',
+      `${claimPage('ground-reason')}?ground=REGULATED_GROUND_13`,
+    ],
+  ])('links %s on a claim on a regulated tenancy to %s', (code, page) => {
+    const regulated = {
+      res: {
+        locals: {
+          validatedCase: {
+            id: CASE,
+            data: { citizenPossessionClaim: { tenancy: { tenancyType: 'REGULATED' } } },
+          },
+        },
+      },
+    } as unknown as Request;
+    expect(submitErrorItems(regulated, [code])[0].href).toBe(withReturnTo(page, 'check-your-answers'));
+  });
+
+  it.each([
     ['REQUIRED:tenancy.occupationContractType', 'occupation-contract-type'],
     ['REQUIRED:tenancy.otherOccupationContractDetails', 'occupation-contract-type'],
     ['TOO_LONG:tenancy.noTenancyAgreementReason', 'occupation-contract-agreement'],
