@@ -1,5 +1,10 @@
 export const accessYourCase = {
   mainHeader: `Access your case`,
+  importantSubHeader: `Important`,
+  checkYourClaimNumberSubHeader: `Check your claim number and access code`,
+  youCanFindParagraph: `You can find both in the pack sent to you. Do not use a reference number from your landlord or their solicitor.`,
+  enterYourClaimListItem: `Enter your claim number exactly as it appears, for example 1234-5678-9012-3456`,
+  enterYourAccessCodeListItem: `Enter your access code in capital letters, for example ABCD2345EFGH`,
   accessAndManageYourCaseParagraph: `Access and manage your case using your claim number and access code. These will be in the letter, email or pack sent by the court.`,
   enterYourClaimNumberLabel: `Enter your claim number`,
   thisIs16DigitNumberHintText: `This is a 16-digit number`,
