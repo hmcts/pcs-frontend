@@ -48,6 +48,8 @@ export interface OrderReviewAnswers {
   reviewDates: ReviewDateAnswer[];
   /** Complete once court staff confirm they have done every next step, which issuing the order needs. */
   nextSteps?: 'complete';
+  /** Whether the order ends any part of the case. pcs-api is only told which applications it resolves. */
+  finalOrder?: 'yes' | 'no';
   /** The applications, by id, court staff say the order's wording resolves though the judge's answers do not. */
   resolvedApplications?: string[];
   restitutionPermission?: 'yes' | 'no';
@@ -173,10 +175,20 @@ export function validateReviewDates(answers: OrderReviewAnswers): ValidationIssu
   });
 }
 
-export function validateProceedToIssue(answers: OrderReviewAnswers): ValidationIssue[] {
+export function validateProceedToIssue(review: OrderReviewSession): ValidationIssue[] {
+  const { answers } = review;
   const issues: ValidationIssue[] = [];
   if (answers.nextSteps !== 'complete') {
     issues.push({ id: 'next-steps', message: 'Confirm all the next steps for court staff have been completed' });
+  }
+  if (!answers.finalOrder) {
+    issues.push({ id: 'final-order', message: 'Select if this order finally resolves any part of the case' });
+  } else if (answers.finalOrder === 'no' && judgeDisposesOfApplication(review)) {
+    issues.push({
+      id: 'final-order',
+      message:
+        'Select Yes, because the Judge has decided an application, or return the order to the Judge with a query',
+    });
   }
   if (!answers.restitutionPermission) {
     issues.push({
@@ -193,6 +205,10 @@ export function validateProceedToIssue(answers: OrderReviewAnswers): ValidationI
     issues.push({ id: 'seal', message: 'Select which seal this order should have' });
   }
   return issues;
+}
+
+export function judgeDisposesOfApplication({ order }: Pick<OrderReviewSession, 'order'>): boolean {
+  return applicationDecisions(order.formData).some(({ decision }) => decision === 'DISPOSED');
 }
 
 /** The open applications the judge's answers leave as they are, which the order's wording may still resolve. */

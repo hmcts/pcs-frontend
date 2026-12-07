@@ -174,6 +174,7 @@ const recordAnswers = (answers: Record<string, string | string[]> = {}) => {
     'has-money-judgments': 'no',
     'has-review-dates': 'no',
     'next-steps': 'complete',
+    'final-order': 'no',
     'restitution-permission': 'no',
     'serve-all-parties': 'yes',
     seal: 'COUNTY_COURT',
@@ -888,7 +889,11 @@ describe('confirm order review', () => {
       expect(page.querySelector<HTMLInputElement>('input[name="restitution-permission"][value="no"]')?.checked).toBe(
         true
       );
-      // With no open application, there is none to resolve.
+      expect(page.querySelector('#final-order-hint')?.textContent?.trim()).toBe(
+        'Select Yes if this order brings the main claim, a general application, counterclaim or enforcement action to an end. The whole case does not need to be concluded.'
+      );
+      expect(page.querySelector<HTMLInputElement>('input[name="final-order"]:checked')).toBeNull();
+      // With no open application, there is none to select under Yes.
       expect(page.querySelector('input[name="resolved-applications"]')).toBeNull();
       expect(page.querySelector<HTMLInputElement>('input[name="serve-all-parties"]:checked')).toBeNull();
       expect(page.querySelector('#serve-all-parties-hint')?.textContent?.trim()).toBe(
@@ -915,6 +920,7 @@ describe('confirm order review', () => {
 
       expect(errors(unanswered.text)).toEqual([
         'Confirm all the next steps for court staff have been completed',
+        'Select if this order finally resolves any part of the case',
         'Select if permission has been given to issue a warrant or writ of restitution',
         'Select who to serve the order on',
         'Select which seal this order should have',
@@ -996,7 +1002,10 @@ describe('confirm order review', () => {
       ]);
 
       // A browser does not post the Judge's, which is disabled, and an id not offered is ignored.
-      await app.post(RECORD, recordAnswers({ 'resolved-applications': ['gen-app-2', 'another-case'] }));
+      await app.post(
+        RECORD,
+        recordAnswers({ 'final-order': 'yes', 'resolved-applications': ['gen-app-2', 'another-case'] })
+      );
 
       expect(await recorded()).toEqual([GA1, GA2]);
       expect((await offered()).map(({ checked }) => checked)).toEqual([true, true]);
@@ -1008,8 +1017,8 @@ describe('confirm order review', () => {
 
     it('leaves an application open when court staff clear their selection', async () => {
       await reviewing(dismissFirst);
-      await app.post(RECORD, recordAnswers({ 'resolved-applications': 'gen-app-2' }));
-      await app.post(RECORD, recordAnswers());
+      await app.post(RECORD, recordAnswers({ 'final-order': 'yes', 'resolved-applications': 'gen-app-2' }));
+      await app.post(RECORD, recordAnswers({ 'final-order': 'yes' }));
 
       expect(await recorded()).toEqual([GA1]);
       expect(await issuedDecisions()).toEqual([{ genAppId: 'gen-app-1', decision: 'DISPOSED' }]);
@@ -1023,10 +1032,33 @@ describe('confirm order review', () => {
       }, [{ id: 7, date: '2099-01-12T10:00:00' }]);
       expect((await offered()).map(({ label }) => label)).toEqual([GA1]);
 
-      await app.post(RECORD, recordAnswers({ 'resolved-applications': 'gen-app-2' }));
+      await app.post(RECORD, recordAnswers({ 'final-order': 'yes', 'resolved-applications': 'gen-app-2' }));
 
       expect(await recorded()).toEqual(['None']);
       expect(await issuedDecisions()).toEqual([{ genAppId: 'gen-app-2', decision: 'LISTED' }]);
+    });
+
+    it('starts at Yes when the Judge has decided an application, and does not accept No', async () => {
+      await reviewing(dismissFirst);
+      const page = parse((await app.get(RECORD)).text);
+      expect(page.querySelector<HTMLInputElement>('input[name="final-order"]:checked')?.value).toBe('yes');
+
+      const no = await app.post(RECORD, recordAnswers({ 'final-order': 'no' }));
+
+      expect(errors(no.text)).toEqual([
+        'Select Yes, because the Judge has decided an application, or return the order to the Judge with a query',
+      ]);
+    });
+
+    it('resolves no application when court staff select one and then answer No', async () => {
+      await reviewing(() => {
+        check('app-gen-app-1-decision', 'none');
+        check('app-gen-app-2-decision', 'none');
+      });
+      await app.post(RECORD, recordAnswers({ 'final-order': 'no', 'resolved-applications': 'gen-app-1' }));
+
+      expect(await recorded()).toBeUndefined();
+      expect(await issuedDecisions()).toEqual([]);
     });
   });
 
@@ -1054,6 +1086,7 @@ describe('confirm order review', () => {
         ['Does the order make a money judgment?', 'No'],
         ['Review dates', 'None'],
         ['Next steps for court staff completed', 'Yes'],
+        ['Does this order finally resolve any part of the case?', 'No'],
         ['Has permission been given to issue a warrant/writ of restitution?', 'No'],
         ['Should this order be served on all parties?', 'No'],
         ['Who should the order be served on?', 'Defendant 1: Alex Example'],
@@ -1088,6 +1121,7 @@ describe('confirm order review', () => {
           ...dateFields('review-date-1-date', '5/3/2027'),
           'review-date-1-reason': 'UNLESS_ORDER',
           'review-date-1-description': ' Check compliance ',
+          'final-order': 'yes',
           'restitution-permission': 'yes',
         })
       );
@@ -1216,7 +1250,7 @@ describe('confirm order review', () => {
       expect(issuing?.textContent).toContain('The claimant’s application is granted.');
 
       // Without notice, the order may still be served on every party.
-      expect((await app.post(RECORD, recordAnswers())).location).toBe(CHECK_YOUR_ANSWERS);
+      expect((await app.post(RECORD, recordAnswers({ 'final-order': 'yes' }))).location).toBe(CHECK_YOUR_ANSWERS);
       const answers = (await app.get(CHECK_YOUR_ANSWERS)).text;
       expect(summary(answers)).toEqual(expected);
       expect(parse(answers).querySelector('#issuing-order')?.textContent).toContain(asDate(judgeDate));

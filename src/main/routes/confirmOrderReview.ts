@@ -61,6 +61,7 @@ import {
   issueSummary,
   issuedDecisions,
   issuesFreeForm,
+  judgeDisposesOfApplication,
   list,
   newAnswers,
   reviewRequest,
@@ -321,7 +322,12 @@ function checkYourAnswersContent(req: Request, review: OrderReviewSession): Reco
         href: change(SECTIONS.service),
         rows: [
           row('Next steps for court staff completed', 'next steps', answers.nextSteps === 'complete' ? 'Yes' : 'No'),
-          ...(applications.length
+          row(
+            'Does this order finally resolve any part of the case?',
+            'whether this order finally resolves any part of the case',
+            yesNo(answers.finalOrder)
+          ),
+          ...(answers.finalOrder === 'yes' && applications.length
             ? [
                 row(
                   'Which applications does this order finally resolve?',
@@ -503,7 +509,7 @@ function recordIssues(review: OrderReviewSession): ValidationIssue[] {
     ...(issuesFreeForm(review) ? validateOrderDetails(answers.orderDetails) : []),
     ...moneyJudgmentIssues(answers),
     ...validateReviewDates(answers),
-    ...validateProceedToIssue(answers),
+    ...validateProceedToIssue(review),
   ];
 }
 
@@ -552,7 +558,10 @@ function takeRecordAnswers(review: OrderReviewSession, body: Record<string, unkn
 
   answers.nextSteps = list(body['next-steps']).includes('complete') ? 'complete' : undefined;
   const undecided = new Set(undecidedApplications(review).map(({ id }) => id));
-  answers.resolvedApplications = list(body['resolved-applications']).filter(id => undecided.has(id));
+  answers.finalOrder = choice(body['final-order'], ['yes', 'no'] as const);
+  // A browser still posts the applications selected under Yes after the answer changes to No.
+  answers.resolvedApplications =
+    answers.finalOrder === 'yes' ? list(body['resolved-applications']).filter(id => undecided.has(id)) : [];
   answers.restitutionPermission = choice(body['restitution-permission'], ['yes', 'no'] as const);
   answers.serveAllParties = choice(body['serve-all-parties'], ['yes', 'no'] as const);
   answers.partiesToServe = list(body['parties-to-serve']).filter(id => parties.has(id));
@@ -618,6 +627,9 @@ export default function confirmOrderReviewRoutes(app: Application): void {
       }
       const start = JSON.parse(payload as string) as OrderStart;
       const review: OrderReviewSession = { ...start, eventToken: started.eventToken, answers: newAnswers(), taskId };
+      if (judgeDisposesOfApplication(review)) {
+        review.answers.finalOrder = 'yes';
+      }
       req.session.orderReviews = { ...req.session.orderReviews, [caseReference]: review };
       // The review page, which a refresh shows again rather than starting the review afresh.
       res.redirect(pageUrl(caseReference, 'review'));
