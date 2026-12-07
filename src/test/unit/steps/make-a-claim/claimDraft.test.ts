@@ -322,11 +322,11 @@ describe('normaliseClaim', () => {
     expect(Object.keys(rentArrears).filter(key => key.startsWith('rent') && key !== 'rentFrequency')).toEqual([kept]);
   });
 
-  it('drops a rent statement table for rent paid at another frequency, which can only be proved by upload', () => {
+  it('keeps a rent statement table for rent paid at another frequency until how they pay is answered', () => {
     expect(
       normaliseClaim({ rentArrears: { rentFrequency: 'OTHER', proofType: 'TABLE', rentHistoryTable: [{ value: {} }] } })
         .rentArrears
-    ).toEqual({ rentFrequency: 'OTHER', proofType: 'UPLOAD_STATEMENT' });
+    ).toEqual({ rentFrequency: 'OTHER', proofType: 'TABLE', rentHistoryTable: [{ value: {} }] });
   });
 
   it('keeps a rent statement table for rent paid at fixed intervals, but not for an informal arrangement', () => {
