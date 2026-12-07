@@ -1994,6 +1994,106 @@ describe('proof of rent arrears', () => {
     expect(proof).not.toContain('Create a rent statement');
   });
 
+  it('asks for the arrears today and on the notice date as amounts of money', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...ANSWERED_CLAIM, rentArrears: { rentAmount: '100000', rentFrequency: 'MONTHLY' } });
+
+    const today = await page(claimPath('current-arrears'));
+    expect(today.title).toMatch(/^How much are the rent arrears on today’s date\? – /);
+    expect(text(today.body.innerHTML)).toContain('£');
+    const todayEmpty = await app.post(claimPath('current-arrears'), {});
+    expect(text(todayEmpty.text)).toContain('Enter the rent arrears today');
+    expect(new JSDOM(todayEmpty.text).window.document.title).toMatch(/^Error: /);
+    expect(text((await app.post(claimPath('current-arrears'), { currentArrears: '1.234' })).text)).toContain(
+      'Enter the arrears as an amount of money, like 3000 or 3000.50'
+    );
+
+    const notice = await page(claimPath('arrears-at-notice'));
+    expect(notice.querySelector('h1')?.textContent?.trim()).toBe(
+      'How much were the rent arrears on the date you served notice?'
+    );
+    expect(text(notice.body.innerHTML)).toContain(
+      'Enter the amount owed to you by the defendants on the date you served notice. A notice is a formal communication informing the defendant that you intend to repossess the property.'
+    );
+    expect(text((await app.post(claimPath('arrears-at-notice'), {})).text)).toContain(
+      'Enter the rent arrears on the date you served the notice'
+    );
+    expect(text((await app.post(claimPath('arrears-at-notice'), { arrearsAtNoticeDate: '12abc' })).text)).toContain(
+      'Enter the arrears as an amount of money, like 3000 or 3000.50'
+    );
+    expect(storedClaim().rentArrears.currentArrears).toBeUndefined();
+    expect(storedClaim().rentArrears.arrearsAtNoticeDate).toBeUndefined();
+  });
+
+  it('leaves the notice date arrears off the Rent arrears summary when notice was not served', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...ANSWERED_CLAIM,
+      notice: { noticeServed: 'NO', noNoticeReason: 'Not needed' },
+      rentArrears: { ...ANSWERED_CLAIM.rentArrears, arrearsAtNoticeDate: undefined },
+    });
+    const keys = [...(await page(claimPath('rent-summary'))).querySelectorAll('.govuk-summary-list__key')].map(key =>
+      key.textContent?.trim()
+    );
+    expect(keys).toContain('How much are the rent arrears on today’s date?');
+    expect(keys).not.toContain('How much were the rent arrears on the date you served notice?');
+  });
+
+  it('drops the arrears on the notice date when the claimant says notice was not served', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(ANSWERED_CLAIM);
+    await app.post(claimPath('notice-served'), { noticeServed: 'no', 'noticeServed.noNoticeReason': 'Not needed' });
+    expect(storedClaim().notice.noticeServed).toBe('NO');
+    expect(storedClaim().rentArrears.arrearsAtNoticeDate).toBeUndefined();
+  });
+
+  it('asks how to prove the arrears before going on, and refuses Create for an informal arrangement', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(ANSWERED_CLAIM);
+    expect(text((await app.post(claimPath('arrears-proof'), {})).text)).toContain(
+      'Select how you want to provide proof of rent arrears'
+    );
+    expect(storedClaim().rentArrears.proofType).toBeUndefined();
+
+    givenClaim({
+      ...ANSWERED_CLAIM,
+      rentArrears: { ...ANSWERED_CLAIM.rentArrears, rentFrequency: 'OTHER', rentPaymentPattern: 'INFORMAL' },
+    });
+    expect(text((await app.post(claimPath('arrears-proof'), { proofType: 'TABLE' })).text)).toContain(
+      'Select how you want to provide proof of rent arrears'
+    );
+    expect(storedClaim().rentArrears.proofType).toBeUndefined();
+  });
+
+  it('asks for a rent statement on Save and continue when none is uploaded', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...ANSWERED_CLAIM, rentArrears: { ...ANSWERED_CLAIM.rentArrears, proofType: 'UPLOAD_STATEMENT' } });
+    expect(text((await app.post(claimPath('upload-rent-statement'), {})).text)).toContain('Upload a rent statement');
+
+    givenClaim(COMPLETE_CLAIM);
+    expect((await app.post(claimPath('upload-rent-statement'), {})).location).toBe(`${claimPath('arrears-cya')}?nav=1`);
+  });
+
+  it.each([
+    ['current-arrears', { rentFrequency: 'WEEKLY' }, 'rent-frequency'],
+    ['current-arrears', { rentFrequency: 'MONTHLY' }, 'rent-frequency'],
+    ['current-arrears', { rentFrequency: 'OTHER', rentPaymentPattern: 'FIXED_INTERVALS' }, 'rent-payment-pattern'],
+    ['arrears-at-notice', {}, 'current-arrears'],
+    ['rent-summary', {}, 'recovery-steps'],
+    ['arrears-proof', {}, 'rent-summary'],
+    ['upload-rent-statement', { proofType: 'UPLOAD_STATEMENT' }, 'arrears-proof'],
+    [
+      'arrears-cya',
+      { proofType: 'UPLOAD_STATEMENT', rentStatementDocuments: STATEMENT_DOCUMENTS },
+      'upload-rent-statement',
+    ],
+  ] as const)('goes back from %s (%j) to %s', async (step, extra, back) => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...ANSWERED_CLAIM, rentArrears: { ...ANSWERED_CLAIM.rentArrears, ...extra } });
+    const href = (await page(claimPath(step))).querySelector('.govuk-back-link')?.getAttribute('href') ?? '';
+    expect(href.split('?')[0]).toBe(claimPath(back));
+  });
+
   it('creates a statement from the due day and start date, then takes payments period by period', async () => {
     app = await bootMakeAClaim();
     givenClaim(ANSWERED_CLAIM);
