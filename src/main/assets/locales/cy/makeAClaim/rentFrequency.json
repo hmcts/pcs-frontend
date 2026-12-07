@@ -7,7 +7,7 @@
     "OTHER": "cyOther"
   },
   "errors": {
-    "rentFrequency": "cySelect how often rent should be paid",
+    "rentFrequency": "cySelect how often the rent should be paid",
     "tooManyPeriods": "cyThe rent statement would then cover more than {{limit}} rent periods. Change the start date to a later one first"
   }
 }
