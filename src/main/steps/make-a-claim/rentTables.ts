@@ -5,7 +5,13 @@ import { readClaim } from './claimDraft';
 import { rentStatementRange } from './claimMapping';
 import { formatClaimDate } from './dates';
 import { flowConfig } from './flow.config';
-import { type RentStatementPeriod, formatPence, rentStatementPeriods, rentStatementTotal } from './rentHistory';
+import {
+  type RentStatementPayment,
+  type RentStatementPeriod,
+  formatPence,
+  rentStatementPeriods,
+  rentStatementTotal,
+} from './rentHistory';
 import type { SummaryRow } from './summary';
 
 import { getTranslationFunction } from '@modules/steps';
@@ -37,6 +43,21 @@ function stepUrl(stepName: string, req: Request): string {
   return getStepUrl(stepName, flowConfig, req.res?.locals.validatedCase?.id);
 }
 
+/**
+ * A payment's link names its row and the payment on it, so a link from a page left open while rows moved (a payment
+ * removed or the statement laid out again) still reaches that payment, or none, never the one now in its place.
+ */
+function paymentQuery(payment: RentStatementPayment): string {
+  const query = new URLSearchParams({ row: String(payment.rowIndex) });
+  if (payment.datePaid) {
+    query.set('paid', payment.datePaid);
+  }
+  if (payment.amountPaid !== undefined) {
+    query.set('amount', String(payment.amountPaid));
+  }
+  return query.toString();
+}
+
 function periodLinks(period: RentStatementPeriod, req: Request, dueHidden: string) {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const periodName = t('makeAClaim:rentTable.period', { number: period.number });
@@ -48,11 +69,12 @@ function periodLinks(period: RentStatementPeriod, req: Request, dueHidden: strin
   return {
     add: link('rent-statement-payment', `period=${period.periodStart}`, t('makeAClaim:rentTable.addPayment'), ''),
     changeDue: link('rent-statement-due', `period=${period.periodStart}`, t('makeAClaim:rentTable.change'), dueHidden),
-    paymentLinks: (rowIndex: number, number: number) => {
-      const hidden = t('makeAClaim:rentTable.payment', { number });
+    paymentLinks: (payment: RentStatementPayment) => {
+      const hidden = t('makeAClaim:rentTable.payment', { number: payment.number });
+      const query = paymentQuery(payment);
       return {
-        remove: link('rent-statement-remove-payment', `row=${rowIndex}`, t('makeAClaim:rentTable.remove'), hidden),
-        change: link('rent-statement-payment', `row=${rowIndex}`, t('makeAClaim:rentTable.change'), hidden),
+        remove: link('rent-statement-remove-payment', query, t('makeAClaim:rentTable.remove'), hidden),
+        change: link('rent-statement-payment', query, t('makeAClaim:rentTable.change'), hidden),
       };
     },
     periodName,
@@ -74,7 +96,7 @@ export function rentStatementView(req: Request): RentStatementView {
           actions: { items: [links.changeDue] },
         },
         ...period.payments.map(payment => {
-          const paymentLinks = links.paymentLinks(payment.rowIndex, payment.number);
+          const paymentLinks = links.paymentLinks(payment);
           return {
             key: { text: t('makeAClaim:rentTable.payment', { number: payment.number }) },
             value: amountAndDate(payment.amountPaid, payment.datePaid ?? '', req),
@@ -113,7 +135,7 @@ export function rentStatementRows(req: Request): SummaryRow[] {
       ...period.payments.map(payment => ({
         key: { text: t('makeAClaim:rentTable.payment', { number: payment.number }) },
         value: amountAndDate(payment.amountPaid, payment.datePaid ?? '', req),
-        actions: { items: [links.paymentLinks(payment.rowIndex, payment.number).change] },
+        actions: { items: [links.paymentLinks(payment).change] },
       })),
       { key: { text: t('makeAClaim:rentTable.arrearsThisPeriod') }, value: { text: formatPence(period.arrears) } },
     ];

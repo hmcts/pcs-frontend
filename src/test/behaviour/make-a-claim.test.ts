@@ -2461,7 +2461,9 @@ describe('proof of rent arrears', () => {
       link.getAttribute('href')
     );
     expect(hrefs).toContain(`${claimPath('rent-statement-due')}?period=2026-07-01&returnTo=arrears-cya`);
-    expect(hrefs).toContain(`${claimPath('rent-statement-payment')}?row=1&returnTo=arrears-cya`);
+    expect(hrefs).toContain(
+      `${claimPath('rent-statement-payment')}?row=1&paid=2026-07-15&amount=5000&returnTo=arrears-cya`
+    );
     expect(hrefs).toContain(`${claimPath('arrears-proof')}?returnTo=arrears-cya`);
   });
 
@@ -2971,6 +2973,57 @@ describe('review fixes', () => {
     expect(text((await app.get(claimPath('task-list'))).text)).toContain('About the defendants In progress');
     await app.post(claimPath('defendant-cya'), {});
     expect(text((await app.get(claimPath('task-list'))).text)).toContain('About the defendants Done');
+  });
+
+  it('removes and changes the payment a link was shown for, from a statement page left open while rows moved', async () => {
+    app = await bootMakeAClaim();
+    fixToday('2026-12-07');
+    const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
+    const payment = (datePaid: string, amountPaid: string) => ({
+      value: { periodStart: '2026-12-01', datePaid, amountPaid },
+    });
+    givenClaim({
+      ...ANSWERED_CLAIM,
+      rentArrears: {
+        ...ANSWERED_CLAIM.rentArrears,
+        rentDueDay: 1,
+        proofType: 'TABLE',
+        rentHistoryTable: [
+          {
+            value: {
+              periodStart: '2026-12-01',
+              dateDue: '2026-12-01',
+              amountDue: '100000',
+              datePaid: '2026-12-02',
+              amountPaid: '20000',
+            },
+          },
+          payment('2026-12-03', '5000'),
+          payment('2026-12-04', '6000'),
+          payment('2026-12-05', '7000'),
+        ],
+      },
+    });
+    const openPage = await page(claimPath('rent-statement'));
+    const linksTo = (stepName: string) =>
+      [...openPage.querySelectorAll(`a[href*="${stepName}?"]`)].map(link => link.getAttribute('href') as string);
+    const [, removeFifty, removeSixty] = linksTo('rent-statement-remove-payment');
+    const changeSeventy = linksTo('rent-statement-payment').at(-1) as string;
+    const paid = () =>
+      storedClaim()
+        .rentArrears.rentHistoryTable.map((row: { value: { amountPaid?: string } }) => row.value.amountPaid)
+        .filter(Boolean);
+
+    await app.post(removeFifty, await removalFor(removeFifty));
+    expect(paid()).toEqual(['20000', '6000', '7000']);
+
+    // The £60 payment's link, from the page left open, now names a row holding the £70 one.
+    await app.post(removeSixty, await removalFor(removeSixty));
+    expect(paid()).toEqual(['20000', '7000']);
+
+    expect((await app.get(removeFifty)).location).toBe(claimPath('rent-statement'));
+    const change = await page(changeSeventy);
+    expect(change.querySelector<HTMLInputElement>('input[name="amountPaid"]')?.value).toBe('70.00');
   });
 
   it('removes a rent statement payment after asking, withdrawing the rent arrears summary', async () => {
