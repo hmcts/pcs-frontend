@@ -10,7 +10,12 @@ import { flowConfig } from './flow.config';
 
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
-import type { CitizenDefendant, CitizenPossessionClaim, YesNo } from '@services/citizenPossessionClaim.interface';
+import type {
+  CitizenAdditionalClaimant,
+  CitizenDefendant,
+  CitizenPossessionClaim,
+  YesNo,
+} from '@services/citizenPossessionClaim.interface';
 
 type CitizenClaimant = NonNullable<CitizenPossessionClaim['claimant']>;
 
@@ -132,6 +137,85 @@ export function aboutYouCard(req: Request): SummaryCard {
     )
     .build();
   return { id: 'aboutYou', title: t('makeAClaim:summary.cards.aboutYou'), rows };
+}
+
+/** The name of an additional claimant, or their place in the list when they have none yet. */
+export function additionalClaimantDisplayName(
+  claimant: CitizenAdditionalClaimant | undefined,
+  index: number,
+  req: Request
+): string {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const name =
+    claimant?.individualOrOrganisation === 'ORGANISATION'
+      ? claimant.organisationName
+      : [claimant?.firstName, claimant?.lastName].filter(Boolean).join(' ');
+  return name || t('makeAClaim:summary.cards.additionalClaimant', { number: index + 1 });
+}
+
+/** One card for each claimant added after the first, with the answers asked for them. */
+export function additionalClaimantCards(req: Request): SummaryCard[] {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  return (readClaim(req).additionalClaimants ?? []).map((item, index) => {
+    const claimant = item.value;
+    const query = `?index=${index}`;
+    const builder = new CardBuilder(req, t).add(
+      'additional-claimant-type',
+      'additionalClaimantType',
+      valueOf(t, 'individualOrOrganisation', claimant.individualOrOrganisation),
+      query
+    );
+    builder.withAction(
+      `${getStepUrl('remove-claimant', flowConfig, req.res?.locals.validatedCase?.id)}?${item.id ? `id=${item.id}` : `index=${index}`}`,
+      t('makeAClaim:summary.remove'),
+      additionalClaimantDisplayName(claimant, index, req)
+    );
+    if (claimant.individualOrOrganisation === 'INDIVIDUAL') {
+      builder.add(
+        'additional-claimant-name',
+        'additionalClaimantName',
+        [claimant.firstName, claimant.lastName].filter(Boolean).join(' '),
+        query
+      );
+    } else if (claimant.individualOrOrganisation === 'ORGANISATION') {
+      builder.add(
+        'additional-claimant-organisation-name',
+        'additionalClaimantOrganisationName',
+        claimant.organisationName,
+        query
+      );
+    }
+    const rows = builder
+      .add('additional-claimant-address', 'additionalClaimantAddress', formatCcdAddressLines(claimant.address), query)
+      .add(
+        'additional-claimant-email',
+        'additionalClaimantEmail',
+        claimant.emailAddress === '' ? t('makeAClaim:summary.notProvided') : claimant.emailAddress,
+        query
+      )
+      .add(
+        'additional-claimant-phone',
+        'additionalClaimantPhone',
+        claimant.contactByPhone === 'YES'
+          ? [yesNo(t, 'YES') ?? '', claimant.phoneNumber ?? '']
+          : yesNo(t, claimant.contactByPhone),
+        query
+      )
+      .add(
+        'additional-claimant-text-message',
+        'additionalClaimantTextMessage',
+        claimant.contactByText === 'YES'
+          ? [yesNo(t, 'YES') ?? '', claimant.textMessageNumber ?? '']
+          : yesNo(t, claimant.contactByText),
+        query
+      )
+      .build();
+    return {
+      id: `additionalClaimant${index + 1}`,
+      title: t('makeAClaim:summary.cards.additionalClaimant', { number: index + 1 }),
+      rows,
+    };
+  });
 }
 
 export function defendantsCard(req: Request): SummaryCard {

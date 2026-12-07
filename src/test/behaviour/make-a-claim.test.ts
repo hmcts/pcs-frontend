@@ -1381,13 +1381,29 @@ describe('saving the claim’s answers', () => {
         [
           'Are you claiming as an individual or a registered company?',
           'An individual',
-          claimPath('individual-or-organisation'),
+          `${claimPath('individual-or-organisation')}?returnTo=claimant-cya`,
         ],
-        ['What is your name?', 'Billy Wright', claimPath('claimant-name')],
-        ['Your postal address', '1 Claimant RoadLutonLU2 2CD', claimPath('claimant-address')],
-        ['Do you want to receive email updates to pl-0001@example.test?', 'Yes', claimPath('claimant-email')],
-        ['Do you want to be contacted by telephone?', 'Yes07700 900 982', claimPath('claimant-phone')],
-        ['Are you happy to be contacted by text message?', 'No', claimPath('claimant-text-message')],
+        ['What is your name?', 'Billy Wright', `${claimPath('claimant-name')}?returnTo=claimant-cya`],
+        [
+          'Your postal address',
+          '1 Claimant RoadLutonLU2 2CD',
+          `${claimPath('claimant-address')}?returnTo=claimant-cya`,
+        ],
+        [
+          'Do you want to receive email updates to pl-0001@example.test?',
+          'Yes',
+          `${claimPath('claimant-email')}?returnTo=claimant-cya`,
+        ],
+        [
+          'Do you want to be contacted by telephone?',
+          'Yes07700 900 982',
+          `${claimPath('claimant-phone')}?returnTo=claimant-cya`,
+        ],
+        [
+          'Are you happy to be contacted by text message?',
+          'No',
+          `${claimPath('claimant-text-message')}?returnTo=claimant-cya`,
+        ],
       ]);
     });
 
@@ -1407,17 +1423,29 @@ describe('saving the claim’s answers', () => {
         [
           'Are you claiming as an individual or a registered company?',
           'A registered company',
-          claimPath('individual-or-organisation'),
+          `${claimPath('individual-or-organisation')}?returnTo=claimant-cya`,
         ],
-        ['What is your company or organisation’s name?', 'Acme Lettings Ltd', claimPath('organisation-name')],
-        ['Your postal address', 'No answer provided', claimPath('claimant-address')],
+        [
+          'What is your company or organisation’s name?',
+          'Acme Lettings Ltd',
+          `${claimPath('organisation-name')}?returnTo=claimant-cya`,
+        ],
+        ['Your postal address', 'No answer provided', `${claimPath('claimant-address')}?returnTo=claimant-cya`],
         [
           'Do you want to receive email updates to pl-0001@example.test?',
           'No answer provided',
-          claimPath('claimant-email'),
+          `${claimPath('claimant-email')}?returnTo=claimant-cya`,
         ],
-        ['Do you want to be contacted by telephone?', 'No answer provided', claimPath('claimant-phone')],
-        ['Are you happy to be contacted by text message?', 'No answer provided', claimPath('claimant-text-message')],
+        [
+          'Do you want to be contacted by telephone?',
+          'No answer provided',
+          `${claimPath('claimant-phone')}?returnTo=claimant-cya`,
+        ],
+        [
+          'Are you happy to be contacted by text message?',
+          'No answer provided',
+          `${claimPath('claimant-text-message')}?returnTo=claimant-cya`,
+        ],
       ]);
     });
 
@@ -2021,6 +2049,563 @@ describe('other claimants and the About you summary', () => {
         'Are you happy to be contacted by text message?',
       ]);
       expect((await rowsOf(claimPath('claimant-cya'))).every(([, value]) => value === 'No answer provided')).toBe(true);
+    });
+  });
+});
+
+describe('additional claimants', () => {
+  const STARTED = { eligibility: { isTrespass: 'NO', whoIsClaiming: 'MYSELF' } };
+  const CLAIMANT = {
+    individualOrOrganisation: 'INDIVIDUAL',
+    firstName: 'Billy',
+    lastName: 'Wright',
+    ...ABOUT_YOU_AFTER_NAME,
+  };
+  const ASKED = { ...STARTED, claimant: { ...CLAIMANT, multipleClaimants: 'YES' } };
+  const JO = {
+    individualOrOrganisation: 'INDIVIDUAL',
+    firstName: 'Jo',
+    lastName: 'Smith',
+    address: { AddressLine1: '1 Low Road', PostTown: 'Leeds', PostCode: 'LS1 1AA' },
+    emailAddress: 'jo@example.test',
+    contactByPhone: 'NO',
+    contactByText: 'NO',
+  };
+  const WITH_JO = { ...ASKED, additionalClaimants: [{ id: 'one', value: JO }] };
+  const at = (step: string, index = 0) => `${claimPath(step)}?index=${index}`;
+  const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
+  const buttons = (document: Document) =>
+    [...document.querySelectorAll('form button')].map(button => button.textContent?.trim());
+  const backLink = (document: Document) => document.querySelector('.govuk-back-link')?.getAttribute('href');
+  const heading = (document: Document) => document.querySelector('h1')?.textContent?.trim();
+  const hint = (document: Document) => document.querySelector('.govuk-hint')?.textContent?.trim();
+  const radioLabels = (document: Document, name: string) =>
+    [...document.querySelectorAll(`input[name="${name}"] + label`)].map(label => label.textContent?.trim());
+  const statusOfAboutYou = async () =>
+    text((await app.get(claimPath('task-list'))).text).match(
+      /About you and your contact preferences (Available|In progress|Done)/
+    )?.[1];
+
+  describe('the multiple claimants question', () => {
+    it('goes on to the next claimant’s type on Yes', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...STARTED, claimant: CLAIMANT });
+      const answered = await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'yes' });
+      expect(answered.location).toBe(at('additional-claimant-type'));
+      expect(storedClaim().claimant.multipleClaimants).toBe('YES');
+      expect(heading(await page(answered.location!))).toBe(
+        'Is the next claimant an individual or a registered company?'
+      );
+    });
+
+    it('is asked afresh once a claimant is added, and Yes asks for a new one', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      expect(
+        (await page(claimPath('multiple-claimants'))).querySelector('input[name="multipleClaimants"]:checked')
+      ).toBeNull();
+      expect((await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'yes' })).location).toBe(
+        at('additional-claimant-type', 1)
+      );
+    });
+
+    it('finishes an unanswered claimant before asking for a new one', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({
+        ...ASKED,
+        additionalClaimants: [
+          { id: 'one', value: JO },
+          { id: 'two', value: { individualOrOrganisation: 'INDIVIDUAL' } },
+        ],
+      });
+      expect((await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'yes' })).location).toBe(
+        at('additional-claimant-type', 1)
+      );
+    });
+
+    it('keeps the answered claimants on No and drops an unfinished one', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({
+        ...ASKED,
+        additionalClaimants: [
+          { id: 'one', value: JO },
+          { id: 'two', value: { individualOrOrganisation: 'ORGANISATION' } },
+        ],
+      });
+      const answered = await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'no' });
+      expect(answered.location).toMatch(new RegExp(`^${claimPath('claimant-cya')}`));
+      expect(storedClaim().claimant.multipleClaimants).toBe('YES');
+      expect(storedClaim().additionalClaimants.map((claimant: { id: string }) => claimant.id)).toEqual(['one']);
+    });
+
+    it('drops the additional claimants on No when none was finished', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...ASKED, additionalClaimants: [{ id: 'one', value: { individualOrOrganisation: 'INDIVIDUAL' } }] });
+      await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'no' });
+      expect(storedClaim().claimant.multipleClaimants).toBe('NO');
+      expect(storedClaim().additionalClaimants).toBeUndefined();
+    });
+  });
+
+  describe('the pages for each claimant', () => {
+    it('asks an individual’s type, name, address, email, telephone and text message, then whether there is another', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(ASKED);
+      expect(
+        (await app.post(at('additional-claimant-type'), { individualOrOrganisation: 'INDIVIDUAL' })).location
+      ).toBe(at('additional-claimant-name'));
+      expect((await app.post(at('additional-claimant-name'), { firstName: 'Jo', lastName: 'Smith' })).location).toBe(
+        at('additional-claimant-address')
+      );
+      expect(
+        (
+          await app.post(at('additional-claimant-address'), {
+            'additionalClaimant-addressLine1': '1 Low Road',
+            'additionalClaimant-town': 'Leeds',
+            'additionalClaimant-postcode': 'ls1 1aa',
+          })
+        ).location
+      ).toBe(at('additional-claimant-email'));
+      expect((await app.post(at('additional-claimant-email'), { emailAddress: 'jo@example.test' })).location).toBe(
+        at('additional-claimant-phone')
+      );
+      expect(
+        (
+          await app.post(at('additional-claimant-phone'), {
+            contactByPhone: 'yes',
+            'contactByPhone.phoneNumber': '07700 900 982',
+          })
+        ).location
+      ).toBe(at('additional-claimant-text-message'));
+      expect(
+        (
+          await app.post(at('additional-claimant-text-message'), {
+            contactByText: 'yes',
+            'contactByText.textMessageNumber': '07700 900 111',
+          })
+        ).location
+      ).toBe(claimPath('multiple-claimants'));
+
+      expect(storedClaim().additionalClaimants).toEqual([
+        {
+          id: expect.any(String),
+          value: {
+            individualOrOrganisation: 'INDIVIDUAL',
+            firstName: 'Jo',
+            lastName: 'Smith',
+            address: { AddressLine1: '1 Low Road', PostTown: 'Leeds', PostCode: 'LS1 1AA' },
+            emailAddress: 'jo@example.test',
+            contactByPhone: 'YES',
+            phoneNumber: '07700 900 982',
+            contactByText: 'YES',
+            textMessageNumber: '07700 900 111',
+          },
+        },
+      ]);
+    });
+
+    it('asks a company for its name, dropping the name of the individual it replaces', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      expect(
+        (await app.post(at('additional-claimant-type'), { individualOrOrganisation: 'ORGANISATION' })).location
+      ).toBe(at('additional-claimant-organisation-name'));
+      expect(
+        (await app.post(at('additional-claimant-organisation-name'), { organisationName: 'Acme Lettings Ltd' }))
+          .location
+      ).toBe(at('additional-claimant-address'));
+      expect(storedClaim().additionalClaimants[0].value).toMatchObject({
+        individualOrOrganisation: 'ORGANISATION',
+        organisationName: 'Acme Lettings Ltd',
+      });
+      expect(storedClaim().additionalClaimants[0].value.firstName).toBeUndefined();
+    });
+
+    it('shows the type question', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(ASKED);
+      const document = await page(at('additional-claimant-type'));
+      expect(document.title).toMatch(/^Is the next claimant an individual or a registered company\? – /);
+      expect(heading(document)).toBe('Is the next claimant an individual or a registered company?');
+      expect(hint(document)).toBe('If they are registered on Companies House as a landlord, they are a company.');
+      expect(radioLabels(document, 'individualOrOrganisation')).toEqual(['An individual', 'A registered company']);
+      expect(buttons(document)).toEqual(['Save and continue', 'Save for later']);
+      expect(backLink(document)).toBe(claimPath('multiple-claimants'));
+    });
+
+    it('shows the name pages', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      const name = await page(at('additional-claimant-name'));
+      expect(name.title).toMatch(/^What is their name\? – /);
+      expect(heading(name)).toBe('What is their name?');
+      expect(name.querySelector('label[for="firstName"]')?.textContent?.trim()).toBe('First name');
+      expect(name.querySelector('label[for="lastName"]')?.textContent?.trim()).toBe('Last name');
+      expect(buttons(name)).toEqual(['Save and continue', 'Save for later']);
+      expect(backLink(name)).toBe(at('additional-claimant-type'));
+
+      const company = await page(at('additional-claimant-organisation-name'));
+      expect(company.title).toMatch(/^What is their company or organisation’s name\? – /);
+      expect(heading(company)).toBe('What is their company or organisation’s name?');
+      expect(company.querySelector('label[for="organisationName"]')?.textContent?.trim()).toBe(
+        'Company or organisation’s name'
+      );
+      expect(backLink(company)).toBe(at('additional-claimant-type'));
+    });
+
+    it('shows the postal address page, going back to the name the claimant was asked', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      const document = await page(at('additional-claimant-address'));
+      expect(document.title).toMatch(/^What is their postal address\? – /);
+      expect(heading(document)).toBe('What is their postal address?');
+      expect(text(document.body.innerHTML)).toContain('Enter a UK postcode');
+      expect(text(document.body.innerHTML)).toContain('Find address');
+      expect(text(document.body.innerHTML)).toContain('Enter address manually');
+      expect(backLink(document)).toBe(at('additional-claimant-name'));
+
+      givenClaim({
+        ...ASKED,
+        additionalClaimants: [{ id: 'one', value: { individualOrOrganisation: 'ORGANISATION' } }],
+      });
+      expect(backLink(await page(at('additional-claimant-address')))).toBe(at('additional-claimant-organisation-name'));
+    });
+
+    it('shows the email page', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      const document = await page(at('additional-claimant-email'));
+      expect(document.title).toMatch(/^What is their email address\? – /);
+      expect(heading(document)).toBe('What is their email address?');
+      expect(hint(document)).toBe('Important documents like orders will always be sent by post');
+      expect(document.querySelector<HTMLInputElement>('input[name="emailAddress"]')?.value).toBe('jo@example.test');
+      expect(backLink(document)).toBe(at('additional-claimant-address'));
+    });
+
+    it('shows the telephone question, with the number for Yes', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      const document = await page(at('additional-claimant-phone'));
+      expect(document.title).toMatch(/^Do they want to be contacted by telephone\? – /);
+      expect(heading(document)).toBe('Do they want to be contacted by telephone?');
+      expect(text(document.body.innerHTML)).toContain(
+        'We might need to contact you by telephone with urgent updates about your case'
+      );
+      expect(radioLabels(document, 'contactByPhone')).toEqual(['Yes', 'No']);
+      expect(document.querySelector('label[for="contactByPhone.phoneNumber"]')?.textContent?.trim()).toBe(
+        'UK phone number'
+      );
+      expect(backLink(document)).toBe(at('additional-claimant-email'));
+    });
+
+    it('shows the text message question, with the mobile number for Yes', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      const document = await page(at('additional-claimant-text-message'));
+      expect(document.title).toMatch(/^Contact by text message – /);
+      expect(heading(document)).toBe('Contact by text message');
+      expect(text(document.body.innerHTML)).toContain('We might also send updates about the case by text message.');
+      expect(document.querySelector('legend')?.textContent?.trim()).toBe(
+        'Are they happy to be contacted by text message?'
+      );
+      expect(radioLabels(document, 'contactByText')).toEqual(['Yes', 'No']);
+      expect(document.querySelector('label[for="contactByText.textMessageNumber"]')?.textContent?.trim()).toBe(
+        'UK mobile number'
+      );
+      expect(backLink(document)).toBe(at('additional-claimant-phone'));
+    });
+
+    it('shows each saved answer', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      const checked = async (step: string, name: string) =>
+        (await page(at(step))).querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value;
+      expect(await checked('additional-claimant-type', 'individualOrOrganisation')).toBe('INDIVIDUAL');
+      expect((await page(at('additional-claimant-name'))).querySelector<HTMLInputElement>('#lastName')?.value).toBe(
+        'Smith'
+      );
+      expect(
+        (await page(at('additional-claimant-address'))).querySelector<HTMLInputElement>(
+          'input[name="additionalClaimant-addressLine1"]'
+        )?.value
+      ).toBe('1 Low Road');
+      expect(await checked('additional-claimant-phone', 'contactByPhone')).toBe('no');
+      expect(await checked('additional-claimant-text-message', 'contactByText')).toBe('no');
+    });
+
+    it('says what to answer when a page is left empty, and saves nothing', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(ASKED);
+      const refused = async (step: string, body: Record<string, string> = {}) => {
+        const response = await app.post(at(step), body);
+        expect(response.status).toBe(400);
+        return text(response.text);
+      };
+      expect(await refused('additional-claimant-type')).toContain(
+        'Select whether the next claimant is an individual or a registered company'
+      );
+      expect(await refused('additional-claimant-name')).toContain('Enter their first name');
+      expect(await refused('additional-claimant-name')).toContain('Enter their last name');
+      expect(await refused('additional-claimant-organisation-name')).toContain(
+        'Enter their company or organisation’s name'
+      );
+      expect(await refused('additional-claimant-address')).toContain('Enter the first line of their address');
+      expect(await refused('additional-claimant-email', { emailAddress: 'x' })).toContain(
+        'Enter an email address in the correct format, like name@example.com'
+      );
+      expect(await refused('additional-claimant-phone')).toContain(
+        'Select whether they want to be contacted by telephone'
+      );
+      expect(await refused('additional-claimant-phone', { contactByPhone: 'yes' })).toContain(
+        'Enter their phone number'
+      );
+      expect(await refused('additional-claimant-text-message')).toContain(
+        'Select if they want to be contacted by text message.'
+      );
+      expect(await refused('additional-claimant-text-message', { contactByText: 'yes' })).toContain(
+        'Enter a UK mobile number'
+      );
+      expect(
+        await refused('additional-claimant-text-message', {
+          contactByText: 'yes',
+          'contactByText.textMessageNumber': '01632 960 001',
+        })
+      ).toContain('Enter a UK mobile number, like 07700 900 982');
+      expect(ccd.draftSaves).toEqual([]);
+    });
+
+    it('takes a blank email as no email', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...ASKED, additionalClaimants: [{ id: 'one', value: { ...JO, emailAddress: undefined } }] });
+      expect((await app.post(at('additional-claimant-email'), { emailAddress: '' })).location).toBe(
+        at('additional-claimant-phone')
+      );
+      expect(storedClaim().additionalClaimants[0].value.emailAddress).toBe('');
+    });
+
+    it('returns to the task list on Save for later, leaving the section in progress', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(ASKED);
+      const saved = await app.post(at('additional-claimant-type'), {
+        individualOrOrganisation: 'INDIVIDUAL',
+        action: 'saveForLater',
+      });
+      expect(saved.location).toBe(claimPath('task-list'));
+      expect(storedClaim().additionalClaimants[0].value).toEqual({ individualOrOrganisation: 'INDIVIDUAL' });
+      expect(await statusOfAboutYou()).toBe('In progress');
+    });
+
+    it('keeps the claimant the page is about when the language is switched', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      const document = await page(at('additional-claimant-name', 1));
+      expect(document.querySelector('a.language')?.getAttribute('href')).toBe('?index=1&lang=cy');
+      expect(text((await app.get(`${at('additional-claimant-name')}&lang=cy`)).text)).toContain(
+        'cyWhat is their name?'
+      );
+    });
+  });
+
+  describe('the About you check your answers page', () => {
+    const rowsOf = (document: Document, cardId: string) =>
+      [
+        ...(document
+          .querySelector(`#summary-${cardId}`)
+          ?.closest('.govuk-summary-card')
+          ?.querySelectorAll('.govuk-summary-list__row') ?? []),
+      ].map(row => [
+        row.querySelector('.govuk-summary-list__key')?.textContent?.trim(),
+        row.querySelector('.govuk-summary-list__value')?.innerHTML.replace(/<br>/g, ' | ').trim(),
+      ]);
+    const links = (document: Document) =>
+      [...document.querySelectorAll('.govuk-summary-list__actions a')].map(link => link.getAttribute('href'));
+
+    it('shows a card for each additional claimant, with Change and Remove links', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({
+        ...WITH_JO,
+        additionalClaimants: [
+          { id: 'one', value: { ...JO, contactByPhone: 'YES', phoneNumber: '07700 900 982' } },
+          {
+            id: 'two',
+            value: { individualOrOrganisation: 'ORGANISATION', organisationName: 'Acme Ltd', emailAddress: '' },
+          },
+        ],
+      });
+      const document = await page(claimPath('claimant-cya'));
+      expect(
+        [...document.querySelectorAll('.govuk-summary-card__title')].map(title => title.textContent?.trim())
+      ).toEqual(['About you and your contact preferences', 'Additional claimant 1', 'Additional claimant 2']);
+      expect(rowsOf(document, 'additionalClaimant1')).toEqual([
+        ['Is the next claimant an individual or a registered company?', 'An individual'],
+        ['What is their name?', 'Jo Smith'],
+        ['What is their postal address?', '1 Low Road | Leeds | LS1 1AA'],
+        ['What is their email address?', 'jo@example.test'],
+        ['Do they want to be contacted by telephone?', 'Yes | 07700 900 982'],
+        ['Are they happy to be contacted by text message?', 'No'],
+      ]);
+      expect(rowsOf(document, 'additionalClaimant2')).toEqual([
+        ['Is the next claimant an individual or a registered company?', 'A registered company'],
+        ['What is their company or organisation’s name?', 'Acme Ltd'],
+        ['What is their postal address?', 'No answer provided'],
+        ['What is their email address?', 'Not provided'],
+        ['Do they want to be contacted by telephone?', 'No answer provided'],
+        ['Are they happy to be contacted by text message?', 'No answer provided'],
+      ]);
+      expect(links(document)).toEqual(
+        expect.arrayContaining([
+          `${at('additional-claimant-type')}&returnTo=claimant-cya`,
+          `${claimPath('remove-claimant')}?id=one&returnTo=claimant-cya`,
+          `${at('additional-claimant-name')}&returnTo=claimant-cya`,
+          `${at('additional-claimant-text-message')}&returnTo=claimant-cya`,
+          `${claimPath('remove-claimant')}?id=two&returnTo=claimant-cya`,
+          `${at('additional-claimant-organisation-name', 1)}&returnTo=claimant-cya`,
+        ])
+      );
+    });
+
+    it('is Done once the additional claimants are answered, there are no more, and the summary is continued from', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      expect((await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'no' })).location).toBe(
+        `${claimPath('claimant-cya')}?nav=1`
+      );
+      expect(storedClaim().additionalClaimantsConfirmed).toBe('YES');
+      expect(await statusOfAboutYou()).toBe('In progress');
+      await app.post(claimPath('claimant-cya'), {});
+      expect(await statusOfAboutYou()).toBe('Done');
+    });
+
+    it('asks the claimants question again when the claimant left it unanswered after finishing a claimant', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(ASKED);
+      await app.post(at('additional-claimant-type'), { individualOrOrganisation: 'INDIVIDUAL' });
+      expect(storedClaim().additionalClaimantsConfirmed).toBe('NO');
+      givenClaim({ ...storedClaim(), additionalClaimants: [{ id: 'one', value: JO }] });
+      expect((await app.post(at('additional-claimant-text-message'), { contactByText: 'no' })).location).toBe(
+        claimPath('multiple-claimants')
+      );
+
+      const resumed = await app.post(claimPath('claimant-text-message'), { contactByText: 'no' });
+      expect(resumed.location).toBe(`${claimPath('multiple-claimants')}?nav=1`);
+      const changed = await app.post(`${claimPath('claimant-text-message')}?returnTo=claimant-cya`, {
+        contactByText: 'no',
+      });
+      expect(changed.location).toBe(`${claimPath('multiple-claimants')}?returnTo=claimant-cya`);
+      await app.post(claimPath('claimant-cya'), {});
+      expect(await statusOfAboutYou()).toBe('In progress');
+    });
+
+    it('shows a No to more claimants back, and asks again once another claimant is added', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...WITH_JO, additionalClaimantsConfirmed: 'YES' });
+      const checked = async () =>
+        (await page(claimPath('multiple-claimants'))).querySelector<HTMLInputElement>(
+          'input[name="multipleClaimants"]:checked'
+        )?.value;
+      expect(await checked()).toBe('no');
+      expect((await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'yes' })).location).toBe(
+        at('additional-claimant-type', 1)
+      );
+      expect(storedClaim().additionalClaimantsConfirmed).toBe('NO');
+      expect(await checked()).toBeUndefined();
+    });
+
+    it('stays in progress while an additional claimant is unanswered', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...ASKED, additionalClaimants: [{ id: 'one', value: { ...JO, contactByText: undefined } }] });
+      await app.post(claimPath('claimant-cya'), {});
+      expect(await statusOfAboutYou()).toBe('In progress');
+    });
+  });
+
+  describe('the Back link of the other claimants question', () => {
+    it("goes to the lead claimant's text message page the first time it is asked", async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...STARTED, claimant: CLAIMANT });
+      expect(backLink(await page(claimPath('multiple-claimants')))?.split('?')[0]).toBe(
+        claimPath('claimant-text-message')
+      );
+    });
+
+    it("goes to the last additional claimant's text message page once a claimant has been added", async () => {
+      app = await bootMakeAClaim();
+      givenClaim({
+        ...WITH_JO,
+        additionalClaimants: [...WITH_JO.additionalClaimants, { id: 'two', value: { ...JO, firstName: 'Al' } }],
+      });
+      expect(backLink(await page(claimPath('multiple-claimants')))).toBe(at('additional-claimant-text-message', 1));
+    });
+
+    it('goes to the summary when opened from a Change link', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      expect(backLink(await page(`${claimPath('multiple-claimants')}?returnTo=claimant-cya`))).toBe(
+        claimPath('claimant-cya')
+      );
+    });
+  });
+
+  describe('removing an additional claimant', () => {
+    const TWO = {
+      ...ASKED,
+      additionalClaimants: [
+        { id: 'one', value: JO },
+        { id: 'two', value: { ...JO, firstName: 'Al', lastName: 'Jones' } },
+      ],
+      confirmedSections: ['claimant-cya'],
+    };
+    const removePath = `${claimPath('remove-claimant')}?id=two`;
+
+    it('asks to confirm, with Continue only, going back to the summary', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(TWO);
+      const document = await page(removePath);
+      expect(document.title).toMatch(/^Remove a claimant – /);
+      expect(heading(document)).toBe('Are you sure you want to remove Al Jones from the claim?');
+      expect(radioLabels(document, 'confirmRemove')).toEqual(['Yes', 'No']);
+      expect(buttons(document)).toEqual(['Continue']);
+      expect(backLink(document)).toBe(claimPath('claimant-cya'));
+    });
+
+    it('asks for an answer', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(TWO);
+      const refused = await app.post(removePath, {});
+      expect(refused.status).toBe(400);
+      expect(text(refused.text)).toContain('Select whether you want to remove this claimant');
+      expect(storedClaim().additionalClaimants).toHaveLength(2);
+    });
+
+    it('keeps the claimant on No', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(TWO);
+      expect((await app.post(removePath, { confirmRemove: 'no' })).location).toBe(claimPath('claimant-cya'));
+      expect(storedClaim().additionalClaimants).toHaveLength(2);
+    });
+
+    it('removes the claimant on Yes, and the summary needs continuing from again', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(TWO);
+      expect((await app.post(removePath, { confirmRemove: 'yes' })).location).toBe(claimPath('claimant-cya'));
+      expect(storedClaim().additionalClaimants.map((claimant: { id: string }) => claimant.id)).toEqual(['one']);
+      expect(storedClaim().claimant.multipleClaimants).toBe('YES');
+      expect(await statusOfAboutYou()).toBe('In progress');
+    });
+
+    it('answers No to other claimants once the last is removed', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      await app.post(`${claimPath('remove-claimant')}?id=one`, { confirmRemove: 'yes' });
+      expect(storedClaim().claimant.multipleClaimants).toBe('NO');
+      expect(storedClaim().additionalClaimants).toBeUndefined();
+      expect(text((await app.get(claimPath('claimant-cya'))).text)).not.toContain('Additional claimant');
+    });
+
+    it('sends a link to a claimant no longer on the claim to the summary', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(TWO);
+      expect((await app.get(`${claimPath('remove-claimant')}?id=gone`)).location).toBe(claimPath('claimant-cya'));
     });
   });
 });
@@ -2648,7 +3233,7 @@ describe('adding, removing and checking the defendants', () => {
       });
       const remove = (id: string, hidden: string) => ({
         text: 'Remove',
-        href: `${claimPath('remove-defendant')}?id=${id}`,
+        href: `${claimPath('remove-defendant')}?id=${id}&returnTo=defendant-cya`,
         hidden: `${hidden} (About the defendants)`,
       });
       const rows = await rowsOf(claimPath('defendant-cya'));
@@ -2656,18 +3241,26 @@ describe('adding, removing and checking the defendants', () => {
         {
           label: 'Do you know the defendant’s name?',
           value: 'Yes, Sam Smith',
-          links: [change(claimPath('defendant-name'), 'Do you know the defendant’s name?')],
+          links: [change(`${claimPath('defendant-name')}?returnTo=defendant-cya`, 'Do you know the defendant’s name?')],
         },
         {
           label: `Is Sam Smith’s address for service ${property}?`,
           value: 'Yes',
-          links: [change(claimPath('defendant-address'), `Is Sam Smith’s address for service ${property}?`)],
+          links: [
+            change(
+              `${claimPath('defendant-address')}?returnTo=defendant-cya`,
+              `Is Sam Smith’s address for service ${property}?`
+            ),
+          ],
         },
         {
           label: 'Do you know the next defendant’s name?',
           value: 'Yes, Alex Jones',
           links: [
-            change(`${claimPath('defendant-name')}?index=1`, 'Do you know the next defendant’s name?'),
+            change(
+              `${claimPath('defendant-name')}?index=1&returnTo=defendant-cya`,
+              'Do you know the next defendant’s name?'
+            ),
             remove('defendant-2', 'Defendant 2 name Alex Jones'),
           ],
         },
@@ -2675,14 +3268,20 @@ describe('adding, removing and checking the defendants', () => {
           label: `Is Alex Jones’s address for service ${property}?`,
           value: 'Yes',
           links: [
-            change(`${claimPath('defendant-address')}?index=1`, `Is Alex Jones’s address for service ${property}?`),
+            change(
+              `${claimPath('defendant-address')}?index=1&returnTo=defendant-cya`,
+              `Is Alex Jones’s address for service ${property}?`
+            ),
           ],
         },
         {
           label: 'Do you know the next defendant’s name?',
           value: 'No',
           links: [
-            change(`${claimPath('defendant-name')}?index=2`, 'Do you know the next defendant’s name?'),
+            change(
+              `${claimPath('defendant-name')}?index=2&returnTo=defendant-cya`,
+              'Do you know the next defendant’s name?'
+            ),
             remove('defendant-3', 'Defendant 3 name Persons unknown'),
           ],
         },
@@ -2690,13 +3289,21 @@ describe('adding, removing and checking the defendants', () => {
           label: `Is the defendant’s address for service ${property}?`,
           value: 'No | 2 Other Road | Luton | LU2 2BB',
           links: [
-            change(`${claimPath('defendant-address')}?index=2`, `Is the defendant’s address for service ${property}?`),
+            change(
+              `${claimPath('defendant-address')}?index=2&returnTo=defendant-cya`,
+              `Is the defendant’s address for service ${property}?`
+            ),
           ],
         },
         {
           label: 'Do you need to add another defendant?',
           value: 'No',
-          links: [change(claimPath('additional-defendants'), 'Do you need to add another defendant?')],
+          links: [
+            change(
+              `${claimPath('additional-defendants')}?returnTo=defendant-cya`,
+              'Do you need to add another defendant?'
+            ),
+          ],
         },
       ]);
     });
@@ -2713,7 +3320,7 @@ describe('adding, removing and checking the defendants', () => {
       app = await bootMakeAClaim();
       givenClaim({ ...STARTED, defendants: [{ id: 'defendant-1', value: SAM }, { value: { nameKnown: 'NO' } }] });
       const rows = await rowsOf(claimPath('defendant-cya'));
-      expect(rows[2].links[1]?.href).toBe(`${claimPath('remove-defendant')}?index=1`);
+      expect(rows[2].links[1]?.href).toBe(`${claimPath('remove-defendant')}?index=1&returnTo=defendant-cya`);
       expect(rows[3].value).toBe('Not answered');
     });
   });
@@ -2787,6 +3394,271 @@ describe('adding, removing and checking the defendants', () => {
       givenClaim(TWO);
       await app.post(`${claimPath('remove-defendant')}?id=defendant-1`, { confirmRemove: 'yes' });
       expect(storedClaim().defendants).toHaveLength(2);
+    });
+  });
+});
+
+describe('changing an answer from a check your answers page', () => {
+  const STARTED = { eligibility: { isTrespass: 'NO', whoIsClaiming: 'MYSELF' } };
+  const CLAIMANT = {
+    individualOrOrganisation: 'INDIVIDUAL',
+    firstName: 'Billy',
+    lastName: 'Wright',
+    ...ABOUT_YOU_AFTER_NAME,
+  };
+  const ABOUT_YOU = { ...STARTED, claimant: CLAIMANT };
+  const JO = {
+    individualOrOrganisation: 'INDIVIDUAL',
+    firstName: 'Jo',
+    lastName: 'Smith',
+    address: { AddressLine1: '1 Low Road', PostTown: 'Leeds', PostCode: 'LS1 1AA' },
+    emailAddress: 'jo@example.test',
+    contactByPhone: 'NO',
+    contactByText: 'NO',
+  };
+  const WITH_JO = {
+    ...STARTED,
+    claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
+    additionalClaimants: [
+      { id: 'one', value: JO },
+      { id: 'two', value: { ...JO, firstName: 'Al', lastName: 'Jones' } },
+    ],
+    additionalClaimantsConfirmed: 'YES',
+  };
+  const SAM = {
+    nameKnown: 'YES',
+    firstName: 'Sam',
+    lastName: 'Smith',
+    addressKnown: 'YES',
+    addressSameAsProperty: 'YES',
+  };
+  const ALEX = { ...SAM, firstName: 'Alex', lastName: 'Jones' };
+  const TWO_DEFENDANTS = {
+    ...STARTED,
+    defendants: [
+      { id: 'defendant-1', value: SAM },
+      { id: 'defendant-2', value: ALEX },
+    ],
+    defendantsConfirmed: 'YES',
+  };
+  const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
+  const actionLinks = async (path: string) =>
+    [...(await page(path)).querySelectorAll('.govuk-summary-list__actions a')].map(link => link.getAttribute('href'));
+
+  it('returns to the About you summary after a change from it', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(ABOUT_YOU);
+    const links = await actionLinks(claimPath('claimant-cya'));
+    expect(links).toContain(`${claimPath('claimant-address')}?returnTo=claimant-cya`);
+    expect(links.every(link => link?.endsWith('returnTo=claimant-cya'))).toBe(true);
+
+    const changed = await app.post(`${claimPath('claimant-address')}?returnTo=claimant-cya`, {
+      'claimant-addressLine1': '2 Claimant Road',
+      'claimant-town': 'Luton',
+      'claimant-postcode': 'LU2 2CD',
+    });
+    expect(changed.location).toBe(claimPath('claimant-cya'));
+    expect(storedClaim().claimant.address.AddressLine1).toBe('2 Claimant Road');
+  });
+
+  it('asks a question a change opens before returning to the summary', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(ABOUT_YOU);
+    const opened = await app.post(`${claimPath('individual-or-organisation')}?returnTo=claimant-cya`, {
+      individualOrOrganisation: 'ORGANISATION',
+    });
+    expect(opened.location).toBe(`${claimPath('organisation-name')}?returnTo=claimant-cya`);
+    const answered = await app.post(`${claimPath('organisation-name')}?returnTo=claimant-cya`, {
+      organisationName: 'Acme Lettings Ltd',
+    });
+    expect(answered.location).toBe(claimPath('claimant-cya'));
+  });
+
+  it('goes to the task list on Save for later after a change', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(ABOUT_YOU);
+    const saved = await app.post(`${claimPath('claimant-name')}?returnTo=claimant-cya`, {
+      firstName: 'Bill',
+      lastName: 'Wright',
+      action: 'saveForLater',
+    });
+    expect(saved.location).toBe(claimPath('task-list'));
+  });
+
+  it('asks for the summary again after an answer changes, returning to it from a Change link', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...ABOUT_YOU, confirmedSections: ['claimant-cya'] });
+    const changed = await app.post(`${claimPath('claimant-name')}?returnTo=claimant-cya`, {
+      firstName: 'Bill',
+      lastName: 'Wright',
+    });
+    expect(changed.location).toBe(claimPath('claimant-cya'));
+    expect(storedClaim().confirmedSections ?? []).not.toContain('claimant-cya');
+    expect((await app.post(claimPath('claimant-cya'), {})).location).toBe(claimPath('task-list'));
+    expect(storedClaim().confirmedSections).toContain('claimant-cya');
+  });
+
+  it('ignores a returnTo that is not one of the journey summaries', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(ABOUT_YOU);
+    for (const returnTo of ['https://example.com', 'check-your-answers', 'task-list']) {
+      const changed = await app.post(`${claimPath('claimant-name')}?returnTo=${encodeURIComponent(returnTo)}`, {
+        firstName: 'Bill',
+        lastName: 'Wright',
+      });
+      expect(changed.location).toMatch(new RegExp(`^${claimPath('claimant-address')}(\\?|$)`));
+    }
+  });
+
+  describe('the Back link of a page opened from a Change link', () => {
+    const backLink = async (path: string) => (await page(path)).querySelector('.govuk-back-link')?.getAttribute('href');
+
+    it('goes to the summary the Change link came from, not the page before', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(ABOUT_YOU);
+      expect(await backLink(claimPath('claimant-name'))).not.toBe(claimPath('claimant-cya'));
+      expect(await backLink(`${claimPath('claimant-name')}?returnTo=claimant-cya`)).toBe(claimPath('claimant-cya'));
+    });
+
+    it('goes to the summary from an additional claimant page, which still names the claimant', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      expect(await backLink(`${claimPath('additional-claimant-address')}?index=1`)).toBe(
+        `${claimPath('additional-claimant-name')}?index=1`
+      );
+      const path = `${claimPath('additional-claimant-address')}?index=1&returnTo=claimant-cya`;
+      const document = await page(path);
+      expect(document.querySelector('.govuk-back-link')?.getAttribute('href')).toBe(claimPath('claimant-cya'));
+      expect(document.querySelector<HTMLInputElement>('input[name="additionalClaimant-addressLine1"]')?.value).toBe(
+        '1 Low Road'
+      );
+    });
+
+    it('goes to the defendants summary from a later defendant’s address', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(TWO_DEFENDANTS);
+      expect(await backLink(`${claimPath('defendant-address')}?index=1`)).toBe(
+        `${claimPath('defendant-name')}?index=1`
+      );
+      expect(await backLink(`${claimPath('defendant-address')}?index=1&returnTo=defendant-cya`)).toBe(
+        claimPath('defendant-cya')
+      );
+    });
+
+    it('goes to the summary from a page the change opened', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(ABOUT_YOU);
+      const opened = await app.post(`${claimPath('individual-or-organisation')}?returnTo=claimant-cya`, {
+        individualOrOrganisation: 'ORGANISATION',
+      });
+      expect(await backLink(opened.location!)).toBe(claimPath('claimant-cya'));
+    });
+
+    it('keeps going to the summary, and keeps returnTo on the form, when the answer is refused', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(ABOUT_YOU);
+      const refused = await app.post(`${claimPath('claimant-name')}?returnTo=claimant-cya`, {
+        firstName: '',
+        lastName: '',
+      });
+      expect(refused.status).toBe(400);
+      const document = new JSDOM(refused.text).window.document;
+      expect(document.querySelector('.govuk-back-link')?.getAttribute('href')).toBe(claimPath('claimant-cya'));
+      expect(document.querySelector('a.language, .govuk-language-toggle a')?.getAttribute('href')).toBe(
+        '?returnTo=claimant-cya&lang=cy'
+      );
+      // An empty action posts back to the page's own address, query and all.
+      expect(document.querySelector('form')?.getAttribute('action')).toBe('');
+    });
+  });
+
+  it('keeps returnTo on the language toggle of a page opened from a Change link', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(ABOUT_YOU);
+    const document = await page(`${claimPath('claimant-name')}?returnTo=claimant-cya`);
+    expect(document.querySelector('.govuk-language-toggle a, a.language')?.getAttribute('href')).toBe(
+      '?returnTo=claimant-cya&lang=cy'
+    );
+  });
+
+  describe('additional claimants', () => {
+    it('returns to the summary after a change to an additional claimant who is fully answered', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      expect(await actionLinks(claimPath('claimant-cya'))).toContain(
+        `${claimPath('additional-claimant-name')}?index=1&returnTo=claimant-cya`
+      );
+      const changed = await app.post(`${claimPath('additional-claimant-name')}?index=1&returnTo=claimant-cya`, {
+        firstName: 'Alan',
+        lastName: 'Jones',
+      });
+      expect(changed.location).toBe(claimPath('claimant-cya'));
+      expect(storedClaim().additionalClaimants[1].value.firstName).toBe('Alan');
+    });
+
+    it('asks the question a change to an additional claimant opens before returning', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      const opened = await app.post(`${claimPath('additional-claimant-type')}?index=0&returnTo=claimant-cya`, {
+        individualOrOrganisation: 'ORGANISATION',
+      });
+      expect(opened.location).toBe(
+        `${claimPath('additional-claimant-organisation-name')}?index=0&returnTo=claimant-cya`
+      );
+      const answered = await app.post(
+        `${claimPath('additional-claimant-organisation-name')}?index=0&returnTo=claimant-cya`,
+        { organisationName: 'Acme Lettings Ltd' }
+      );
+      expect(answered.location).toBe(claimPath('claimant-cya'));
+    });
+
+    it('returns to the summary from a Remove link, whether or not the claimant is removed', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      const remove = `${claimPath('remove-claimant')}?id=two&returnTo=claimant-cya`;
+      expect(await actionLinks(claimPath('claimant-cya'))).toContain(remove);
+      expect((await app.post(remove, { confirmRemove: 'no' })).location).toBe(claimPath('claimant-cya'));
+      expect(storedClaim().additionalClaimants).toHaveLength(2);
+      expect((await app.post(remove, { confirmRemove: 'yes' })).location).toBe(claimPath('claimant-cya'));
+      expect(storedClaim().additionalClaimants).toHaveLength(1);
+    });
+  });
+
+  describe('defendants', () => {
+    it("returns to the defendants summary after changing a later defendant, but asks a new one's address and whether there are more", async () => {
+      app = await bootMakeAClaim();
+      givenClaim(TWO_DEFENDANTS);
+      expect(await actionLinks(claimPath('defendant-cya'))).toContain(
+        `${claimPath('defendant-name')}?index=1&returnTo=defendant-cya`
+      );
+      const changed = await app.post(`${claimPath('defendant-name')}?index=1&returnTo=defendant-cya`, {
+        nameKnown: 'no',
+      });
+      expect(changed.location).toBe(claimPath('defendant-cya'));
+
+      const added = await app.post(`${claimPath('defendant-name')}?index=2&returnTo=defendant-cya`, {
+        nameKnown: 'no',
+      });
+      expect(added.location).toBe(`${claimPath('defendant-address')}?index=2&returnTo=defendant-cya`);
+      const addressed = await app.post(`${claimPath('defendant-address')}?index=2&returnTo=defendant-cya`, {
+        sameAsProperty: 'yes',
+      });
+      expect(addressed.location).toBe(`${claimPath('additional-defendants')}?returnTo=defendant-cya`);
+      const confirmed = await app.post(`${claimPath('additional-defendants')}?returnTo=defendant-cya`, {
+        additionalDefendants: 'no',
+      });
+      expect(confirmed.location).toBe(claimPath('defendant-cya'));
+    });
+
+    it('removes a defendant from a Remove link on the defendants summary, returning to it', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(TWO_DEFENDANTS);
+      const remove = `${claimPath('remove-defendant')}?id=defendant-2&returnTo=defendant-cya`;
+      expect(await actionLinks(claimPath('defendant-cya'))).toContain(remove);
+      expect((await app.post(remove, { confirmRemove: 'no' })).location).toBe(claimPath('defendant-cya'));
+      expect(storedClaim().defendants).toHaveLength(2);
+      expect((await app.post(remove, { confirmRemove: 'yes' })).location).toBe(claimPath('defendant-cya'));
+      expect(storedClaim().defendants).toHaveLength(1);
     });
   });
 });
