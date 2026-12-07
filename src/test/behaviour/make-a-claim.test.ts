@@ -1381,13 +1381,29 @@ describe('saving the claim’s answers', () => {
         [
           'Are you claiming as an individual or a registered company?',
           'An individual',
-          claimPath('individual-or-organisation'),
+          `${claimPath('individual-or-organisation')}?returnTo=claimant-cya`,
         ],
-        ['What is your name?', 'Billy Wright', claimPath('claimant-name')],
-        ['Your postal address', '1 Claimant RoadLutonLU2 2CD', claimPath('claimant-address')],
-        ['Do you want to receive email updates to pl-0001@example.test?', 'Yes', claimPath('claimant-email')],
-        ['Do you want to be contacted by telephone?', 'Yes07700 900 982', claimPath('claimant-phone')],
-        ['Are you happy to be contacted by text message?', 'No', claimPath('claimant-text-message')],
+        ['What is your name?', 'Billy Wright', `${claimPath('claimant-name')}?returnTo=claimant-cya`],
+        [
+          'Your postal address',
+          '1 Claimant RoadLutonLU2 2CD',
+          `${claimPath('claimant-address')}?returnTo=claimant-cya`,
+        ],
+        [
+          'Do you want to receive email updates to pl-0001@example.test?',
+          'Yes',
+          `${claimPath('claimant-email')}?returnTo=claimant-cya`,
+        ],
+        [
+          'Do you want to be contacted by telephone?',
+          'Yes07700 900 982',
+          `${claimPath('claimant-phone')}?returnTo=claimant-cya`,
+        ],
+        [
+          'Are you happy to be contacted by text message?',
+          'No',
+          `${claimPath('claimant-text-message')}?returnTo=claimant-cya`,
+        ],
       ]);
     });
 
@@ -1407,17 +1423,29 @@ describe('saving the claim’s answers', () => {
         [
           'Are you claiming as an individual or a registered company?',
           'A registered company',
-          claimPath('individual-or-organisation'),
+          `${claimPath('individual-or-organisation')}?returnTo=claimant-cya`,
         ],
-        ['What is your company or organisation’s name?', 'Acme Lettings Ltd', claimPath('organisation-name')],
-        ['Your postal address', 'No answer provided', claimPath('claimant-address')],
+        [
+          'What is your company or organisation’s name?',
+          'Acme Lettings Ltd',
+          `${claimPath('organisation-name')}?returnTo=claimant-cya`,
+        ],
+        ['Your postal address', 'No answer provided', `${claimPath('claimant-address')}?returnTo=claimant-cya`],
         [
           'Do you want to receive email updates to pl-0001@example.test?',
           'No answer provided',
-          claimPath('claimant-email'),
+          `${claimPath('claimant-email')}?returnTo=claimant-cya`,
         ],
-        ['Do you want to be contacted by telephone?', 'No answer provided', claimPath('claimant-phone')],
-        ['Are you happy to be contacted by text message?', 'No answer provided', claimPath('claimant-text-message')],
+        [
+          'Do you want to be contacted by telephone?',
+          'No answer provided',
+          `${claimPath('claimant-phone')}?returnTo=claimant-cya`,
+        ],
+        [
+          'Are you happy to be contacted by text message?',
+          'No answer provided',
+          `${claimPath('claimant-text-message')}?returnTo=claimant-cya`,
+        ],
       ]);
     });
 
@@ -2426,12 +2454,12 @@ describe('additional claimants', () => {
       ]);
       expect(links(document)).toEqual(
         expect.arrayContaining([
-          at('additional-claimant-type'),
-          `${claimPath('remove-claimant')}?id=one`,
-          at('additional-claimant-name'),
-          at('additional-claimant-text-message'),
-          `${claimPath('remove-claimant')}?id=two`,
-          at('additional-claimant-organisation-name', 1),
+          `${at('additional-claimant-type')}&returnTo=claimant-cya`,
+          `${claimPath('remove-claimant')}?id=one&returnTo=claimant-cya`,
+          `${at('additional-claimant-name')}&returnTo=claimant-cya`,
+          `${at('additional-claimant-text-message')}&returnTo=claimant-cya`,
+          `${claimPath('remove-claimant')}?id=two&returnTo=claimant-cya`,
+          `${at('additional-claimant-organisation-name', 1)}&returnTo=claimant-cya`,
         ])
       );
     });
@@ -3139,7 +3167,7 @@ describe('adding, removing and checking the defendants', () => {
       });
       const remove = (id: string, hidden: string) => ({
         text: 'Remove',
-        href: `${claimPath('remove-defendant')}?id=${id}`,
+        href: `${claimPath('remove-defendant')}?id=${id}&returnTo=defendant-cya`,
         hidden: `${hidden} (About the defendants)`,
       });
       const rows = await rowsOf(claimPath('defendant-cya'));
@@ -3147,18 +3175,26 @@ describe('adding, removing and checking the defendants', () => {
         {
           label: 'Do you know the defendant’s name?',
           value: 'Yes, Sam Smith',
-          links: [change(claimPath('defendant-name'), 'Do you know the defendant’s name?')],
+          links: [change(`${claimPath('defendant-name')}?returnTo=defendant-cya`, 'Do you know the defendant’s name?')],
         },
         {
           label: `Is Sam Smith’s address for service ${property}?`,
           value: 'Yes',
-          links: [change(claimPath('defendant-address'), `Is Sam Smith’s address for service ${property}?`)],
+          links: [
+            change(
+              `${claimPath('defendant-address')}?returnTo=defendant-cya`,
+              `Is Sam Smith’s address for service ${property}?`
+            ),
+          ],
         },
         {
           label: 'Do you know the next defendant’s name?',
           value: 'Yes, Alex Jones',
           links: [
-            change(`${claimPath('defendant-name')}?index=1`, 'Do you know the next defendant’s name?'),
+            change(
+              `${claimPath('defendant-name')}?index=1&returnTo=defendant-cya`,
+              'Do you know the next defendant’s name?'
+            ),
             remove('defendant-2', 'Defendant 2 name Alex Jones'),
           ],
         },
@@ -3166,14 +3202,20 @@ describe('adding, removing and checking the defendants', () => {
           label: `Is Alex Jones’s address for service ${property}?`,
           value: 'Yes',
           links: [
-            change(`${claimPath('defendant-address')}?index=1`, `Is Alex Jones’s address for service ${property}?`),
+            change(
+              `${claimPath('defendant-address')}?index=1&returnTo=defendant-cya`,
+              `Is Alex Jones’s address for service ${property}?`
+            ),
           ],
         },
         {
           label: 'Do you know the next defendant’s name?',
           value: 'No',
           links: [
-            change(`${claimPath('defendant-name')}?index=2`, 'Do you know the next defendant’s name?'),
+            change(
+              `${claimPath('defendant-name')}?index=2&returnTo=defendant-cya`,
+              'Do you know the next defendant’s name?'
+            ),
             remove('defendant-3', 'Defendant 3 name Persons unknown'),
           ],
         },
@@ -3181,13 +3223,21 @@ describe('adding, removing and checking the defendants', () => {
           label: `Is the defendant’s address for service ${property}?`,
           value: 'No | 2 Other Road | Luton | LU2 2BB',
           links: [
-            change(`${claimPath('defendant-address')}?index=2`, `Is the defendant’s address for service ${property}?`),
+            change(
+              `${claimPath('defendant-address')}?index=2&returnTo=defendant-cya`,
+              `Is the defendant’s address for service ${property}?`
+            ),
           ],
         },
         {
           label: 'Do you need to add another defendant?',
           value: 'No',
-          links: [change(claimPath('additional-defendants'), 'Do you need to add another defendant?')],
+          links: [
+            change(
+              `${claimPath('additional-defendants')}?returnTo=defendant-cya`,
+              'Do you need to add another defendant?'
+            ),
+          ],
         },
       ]);
     });
@@ -3204,7 +3254,7 @@ describe('adding, removing and checking the defendants', () => {
       app = await bootMakeAClaim();
       givenClaim({ ...STARTED, defendants: [{ id: 'defendant-1', value: SAM }, { value: { nameKnown: 'NO' } }] });
       const rows = await rowsOf(claimPath('defendant-cya'));
-      expect(rows[2].links[1]?.href).toBe(`${claimPath('remove-defendant')}?index=1`);
+      expect(rows[2].links[1]?.href).toBe(`${claimPath('remove-defendant')}?index=1&returnTo=defendant-cya`);
       expect(rows[3].value).toBe('Not answered');
     });
   });
@@ -3278,6 +3328,208 @@ describe('adding, removing and checking the defendants', () => {
       givenClaim(TWO);
       await app.post(`${claimPath('remove-defendant')}?id=defendant-1`, { confirmRemove: 'yes' });
       expect(storedClaim().defendants).toHaveLength(2);
+    });
+  });
+});
+
+describe('changing an answer from a check your answers page', () => {
+  const STARTED = { eligibility: { isTrespass: 'NO', whoIsClaiming: 'MYSELF' } };
+  const CLAIMANT = {
+    individualOrOrganisation: 'INDIVIDUAL',
+    firstName: 'Billy',
+    lastName: 'Wright',
+    ...ABOUT_YOU_AFTER_NAME,
+  };
+  const ABOUT_YOU = { ...STARTED, claimant: CLAIMANT };
+  const JO = {
+    individualOrOrganisation: 'INDIVIDUAL',
+    firstName: 'Jo',
+    lastName: 'Smith',
+    address: { AddressLine1: '1 Low Road', PostTown: 'Leeds', PostCode: 'LS1 1AA' },
+    emailAddress: 'jo@example.test',
+    contactByPhone: 'NO',
+    contactByText: 'NO',
+  };
+  const WITH_JO = {
+    ...STARTED,
+    claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
+    additionalClaimants: [
+      { id: 'one', value: JO },
+      { id: 'two', value: { ...JO, firstName: 'Al', lastName: 'Jones' } },
+    ],
+  };
+  const SAM = {
+    nameKnown: 'YES',
+    firstName: 'Sam',
+    lastName: 'Smith',
+    addressKnown: 'YES',
+    addressSameAsProperty: 'YES',
+  };
+  const ALEX = { ...SAM, firstName: 'Alex', lastName: 'Jones' };
+  const TWO_DEFENDANTS = {
+    ...STARTED,
+    defendants: [
+      { id: 'defendant-1', value: SAM },
+      { id: 'defendant-2', value: ALEX },
+    ],
+    defendantsConfirmed: 'YES',
+  };
+  const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
+  const actionLinks = async (path: string) =>
+    [...(await page(path)).querySelectorAll('.govuk-summary-list__actions a')].map(link => link.getAttribute('href'));
+
+  it('returns to the About you summary after a change from it', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(ABOUT_YOU);
+    const links = await actionLinks(claimPath('claimant-cya'));
+    expect(links).toContain(`${claimPath('claimant-address')}?returnTo=claimant-cya`);
+    expect(links.every(link => link?.endsWith('returnTo=claimant-cya'))).toBe(true);
+
+    const changed = await app.post(`${claimPath('claimant-address')}?returnTo=claimant-cya`, {
+      'claimant-addressLine1': '2 Claimant Road',
+      'claimant-town': 'Luton',
+      'claimant-postcode': 'LU2 2CD',
+    });
+    expect(changed.location).toBe(claimPath('claimant-cya'));
+    expect(storedClaim().claimant.address.AddressLine1).toBe('2 Claimant Road');
+  });
+
+  it('asks a question a change opens before returning to the summary', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(ABOUT_YOU);
+    const opened = await app.post(`${claimPath('individual-or-organisation')}?returnTo=claimant-cya`, {
+      individualOrOrganisation: 'ORGANISATION',
+    });
+    expect(opened.location).toBe(`${claimPath('organisation-name')}?returnTo=claimant-cya`);
+    const answered = await app.post(`${claimPath('organisation-name')}?returnTo=claimant-cya`, {
+      organisationName: 'Acme Lettings Ltd',
+    });
+    expect(answered.location).toBe(claimPath('claimant-cya'));
+  });
+
+  it('goes to the task list on Save for later after a change', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(ABOUT_YOU);
+    const saved = await app.post(`${claimPath('claimant-name')}?returnTo=claimant-cya`, {
+      firstName: 'Bill',
+      lastName: 'Wright',
+      action: 'saveForLater',
+    });
+    expect(saved.location).toBe(claimPath('task-list'));
+  });
+
+  it('asks for the summary again after an answer changes, returning to it from a Change link', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...ABOUT_YOU, confirmedSections: ['claimant-cya'] });
+    const changed = await app.post(`${claimPath('claimant-name')}?returnTo=claimant-cya`, {
+      firstName: 'Bill',
+      lastName: 'Wright',
+    });
+    expect(changed.location).toBe(claimPath('claimant-cya'));
+    expect(storedClaim().confirmedSections ?? []).not.toContain('claimant-cya');
+    expect((await app.post(claimPath('claimant-cya'), {})).location).toBe(claimPath('task-list'));
+    expect(storedClaim().confirmedSections).toContain('claimant-cya');
+  });
+
+  it('ignores a returnTo that is not one of the journey summaries', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(ABOUT_YOU);
+    for (const returnTo of ['https://example.com', 'check-your-answers', 'task-list']) {
+      const changed = await app.post(`${claimPath('claimant-name')}?returnTo=${encodeURIComponent(returnTo)}`, {
+        firstName: 'Bill',
+        lastName: 'Wright',
+      });
+      expect(changed.location).toMatch(new RegExp(`^${claimPath('claimant-address')}(\\?|$)`));
+    }
+  });
+
+  it('keeps returnTo on the language toggle of a page opened from a Change link', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(ABOUT_YOU);
+    const document = await page(`${claimPath('claimant-name')}?returnTo=claimant-cya`);
+    expect(document.querySelector('.govuk-language-toggle a, a.language')?.getAttribute('href')).toBe(
+      '?returnTo=claimant-cya&lang=cy'
+    );
+  });
+
+  describe('additional claimants', () => {
+    it('returns to the summary after a change to an additional claimant who is fully answered', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      expect(await actionLinks(claimPath('claimant-cya'))).toContain(
+        `${claimPath('additional-claimant-name')}?index=1&returnTo=claimant-cya`
+      );
+      const changed = await app.post(`${claimPath('additional-claimant-name')}?index=1&returnTo=claimant-cya`, {
+        firstName: 'Alan',
+        lastName: 'Jones',
+      });
+      expect(changed.location).toBe(claimPath('claimant-cya'));
+      expect(storedClaim().additionalClaimants[1].value.firstName).toBe('Alan');
+    });
+
+    it('asks the question a change to an additional claimant opens before returning', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      const opened = await app.post(`${claimPath('additional-claimant-type')}?index=0&returnTo=claimant-cya`, {
+        individualOrOrganisation: 'ORGANISATION',
+      });
+      expect(opened.location).toBe(
+        `${claimPath('additional-claimant-organisation-name')}?index=0&returnTo=claimant-cya`
+      );
+      const answered = await app.post(
+        `${claimPath('additional-claimant-organisation-name')}?index=0&returnTo=claimant-cya`,
+        { organisationName: 'Acme Lettings Ltd' }
+      );
+      expect(answered.location).toBe(claimPath('claimant-cya'));
+    });
+
+    it('returns to the summary from a Remove link, whether or not the claimant is removed', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      const remove = `${claimPath('remove-claimant')}?id=two&returnTo=claimant-cya`;
+      expect(await actionLinks(claimPath('claimant-cya'))).toContain(remove);
+      expect((await app.post(remove, { confirmRemove: 'no' })).location).toBe(claimPath('claimant-cya'));
+      expect(storedClaim().additionalClaimants).toHaveLength(2);
+      expect((await app.post(remove, { confirmRemove: 'yes' })).location).toBe(claimPath('claimant-cya'));
+      expect(storedClaim().additionalClaimants).toHaveLength(1);
+    });
+  });
+
+  describe('defendants', () => {
+    it("returns to the defendants summary after changing a later defendant, but asks a new one's address and whether there are more", async () => {
+      app = await bootMakeAClaim();
+      givenClaim(TWO_DEFENDANTS);
+      expect(await actionLinks(claimPath('defendant-cya'))).toContain(
+        `${claimPath('defendant-name')}?index=1&returnTo=defendant-cya`
+      );
+      const changed = await app.post(`${claimPath('defendant-name')}?index=1&returnTo=defendant-cya`, {
+        nameKnown: 'no',
+      });
+      expect(changed.location).toBe(claimPath('defendant-cya'));
+
+      const added = await app.post(`${claimPath('defendant-name')}?index=2&returnTo=defendant-cya`, {
+        nameKnown: 'no',
+      });
+      expect(added.location).toBe(`${claimPath('defendant-address')}?index=2&returnTo=defendant-cya`);
+      const addressed = await app.post(`${claimPath('defendant-address')}?index=2&returnTo=defendant-cya`, {
+        sameAsProperty: 'yes',
+      });
+      expect(addressed.location).toBe(`${claimPath('additional-defendants')}?returnTo=defendant-cya`);
+      const confirmed = await app.post(`${claimPath('additional-defendants')}?returnTo=defendant-cya`, {
+        additionalDefendants: 'no',
+      });
+      expect(confirmed.location).toBe(claimPath('defendant-cya'));
+    });
+
+    it('removes a defendant from a Remove link on the defendants summary, returning to it', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(TWO_DEFENDANTS);
+      const remove = `${claimPath('remove-defendant')}?id=defendant-2&returnTo=defendant-cya`;
+      expect(await actionLinks(claimPath('defendant-cya'))).toContain(remove);
+      expect((await app.post(remove, { confirmRemove: 'no' })).location).toBe(claimPath('defendant-cya'));
+      expect(storedClaim().defendants).toHaveLength(2);
+      expect((await app.post(remove, { confirmRemove: 'yes' })).location).toBe(claimPath('defendant-cya'));
+      expect(storedClaim().defendants).toHaveLength(1);
     });
   });
 });

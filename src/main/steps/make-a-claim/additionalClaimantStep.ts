@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 
 import { readClaim } from './claimDraft';
-import { itemIndexFromQuery } from './claimMapping';
+import { additionalClaimantAnswered, itemIndexFromQuery } from './claimMapping';
 import { flowConfig } from './flow.config';
 import { caseReferenceOf, createMakeAClaimStep } from './formStep';
 
@@ -42,6 +42,8 @@ export function createAdditionalClaimantStep(config: Config): StepDefinition {
       backUrl: additionalClaimantUrl(req, previous(claimantOf(req))),
       ...(extendGetContent ? await extendGetContent(req, formContent) : {}),
     }),
+    keepsOwnRedirectOnReturn: req =>
+      !additionalClaimantAnswered(readClaim(req).additionalClaimants?.[savedIndexOf(req)]?.value),
     resolveRedirectAfterPost: async req => {
       const index = savedIndexOf(req);
       return additionalClaimantUrl(req, next(readClaim(req).additionalClaimants?.[index]?.value), index);
