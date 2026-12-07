@@ -7,6 +7,12 @@ import type { SectionConfig } from '@modules/steps/stepFlow.interface';
 import type { CitizenPossessionClaim } from '@services/citizenPossessionClaim.interface';
 import type { SectionConfirmation } from '@services/sectionStatus';
 
+/** Pages outside the task list's sections whose saves change the answers a check your answers page shows. */
+const CHANGES_SHOWN_ON: Readonly<Record<string, SectionCya>> = {
+  'remove-defendant': 'defendant-cya',
+  'remove-claimant': 'claimant-cya',
+};
+
 export function isSectionCya(stepName: string): stepName is SectionCya {
   return (SECTION_SUMMARY_STEPS as readonly string[]).includes(stepName);
 }
@@ -17,6 +23,9 @@ function sectionCya(section: SectionConfig): SectionCya | undefined {
 
 /** The check your answers page that shows a page's answers: the first one after the page in its section. */
 export function cyaShowing(stepName: string): SectionCya | undefined {
+  if (CHANGES_SHOWN_ON[stepName]) {
+    return CHANGES_SHOWN_ON[stepName];
+  }
   for (const section of makeAClaimSections) {
     const index = section.steps.indexOf(stepName);
     if (index !== -1) {

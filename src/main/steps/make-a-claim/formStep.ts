@@ -1,15 +1,26 @@
-import type { Request } from 'express';
+import type { NextFunction, Request, RequestHandler, Response } from 'express';
 
 import { parseDraftVersion } from '../utils/buildDraftDefendantResponse';
 
 import { answeredClaim, readClaim, saveClaimDraft } from './claimDraft';
 import { claimMappings } from './claimMapping';
 import { MAKE_A_CLAIM_JOURNEY, MAKE_A_CLAIM_ROUTE, flowConfig, taskListPath } from './flow.config';
+import { languageToggleFor } from './languageToggle';
+import {
+  type ReturnToStep,
+  cardsReturningTo,
+  isReturnToStep,
+  returnToOf,
+  stepNameOfUrl,
+  withReturnTo,
+} from './returnTo';
 import { confirmationsAfterSave, confirmedCyas, confirmingCya, isSectionCya } from './sectionConfirmation';
 import type { SectionCya } from './sections.config';
 import { draftChangedUrl, isDraftChanged } from './submitErrors';
+import type { SummaryCard } from './summary';
 
 import { createFormStep, getStepTranslations, getTranslationFunction } from '@modules/steps';
+import { getNextStep, getStepUrl } from '@modules/steps/flow';
 import type { BuiltFormContent, FormBuilderConfig } from '@modules/steps/formBuilder/formFieldConfig.interface';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 import type { CitizenPossessionClaim } from '@services/citizenPossessionClaim.interface';
@@ -22,6 +33,13 @@ type MakeAClaimStepConfig = Omit<FormBuilderConfig, 'journeyFolder' | 'flowConfi
   stepDir?: string;
   /** A page with nothing to answer: one Continue button and no Save for later. */
   interstitial?: boolean;
+  /** Where to send a request the page cannot be shown for, such as one naming an item that does not exist. */
+  redirectWhen?: (req: Request) => string | undefined | Promise<string | undefined>;
+  /**
+   * After a change from a summary page, whether the page's own next page is still asked before returning, as for a
+   * new defendant's address. By default it is.
+   */
+  keepsOwnRedirectOnReturn?: (req: Request) => boolean;
 };
 
 /** Labels and links every make a claim page uses, so templates need no knowledge of the journey's routes. */
@@ -34,6 +52,7 @@ export function sharedPageContent(req: Request, interstitial = false): Record<st
     dashboardUrl: req.res?.locals.validatedCase?.id ? taskListPath(req.res.locals.validatedCase.id) : '/',
     signedIn: Boolean(req.session?.user),
     contactUsForHelp: t('contactUsForHelp'),
+    pageLanguageToggle: languageToggleFor(req, t),
     draftVersion:
       req.method === 'POST'
         ? parseDraftVersion(req.body?.draftVersion)
@@ -61,6 +80,21 @@ function labelTextQuestionsAsPageHeading(formContent: BuiltFormContent): void {
   }
 }
 
+/** Sends the request elsewhere when `redirectWhen` says the page cannot be shown for it. */
+function redirectGuard(redirectWhen: NonNullable<MakeAClaimStepConfig['redirectWhen']>): RequestHandler {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const redirect = await redirectWhen(req);
+      if (redirect) {
+        return res.redirect(303, redirect);
+      }
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
 const NOT_PAGE_TEXT = ['errors', 'error', 'fields', 'backUrl'];
 
 /**
@@ -74,6 +108,44 @@ function pageTextForErrors(req: Request, formContent: BuiltFormContent): Record<
   return Object.fromEntries(
     Object.entries(getStepTranslations(req)).filter(([key]) => !NOT_PAGE_TEXT.includes(key) && !(key in formContent))
   );
+}
+
+/** Whether a page counts as answered for a return from a change: pages with nothing to answer always do. */
+function stepIsAnswered(req: Request, stepName: string): boolean {
+  const mapping = claimMappings[stepName];
+  if (mapping?.isAnswered) {
+    return mapping.isAnswered(readClaim(req), req);
+  }
+  return !mapping?.fromForm;
+}
+
+/**
+ * Where Save and continue goes on a page opened from a summary page's Change link: back to that summary, unless
+ * the change opened a question that still needs answering, which is asked first. The step's own next page, as
+ * when adding a defendant, is kept, and it keeps returning to the summary too.
+ */
+async function returnAfterChange(
+  req: Request,
+  stepName: string,
+  returnTo: ReturnToStep,
+  ownRedirect: string | undefined
+): Promise<string> {
+  const caseReference = caseReferenceOf(req);
+  const summaryUrl = getStepUrl(returnTo, flowConfig, caseReference);
+  if (ownRedirect) {
+    return isReturnToStep(stepNameOfUrl(ownRedirect)) ? summaryUrl : withReturnTo(ownRedirect, returnTo);
+  }
+  if (isReturnToStep(stepName)) {
+    return summaryUrl;
+  }
+  let next = await getNextStep(req, stepName, flowConfig, {});
+  while (next && !isReturnToStep(next) && flowConfig.sections?.some(section => section.steps.includes(next!))) {
+    if (!stepIsAnswered(req, next)) {
+      return withReturnTo(getStepUrl(next, flowConfig, caseReference), returnTo);
+    }
+    next = await getNextStep(req, next, flowConfig, {});
+  }
+  return summaryUrl;
 }
 
 /** Saves the claim, sending the claimant to the draft changed page when another tab saved first. */
@@ -119,8 +191,13 @@ async function saveAnswers(req: Request, stepName: string, apply: (claim: Citize
 export function createMakeAClaimStep(config: MakeAClaimStepConfig): StepDefinition {
   const mapping = claimMappings[config.stepName];
   const sectionCya = isSectionCya(config.stepName) ? config.stepName : undefined;
+  const { redirectWhen, keepsOwnRedirectOnReturn: keepsOwnRedirect, ...stepConfig } = config;
+  const keepsOwnRedirectOnReturn = keepsOwnRedirect ?? (sectionCya ? () => false : undefined);
+  const ownRedirectAfterPost =
+    config.resolveRedirectAfterPost ??
+    (sectionCya ? async (req: Request) => taskListPath(caseReferenceOf(req)) : undefined);
 
-  return createFormStep({
+  const step = createFormStep({
     customTemplate: QUESTION_TEMPLATE,
     stepDir: __dirname,
     getInitialFormData: mapping?.toForm ? req => mapping.toForm!(readClaim(req), req) : undefined,
@@ -130,18 +207,50 @@ export function createMakeAClaimStep(config: MakeAClaimStepConfig): StepDefiniti
         ? req => confirmSection(req, sectionCya)
         : undefined,
     isAnswered: mapping?.isAnswered ? req => mapping.isAnswered!(readClaim(req), req) : undefined,
-    resolveRedirectAfterPost: sectionCya ? async (req: Request) => taskListPath(caseReferenceOf(req)) : undefined,
-    ...config,
+    ...stepConfig,
+    resolveRedirectAfterPost: async (req: Request) => {
+      const ownRedirect = (await ownRedirectAfterPost?.(req)) || undefined;
+      const returnTo = returnToOf(req);
+      if (!returnTo || returnTo === config.stepName) {
+        return ownRedirect;
+      }
+      const keepOwn = ownRedirect && (keepsOwnRedirectOnReturn?.(req) ?? true);
+      return returnAfterChange(req, config.stepName, returnTo, keepOwn ? ownRedirect : undefined);
+    },
     extendGetContent: async (req: Request, formContent: BuiltFormContent) => {
       labelTextQuestionsAsPageHeading(formContent);
-      return {
+      const content: Record<string, unknown> = {
         ...pageTextForErrors(req, formContent),
         ...sharedPageContent(req, config.interstitial),
         ...(config.extendGetContent ? await config.extendGetContent(req, formContent) : {}),
       };
+      const returnTo = returnToOf(req);
+      if (returnTo && returnTo !== config.stepName) {
+        content.backUrl = getStepUrl(returnTo, flowConfig, caseReferenceOf(req));
+      }
+      if (isReturnToStep(config.stepName) && Array.isArray(content.cards)) {
+        content.cards = cardsReturningTo(content.cards as SummaryCard[], config.stepName);
+      }
+      return content;
     },
     journeyFolder: MAKE_A_CLAIM_JOURNEY,
     basePath: MAKE_A_CLAIM_ROUTE,
     flowConfig,
   });
+
+  if (!redirectWhen) {
+    return step;
+  }
+  const guard = redirectGuard(redirectWhen);
+  const post = step.postController?.post;
+  return {
+    ...step,
+    middleware: [...(step.middleware ?? []), guard],
+    postController: post
+      ? {
+          post: (req: Request, res: Response, next: NextFunction) =>
+            guard(req, res, () => Promise.resolve(post(req, res, next)).catch(next)),
+        }
+      : undefined,
+  };
 }

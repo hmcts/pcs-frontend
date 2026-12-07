@@ -11,11 +11,8 @@ export { MAKE_A_CLAIM_ROUTE };
 
 export const MAKE_A_CLAIM_JOURNEY = 'makeAClaim';
 
-/**
- * The About you pages between the claimant's name and the section's check your answers page, which later stories
- * build. Until then the section goes from the name to its check your answers page.
- */
-const NOT_YET_BUILT = (): boolean => false;
+/** The pages the claimant is sent to by a redirect, never as the next page in order. */
+const REACHED_BY_REDIRECT_ONLY = (): boolean => false;
 
 export const flowConfig: JourneyFlowConfig = {
   basePath: MAKE_A_CLAIM_ROUTE,
@@ -24,23 +21,20 @@ export const flowConfig: JourneyFlowConfig = {
   useSessionFormData: false,
   eventId: MAKE_A_CLAIM_EVENT_ID,
   sections: makeAClaimSections,
-  nonSectionStepOrder: ['eligible', 'task-list'],
+  nonSectionStepOrder: ['eligible', 'task-list', 'remove-defendant', 'remove-claimant'],
   hubStepName: 'task-list',
   steps: {
     'claimant-name': { showCondition: isIndividual },
     'organisation-name': { showCondition: isOrganisation },
-    'claimant-address': { showCondition: NOT_YET_BUILT },
-    'claimant-email': { showCondition: NOT_YET_BUILT },
-    'claimant-phone': { showCondition: NOT_YET_BUILT },
-    'claimant-text-message': { showCondition: NOT_YET_BUILT },
-    'multiple-claimants': { showCondition: NOT_YET_BUILT },
-    'additional-claimant-type': { showCondition: NOT_YET_BUILT },
-    'additional-claimant-name': { showCondition: NOT_YET_BUILT },
-    'additional-claimant-organisation-name': { showCondition: NOT_YET_BUILT },
-    'additional-claimant-address': { showCondition: NOT_YET_BUILT },
-    'additional-claimant-email': { showCondition: NOT_YET_BUILT },
-    'additional-claimant-phone': { showCondition: NOT_YET_BUILT },
-    'additional-claimant-text-message': { showCondition: NOT_YET_BUILT },
+    'additional-claimant-type': { showCondition: REACHED_BY_REDIRECT_ONLY },
+    'additional-claimant-name': { showCondition: REACHED_BY_REDIRECT_ONLY },
+    'additional-claimant-organisation-name': { showCondition: REACHED_BY_REDIRECT_ONLY },
+    'additional-claimant-address': { showCondition: REACHED_BY_REDIRECT_ONLY },
+    'additional-claimant-email': { showCondition: REACHED_BY_REDIRECT_ONLY },
+    'additional-claimant-phone': { showCondition: REACHED_BY_REDIRECT_ONLY },
+    'additional-claimant-text-message': { showCondition: REACHED_BY_REDIRECT_ONLY },
+    'remove-defendant': { showCondition: REACHED_BY_REDIRECT_ONLY },
+    'remove-claimant': { showCondition: REACHED_BY_REDIRECT_ONLY },
   },
 };
 
