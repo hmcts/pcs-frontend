@@ -37,7 +37,7 @@
 
     {{ dateInput(
       "eviction-date",
-      "When do you want to schedule?",
+      fieldset: { legend: { text: "When do you want to schedule?", classes: "govuk-fieldset__legend--s" } },
       "Use the 24-hour clock. For example, use 17:30 instead of 5:30pm.",
       answers,
       errors.date
