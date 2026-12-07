@@ -1,0 +1,33 @@
+export const areThereAnyReasonsThatThisApplicationShouldNotBeShared = {
+  mainHeader: `A oes unrhyw resymau pam na ddylid rhannu'r cais hwn â'r partïon eraill?`,
+  weUsuallySendParagraph: `Fel arfer, rydym yn anfon copi o'ch cais at y partïon eraill (eich landlord, cymdeithas dai neu fenthyciwr morgais). Mae hyn yn rhoi cyfle iddynt ymateb iddo.`,
+  inSomeExceptionalParagraph: `Mewn rhai amgylchiadau eithriadol, bydd y barnwr yn ystyried eich cais heb roi gwybod i'r parti arall ymlaen llaw.`,
+  forExampleParagraph: `Er enghraifft, os:`,
+  itIsSoUrgentList: `mae'r mater mor frys nad oes digon o amser i roi rhybudd`,
+  givingSomeoneList: `gallai rhoi rhybudd i rywun danseilio'r gorchymyn rydych am i'r llys ei roi.`,
+  youBelieveList: `rydych yn credu eich bod mewn perygl gan y parti arall`,
+  warningText: `Byddwn yn gofyn i chi roi'r rheswm. Bydd y llys yn ystyried eich rheswm, ac efallai na fydd eich cais yn llwyddiannus.`,
+  areThereAnyReasonQuestion: `A oes unrhyw resymau pam na ddylid rhannu'r cais hwn â'r partïon eraill?`,
+  cymraegLink: `Cymraeg`,
+  backLink: `Yn ôl`,
+  feedbackLink: `adborth (yn agor mewn tab newydd)`,
+  continueButton: `Parhau`,
+  cancelLink: `Canslo`,
+  yesRadioOption: `Oes`,
+  noRadioOption: `Nac oes`,
+  provideReasonHiddenTextLabel: `Rhowch reswm pam na ddylid rhannu'r cais hwn â'r parti arall`,
+  provideReasonTextInput: 6000,
+  thereIsAProblemErrorMessageHeader: `Mae problem`,
+  errorValidationType: { one: `radioOptions`, two: `textField`, three: `checkBox` },
+  errorValidationField: {
+    errorRadioOption: {
+      type: `none`,
+      input: ``,
+      errMessage: `Cadarnhewch a oes rheswm pam na ddylid rhannu'r cais hwn â'r partïon eraill`,
+    },
+    errorTextField: [
+      { type: 'empty', input: 'EMPTY', errMessage: `Cadarnhewch pam na ddylid rhoi gwybod i'r partïon eraill` },
+      { type: 'moreThanMax', input: 6900, errMessage: 'Rhaid iddo fod yn 6800 o gymeriadau neu lai' },
+    ],
+  },
+};

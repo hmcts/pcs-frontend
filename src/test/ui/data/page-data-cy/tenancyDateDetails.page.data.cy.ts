@@ -22,7 +22,7 @@ export const tenancyDateDetails = {
   saveAndContinueButton: `Cadw a pharhau`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
   signOutLink: `Allgofnodi`,
-  cymraegLink: `English`,
+  cymraegLink: `Cymraeg`,
   errorValidationHeader: `Mae yna broblem`,
   selectIfTheseTenancyDetailsAreCorrectErrorMessage: `Dewiswch a yw manylion y denantiaeth, drwydded neu gontract meddiannaeth yn gywir`,
   realDateErrorMessage: `Rhaid i ddyddiad dechrau’r denantiaeth fod yn ddyddiad go iawn`,

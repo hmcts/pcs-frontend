@@ -1,7 +1,12 @@
-import { type DocWeaveDocument, createDocEditor } from '@hmcts-cft/docweave';
+import {
+  type CreateDocEditorOptions,
+  type DocWeaveDocument,
+  createDocEditor,
+  parseSnapshot,
+} from '@hmcts-cft/docweave';
 
 import { WITHOUT_HEARING, parseMoney, workingDayOnOrAfter } from '../../utils/makeOrderFormat';
-import { type MakeOrderType as OrderType } from '../../utils/makeOrderValidation';
+import { type MakeOrderType as OrderType, UNREPRESENTED_ATTENDANCE } from '../../utils/makeOrderValidation';
 
 import { chosenMadeAt, readOrderContext, readOrderData } from './make-order/data';
 import { SAME_TERMS_COSTS } from './make-order/wording/common';
@@ -42,16 +47,115 @@ function monthsFromToday(months: number): Date {
   return date;
 }
 
+/** The day quick dates in a control count from: the chosen hearing's date where the control asks for it, else today. */
+function quickDateBase(form: HTMLFormElement, control: Element): Date {
+  if (control.closest('[data-pills-from="hearing"]')) {
+    const context = readOrderContext(form);
+    const day = context.hearings.find(({ id }) => id === chosenMadeAt(form, context))?.day;
+    if (day) {
+      const [year, month, date] = day.split('-').map(Number);
+      return new Date(year, month - 1, date);
+    }
+  }
+  const today = new Date();
+  return new Date(today.getFullYear(), today.getMonth(), today.getDate());
+}
+
+function daysAfter(base: Date, days: number): Date {
+  const date = new Date(base);
+  date.setDate(date.getDate() + days);
+  return date;
+}
+
+function sameDay(parts: DateParts, date: Date): boolean {
+  const [day, month, year] = parts.map(part => Number(part.value));
+  return day === date.getDate() && month === date.getMonth() + 1 && year === date.getFullYear();
+}
+
 /** Quick dates: "14 days" pills, and shorthand such as 2w or 3m typed into the day field. */
 export function initDatePills(form: HTMLFormElement): void {
   const { bankHolidays } = readOrderContext(form);
-  form.addEventListener('input', event => {
-    const day = event.target;
-    if (!(day instanceof HTMLInputElement) || !day.name.endsWith('-day')) {
+  let filling = false;
+  const controls = (): HTMLElement[] => [...form.querySelectorAll<HTMLElement>('.pcs-date-with-pills')];
+  const partsOf = (control: HTMLElement): DateParts | undefined => {
+    const day = control.querySelector<HTMLInputElement>('input[name$="-day"]');
+    return day ? dateParts(control, day.name.slice(0, -'-day'.length)) : undefined;
+  };
+  const pills = (control: HTMLElement): HTMLElement[] => [
+    ...control.querySelectorAll<HTMLElement>('[data-date-pill-days]'),
+  ];
+  // The pill the date came from shows as chosen, until the judge types a date of their own.
+  const press = (control: HTMLElement, chosen?: HTMLElement): void =>
+    pills(control).forEach(pill => pill.setAttribute('aria-pressed', String(pill === chosen)));
+  const pressed = (control: HTMLElement): HTMLElement | undefined =>
+    pills(control).find(pill => pill.getAttribute('aria-pressed') === 'true');
+  const fill = (control: HTMLElement, pill: HTMLElement): void => {
+    const parts = partsOf(control);
+    if (!parts) {
       return;
     }
-    const shorthand = /^(\d+)\s*([dwm])$/i.exec(day.value.trim());
-    const parts = shorthand && dateParts(form, day.name.slice(0, -'-day'.length));
+    const date = daysAfter(quickDateBase(form, control), Number(pill.dataset.datePillDays));
+    setDate(parts, quickDate(pill, date, bankHolidays));
+    filling = true;
+    try {
+      parts[0].dispatchEvent(new Event('input', { bubbles: true }));
+    } finally {
+      filling = false;
+    }
+    press(control, pill);
+  };
+  // An empty date that has a default is given it once the judge can see it, as when they choose the option it is for.
+  const fillDefaults = (): void =>
+    controls().forEach(control => {
+      const parts = partsOf(control);
+      const pill = pills(control).find(({ dataset }) => dataset.datePillDays === control.dataset.defaultPill);
+      if (pill && parts && !parts.some(part => part.value) && !control.closest('.govuk-radios__conditional--hidden')) {
+        fill(control, pill);
+      }
+    });
+
+  // A saved date that is one of the quick dates shows that pill as chosen.
+  controls().forEach(control => {
+    const parts = partsOf(control);
+    const base = quickDateBase(form, control);
+    if (parts && !control.closest('[data-working-days]')) {
+      press(
+        control,
+        pills(control).find(pill => sameDay(parts, daysAfter(base, Number(pill.dataset.datePillDays))))
+      );
+    }
+  });
+  fillDefaults();
+
+  form.addEventListener('change', event => {
+    const target = event.target as HTMLInputElement;
+    if (target.name === 'made-at') {
+      // A date from a pill counts from the hearing, so it moves with the judge's choice of hearing.
+      controls()
+        .filter(control => control.dataset.pillsFrom === 'hearing')
+        .forEach(control => {
+          const pill = pressed(control);
+          if (pill) {
+            fill(control, pill);
+          }
+        });
+    }
+    if (target.type === 'radio' || target.type === 'checkbox') {
+      fillDefaults();
+    }
+  });
+
+  form.addEventListener('input', event => {
+    const field = event.target;
+    if (!(field instanceof HTMLInputElement) || !/-(day|month|year)$/.test(field.name) || filling) {
+      return;
+    }
+    const control = field.closest<HTMLElement>('.pcs-date-with-pills');
+    if (control) {
+      press(control);
+    }
+    const shorthand = field.name.endsWith('-day') && /^(\d+)\s*([dwm])$/i.exec(field.value.trim());
+    const parts = shorthand && dateParts(form, field.name.slice(0, -'-day'.length));
     if (!shorthand || !parts || !Number.isSafeInteger(Number(shorthand[1]))) {
       return;
     }
@@ -60,7 +164,7 @@ export function initDatePills(form: HTMLFormElement): void {
     setDate(
       parts,
       quickDate(
-        day,
+        field,
         unit === 'm' ? monthsFromToday(amount) : daysFromToday(amount * (unit === 'w' ? 7 : 1)),
         bankHolidays
       )
@@ -70,13 +174,9 @@ export function initDatePills(form: HTMLFormElement): void {
   form.addEventListener('click', event => {
     const pill = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-date-pill-days]') : null;
     const control = pill?.closest<HTMLElement>('.pcs-date-with-pills');
-    const day = control?.querySelector<HTMLInputElement>('input[name$="-day"]');
-    const parts = day && dateParts(control!, day.name.slice(0, -'-day'.length));
-    if (!pill || !parts) {
-      return;
+    if (pill && control) {
+      fill(control, pill);
     }
-    setDate(parts, quickDate(pill, daysFromToday(Number(pill.dataset.datePillDays)), bankHolidays));
-    parts[0].dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
 
@@ -256,6 +356,22 @@ export function initEnforcementTransfer(form: HTMLFormElement): void {
   });
 }
 
+/**
+ * A party's representative is named only when someone acted for them: the name field is disabled for a litigant in
+ * person, a party who only sent a letter and one who did not attend, keeping what was typed for choosing a
+ * representative again.
+ */
+export function initAttendanceNames(form: HTMLFormElement): void {
+  form.addEventListener('change', ({ target }) => {
+    const row =
+      target instanceof HTMLInputElement && target.type === 'radio' && target.closest('[data-attendance-row]');
+    const name = row && row.querySelector<HTMLInputElement>('[data-representative-name]');
+    if (name) {
+      name.disabled = UNREPRESENTED_ATTENDANCE.includes(target.value);
+    }
+  });
+}
+
 /** What follows a decision on an application, shown in its row while that decision is chosen. */
 export function initApplicationDecisions(form: HTMLFormElement): void {
   form.addEventListener('change', ({ target }) => {
@@ -268,6 +384,48 @@ export function initApplicationDecisions(form: HTMLFormElement): void {
       .forEach(follows => {
         follows.hidden = follows.dataset.decisionShows !== target.value;
       });
+  });
+}
+
+/** The snapshot field restores the saved document and holds edits as they are made. */
+function bindOrderEditor(form: HTMLFormElement, options?: Pick<CreateDocEditorOptions, 'templates'>) {
+  const mount = form.querySelector<HTMLElement>('#order-editor');
+  const documentField = form.querySelector<HTMLTextAreaElement>('#order-document');
+  if (!mount || !documentField) {
+    return;
+  }
+
+  const editor = createDocEditor({
+    ...options,
+    mount,
+    label: 'Order',
+    field: documentField,
+    onError: () => (documentField.value = ''),
+  });
+  // Keep JSON in the editor field; encode only the outgoing value.
+  form.addEventListener('formdata', ({ formData }) => {
+    formData.set(
+      'orderDocument',
+      new TextEncoder().encode(documentField.value).toBase64({ alphabet: 'base64url', omitPadding: true })
+    );
+  });
+  return editor;
+}
+
+/** Review the judge's saved document without regenerating it from form answers, and offer to start again from it. */
+export function initOrderReview(): void {
+  const form = document.querySelector<HTMLFormElement>('#review-order-form');
+  const editor = form && bindOrderEditor(form);
+  const restore = form?.querySelector<HTMLButtonElement>('#restore-judge-wording');
+  const judges = form?.querySelector('#judge-order-document')?.textContent;
+  if (!editor || !restore || !judges) {
+    return;
+  }
+  const snapshot = parseSnapshot(judges);
+  restore.hidden = false;
+  restore.addEventListener('click', () => {
+    form.querySelector<HTMLTextAreaElement>('#order-document')!.value = judges;
+    editor.load(snapshot);
   });
 }
 
@@ -284,39 +442,35 @@ export function initMakeOrder(): void {
   initCaseFactDefaults(form);
   initSuspendedMoneyOptions(form);
   initEnforcementTransfer(form);
-  const suspendedBy = dateParts(form, 'suspended-by-date');
-  if (suspendedBy && !suspendedBy.some(part => part.value)) {
-    setDate(suspendedBy, daysFromToday(14));
-  }
+  initAttendanceNames(form);
 
-  const mount = document.querySelector<HTMLElement>('#order-editor');
-  const documentField = document.querySelector<HTMLTextAreaElement>('#order-document');
-  const orderTypeField = document.querySelector<HTMLInputElement>('#order-type');
-  if (!mount || !documentField || !orderTypeField) {
+  const orderTypeField = form.querySelector<HTMLInputElement>('#order-type');
+  const editor = bindOrderEditor(form, {
+    templates: {
+      url: '/docweave/templates',
+      csrfToken: () => form.querySelector<HTMLInputElement>('input[name="_csrf"]')?.value,
+    },
+  });
+  if (!editor || !orderTypeField) {
     return;
   }
 
   // One document whatever the order type: switching type changes the generated clauses in place, so wording the
   // judge inserted stays, but their edits to a type's own clauses go with them.
-  const editor = createDocEditor({
-    mount,
-    label: 'Order',
-    templates: {
-      url: '/docweave/templates',
-      csrfToken: () => form.querySelector<HTMLInputElement>('input[name="_csrf"]')?.value,
-    },
-    field: documentField,
-    // A document the field cannot hold is regenerated from the form.
-    onError: () => (documentField.value = ''),
-  });
   const render = (): void => editor.render(buildOrderDocument(form));
+  // The claim's order type last chosen, for when the open tab is the parties' drafts, which is not an order type.
+  let claimType: OrderType | undefined;
   const selectOrderType = (type: OrderType): void => {
     orderTypeField.value = type;
+    if (type !== 'NO_ORDER_ON_CLAIM') {
+      claimType = type;
+    }
     syncSuspendedOnlyCosts(form, type);
     render();
   };
 
-  // GOV.UK tabs record the open tab in the fragment for clicks, arrow keys and history.
+  // GOV.UK tabs record the open tab in the fragment for clicks, arrow keys and history. Only an order type's tab has
+  // one; the drafts tab leaves the order type as it was.
   const tabs = Array.from(form.querySelectorAll<HTMLAnchorElement>('[data-order-type]'));
   const savedTab = tabs.find(tab => tab.dataset.orderType === orderTypeField.value);
   const tabType = (): OrderType | undefined =>
@@ -329,6 +483,7 @@ export function initMakeOrder(): void {
   const openTabType = (): OrderType =>
     (tabType() ??
       form.querySelector<HTMLAnchorElement>('.govuk-tabs__list-item--selected [data-order-type]')?.dataset.orderType ??
+      claimType ??
       tabs[0]?.dataset.orderType) as OrderType;
   const followTab = (): void => {
     if (!orderingOnClaim()) {
@@ -362,14 +517,27 @@ export function initMakeOrder(): void {
   form.addEventListener('input', render);
   form.addEventListener('change', render);
   form.addEventListener('submit', followTab);
-  // Keep JSON in the editor field; encode only the outgoing value.
-  form.addEventListener('formdata', ({ formData }) => {
-    formData.set(
-      'orderDocument',
-      new TextEncoder().encode(documentField.value).toBase64({ alphabet: 'base64url', omitPadding: true })
-    );
+  // A draft order goes in as the judge's own clauses, after "IT IS ORDERED THAT:", which no decision or order type
+  // takes away.
+  form.addEventListener('click', ({ target }) => {
+    const button = (target as Element).closest<HTMLElement>('[data-draft-order]');
+    if (!button) {
+      return;
+    }
+    const filed = button.closest<HTMLElement>('[data-filed-draft]');
+    // A party's filed draft makes the order a free form one, chosen before the draft goes in, so the order is
+    // regenerated for free form first. Naming the free form tab in the fragment opens it, as for a saved tab.
+    if (filed) {
+      window.history.replaceState(window.history.state, '', '#tab-free-form');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    }
+    if (editor.insertHtml(button.dataset.draftOrder!, { at: { after: 'paragraph:ordered-that' } })) {
+      const reference = button.closest<HTMLElement>('[data-application]')?.dataset.applicationReference;
+      form.querySelector('#order-editor [role="status"]')!.textContent = filed
+        ? `The draft from ${filed.dataset.party} is added.`
+        : `The draft order from application ${reference} is added.`;
+    }
   });
-
   selectOrderType(orderingOnClaim() ? (tabType() ?? (orderTypeField.value as OrderType)) : 'NO_ORDER_ON_CLAIM');
   initApplicationDecisions(form);
 }
