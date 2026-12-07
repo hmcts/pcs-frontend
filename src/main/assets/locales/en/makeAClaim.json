@@ -221,7 +221,7 @@
     "remove": "Remove",
     "removeDefendantHidden": "Defendant {{number}} name {{name}}",
     "changeStatement": "Change the rent statement",
-    "notAnswered": "No answer provided",
+    "notAnswered": "Not answered",
     "personsUnknown": "Persons unknown",
     "theDefendant": "the defendant",
     "addressNotAnswered": "Not answered",

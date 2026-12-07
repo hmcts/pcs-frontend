@@ -2094,6 +2094,79 @@ describe('proof of rent arrears', () => {
     expect(href.split('?')[0]).toBe(claimPath(back));
   });
 
+  it('asks whether the claimant wants a money judgment, and requires an answer', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...ANSWERED_CLAIM, rentArrears: { ...ANSWERED_CLAIM.rentArrears, moneyJudgmentWanted: undefined } });
+    const judgment = await page(claimPath('money-judgment'));
+    expect(judgment.title).toMatch(/^Do you want a money judgment for the outstanding rent arrears\? – /);
+    expect(judgment.querySelector('h1, legend')?.textContent?.trim()).toBe(
+      'Do you want the court to make a money judgment for the outstanding rent arrears?'
+    );
+    expect(text(judgment.body.innerHTML)).toContain(
+      'A money judgment is a court order for the defendants to pay you back the money you’re owed. It can be enforced in the same way as any county court judgment.'
+    );
+    expect([...judgment.querySelectorAll('.govuk-radios__label')].map(label => label.textContent?.trim())).toEqual([
+      'Yes',
+      'No',
+    ]);
+    expect(judgment.querySelectorAll('input[name="moneyJudgmentWanted"]:checked')).toHaveLength(0);
+    expect(text((await app.post(claimPath('money-judgment'), {})).text)).toContain(
+      'Select whether you want a money judgment'
+    );
+
+    await app.post(claimPath('money-judgment'), { moneyJudgmentWanted: 'yes' });
+    expect(
+      (await page(claimPath('money-judgment'))).querySelector('input[name="moneyJudgmentWanted"]:checked')
+    ).toHaveProperty('value', 'yes');
+  });
+
+  it('asks for the steps taken to recover the arrears, up to 500 characters', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...ANSWERED_CLAIM, rentArrears: { ...ANSWERED_CLAIM.rentArrears, recoverySteps: undefined } });
+    const steps = await page(claimPath('recovery-steps'));
+    expect(steps.title).toMatch(/^What steps have you already taken to recover any arrears\? – /);
+    expect(steps.querySelector('h1')?.textContent?.trim()).toBe(
+      'What steps have you already taken to recover any arrears?'
+    );
+    expect(text(steps.body.innerHTML)).toContain(
+      'Enter details of any action you’ve taken to get payment or come to an agreement to clear the arrears. If there have been previous court proceedings, include the case numbers.'
+    );
+    expect(steps.querySelector('[data-maxlength]')?.getAttribute('data-maxlength')).toBe('500');
+
+    const empty = new JSDOM((await app.post(claimPath('recovery-steps'), { recoverySteps: '' })).text).window.document;
+    expect(empty.title).toMatch(/^Error: What steps have you already taken to recover any arrears\? – /);
+    expect(empty.querySelector('.govuk-error-summary')?.textContent).toContain(
+      'Enter the steps you’ve taken to recover the arrears'
+    );
+    expect(storedClaim().rentArrears.recoverySteps).toBeUndefined();
+    expect(text((await app.post(claimPath('recovery-steps'), { recoverySteps: 'a'.repeat(501) })).text)).toContain(
+      'Must be 500 characters or less'
+    );
+    expect(text((await app.post(claimPath('recovery-steps'), { recoverySteps: 'Sent letters 😀' })).text)).toContain(
+      'The steps you’ve taken to recover the arrears must only include letters a to z, and special characters such as hyphens, spaces and apostrophes'
+    );
+
+    await app.post(claimPath('recovery-steps'), { recoverySteps: 'Sent two letters and offered a payment plan' });
+    expect((await page(claimPath('recovery-steps'))).querySelector('textarea')?.textContent?.trim()).toBe(
+      'Sent two letters and offered a payment plan'
+    );
+  });
+
+  it('shows Not answered on the Rent arrears summary for a question not yet answered', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...ANSWERED_CLAIM, rentArrears: { ...ANSWERED_CLAIM.rentArrears, moneyJudgmentWanted: undefined } });
+    expect(text((await app.get(claimPath('rent-summary'))).text)).toContain(
+      'Do you want the court to make a money judgment for the outstanding rent arrears? Not answered'
+    );
+  });
+
+  it('returns to the task list from the Proof of rent arrears check page, with the task done', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(COMPLETE_CLAIM);
+    expect((await app.post(claimPath('arrears-cya'), { action: 'continue' })).location).toBe(claimPath('task-list'));
+    expect(text((await app.get(claimPath('task-list'))).text)).toContain('Proof of rent arrears Done');
+  });
+
   it('creates a statement from the due day and start date, then takes payments period by period', async () => {
     app = await bootMakeAClaim();
     givenClaim(ANSWERED_CLAIM);

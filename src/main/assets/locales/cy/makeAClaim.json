@@ -221,7 +221,7 @@
     "remove": "cyRemove",
     "removeDefendantHidden": "cyDefendant {{number}} name {{name}}",
     "changeStatement": "cyChange the rent statement",
-    "notAnswered": "cyNo answer provided",
+    "notAnswered": "cyNot answered",
     "personsUnknown": "cyPersons unknown",
     "theDefendant": "cythe defendant",
     "addressNotAnswered": "cyNot answered",
