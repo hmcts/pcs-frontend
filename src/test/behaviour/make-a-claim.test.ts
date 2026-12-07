@@ -2975,6 +2975,58 @@ describe('review fixes', () => {
     expect(text((await app.get(claimPath('task-list'))).text)).toContain('About the defendants Done');
   });
 
+  it('stores no rent statement date on Save for later that the page would refuse', async () => {
+    app = await bootMakeAClaim();
+    fixToday('2026-12-07');
+    const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
+    const rows = [
+      { value: { periodStart: '2026-10-01', dateDue: '2026-10-01', amountDue: '100000' } },
+      { value: { periodStart: '2026-11-01', dateDue: '2026-11-01', amountDue: '100000' } },
+      { value: { periodStart: '2026-12-01', dateDue: '2026-12-01', amountDue: '100000' } },
+    ];
+    givenClaim({
+      ...ANSWERED_CLAIM,
+      rentArrears: { ...ANSWERED_CLAIM.rentArrears, rentDueDay: 1, proofType: 'TABLE', rentHistoryTable: rows },
+    });
+    const later = { action: 'saveForLater' };
+    const date = (name: string, day: string, month: string, year: string) => ({
+      [`${name}-day`]: day,
+      [`${name}-month`]: month,
+      [`${name}-year`]: year,
+    });
+    const addTo = (period: string) => `${claimPath('rent-statement-payment')}?period=${period}`;
+
+    for (const [period, paid] of [
+      ['2026-12-01', date('datePaid', '1', '1', '2030')],
+      ['2026-10-01', date('datePaid', '1', '1', '1899')],
+      ['2026-11-01', date('datePaid', '5', '10', '2026')],
+      ['2026-11-01', date('datePaid', '1', '12', '2026')],
+    ] as const) {
+      await app.post(addTo(period), { amountPaid: '60', ...paid, ...later });
+    }
+    await app.post(`${claimPath('rent-statement-due')}?period=2026-11-01`, {
+      amountDue: '1500',
+      ...date('dateDue', '25', '12', '2026'),
+      ...later,
+    });
+    await app.post(`${claimPath('rent-statement-due')}?period=2026-11-01`, {
+      amountDue: '0',
+      ...date('dateDue', '1', '11', '2026'),
+      ...later,
+    });
+    expect(storedClaim().rentArrears.rentHistoryTable).toEqual(rows);
+
+    await app.post(claimPath('statement-period'), { ...date('statementStart', '1', '1', '2030'), ...later });
+    const start = await page(claimPath('statement-period'));
+    expect(start.querySelector<HTMLInputElement>('input[name="statementStart-year"]')?.value).not.toBe('2030');
+
+    await app.post(addTo('2026-11-01'), { amountPaid: '60', ...date('datePaid', '15', '11', '2026'), ...later });
+    expect(storedClaim().rentArrears.rentHistoryTable[1].value).toMatchObject({
+      datePaid: '2026-11-15',
+      amountPaid: '6000',
+    });
+  });
+
   it('keeps a created statement and its payments when monthly rent changes to rent paid at fixed intervals', async () => {
     app = await bootMakeAClaim();
     fixToday('2026-12-07');
