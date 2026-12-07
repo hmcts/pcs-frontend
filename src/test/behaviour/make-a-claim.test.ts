@@ -2519,6 +2519,33 @@ describe('additional claimants', () => {
     });
   });
 
+  describe('the Back link of the other claimants question', () => {
+    it("goes to the lead claimant's text message page the first time it is asked", async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...STARTED, claimant: CLAIMANT });
+      expect(backLink(await page(claimPath('multiple-claimants')))?.split('?')[0]).toBe(
+        claimPath('claimant-text-message')
+      );
+    });
+
+    it("goes to the last additional claimant's text message page once a claimant has been added", async () => {
+      app = await bootMakeAClaim();
+      givenClaim({
+        ...WITH_JO,
+        additionalClaimants: [...WITH_JO.additionalClaimants, { id: 'two', value: { ...JO, firstName: 'Al' } }],
+      });
+      expect(backLink(await page(claimPath('multiple-claimants')))).toBe(at('additional-claimant-text-message', 1));
+    });
+
+    it('goes to the summary when opened from a Change link', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      expect(backLink(await page(`${claimPath('multiple-claimants')}?returnTo=claimant-cya`))).toBe(
+        claimPath('claimant-cya')
+      );
+    });
+  });
+
   describe('removing an additional claimant', () => {
     const TWO = {
       ...ASKED,
