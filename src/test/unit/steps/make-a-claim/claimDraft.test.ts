@@ -101,6 +101,44 @@ describe('normaliseClaim', () => {
     expect(normaliseClaim({}).additionalDefendants).toBeUndefined();
   });
 
+  it("drops each additional claimant's answers the claimant turned away from", () => {
+    const { additionalClaimants } = normaliseClaim({
+      claimant: { multipleClaimants: 'YES' },
+      additionalClaimants: [
+        {
+          value: {
+            individualOrOrganisation: 'ORGANISATION',
+            firstName: 'Jo',
+            organisationName: 'Acme Ltd',
+            contactByPhone: 'NO',
+            phoneNumber: '0123',
+            contactByText: 'NO',
+            textMessageNumber: '0456',
+          },
+        },
+        { value: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'Al', organisationName: 'Acme Ltd' } },
+      ],
+    });
+    expect(additionalClaimants).toEqual([
+      {
+        value: {
+          individualOrOrganisation: 'ORGANISATION',
+          organisationName: 'Acme Ltd',
+          contactByPhone: 'NO',
+          contactByText: 'NO',
+        },
+      },
+      { value: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'Al' } },
+    ]);
+  });
+
+  it('drops the additional claimants when no one else is claiming', () => {
+    expect(
+      normaliseClaim({ claimant: { multipleClaimants: 'NO' }, additionalClaimants: [{ value: {} }] })
+        .additionalClaimants
+    ).toBeUndefined();
+  });
+
   it('keeps a registered company’s name', () => {
     const claim: CitizenPossessionClaim = {
       claimant: { individualOrOrganisation: 'ORGANISATION', organisationName: 'Lets Ltd' },

@@ -89,6 +89,19 @@ export interface CitizenDefendant {
   address?: CcdCaseAddress;
 }
 
+export interface CitizenAdditionalClaimant {
+  individualOrOrganisation?: ClaimantKind;
+  firstName?: string;
+  lastName?: string;
+  organisationName?: string;
+  address?: CcdCaseAddress;
+  emailAddress?: string;
+  contactByPhone?: YesNo;
+  phoneNumber?: string;
+  contactByText?: YesNo;
+  textMessageNumber?: string;
+}
+
 export interface CitizenPossessionClaim {
   /** The section check your answers pages the claimant has continued from since last changing those answers. */
   confirmedSections?: string[];
@@ -115,6 +128,7 @@ export interface CitizenPossessionClaim {
     textMessageNumber?: string;
     multipleClaimants?: YesNo;
   };
+  additionalClaimants?: CcdCollectionItem<CitizenAdditionalClaimant>[];
   defendants?: CcdCollectionItem<CitizenDefendant>[];
   additionalDefendants?: YesNo;
   /** Draft only: YES once the claimant has said there are no more defendants to add. */

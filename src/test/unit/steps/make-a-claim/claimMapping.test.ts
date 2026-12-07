@@ -2,7 +2,13 @@ import type { Request } from 'express';
 
 import type { CcdCaseAddress } from '../../../../main/services/ccdCase.interface';
 import type { CitizenPossessionClaim } from '../../../../main/services/citizenPossessionClaim.interface';
-import { claimMappings, propertyAddressOf } from '../../../../main/steps/make-a-claim/claimMapping';
+import { normaliseClaim } from '../../../../main/steps/make-a-claim/claimDraft';
+import {
+  additionalClaimantAnswered,
+  claimMappings,
+  nextAdditionalClaimantIndex,
+  propertyAddressOf,
+} from '../../../../main/steps/make-a-claim/claimMapping';
 
 const CASE = '1777027600017761';
 const PROPERTY = { AddressLine1: '15 Garden Drive', PostTown: 'Luton', PostCode: 'LU1 1AB' };
@@ -195,6 +201,197 @@ describe('other claimants', () => {
     expect(saved.claimant).toEqual({ multipleClaimants: 'YES' });
     expect(form).toEqual({ multipleClaimants: 'yes' });
     expect(answered).toBe(false);
+  });
+});
+
+const ANSWERED_ADDITIONAL = {
+  individualOrOrganisation: 'INDIVIDUAL',
+  firstName: 'Jo',
+  lastName: 'Smith',
+  address: PROPERTY,
+  emailAddress: '',
+  contactByPhone: 'NO',
+  contactByText: 'NO',
+} as const;
+
+describe('additional claimants', () => {
+  const at = (index: number) => request({}, undefined, { index: String(index) });
+
+  it('saves each page onto the claimant its ?index names, adding a new one at the end', () => {
+    const first = roundTrip('additional-claimant-type', { individualOrOrganisation: 'ORGANISATION' }, {}, at(0));
+    expect(first.saved.additionalClaimants).toEqual([
+      { id: expect.any(String), value: { individualOrOrganisation: 'ORGANISATION' } },
+    ]);
+    const second = roundTrip(
+      'additional-claimant-type',
+      { individualOrOrganisation: 'INDIVIDUAL' },
+      first.saved,
+      at(7)
+    );
+    expect(second.saved.additionalClaimants?.map(claimant => claimant.value.individualOrOrganisation)).toEqual([
+      'ORGANISATION',
+      'INDIVIDUAL',
+    ]);
+  });
+
+  it('adds no claimant for a page saved with no answer', () => {
+    expect(roundTrip('additional-claimant-type', {}, {}, at(0)).saved).toEqual({});
+    expect(roundTrip('additional-claimant-phone', { action: 'saveForLater' }, {}, at(0)).saved).toEqual({});
+  });
+
+  it('reads the details back for the page', () => {
+    const claim = { additionalClaimants: [{ value: { ...ANSWERED_ADDITIONAL, phoneNumber: '0123' } }] };
+    expect(claimMappings['additional-claimant-name'].toForm?.(claim, at(0))).toEqual({
+      firstName: 'Jo',
+      lastName: 'Smith',
+    });
+    expect(claimMappings['additional-claimant-address'].toForm?.(claim, at(0))).toMatchObject({
+      'additionalClaimant-addressLine1': '15 Garden Drive',
+    });
+  });
+
+  it('keeps a blank email as an answer, so the page counts as answered, but not on Save for later', () => {
+    expect(roundTrip('additional-claimant-email', { emailAddress: ' ' }, {}, at(0)).saved.additionalClaimants).toEqual([
+      { id: expect.any(String), value: { emailAddress: '' } },
+    ]);
+    expect(
+      roundTrip('additional-claimant-email', { emailAddress: ' ', action: 'saveForLater' }, {}, at(0)).saved
+    ).toEqual({});
+  });
+
+  it('drops the phone number when they do not want calls', () => {
+    const claim = { additionalClaimants: [{ id: 'one', value: { contactByPhone: 'YES', phoneNumber: '0123' } }] };
+    expect(
+      roundTrip('additional-claimant-phone', { contactByPhone: 'no' }, claim as CitizenPossessionClaim, at(0)).saved
+        .additionalClaimants
+    ).toEqual([{ id: 'one', value: { contactByPhone: 'NO', phoneNumber: undefined } }]);
+  });
+
+  it('counts a claimant answered once every question is', () => {
+    expect(additionalClaimantAnswered(ANSWERED_ADDITIONAL)).toBe(true);
+    expect(additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, contactByText: 'YES' })).toBe(false);
+    expect(
+      additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, contactByText: 'YES', textMessageNumber: '0123' })
+    ).toBe(true);
+    expect(additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, contactByPhone: 'YES' })).toBe(false);
+    expect(additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, contactByPhone: 'YES', phoneNumber: '0123' })).toBe(
+      true
+    );
+    expect(additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, lastName: undefined })).toBe(false);
+    expect(additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, emailAddress: undefined })).toBe(false);
+    expect(additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, individualOrOrganisation: 'ORGANISATION' })).toBe(
+      false
+    );
+    expect(
+      additionalClaimantAnswered({
+        ...ANSWERED_ADDITIONAL,
+        individualOrOrganisation: 'ORGANISATION',
+        organisationName: 'Acme Ltd',
+      })
+    ).toBe(true);
+    expect(additionalClaimantAnswered(undefined)).toBe(false);
+  });
+
+  it('counts a claimant unanswered while their address is saved for later without line 1, town and postcode', () => {
+    expect(additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, address: { AddressLine1: '15 Garden Drive' } })).toBe(
+      false
+    );
+    expect(
+      additionalClaimantAnswered({
+        ...ANSWERED_ADDITIONAL,
+        address: { AddressLine1: '15 Garden Drive', PostTown: 'Luton' },
+      })
+    ).toBe(false);
+  });
+
+  it('asks about the first claimant not yet answered, else a new one', () => {
+    expect(nextAdditionalClaimantIndex({})).toBe(0);
+    expect(nextAdditionalClaimantIndex({ additionalClaimants: [{ value: ANSWERED_ADDITIONAL }] })).toBe(1);
+    expect(
+      nextAdditionalClaimantIndex({
+        additionalClaimants: [{ value: ANSWERED_ADDITIONAL }, { value: {} }, { value: ANSWERED_ADDITIONAL }],
+      })
+    ).toBe(1);
+  });
+
+  it('counts the multiple claimants question answered once there are no others, or every other claimant is answered', () => {
+    const answered = (claim: CitizenPossessionClaim) =>
+      claimMappings['multiple-claimants'].isAnswered?.(claim, request());
+    expect(answered({ claimant: { multipleClaimants: 'NO' } })).toBe(true);
+    expect(answered({ claimant: { multipleClaimants: 'YES' } })).toBe(false);
+    expect(
+      answered({ claimant: { multipleClaimants: 'YES' }, additionalClaimants: [{ value: ANSWERED_ADDITIONAL }] })
+    ).toBe(true);
+    expect(
+      answered({ claimant: { multipleClaimants: 'YES' }, additionalClaimants: [{ value: { firstName: 'Jo' } }] })
+    ).toBe(false);
+  });
+
+  it('asks the multiple claimants question afresh once a claimant has been added', () => {
+    const toForm = claimMappings['multiple-claimants'].toForm!;
+    expect(
+      toForm(
+        { claimant: { multipleClaimants: 'YES' }, additionalClaimants: [{ value: ANSWERED_ADDITIONAL }] },
+        request()
+      )
+    ).toEqual({});
+    expect(
+      toForm(
+        { claimant: { multipleClaimants: 'YES' }, additionalClaimants: [{ value: { firstName: 'Jo' } }] },
+        request()
+      )
+    ).toEqual({ multipleClaimants: 'yes' });
+  });
+
+  it('keeps the answered claimants on No, dropping the unfinished ones, and stays Yes while any are left', () => {
+    const claim: CitizenPossessionClaim = {
+      claimant: { multipleClaimants: 'YES' },
+      additionalClaimants: [
+        { id: 'one', value: ANSWERED_ADDITIONAL },
+        { id: 'two', value: { individualOrOrganisation: 'ORGANISATION' } },
+      ],
+    };
+    const { saved, answered } = roundTrip('multiple-claimants', { multipleClaimants: 'no' }, claim);
+    expect(saved.additionalClaimants?.map(item => item.id)).toEqual(['one']);
+    expect(saved.claimant?.multipleClaimants).toBe('YES');
+    expect(answered).toBe(true);
+
+    const unfinished = roundTrip(
+      'multiple-claimants',
+      { multipleClaimants: 'no' },
+      {
+        claimant: { multipleClaimants: 'YES' },
+        additionalClaimants: [{ id: 'two', value: { individualOrOrganisation: 'ORGANISATION' } }],
+      }
+    ).saved;
+    expect(unfinished.claimant?.multipleClaimants).toBe('NO');
+    expect(normaliseClaim(unfinished).additionalClaimants).toBeUndefined();
+  });
+});
+
+describe('removing an additional claimant', () => {
+  const claim: CitizenPossessionClaim = {
+    claimant: { multipleClaimants: 'YES' },
+    additionalClaimants: [
+      { id: 'one', value: ANSWERED_ADDITIONAL },
+      { id: 'two', value: { ...ANSWERED_ADDITIONAL, firstName: 'Al' } },
+    ],
+  };
+  const remove = (answer: string, saved: CitizenPossessionClaim, id: string) =>
+    roundTrip('remove-claimant', { confirmRemove: answer }, saved, request({}, undefined, { id })).saved;
+
+  it('removes the claimant named by id only when confirmed, and repeating it changes nothing', () => {
+    expect(remove('no', claim, 'one')).toEqual(claim);
+    const once = remove('yes', claim, 'one');
+    expect(once.additionalClaimants?.map(item => item.id)).toEqual(['two']);
+    expect(once.claimant?.multipleClaimants).toBe('YES');
+    expect(remove('yes', once, 'one')).toEqual(once);
+  });
+
+  it('answers no to multiple claimants once the last is removed, so the list is dropped', () => {
+    const last = remove('yes', remove('yes', claim, 'one'), 'two');
+    expect(last.claimant?.multipleClaimants).toBe('NO');
+    expect(normaliseClaim(last).additionalClaimants).toBeUndefined();
   });
 });
 
