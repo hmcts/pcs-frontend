@@ -3464,6 +3464,21 @@ describe('build observation fixes', () => {
     expect(text(tooLong.text)).toContain(
       'The statement would cover more than 260 rent periods. Choose a later start date'
     );
+
+    const before = storedClaim().rentArrears.rentHistoryTable;
+    await app.post(claimPath('statement-period'), {
+      'statementStart-day': '1',
+      'statementStart-month': '1',
+      'statementStart-year': '2020',
+      action: 'saveForLater',
+    });
+    expect(storedClaim().rentArrears.rentHistoryTable).toEqual(before);
+    const kept = await page(claimPath('statement-period'));
+    expect(
+      ['day', 'month', 'year'].map(part =>
+        kept.querySelector(`input[name="statementStart-${part}"]`)?.getAttribute('value')
+      )
+    ).toEqual(['1', '1', '2020']);
   });
 
   it('explains a declined card apart from other failed payments', async () => {

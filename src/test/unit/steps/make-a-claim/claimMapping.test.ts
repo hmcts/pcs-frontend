@@ -1173,7 +1173,7 @@ describe('claim mappings', () => {
       expect(roundTrip('rent-due-day', { rentDueDay: '25' }, saved, req).saved).toEqual(saved);
     });
 
-    it('neither lays out nor remembers a period with more', () => {
+    it('does not lay out a period with more, but remembers its start date, as Save for later keeps the answer', () => {
       const req = request();
       const { saved } = roundTrip(
         'statement-period',
@@ -1182,7 +1182,7 @@ describe('claim mappings', () => {
         req
       );
       expect(saved).toEqual(monthly);
-      expect(req.session.rentStatementPeriods).toBeUndefined();
+      expect(Object.values(req.session.rentStatementPeriods ?? {})).toEqual([{ statementStart: '2004-12-10' }]);
     });
   });
 

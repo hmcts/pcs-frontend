@@ -298,6 +298,32 @@ describe('rentStatementPeriods', () => {
     ]);
   });
 
+  it('numbers the payments in a period in the order of their dates, whichever was added first', () => {
+    const added = addRentTablePayment(
+      addRentTablePayment(
+        addRentTablePayment(
+          [{ value: { periodStart: '2026-07-01', dateDue: '2026-07-01', amountDue: '100000' } }],
+          '2026-07-01',
+          {
+            datePaid: '2026-07-21',
+            amountPaid: '5000',
+          }
+        ),
+        '2026-07-01',
+        { datePaid: '2026-07-06', amountPaid: '6000' }
+      ),
+      '2026-07-01',
+      { datePaid: '2026-07-15', amountPaid: '7000' }
+    );
+    const [period] = rentStatementPeriods(added);
+    expect(period.payments).toEqual([
+      { number: 1, rowIndex: 1, datePaid: '2026-07-06', amountPaid: 6000 },
+      { number: 2, rowIndex: 2, datePaid: '2026-07-15', amountPaid: 7000 },
+      { number: 3, rowIndex: 0, datePaid: '2026-07-21', amountPaid: 5000 },
+    ]);
+    expect(period.arrears).toBe(82000);
+  });
+
   it('totals the arrears over every period', () => {
     expect(rentStatementTotal(rows)).toBe(190000);
     expect(rentStatementTotal([])).toBe(0);
