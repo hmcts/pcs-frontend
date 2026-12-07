@@ -140,9 +140,19 @@ export function answeredClaim(req: Request, apply: (claim: CitizenPossessionClai
   };
 }
 
-function sendDraft(accessToken: string, caseId: string, normalised: CitizenPossessionClaim): Promise<CcdCase> {
+function withoutSaveForLater(claim: CitizenPossessionClaim): CitizenPossessionClaim {
+  const { saveForLater: _saveForLater, ...answers } = claim;
+  return answers;
+}
+
+function sendDraft(
+  accessToken: string,
+  caseId: string,
+  normalised: CitizenPossessionClaim,
+  savedForLater: boolean
+): Promise<CcdCase> {
   return ccdCaseService.updateDraft(MAKE_A_CLAIM_DRAFT_EVENT, accessToken, caseId, {
-    citizenPossessionClaim: normalised,
+    citizenPossessionClaim: { ...withoutSaveForLater(normalised), ...(savedForLater ? { saveForLater: 'YES' } : {}) },
   });
 }
 
@@ -152,7 +162,13 @@ function sendDraft(accessToken: string, caseId: string, normalised: CitizenPosse
  * sets and returns them in any order.
  */
 function answersOf(claim: CitizenPossessionClaim | undefined): unknown {
-  const { draftVersion: _version, propertyAddress: _address, confirmedSections: _confirmed, ...answers } = claim ?? {};
+  const {
+    draftVersion: _version,
+    propertyAddress: _address,
+    confirmedSections: _confirmed,
+    saveForLater: _later,
+    ...answers
+  } = claim ?? {};
   const withoutIds = (value: unknown): unknown => {
     if (Array.isArray(value)) {
       const items = value.map(withoutIds);
@@ -179,7 +195,8 @@ export function answersChanged(saved: CitizenPossessionClaim, updated: CitizenPo
  * Saves the claim as the version the page was showing, and keeps the request's case in step with it. A save
  * refused because another tab saved first stays refused, but a repeat of a save that already went through (a
  * double click) is taken as done. The summaries the claimant has confirmed are kept as saved unless
- * `confirmedSections` gives them, never as `claim` holds them.
+ * `confirmedSections` gives them, never as `claim` holds them. A save made with Save for later tells pcs-api so,
+ * which emails the claimant that their claim is saved.
  */
 export async function saveClaimDraft(
   req: Request,
@@ -197,7 +214,8 @@ export async function saveClaimDraft(
   });
   let saved: CitizenPossessionClaim | undefined;
   try {
-    saved = (await sendDraft(accessToken, validatedCase.id, normalised)).data?.citizenPossessionClaim;
+    const savedForLater = req.body?.action === 'saveForLater';
+    saved = (await sendDraft(accessToken, validatedCase.id, normalised, savedForLater)).data?.citizenPossessionClaim;
   } catch (error) {
     if (!(error instanceof CallbackRejectedError && error.reasons.includes('DRAFT_CHANGED'))) {
       throw error;

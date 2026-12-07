@@ -107,6 +107,8 @@ export interface CitizenPossessionClaim {
   confirmedSections?: string[];
   /** The version of the stored draft these answers were read from, which a save sends back. */
   draftVersion?: number;
+  /** Sent only with a save the claimant made with Save for later, which pcs-api emails them about. Never stored. */
+  saveForLater?: YesNo;
   propertyAddress?: CcdCaseAddress;
   eligibility?: {
     claimantType?: CitizenClaimantType;

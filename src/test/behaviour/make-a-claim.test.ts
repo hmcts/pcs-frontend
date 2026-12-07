@@ -1207,6 +1207,35 @@ describe('saving the claim’s answers', () => {
   });
 
   describe('Save for later', () => {
+    it('tells pcs-api the save was a Save for later, so it emails the claimant', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      await app.post(claimPath('claimant-name'), { firstName: 'Billy', lastName: 'Wright', action: 'saveForLater' });
+      expect(lastSave().event_data.citizenPossessionClaim.saveForLater).toBe('YES');
+      expect(storedClaim().saveForLater).toBeUndefined();
+    });
+
+    it('does not tell pcs-api a Save and continue was a Save for later', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      await app.post(claimPath('claimant-name'), { firstName: 'Billy', lastName: 'Wright' });
+      expect(ccd.draftSaves).toHaveLength(1);
+      expect(lastSave().event_data.citizenPossessionClaim).not.toHaveProperty('saveForLater');
+    });
+
+    it('saves the claim as it is from a section check your answers page, keeping what was confirmed', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...NAMED, confirmedSections: ['tenancy-cya'] });
+      const saved = await app.post(claimPath('claimant-cya'), { action: 'saveForLater' });
+      expect(saved.location).toBe(claimPath('task-list'));
+      expect(lastSave().event_data.citizenPossessionClaim).toMatchObject({
+        claimant: NAMED.claimant,
+        confirmedSections: ['tenancy-cya'],
+        saveForLater: 'YES',
+      });
+      expect(storedClaim().confirmedSections).toEqual(['tenancy-cya']);
+    });
+
     it('saves the page’s answers and returns to the task list', async () => {
       app = await bootMakeAClaim();
       givenClaim(STARTED);
