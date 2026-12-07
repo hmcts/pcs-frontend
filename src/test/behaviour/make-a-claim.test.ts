@@ -2735,6 +2735,36 @@ describe('review fixes', () => {
     expect(storedClaim().rentArrears.rentAmount).toBe('100000');
   });
 
+  it('keeps the rent statement start date as it was when a save from an out-of-date page is refused', async () => {
+    app = await bootMakeAClaim();
+    fixToday('2026-12-07');
+    givenClaim({
+      ...ANSWERED_CLAIM,
+      rentArrears: {
+        ...ANSWERED_CLAIM.rentArrears,
+        rentDueDay: 1,
+        proofType: 'TABLE',
+        rentHistoryTable: [
+          { value: { periodStart: '2026-09-01', dateDue: '2026-09-01', amountDue: '100000' } },
+          { value: { periodStart: '2026-10-01', dateDue: '2026-10-01', amountDue: '100000' } },
+        ],
+      },
+    });
+    await app.post(claimPath('language-used'), { languageUsed: 'WELSH', draftVersion: '1' });
+    const stale = await app.post(claimPath('statement-period'), {
+      'statementStart-day': '1',
+      'statementStart-month': '8',
+      'statementStart-year': '2026',
+      draftVersion: '1',
+    });
+    expect(stale.location).toBe(`${claimPath('check-your-answers')}?submitError=DRAFT_CHANGED`);
+    const start = new JSDOM((await app.get(claimPath('statement-period'))).text).window.document;
+    expect(start.querySelector<HTMLInputElement>('input[name="statementStart-month"]')?.value).toBe('9');
+    expect(text((await app.get(claimPath('rent-statement'))).text)).toContain(
+      'for 1 September 2026 to 7 December 2026'
+    );
+  });
+
   it('takes a double-clicked page as one save, not a change made elsewhere', async () => {
     app = await bootMakeAClaim();
     givenClaim(ANSWERED_CLAIM);

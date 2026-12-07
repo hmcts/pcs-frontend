@@ -154,19 +154,23 @@ async function returnAfterChange(
   return summaryUrl;
 }
 
-/** Saves the claim, sending the claimant to the draft changed page when another tab saved first. */
+/**
+ * Saves the claim, sending the claimant to the draft changed page when another tab saved first. Whether it was saved.
+ */
 export async function saveFromPage(
   req: Request,
   claim: CitizenPossessionClaim,
   confirmedSections: readonly string[]
-): Promise<void> {
+): Promise<boolean> {
   try {
     await saveClaimDraft(req, claim, confirmedSections);
+    return true;
   } catch (error) {
     if (!isDraftChanged(error)) {
       throw error;
     }
     req.res?.redirect(303, draftChangedUrl(req.res.locals.validatedCase?.id ?? ''));
+    return false;
   }
 }
 
@@ -196,8 +200,12 @@ async function confirmSection(req: Request, cya: SectionCya): Promise<void> {
 
 /** Saves a page's answers, withdrawing the confirmation of the summary showing them when they changed. */
 async function saveAnswers(req: Request, stepName: string, apply: (claim: CitizenPossessionClaim) => void) {
+  // The rent statement start date lives in the session, set as the answers are applied; a refused save undoes it.
+  const remembered = req.session?.rentStatementPeriods;
   const claim = answeredClaim(req, apply);
-  await saveFromPage(req, claim, confirmationsAfterSave(readClaim(req), claim, stepName));
+  if (!(await saveFromPage(req, claim, confirmationsAfterSave(readClaim(req), claim, stepName))) && req.session) {
+    req.session.rentStatementPeriods = remembered;
+  }
 }
 
 /**
