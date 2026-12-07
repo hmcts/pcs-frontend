@@ -209,7 +209,9 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   if (rentArrears?.rentFrequency && rentArrears.rentFrequency !== 'WEEKLY') {
     delete rentArrears.rentDueWeekday;
   }
-  if (rentArrears?.rentFrequency === 'OTHER' && rentArrears.rentPaymentPattern !== 'FIXED_INTERVALS') {
+  // Only an informal arrangement is proved by upload alone. Until "How do they pay their rent?" is answered, a
+  // statement created for weekly or monthly rent, and its payments, are kept for rent paid at fixed intervals.
+  if (rentArrears?.rentFrequency === 'OTHER' && rentArrears.rentPaymentPattern === 'INFORMAL') {
     rentArrears.proofType = 'UPLOAD_STATEMENT';
   }
   if (rentArrears && rentArrears.proofType !== 'TABLE') {

@@ -2967,6 +2967,47 @@ describe('review fixes', () => {
     expect(text((await app.get(claimPath('task-list'))).text)).toContain('About the defendants Done');
   });
 
+  it('keeps a created statement and its payments when monthly rent changes to rent paid at fixed intervals', async () => {
+    app = await bootMakeAClaim();
+    fixToday('2026-12-07');
+    givenClaim({
+      ...ANSWERED_CLAIM,
+      rentArrears: {
+        ...ANSWERED_CLAIM.rentArrears,
+        rentDueDay: 1,
+        proofType: 'TABLE',
+        rentHistoryTable: [
+          { value: { periodStart: '2026-11-01', dateDue: '2026-11-01', amountDue: '100000' } },
+          {
+            value: {
+              periodStart: '2026-12-01',
+              dateDue: '2026-12-01',
+              amountDue: '100000',
+              datePaid: '2026-12-02',
+              amountPaid: '30000',
+            },
+          },
+        ],
+      },
+    });
+    const payments = () =>
+      storedClaim()
+        .rentArrears.rentHistoryTable?.filter((row: { value: { amountPaid?: string } }) => row.value.amountPaid)
+        .map((row: { value: { datePaid: string; amountPaid: string } }) => [row.value.datePaid, row.value.amountPaid]);
+
+    await app.post(claimPath('rent-frequency'), { rentFrequency: 'OTHER' });
+    expect(payments()).toEqual([['2026-12-02', '30000']]);
+
+    await app.post(claimPath('rent-payment-pattern'), { rentPaymentPattern: 'FIXED_INTERVALS' });
+    expect(storedClaim().rentArrears.proofType).toBeUndefined();
+    expect(payments()).toEqual([['2026-12-02', '30000']]);
+
+    await app.post(claimPath('arrears-proof'), { proofType: 'TABLE' });
+    await app.post(claimPath('rent-interval'), { rentIntervalCount: '1', rentIntervalUnit: 'MONTHS' });
+    expect(payments()).toEqual([['2026-12-02', '30000']]);
+    expect(text((await app.get(claimPath('rent-statement'))).text)).toContain('Payment 1 £300.002 December 2026');
+  });
+
   it('removes and changes the payment a link was shown for, from a statement page left open while rows moved', async () => {
     app = await bootMakeAClaim();
     fixToday('2026-12-07');
