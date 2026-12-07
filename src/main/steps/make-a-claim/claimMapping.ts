@@ -1210,6 +1210,8 @@ export const claimMappings: Record<string, StepMapping> = {
       if (!statementStart) {
         return;
       }
+      // Kept even when the statement would be too long to lay out, which only Save for later lets through.
+      rememberStatementStart(req, statementStart);
       const { rentAmount, rentFrequency, rentDueDay, rentDueWeekday, rentIntervalCount, rentIntervalUnit } =
         claim.rentArrears ?? {};
       if (rentAmount && rentFrequency) {
@@ -1230,7 +1232,6 @@ export const claimMappings: Record<string, StepMapping> = {
           rentArrears.rentHistoryTable = mergeRentPeriods(generated, rentArrears.rentHistoryTable);
         });
       }
-      rememberStatementStart(req, statementStart);
     },
     isAnswered: claim => Boolean(claim.rentArrears?.rentHistoryTable?.length),
   },

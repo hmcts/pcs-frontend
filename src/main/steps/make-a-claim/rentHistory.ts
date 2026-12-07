@@ -412,7 +412,15 @@ export function rentStatementPeriods(rows: CcdCollectionItem<RentTableRow>[] | u
     runningTotal = line.arrears;
     period.arrears = runningTotal - arrearsBefore;
   }
+  for (const period of periods) {
+    period.payments = byDatePaid(period.payments).map((payment, index) => ({ ...payment, number: index + 1 }));
+  }
   return periods;
+}
+
+/** Payments in the order they were made, whichever was recorded first; one without a date goes last. */
+function byDatePaid(payments: RentStatementPayment[]): RentStatementPayment[] {
+  return [...payments].sort((a, b) => (a.datePaid ?? '￿').localeCompare(b.datePaid ?? '￿'));
 }
 
 /** The arrears the whole rent statement comes to, in pence. */
