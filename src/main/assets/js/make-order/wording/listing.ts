@@ -48,9 +48,16 @@ export function addListing(
   { formats = false } = {}
 ): void {
   const labels = partyLabels(data);
-  const when = value(data, `${prefix}-when`) || 'next-list';
+  const when = value(data, `${prefix}-when`);
   const held = formats ? values(data, `${prefix}-format`).filter(format => FORMATS[format]) : [];
   list.item(`${ids}-listing`, content => {
+    if (!Object.keys(WHEN).includes(when)) {
+      content.text(happens).fact(`${ids}-listing-option`, '[listing option not selected]', {
+        sourceId: `${prefix}-when`,
+      });
+      return;
+    }
+
     content.text(`${happens}${WHEN[when]}`).fact(`${ids}-hearing-date`, date(data, `${prefix}-hearing-date-${when}`), {
       sourceId: `${prefix}-hearing-date-${when}`,
     });

@@ -312,7 +312,7 @@ describe('make an order: deciding applications', () => {
       check(`${P}-decision`, 'list');
       expect(listing.hidden).toBe(false);
       const rejected = await app.post(TASK_PAGE, page.body('SUBMIT_FOR_REVIEW'));
-      expect(rejected.text).toContain('Enter a valid hearing date');
+      expect(rejected.text).toContain('Select when the hearing should be listed');
       expect(rejected.text).toContain(
         'Enter the time estimate in whole days, hours and minutes, with minutes under 60'
       );
@@ -350,7 +350,9 @@ describe('make an order: deciding applications', () => {
       ]);
 
       check(`${P}-adjourn-type`, 'further-hearing');
-      expect((await app.post(TASK_PAGE, page.body('SUBMIT_FOR_REVIEW'))).text).toContain('Enter a valid hearing date');
+      expect((await app.post(TASK_PAGE, page.body('SUBMIT_FOR_REVIEW'))).text).toContain(
+        'Select when the hearing should be listed'
+      );
       check(`${P}-adjourn-when`, 'specific');
       typeDate(`${P}-adjourn-hearing-date-specific`, '2', '11', '2026');
       type(`${P}-adjourn-specific-time`, '10:30');
@@ -408,7 +410,7 @@ describe('make an order: deciding applications', () => {
         "The Defendant's application dated 1 October 2026 shall be heard at the hearing on 12 January 2099 at 10:00am.",
       ]);
       const accepted = await app.post(TASK_PAGE, page.body('SUBMIT_FOR_REVIEW'));
-      expect(accepted.text).not.toContain('Enter a valid hearing date');
+      expect(accepted.text).not.toContain('Select when the hearing should be listed');
       const [submitted] = submittedOrders() as { order: { formData: Record<string, unknown> } }[];
       expect(submitted.order.formData[`${P}-list-at`]).toBe('8');
     });
@@ -418,9 +420,19 @@ describe('make an order: deciding applications', () => {
       check('order-notice', 'none');
       check(`${P}-decision`, 'list');
       check(`${P}-list-without-notice`, 'yes');
-      typeDate(`${P}-list-hearing-date-next-list`, '2', '11', '2026');
       type(`${P}-list-time-estimate-minutes`, '30');
-      expect(ordered(page.orderText()).slice(1)).toEqual([
+      expect(document.querySelector(`[name="${P}-list-when"]:checked`)).toBeNull();
+      expect(page.orderText()).toContain('[listing option not selected]');
+
+      const rejected = await app.post(TASK_PAGE, page.body('SUBMIT_FOR_REVIEW'));
+      expect(rejected.status).toBe(400);
+      const correctedPage = await openPage(rejected.text);
+      expect(control('#make-order-error-summary').textContent).toContain('Select when the hearing should be listed');
+      expect(control(`#${P}-list-when-error`).textContent).toContain('Select when the hearing should be listed');
+      expect(document.querySelector(`[name="${P}-list-when"]:checked`)).toBeNull();
+
+      typeDate(`${P}-list-hearing-date-next-list`, '2', '11', '2026');
+      expect(ordered(correctedPage.orderText()).slice(1)).toEqual([
         "The Defendant's application dated 1 October 2026 shall be listed for a hearing without notice to the other parties on the next available possession list after 2 November 2026 with a time estimate of 30 minutes. Further details of the hearing will be provided by the Court.",
       ]);
     });

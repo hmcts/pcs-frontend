@@ -18,6 +18,7 @@ import { getDashboardUrl } from '@routes/dashboard';
 import type { CcdCaseModel } from '@services/ccdCaseData.model';
 import { getAllSectionStatuses, getFirstVisibleStep, getStatusTagClasses } from '@services/sectionStatus';
 import { getUserVariant } from '@steps';
+import { formatCaseReferenceForDisplay } from '@utils/caseReference';
 
 const stepName = 'task-list';
 const VIEW = 'respond-to-claim/task-list/taskList.njk';
@@ -76,7 +77,7 @@ export const step: StepDefinition = {
       return {
         backUrl: getDashboardUrl(caseId) ?? '/',
         propertyAddress: formatPropertyAddress(validatedCase),
-        caseNumber: formatCaseNumber(caseId),
+        caseNumber: caseId ? formatCaseReferenceForDisplay(caseId) : '',
         groups,
         iWantToLinks: [
           {
@@ -145,12 +146,4 @@ function buildItem(
     href,
     status: { tag: { text: statusText, classes: getStatusTagClasses(status) ?? '' } },
   };
-}
-
-// 4-digit groups, e.g. 1234567890123456 -> "1234 5678 9012 3456".
-function formatCaseNumber(caseId: string | undefined): string {
-  if (!caseId) {
-    return '';
-  }
-  return caseId.replace(/(\d{4})(?=\d)/g, '$1 ');
 }

@@ -1,0 +1,204 @@
+import type { Request } from 'express';
+import { cloneDeep, isEqual } from 'lodash';
+
+import { CallbackRejectedError, HTTPError } from '../../HttpError';
+import { parseDraftVersion } from '../utils/buildDraftDefendantResponse';
+
+import { UNREADABLE } from './formValues';
+
+import type { CcdDraftEvent } from '@modules/documents/storage';
+import type { CcdCase } from '@services/ccdCase.interface';
+import { CcdCaseModel } from '@services/ccdCaseData.model';
+import { ccdCaseService } from '@services/ccdCaseService';
+import type { CitizenPossessionClaim } from '@services/citizenPossessionClaim.interface';
+
+export const MAKE_A_CLAIM_EVENT_ID = 'citizenMakePossessionClaim';
+
+export const MAKE_A_CLAIM_DRAFT_EVENT: CcdDraftEvent = {
+  id: MAKE_A_CLAIM_EVENT_ID,
+  pageId: 'citizenMakePossessionClaimDraftSavePage',
+} as const;
+
+/** The claim as last saved, from the case the request's event start loaded. */
+export function readClaim(req: Request): CitizenPossessionClaim {
+  return req.res?.locals.validatedCase?.data?.citizenPossessionClaim ?? {};
+}
+
+/** A copy of the saved claim for a step to change and save. */
+export function draftClaim(req: Request): CitizenPossessionClaim {
+  return cloneDeep(readClaim(req));
+}
+
+/**
+ * Drops answers a later change made unreachable, so the saved claim never holds details for a question the
+ * claimant no longer sees.
+ */
+export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossessionClaim {
+  const normalised = cloneDeep(claim);
+  const { claimant } = normalised;
+
+  if (claimant?.individualOrOrganisation === 'INDIVIDUAL') {
+    delete claimant.organisationName;
+  }
+  if (claimant?.individualOrOrganisation === 'ORGANISATION') {
+    delete claimant.firstName;
+    delete claimant.lastName;
+  }
+  for (const defendant of normalised.defendants ?? []) {
+    if (defendant.value.nameKnown === 'NO') {
+      delete defendant.value.firstName;
+      delete defendant.value.lastName;
+    }
+    if (defendant.value.addressSameAsProperty === 'YES') {
+      delete defendant.value.address;
+    }
+  }
+  if (normalised.defendants?.length) {
+    normalised.additionalDefendants = normalised.defendants.length > 1 ? 'YES' : 'NO';
+  }
+  if (claimant?.contactByText === 'NO') {
+    delete claimant.textMessageNumber;
+  }
+  if (claimant?.contactByPhone === 'NO') {
+    delete claimant.phoneNumber;
+  }
+  return normalised;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** The saved collection item an edited one stands for: the same id, the same ground, or else the same position. */
+function savedItemFor(saved: unknown[], item: unknown, index: number): unknown {
+  if (isPlainObject(item)) {
+    const value = isPlainObject(item.value) ? item.value : {};
+    const match = saved.find(
+      candidate =>
+        isPlainObject(candidate) &&
+        ((item.id && candidate.id === item.id) ||
+          (value.ground && isPlainObject(candidate.value) && candidate.value.ground === value.ground))
+    );
+    if (match) {
+      return match;
+    }
+  }
+  return saved[index];
+}
+
+/**
+ * Puts the saved answer back wherever the page's answer could not be read ({@link UNREADABLE}), field by field,
+ * inside edited collection items too. Answers left empty stay cleared.
+ */
+export function restoreUnreadable<T>(saved: unknown, updated: T): T {
+  if (updated === UNREADABLE) {
+    return (saved === UNREADABLE ? undefined : saved) as T;
+  }
+  if (Array.isArray(updated)) {
+    const savedItems = Array.isArray(saved) ? saved : [];
+    return updated.map((item, index) => restoreUnreadable(savedItemFor(savedItems, item, index), item)) as T;
+  }
+  if (isPlainObject(updated)) {
+    const savedObject = isPlainObject(saved) ? saved : {};
+    return Object.fromEntries(
+      Object.entries(updated).map(([key, value]) => [key, restoreUnreadable(savedObject[key], value)])
+    ) as T;
+  }
+  return updated;
+}
+
+/**
+ * Applies a page's answers to a copy of the saved claim, keeping saved answers the page's could not replace. The
+ * claim keeps the draft version the page was showing, so a save after another tab's is refused.
+ */
+export function answeredClaim(req: Request, apply: (claim: CitizenPossessionClaim) => void): CitizenPossessionClaim {
+  const claim = draftClaim(req);
+  apply(claim);
+  const shownVersion = parseDraftVersion(req.body?.draftVersion);
+  return {
+    ...restoreUnreadable(readClaim(req), claim),
+    ...(shownVersion !== undefined ? { draftVersion: shownVersion } : {}),
+  };
+}
+
+function sendDraft(accessToken: string, caseId: string, normalised: CitizenPossessionClaim): Promise<CcdCase> {
+  return ccdCaseService.updateDraft(MAKE_A_CLAIM_DRAFT_EVENT, accessToken, caseId, {
+    citizenPossessionClaim: normalised,
+  });
+}
+
+/**
+ * The claimant's answers alone: without what pcs-api owns, without which summaries they confirmed and without
+ * collection ids, which each request makes, and with lists of choices in a fixed order, since pcs-api keeps them as
+ * sets and returns them in any order.
+ */
+function answersOf(claim: CitizenPossessionClaim | undefined): unknown {
+  const { draftVersion: _version, propertyAddress: _address, confirmedSections: _confirmed, ...answers } = claim ?? {};
+  const withoutIds = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+      const items = value.map(withoutIds);
+      return items.every(item => typeof item === 'string') ? [...(items as string[])].sort() : items;
+    }
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(
+        Object.entries(value)
+          .filter(([key, item]) => key !== 'id' && item !== undefined)
+          .map(([key, item]) => [key, withoutIds(item)])
+      );
+    }
+    return value;
+  };
+  return withoutIds(answers);
+}
+
+/** Whether saving `updated` over `saved` would change any of the claimant's answers. */
+export function answersChanged(saved: CitizenPossessionClaim, updated: CitizenPossessionClaim): boolean {
+  return !isEqual(answersOf(normaliseClaim(saved)), answersOf(normaliseClaim(updated)));
+}
+
+/**
+ * Saves the claim as the version the page was showing, and keeps the request's case in step with it. A save
+ * refused because another tab saved first stays refused, but a repeat of a save that already went through (a
+ * double click) is taken as done. The summaries the claimant has confirmed are kept as saved unless
+ * `confirmedSections` gives them, never as `claim` holds them.
+ */
+export async function saveClaimDraft(
+  req: Request,
+  claim: CitizenPossessionClaim,
+  confirmedSections: readonly string[] | undefined = readClaim(req).confirmedSections
+): Promise<void> {
+  const accessToken = req.session?.user?.accessToken;
+  const validatedCase = req.res?.locals.validatedCase;
+  if (!accessToken || !validatedCase?.id) {
+    throw new HTTPError('Cannot save the claim without a signed-in user and a case', 500);
+  }
+  const normalised = normaliseClaim({
+    ...claim,
+    confirmedSections: confirmedSections?.length ? [...new Set(confirmedSections)] : undefined,
+  });
+  let saved: CitizenPossessionClaim | undefined;
+  try {
+    saved = (await sendDraft(accessToken, validatedCase.id, normalised)).data?.citizenPossessionClaim;
+  } catch (error) {
+    if (!(error instanceof CallbackRejectedError && error.reasons.includes('DRAFT_CHANGED'))) {
+      throw error;
+    }
+    const stored = (await ccdCaseService.getCaseByIdForEvent(accessToken, validatedCase.id, MAKE_A_CLAIM_EVENT_ID)).data
+      ?.citizenPossessionClaim;
+    // A section confirmed from an out-of-date page is a change too, not a repeat of a save that went through.
+    const sameConfirmations = isEqual(
+      [...(stored?.confirmedSections ?? [])].sort(),
+      [...(normalised.confirmedSections ?? [])].sort()
+    );
+    if (!sameConfirmations || !isEqual(answersOf(stored), answersOf(normalised))) {
+      throw error;
+    }
+    saved = stored;
+  }
+  if (req.res?.locals) {
+    req.res.locals.validatedCase = new CcdCaseModel({
+      id: validatedCase.id,
+      data: { ...validatedCase.data, citizenPossessionClaim: saved ?? normalised },
+    });
+  }
+}
