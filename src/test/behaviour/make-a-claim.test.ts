@@ -1769,6 +1769,9 @@ describe('proof of rent arrears', () => {
     ]);
     expect(fieldNames(frequency)).toEqual(['rentFrequency', 'rentFrequency', 'rentFrequency']);
     expect((await app.post(claimPath('rent-frequency'), { rentFrequency: 'FORTNIGHTLY' })).status).toBe(400);
+    expect(text((await app.post(claimPath('rent-frequency'), {})).text)).toContain(
+      'Select how often the rent should be paid'
+    );
 
     expect((await app.post(claimPath('rent-frequency'), { rentFrequency: 'OTHER' })).location).toBe(
       `${claimPath('rent-payment-pattern')}?nav=1`
