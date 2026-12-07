@@ -795,6 +795,481 @@ describe('grounds for possession on a regulated tenancy', () => {
   });
 });
 
+describe('grounds for possession on an Other tenancy or occupation contract', () => {
+  const OTHER = {
+    eligibility: ELIGIBILITY,
+    tenancy: {
+      tenancyType: 'OTHER',
+      otherTenancyTypeDetails: 'Company let',
+      tenancyStartDate: '2018-01-15',
+      tenancyAgreementAvailable: 'NO',
+    },
+  };
+  const WALES_OTHER = {
+    eligibility: { ...ELIGIBILITY, legislativeCountry: 'Wales' },
+    tenancy: {
+      occupationContractType: 'OTHER',
+      otherOccupationContractDetails: 'Licence to occupy',
+      tenancyStartDate: '2018-01-15',
+      tenancyAgreementAvailable: 'NO',
+      hasElectricalInstallationConditionReport: 'NO',
+    },
+  };
+
+  const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
+  const labelsIn = (document: Document) =>
+    [...document.querySelectorAll('.govuk-checkboxes__label')].map(label => label.textContent?.trim());
+  const summaryRows = (document: Document) =>
+    [...document.querySelectorAll('.govuk-summary-list__row')].map(row => ({
+      key: row.querySelector('.govuk-summary-list__key')?.textContent?.trim(),
+      value: [...(row.querySelector('.govuk-summary-list__value')?.childNodes ?? [])]
+        .map(node => node.textContent?.trim())
+        .filter(Boolean),
+      href: row.querySelector('.govuk-summary-list__actions a')?.getAttribute('href'),
+    }));
+
+  it('goes from the agreement pages straight to the short list of grounds (AC35)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...OTHER, tenancy: { ...OTHER.tenancy, tenancyAgreementAvailable: undefined } });
+    const answered = await app.post(claimPath('tenancy-agreement'), {
+      tenancyAgreementAvailable: 'no',
+      'tenancyAgreementAvailable.noTenancyAgreementReason': 'Lost in a flood',
+    });
+    expect(answered.location).toMatch(new RegExp(`^${claimPath('other-tenancy-grounds')}`));
+  });
+
+  it.each([
+    ['England', OTHER],
+    ['Wales', WALES_OTHER],
+  ])('shows the five grounds and no assured or Welsh grounds in %s (AC36, AC37, AC26)', async (_country, claim) => {
+    app = await bootMakeAClaim();
+    givenClaim(claim);
+    const grounds = await page(claimPath('other-tenancy-grounds'));
+    expect(grounds.title).toMatch(/^What are your grounds for possession\?/);
+    expect(grounds.querySelector('h1')?.textContent?.trim()).toBe('What are your grounds for possession?');
+    expect(text(grounds.body.innerHTML)).toContain('Select all that apply');
+    expect(labelsIn(grounds)).toEqual([
+      'Rent arrears',
+      'Antisocial behaviour',
+      'Breach of the tenancy',
+      'Absolute grounds',
+      'Other',
+    ]);
+    expect(grounds.querySelectorAll('input[type="checkbox"]:checked')).toHaveLength(0);
+    expect(grounds.querySelectorAll('textarea')).toHaveLength(0);
+    expect(text(grounds.body.innerHTML)).not.toContain('Mandatory grounds');
+    expect(buttons(grounds.body.innerHTML)).toContain('Save and continue');
+    expect(text((await app.post(claimPath('other-tenancy-grounds'), {})).text)).toContain(
+      'Select at least one ground for possession'
+    );
+  });
+
+  it('goes to the Welsh short list after the required documents on an Other contract', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WALES_OTHER);
+    const answered = await app.post(claimPath('eicr-available'), {
+      hasElectricalInstallationConditionReport: 'no',
+      'hasElectricalInstallationConditionReport.noElectricalInstallationConditionReason': 'Not inspected',
+    });
+    expect(answered.location).toMatch(new RegExp(`^${claimPath('other-tenancy-grounds')}`));
+  });
+
+  it.each([
+    [['RENT_ARREARS'], 'tenancy-cya'],
+    [['ANTI_SOCIAL'], 'other-tenancy-reasons'],
+    [['RENT_ARREARS', 'ABSOLUTE_GROUNDS'], 'other-tenancy-reasons'],
+    [['OTHER'], 'other-tenancy-reasons'],
+  ])('goes from the grounds page with %j to %s (AC38, AC27)', async (ticked, next) => {
+    app = await bootMakeAClaim();
+    givenClaim(OTHER);
+    expect((await app.post(claimPath('other-tenancy-grounds'), { otherTenancyGrounds: ticked })).location).toBe(
+      `${claimPath(next)}?nav=1`
+    );
+  });
+
+  it.each([
+    ['RENT_ARREARS', true],
+    ['ANTI_SOCIAL', false],
+    ['BREACH_OF_THE_TENANCY', false],
+    ['ABSOLUTE_GROUNDS', false],
+    ['OTHER', false],
+  ])('shows Proof of rent arrears for %s only with Rent arrears (AC39, AC28): %s', async (ground, shown) => {
+    app = await bootMakeAClaim();
+    givenClaim(WALES_OTHER);
+    await app.post(claimPath('other-tenancy-grounds'), { otherTenancyGrounds: [ground] });
+    const tasks = text((await app.get(claimPath('task-list'))).text);
+    expect(tasks.includes('Proof of rent arrears')).toBe(shown);
+  });
+
+  it('shows a section for each chosen ground but rent arrears, in the grounds page order (AC40, AC41, AC29)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...OTHER,
+      grounds: {
+        otherTenancyGrounds: ['OTHER', 'RENT_ARREARS', 'ABSOLUTE_GROUNDS', 'BREACH_OF_THE_TENANCY', 'ANTI_SOCIAL'],
+      },
+    });
+    const reasons = await page(claimPath('other-tenancy-reasons'));
+    expect(reasons.title).toMatch(/^Reasons for possession/);
+    expect(reasons.querySelector('h1')?.textContent?.trim()).toBe('Reasons for possession');
+    expect([...reasons.querySelectorAll('main form h2')].map(h => h.textContent?.trim())).toEqual([
+      'Antisocial behaviour',
+      'Breach of the tenancy',
+      'Absolute grounds',
+      'Other grounds',
+    ]);
+    expect([...reasons.querySelectorAll('main form h3')].map(h => h.textContent?.trim())).toEqual([
+      'Why are you making a claim for possession under this ground?',
+      'Why are you making a claim for possession under this ground?',
+      'Why are you claiming possession?',
+      'Why are you claiming possession?',
+    ]);
+    expect([...reasons.querySelectorAll('main form label')].map(label => label.textContent?.trim())).toEqual([
+      'Give details about your reasons for claiming possession (Antisocial behaviour)',
+      'Give details about your reasons for claiming possession (Breach of the tenancy)',
+      'Give details about your reasons for claiming possession (Absolute grounds)',
+      'Give details about your reasons for claiming possession (Other grounds)',
+    ]);
+    const counts = [...reasons.querySelectorAll('[data-module="govuk-character-count"]')];
+    expect(counts.map(count => count.getAttribute('data-maxlength'))).toEqual(['500', '500', '500', '500']);
+    expect(text(reasons.body.innerHTML)).toContain(
+      'You’ll be able to upload documents like witness statements and reports to support or further explain your reasons later on. You can enter up to 500 characters'
+    );
+    expect(text(reasons.body.innerHTML)).not.toContain('(Rent arrears)');
+    expect(buttons(reasons.body.innerHTML)).toContain('Save and continue');
+    expect(reasons.querySelector('.govuk-back-link')?.getAttribute('href')).toMatch(
+      new RegExp(`^${claimPath('other-tenancy-grounds')}`)
+    );
+
+    givenClaim({ ...OTHER, grounds: { otherTenancyGrounds: ['OTHER', 'BREACH_OF_THE_TENANCY'] } });
+    const two = await page(claimPath('other-tenancy-reasons'));
+    expect([...two.querySelectorAll('main form h2')].map(h => h.textContent?.trim())).toEqual([
+      'Breach of the tenancy',
+      'Other grounds',
+    ]);
+  });
+
+  it('needs a reason in each section, of no more than 500 characters and no emoji', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...OTHER, grounds: { otherTenancyGrounds: ['ANTI_SOCIAL', 'ABSOLUTE_GROUNDS', 'OTHER'] } });
+    const errors = text(
+      (
+        await app.post(claimPath('other-tenancy-reasons'), {
+          absoluteGroundsReason: 'x'.repeat(501),
+          otherGroundsReason: 'Party 🎉',
+        })
+      ).text
+    );
+    expect(errors).toContain('Enter your reasons for claiming possession (Antisocial behaviour)');
+    expect(errors).toContain('Must be 500 characters or less');
+    expect(errors).toContain(
+      'Your reason for making a possession claim must only include letters a to z, and special characters such as hyphens, spaces and apostrophes'
+    );
+    expect(errors).not.toContain('Enter your reasons for claiming possession (Breach of the tenancy)');
+    expect(ccd.draftSaves).toHaveLength(0);
+  });
+
+  it('saves a reason for each section and goes to check your answers, which shows them (AC42, AC43, AC30)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...OTHER, grounds: { otherTenancyGrounds: ['RENT_ARREARS', 'BREACH_OF_THE_TENANCY'] } });
+    const saved = await app.post(claimPath('other-tenancy-reasons'), { breachOfTheTenancyReason: 'Pets kept' });
+    expect(saved.location).toMatch(new RegExp(`^${claimPath('tenancy-cya')}`));
+    expect(storedClaim().grounds).toEqual({
+      otherTenancyGrounds: ['RENT_ARREARS', 'BREACH_OF_THE_TENANCY'],
+      otherTenancyGroundReasons: [
+        expect.objectContaining({ value: { ground: 'BREACH_OF_THE_TENANCY', reason: 'Pets kept' } }),
+      ],
+    });
+
+    const rows = summaryRows(await page(claimPath('tenancy-cya')));
+    const grounds = rows.find(row => row.key === 'What are your grounds for possession?');
+    expect(grounds?.value).toEqual(['Rent arrears', 'Breach of the tenancy']);
+    expect(grounds?.href).toMatch(new RegExp(`^${claimPath('other-tenancy-grounds')}`));
+    const reasons = rows.filter(row => row.href?.startsWith(claimPath('other-tenancy-reasons')));
+    expect(reasons).toEqual([
+      expect.objectContaining({
+        key: 'Give details about your reasons for claiming possession (Breach of the tenancy)',
+        value: ['Pets kept'],
+      }),
+    ]);
+    const keys = rows.map(row => row.key);
+    expect(keys).not.toContain('Are you claiming possession because you’re owed rent?');
+    expect(keys).not.toContain('What are your rent arrears grounds for possession?');
+    expect(keys).not.toContain('Do you have any other grounds for possession?');
+  });
+
+  it('shows the saved grounds and reasons again (AC45, AC35)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...WALES_OTHER,
+      grounds: {
+        otherTenancyGrounds: ['BREACH_OF_THE_TENANCY', 'OTHER'],
+        otherTenancyGroundReasons: [
+          { id: 'a', value: { ground: 'BREACH_OF_THE_TENANCY', reason: 'Pets kept against the agreement' } },
+          { id: 'b', value: { ground: 'OTHER', reason: 'Unlicensed occupier' } },
+        ],
+      },
+    });
+    const grounds = await page(claimPath('other-tenancy-grounds'));
+    expect(
+      [...grounds.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.getAttribute('value'))
+    ).toEqual(['BREACH_OF_THE_TENANCY', 'OTHER']);
+    const reasons = await page(claimPath('other-tenancy-reasons'));
+    expect((reasons.querySelector('textarea[name="breachOfTheTenancyReason"]') as HTMLTextAreaElement)?.value).toBe(
+      'Pets kept against the agreement'
+    );
+    expect((reasons.querySelector('textarea[name="otherGroundsReason"]') as HTMLTextAreaElement)?.value).toBe(
+      'Unlicensed occupier'
+    );
+  });
+
+  it('deletes the reason of an unticked ground, and the rent arrears answers with Rent arrears (AC46, AC47, AC32, AC33)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...OTHER,
+      grounds: {
+        otherTenancyGrounds: ['RENT_ARREARS', 'ANTI_SOCIAL', 'ABSOLUTE_GROUNDS'],
+        otherTenancyGroundReasons: [
+          { id: 'a', value: { ground: 'ANTI_SOCIAL', reason: 'Noise' } },
+          { id: 'b', value: { ground: 'ABSOLUTE_GROUNDS', reason: 'Offence' } },
+        ],
+      },
+      rentArrears: { rentAmount: '100000', rentFrequency: 'MONTHLY' },
+    });
+    expect(text((await app.get(claimPath('task-list'))).text)).toContain('Proof of rent arrears');
+    await app.post(claimPath('other-tenancy-grounds'), { otherTenancyGrounds: ['ANTI_SOCIAL'] });
+    expect(storedClaim().grounds).toEqual({
+      otherTenancyGrounds: ['ANTI_SOCIAL'],
+      otherTenancyGroundReasons: [{ id: 'a', value: { ground: 'ANTI_SOCIAL', reason: 'Noise' } }],
+    });
+    expect(storedClaim().rentArrears).toBeUndefined();
+    expect(text((await app.get(claimPath('task-list'))).text)).not.toContain('Proof of rent arrears');
+  });
+
+  it.each([
+    [
+      'ASSURED',
+      {
+        hasRentArrearsGrounds: 'YES',
+        rentArrearsGrounds: ['GROUND_8'],
+        hasOtherGrounds: 'YES',
+        otherGrounds: ['GROUND_6', 'OTHER'],
+        otherGroundsDetails: 'Subletting',
+        groundReasons: [{ id: 'a', value: { ground: 'GROUND_6', reason: 'Works' } }],
+      },
+    ],
+    [
+      'REGULATED',
+      {
+        regulatedGrounds: ['REGULATED_GROUND_1'],
+        hasRentArrearsGrounds: 'YES',
+        regulatedGroundReasons: [{ id: 'b', value: { ground: 'REGULATED_GROUND_1', reason: 'Rent unpaid' } }],
+      },
+    ],
+  ])('deletes the grounds and rent arrears on changing between %s and Other (AC48)', async (type, grounds) => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...OTHER, tenancy: { tenancyType: type }, grounds, rentArrears: { rentAmount: '100000' } });
+    await app.post(claimPath('tenancy-type'), {
+      tenancyType: 'OTHER',
+      'tenancyType.otherTenancyTypeDetails': 'Company let',
+    });
+    expect(storedClaim().grounds ?? {}).toEqual({});
+    expect(storedClaim().rentArrears).toBeUndefined();
+
+    givenClaim({
+      ...OTHER,
+      grounds: {
+        otherTenancyGrounds: ['RENT_ARREARS', 'OTHER'],
+        otherTenancyGroundReasons: [{ id: 'c', value: { ground: 'OTHER', reason: 'Subletting' } }],
+      },
+      rentArrears: { rentAmount: '100000' },
+    });
+    await app.post(claimPath('tenancy-type'), { tenancyType: type });
+    expect(storedClaim().grounds ?? {}).toEqual({});
+    expect(storedClaim().rentArrears).toBeUndefined();
+  });
+});
+
+describe('grounds for possession on a secure or standard contract in Wales', () => {
+  const WALES = {
+    eligibility: { ...ELIGIBILITY, legislativeCountry: 'Wales' },
+    tenancy: { occupationContractType: 'STANDARD_CONTRACT', tenancyStartDate: '2018-01-15' },
+  };
+  const SECURE = { ...WALES, tenancy: { ...WALES.tenancy, occupationContractType: 'SECURE_CONTRACT' } };
+  const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
+  const labelsIn = (fieldset: Element | null | undefined) =>
+    [
+      ...(fieldset?.querySelectorAll(
+        ':scope > .govuk-checkboxes > .govuk-checkboxes__item > .govuk-checkboxes__label'
+      ) ?? []),
+    ].map(label => label.textContent?.trim());
+
+  it('offers only four mandatory grounds on a secure contract (AC04, AC22)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(SECURE);
+    const grounds = await page(claimPath('wales-grounds'));
+    const mandatory = [...grounds.querySelectorAll('fieldset')].find(
+      fieldset => fieldset.querySelector('legend')?.textContent?.trim() === 'Mandatory grounds'
+    );
+    expect(labelsIn(mandatory)).toEqual([
+      'Failure to give up possession on date specified in contract-holder’s notice (section 170)',
+      'Landlord’s notice in connection with end of fixed term given (section 186)',
+      'Failure to give up possession on date specified in contract-holder’s break clause notice (section 191)',
+      'Notice given under a landlord’s break clause (section 199)',
+    ]);
+    const body = text(grounds.body.innerHTML);
+    expect(body).not.toContain('(section 178)');
+    expect(body).not.toContain('(section 181)');
+    expect(body).not.toContain('(section 187)');
+    expect(body).not.toContain('paragraph 25B(2) of Schedule 12');
+  });
+
+  it.each([
+    ['a standard contract', WALES],
+    ['a secure contract', SECURE],
+  ])('reveals the estate management grounds under section 160 on %s, and needs one (AC23)', async (_type, claim) => {
+    app = await bootMakeAClaim();
+    givenClaim(claim);
+    const grounds = await page(claimPath('wales-grounds'));
+    const estate = [...grounds.querySelectorAll('fieldset')].find(
+      fieldset => fieldset.querySelector('legend')?.textContent?.trim() === 'Estate management grounds'
+    );
+    expect(estate?.closest('.govuk-checkboxes__conditional')?.id).toBe(
+      grounds.querySelector('input[value="ESTATE_MANAGEMENT_GROUNDS_S160"]')?.getAttribute('data-aria-controls')
+    );
+    expect(labelsIn(estate)).toEqual([
+      'Building works (ground A)',
+      'Redevelopment schemes (ground B)',
+      'Charities (ground C)',
+      'Dwelling suitable for disabled people (ground D)',
+      'Housing associations and housing trusts: people difficult to house (ground E)',
+      'Groups of dwellings for people with special needs (ground F)',
+      'Reserve successors (ground G)',
+      'Joint contract-holders (ground H)',
+      'Other estate management reasons (ground I)',
+    ]);
+    expect(estate?.querySelectorAll('input:checked')).toHaveLength(0);
+    expect(
+      text(
+        (await app.post(claimPath('wales-grounds'), { walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'] }))
+          .text
+      )
+    ).toContain('Select at least one estate management ground');
+  });
+
+  it('asks a reason for each estate management ground in place of section 160, then shows them (AC24, AC25, AC12)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WALES);
+    const saved = await app.post(claimPath('wales-grounds'), {
+      walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'],
+      'walesDiscretionaryGrounds.walesEstateManagementGrounds': ['RESERVE_SUCCESSORS', 'BUILDING_WORKS'],
+      walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'],
+    });
+    expect(saved.location).toBe(`${claimPath('ground-reason')}?nav=1`);
+    expect(storedClaim().grounds.walesEstateManagementGrounds).toEqual(['RESERVE_SUCCESSORS', 'BUILDING_WORKS']);
+    const first = await page(claimPath('ground-reason'));
+    expect(first.querySelector('h1')?.textContent?.trim()).toBe(
+      'Why are you making a claim for possession under Building works (ground A)?'
+    );
+    expect(
+      (await app.post(`${claimPath('ground-reason')}?ground=BUILDING_WORKS`, { groundReason: 'Works' })).location
+    ).toBe(`${claimPath('ground-reason')}?ground=RESERVE_SUCCESSORS`);
+    expect(
+      (await app.post(`${claimPath('ground-reason')}?ground=RESERVE_SUCCESSORS`, { groundReason: 'Successor' }))
+        .location
+    ).toBe(`${claimPath('ground-reason')}?ground=LANDLORD_BREAK_CLAUSE_S199`);
+    expect(
+      (await app.post(`${claimPath('ground-reason')}?ground=LANDLORD_BREAK_CLAUSE_S199`, { groundReason: 'Break' }))
+        .location
+    ).toMatch(new RegExp(`^${claimPath('tenancy-cya')}`));
+    expect((await app.get(`${claimPath('ground-reason')}?ground=ESTATE_MANAGEMENT_GROUNDS_S160`)).location).toBe(
+      `${claimPath('ground-reason')}?ground=BUILDING_WORKS`
+    );
+
+    const summary = await page(claimPath('tenancy-cya'));
+    const rows = [...summary.querySelectorAll('.govuk-summary-list__row')].map(row => ({
+      key: row.querySelector('.govuk-summary-list__key')?.textContent?.trim(),
+      value: [...(row.querySelector('.govuk-summary-list__value')?.childNodes ?? [])]
+        .map(node => node.textContent?.trim())
+        .filter(Boolean),
+    }));
+    expect(rows.find(row => row.key === 'What are your grounds for possession?')?.value).toEqual([
+      'Estate management grounds (section 160)',
+      'Building works (ground A)',
+      'Reserve successors (ground G)',
+      'Notice given under a landlord’s break clause (section 199)',
+    ]);
+    expect(rows.map(row => row.key).filter(key => key?.startsWith('Why are you making'))).toEqual([
+      'Why are you making a claim for possession under Building works (ground A)?',
+      'Why are you making a claim for possession under Reserve successors (ground G)?',
+      'Why are you making a claim for possession under Notice given under a landlord’s break clause (section 199)?',
+    ]);
+  });
+
+  it('shows the saved estate management grounds again (AC17)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...WALES,
+      grounds: {
+        walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'],
+        walesEstateManagementGrounds: ['BUILDING_WORKS'],
+      },
+    });
+    const grounds = await page(claimPath('wales-grounds'));
+    expect(
+      [...grounds.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.getAttribute('value'))
+    ).toEqual(['ESTATE_MANAGEMENT_GROUNDS_S160', 'BUILDING_WORKS']);
+  });
+
+  it('deletes the estate management grounds and their reasons when section 160 is unticked (AC31)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...WALES,
+      grounds: {
+        walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'],
+        walesEstateManagementGrounds: ['BUILDING_WORKS'],
+        walesGroundReasons: [{ id: 'a', value: { ground: 'BUILDING_WORKS', reason: 'Works' } }],
+      },
+    });
+    await app.post(claimPath('wales-grounds'), { walesDiscretionaryGrounds: ['OTHER_BREACH_OF_CONTRACT_S157'] });
+    expect(storedClaim().grounds.walesEstateManagementGrounds ?? []).toEqual([]);
+    expect(storedClaim().grounds.walesGroundReasons).toEqual([]);
+  });
+
+  it('deletes the grounds a secure contract does not offer on changing from a standard contract (AC34)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...WALES,
+      grounds: {
+        hasRentArrearsGrounds: 'YES',
+        walesMandatoryGrounds: [
+          'LANDLORD_NOTICE_PERIODIC_S178',
+          'SERIOUS_ARREARS_PERIODIC_S181',
+          'LANDLORD_BREAK_CLAUSE_S199',
+        ],
+        walesGroundReasons: [
+          { id: 'a', value: { ground: 'LANDLORD_NOTICE_PERIODIC_S178', reason: 'Notice' } },
+          { id: 'b', value: { ground: 'LANDLORD_BREAK_CLAUSE_S199', reason: 'Break' } },
+        ],
+      },
+      rentArrears: { rentAmount: '100000' },
+    });
+    await app.post(claimPath('occupation-contract-type'), { occupationContractType: 'SECURE_CONTRACT' });
+    expect(storedClaim().grounds).toEqual({
+      hasRentArrearsGrounds: 'NO',
+      walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'],
+      walesGroundReasons: [{ id: 'b', value: { ground: 'LANDLORD_BREAK_CLAUSE_S199', reason: 'Break' } }],
+    });
+    expect(storedClaim().rentArrears).toBeUndefined();
+
+    await app.post(claimPath('occupation-contract-type'), {
+      occupationContractType: 'OTHER',
+      'occupationContractType.otherOccupationContractDetails': 'Licence',
+    });
+    expect(storedClaim().grounds ?? {}).toEqual({});
+  });
+});
+
 describe('the hand-off to Your Support', () => {
   const CLAIM = { eligibility: ELIGIBILITY, claimant: CLAIMANT };
 

@@ -75,6 +75,125 @@ describe('normaliseClaim', () => {
     });
   });
 
+  describe('on an Other tenancy or occupation contract', () => {
+    const OTHER = { tenancy: { tenancyType: 'OTHER' as const, otherTenancyTypeDetails: 'Company let' } };
+
+    it('keeps the short list grounds and their reasons, and drops the assured and Wales grounds', () => {
+      expect(
+        normaliseClaim({
+          ...OTHER,
+          grounds: {
+            hasRentArrearsGrounds: 'YES',
+            rentArrearsGrounds: ['GROUND_8'],
+            otherGrounds: ['OTHER'],
+            otherGroundsDetails: 'Subletting',
+            walesDiscretionaryGrounds: ['RENT_ARREARS_S157'],
+            otherTenancyGrounds: ['RENT_ARREARS', 'ANTI_SOCIAL'],
+            otherTenancyGroundReasons: [
+              { id: 'a', value: { ground: 'ANTI_SOCIAL', reason: 'Noise' } },
+              { id: 'b', value: { ground: 'ABSOLUTE_GROUNDS', reason: 'Unticked' } },
+            ],
+          },
+          rentArrears: { rentAmount: '100000' },
+        })
+      ).toEqual({
+        ...OTHER,
+        grounds: {
+          otherTenancyGrounds: ['RENT_ARREARS', 'ANTI_SOCIAL'],
+          otherTenancyGroundReasons: [{ id: 'a', value: { ground: 'ANTI_SOCIAL', reason: 'Noise' } }],
+        },
+        rentArrears: { rentAmount: '100000' },
+      });
+    });
+
+    it('drops the rent arrears answers without the rent arrears ground, in England or Wales', () => {
+      for (const claim of [
+        OTHER,
+        {
+          eligibility: { legislativeCountry: 'Wales' as const },
+          tenancy: { occupationContractType: 'OTHER' as const },
+        },
+      ]) {
+        expect(
+          normaliseClaim({ ...claim, grounds: { otherTenancyGrounds: ['OTHER'] }, rentArrears: { rentAmount: '1' } })
+            .rentArrears
+        ).toBeUndefined();
+      }
+    });
+
+    it('drops the short list grounds on any other tenancy', () => {
+      expect(
+        normaliseClaim({
+          tenancy: { tenancyType: 'ASSURED' },
+          grounds: { otherGrounds: ['GROUND_6'], otherTenancyGrounds: ['OTHER'] },
+        }).grounds
+      ).toEqual({ otherGrounds: ['GROUND_6'] });
+    });
+  });
+
+  describe('on a secure or standard contract in Wales', () => {
+    const wales = (occupationContractType: 'STANDARD_CONTRACT' | 'SECURE_CONTRACT') => ({
+      eligibility: { legislativeCountry: 'Wales' as const },
+      tenancy: { occupationContractType },
+    });
+
+    it('drops the standard contract grounds and their reasons on a secure contract, and the rent arrears with them', () => {
+      expect(
+        normaliseClaim({
+          ...wales('SECURE_CONTRACT'),
+          grounds: {
+            hasRentArrearsGrounds: 'YES',
+            walesMandatoryGrounds: [
+              'SERIOUS_ARREARS_PERIODIC_S181',
+              'LANDLORD_NOTICE_PERIODIC_S178',
+              'LANDLORD_BREAK_CLAUSE_S199',
+            ],
+            walesGroundReasons: [
+              { id: 'a', value: { ground: 'LANDLORD_NOTICE_PERIODIC_S178', reason: 'Notice' } },
+              { id: 'b', value: { ground: 'LANDLORD_BREAK_CLAUSE_S199', reason: 'Break' } },
+            ],
+          },
+          rentArrears: { rentAmount: '100000' },
+        })
+      ).toEqual({
+        ...wales('SECURE_CONTRACT'),
+        grounds: {
+          hasRentArrearsGrounds: 'NO',
+          walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'],
+          walesGroundReasons: [{ id: 'b', value: { ground: 'LANDLORD_BREAK_CLAUSE_S199', reason: 'Break' } }],
+        },
+      });
+    });
+
+    it('keeps every ground on a standard contract, and the estate management grounds only with section 160', () => {
+      const grounds = {
+        walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160' as const],
+        walesEstateManagementGrounds: ['CHARITIES' as const],
+        walesMandatoryGrounds: ['SERIOUS_ARREARS_PERIODIC_S181' as const],
+        walesGroundReasons: [
+          { id: 'a', value: { ground: 'CHARITIES', reason: 'Charity' } },
+          { id: 'b', value: { ground: 'ESTATE_MANAGEMENT_GROUNDS_S160', reason: 'Not asked any more' } },
+        ],
+      };
+      expect(normaliseClaim({ ...wales('STANDARD_CONTRACT'), grounds }).grounds).toEqual({
+        ...grounds,
+        hasRentArrearsGrounds: 'YES',
+        walesGroundReasons: [{ id: 'a', value: { ground: 'CHARITIES', reason: 'Charity' } }],
+      });
+      expect(
+        normaliseClaim({
+          ...wales('STANDARD_CONTRACT'),
+          grounds: { ...grounds, walesDiscretionaryGrounds: ['OTHER_BREACH_OF_CONTRACT_S157'] },
+        }).grounds
+      ).toEqual({
+        walesDiscretionaryGrounds: ['OTHER_BREACH_OF_CONTRACT_S157'],
+        walesMandatoryGrounds: ['SERIOUS_ARREARS_PERIODIC_S181'],
+        walesGroundReasons: [],
+        hasRentArrearsGrounds: 'YES',
+      });
+    });
+  });
+
   describe('on a regulated tenancy', () => {
     const REGULATED = { tenancy: { tenancyType: 'REGULATED' as const } };
 

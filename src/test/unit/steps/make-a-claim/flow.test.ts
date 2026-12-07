@@ -228,6 +228,73 @@ describe('the claim journey', () => {
     await expect(next(upload, 'arrears-proof')).resolves.toBe('upload-rent-statement');
   });
 
+  describe('on an Other tenancy or occupation contract', () => {
+    const other = (grounds: CitizenPossessionClaim['grounds'] = {}): CitizenPossessionClaim => ({
+      tenancy: { tenancyType: 'OTHER', otherTenancyTypeDetails: 'Company let', tenancyAgreementAvailable: 'NO' },
+      grounds,
+    });
+    const walesOther = (grounds: CitizenPossessionClaim['grounds'] = {}): CitizenPossessionClaim => ({
+      eligibility: { legislativeCountry: 'Wales' },
+      tenancy: { occupationContractType: 'OTHER', otherOccupationContractDetails: 'Licence' },
+      grounds,
+    });
+
+    it.each([
+      ['tenancy-agreement', other(), 'other-tenancy-grounds'],
+      ['upload-tenancy-agreement', other(), 'other-tenancy-grounds'],
+      ['other-tenancy-grounds', other({ otherTenancyGrounds: ['RENT_ARREARS'] }), 'tenancy-cya'],
+      ['other-tenancy-grounds', other({ otherTenancyGrounds: ['ANTI_SOCIAL'] }), 'other-tenancy-reasons'],
+      [
+        'other-tenancy-grounds',
+        other({ otherTenancyGrounds: ['RENT_ARREARS', 'ABSOLUTE_GROUNDS'] }),
+        'other-tenancy-reasons',
+      ],
+      ['other-tenancy-grounds', other({ otherTenancyGrounds: ['OTHER'] }), 'other-tenancy-reasons'],
+      ['other-tenancy-reasons', other({ otherTenancyGrounds: ['OTHER'] }), 'tenancy-cya'],
+      ['notice-cya', other({ otherTenancyGrounds: ['RENT_ARREARS'] }), 'rent-arrears'],
+      ['notice-cya', other({ otherTenancyGrounds: ['BREACH_OF_THE_TENANCY'] }), 'circumstances'],
+      ['upload-eicr', walesOther(), 'other-tenancy-grounds'],
+      ['eicr-available', walesOther(), 'other-tenancy-grounds'],
+      ['other-tenancy-grounds', walesOther({ otherTenancyGrounds: ['RENT_ARREARS'] }), 'tenancy-cya'],
+      ['other-tenancy-grounds', walesOther({ otherTenancyGrounds: ['OTHER'] }), 'other-tenancy-reasons'],
+      ['notice-cya', walesOther({ otherTenancyGrounds: ['RENT_ARREARS'] }), 'rent-arrears'],
+    ] as [string, CitizenPossessionClaim, string][])('goes from %s with %j to %s', async (step, claim, expected) => {
+      await expect(next(claim, step)).resolves.toBe(expected);
+    });
+
+    it('goes back from the reasons page to the grounds page, and from the grounds to the agreement pages', async () => {
+      await expect(previous(other({ otherTenancyGrounds: ['OTHER'] }), 'other-tenancy-reasons')).resolves.toBe(
+        'other-tenancy-grounds'
+      );
+      await expect(previous(other(), 'other-tenancy-grounds')).resolves.toBe('tenancy-agreement');
+      await expect(previous(other({ otherTenancyGrounds: ['RENT_ARREARS'] }), 'tenancy-cya')).resolves.toBe(
+        'other-tenancy-grounds'
+      );
+    });
+  });
+
+  describe('on a secure or standard contract in Wales', () => {
+    const wales = (grounds: CitizenPossessionClaim['grounds']): CitizenPossessionClaim => ({
+      eligibility: { legislativeCountry: 'Wales' },
+      tenancy: { occupationContractType: 'SECURE_CONTRACT' },
+      grounds,
+    });
+
+    it.each([
+      [
+        'wales-grounds',
+        wales({
+          walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'],
+          walesEstateManagementGrounds: ['CHARITIES'],
+        }),
+        'ground-reason',
+      ],
+      ['wales-grounds', wales({ walesDiscretionaryGrounds: ['RENT_ARREARS_S157'] }), 'tenancy-cya'],
+    ] as [string, CitizenPossessionClaim, string][])('goes from %s with %j to %s', async (step, claim, expected) => {
+      await expect(next(claim, step)).resolves.toBe(expected);
+    });
+  });
+
   describe('on a regulated tenancy', () => {
     const regulated = (grounds: CitizenPossessionClaim['grounds'] = {}): CitizenPossessionClaim => ({
       tenancy: { tenancyType: 'REGULATED', tenancyAgreementAvailable: 'NO' },

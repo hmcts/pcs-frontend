@@ -3,7 +3,7 @@ import type { Request } from 'express';
 import { CallbackRejectedError } from '../../HttpError';
 import { MAKE_A_CLAIM_START_ROUTE, PROPERTY_INELIGIBLE_URL } from '../../constants/makeAClaimRoutes';
 
-import { isRegulatedTenancy, isWalesClaim } from './conditions';
+import { isOtherTenancy, isRegulatedTenancy, isWalesClaim } from './conditions';
 import { flowConfig, taskListPath } from './flow.config';
 import { withReturnTo } from './returnTo';
 
@@ -47,7 +47,9 @@ const STEP_FOR_PATH: [pattern: RegExp, step: string][] = [
   [/^grounds\.(excludedGrounds|excludedOtherGroundDetails)$/, 'excluded-grounds'],
   [/^grounds\.excludedReason$/, 'excluded-reason'],
   [/^grounds\.(groundReasons|walesGroundReasons|regulatedGroundReasons)(\.[A-Z0-9_]+|\.reason)?$/, 'ground-reason'],
-  [/^grounds\.(walesDiscretionaryGrounds|walesMandatoryGrounds)$/, 'wales-grounds'],
+  [/^grounds\.(walesDiscretionaryGrounds|walesMandatoryGrounds|walesEstateManagementGrounds)$/, 'wales-grounds'],
+  [/^grounds\.otherTenancyGrounds$/, 'other-tenancy-grounds'],
+  [/^grounds\.otherTenancyGroundReasons(\.[A-Z0-9_]+)?$/, 'other-tenancy-reasons'],
   [/^grounds\.regulatedGrounds$/, 'regulated-grounds'],
   [/^grounds\.hasRentArrearsGrounds$/, 'rent-arrears-claim'],
   [/^rentArrears\.currentArrears$/, 'current-arrears'],
@@ -85,6 +87,12 @@ const WALES_STEPS: Record<string, string> = {
   'upload-tenancy-agreement': 'upload-occupation-contract',
   'rent-arrears-claim': 'wales-grounds',
   'other-grounds': 'wales-grounds',
+};
+
+/** The page that asks an "Other" tenancy or occupation contract the grounds the assured tenancy pages ask. */
+const OTHER_TENANCY_STEPS: Record<string, string> = {
+  'rent-arrears-claim': 'other-tenancy-grounds',
+  'other-grounds': 'other-tenancy-grounds',
 };
 
 /** The page that asks a regulated tenancy the grounds the assured tenancy pages ask. */
@@ -139,6 +147,9 @@ interface ErrorSummaryItem {
 
 /** The pages that ask this claim's tenancy the answers the assured tenancy pages ask, where they differ. */
 function stepsInPlaceOf(req: Request): Record<string, string> {
+  if (isOtherTenancy(req)) {
+    return { ...(isWalesClaim(req) ? WALES_STEPS : {}), ...OTHER_TENANCY_STEPS };
+  }
   if (isWalesClaim(req)) {
     return WALES_STEPS;
   }

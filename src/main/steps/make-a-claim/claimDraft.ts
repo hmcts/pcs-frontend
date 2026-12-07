@@ -12,13 +12,20 @@ import { CcdCaseModel } from '@services/ccdCaseData.model';
 import { ccdCaseService } from '@services/ccdCaseService';
 import {
   type CitizenPossessionClaim,
+  ESTATE_MANAGEMENT_GROUND,
   NOTICE_METHOD_DETAILS,
   type NoticeMethod,
   OTHER_GROUND,
+  WALES_RENT_ARREARS_GROUNDS,
   claimsRentArrears,
+  groundsNeedingReasons,
   hasRegulatedRentArrearsGround,
   isExcludedClaim,
+  isOtherTenancyClaim,
   isRegulatedClaim,
+  isWalesClaimData,
+  otherTenancyGroundsNeedingReasons,
+  walesMandatoryGroundsOffered,
 } from '@services/citizenPossessionClaim.interface';
 
 export const MAKE_A_CLAIM_EVENT_ID = 'citizenMakePossessionClaim';
@@ -62,6 +69,32 @@ const REQUIRED_DOCUMENTS = [
     'noElectricalInstallationConditionReason',
   ],
 ] as const;
+
+/**
+ * Keeps only the Wales grounds the occupation contract offers, the estate management grounds while section 160 is
+ * chosen, and the reasons of the grounds still asked one, so changing the contract type or unticking a ground drops
+ * what no longer applies. Whether the claim is for rent arrears is worked out again from the grounds kept.
+ */
+function keepOnlyWalesGroundsOffered(
+  claim: CitizenPossessionClaim,
+  grounds: NonNullable<CitizenPossessionClaim['grounds']>
+): void {
+  if (grounds.walesMandatoryGrounds) {
+    const offered = walesMandatoryGroundsOffered(claim);
+    grounds.walesMandatoryGrounds = grounds.walesMandatoryGrounds.filter(ground => offered.includes(ground));
+  }
+  if (!grounds.walesDiscretionaryGrounds?.includes(ESTATE_MANAGEMENT_GROUND)) {
+    delete grounds.walesEstateManagementGrounds;
+  }
+  if (grounds.walesGroundReasons) {
+    const asked = groundsNeedingReasons(claim);
+    grounds.walesGroundReasons = grounds.walesGroundReasons.filter(item => asked.includes(item.value.ground ?? ''));
+  }
+  if (grounds.walesDiscretionaryGrounds || grounds.walesMandatoryGrounds) {
+    const chosen: string[] = [...(grounds.walesDiscretionaryGrounds ?? []), ...(grounds.walesMandatoryGrounds ?? [])];
+    grounds.hasRentArrearsGrounds = chosen.some(ground => WALES_RENT_ARREARS_GROUNDS.includes(ground)) ? 'YES' : 'NO';
+  }
+}
 
 /**
  * Drops answers a later change made unreachable, so the saved claim never holds details for a question the
@@ -167,6 +200,35 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
     delete grounds.excludedGrounds;
     delete grounds.excludedOtherGroundDetails;
     delete grounds.excludedReason;
+  }
+  if (isOtherTenancyClaim(normalised)) {
+    if (grounds) {
+      delete grounds.hasRentArrearsGrounds;
+      delete grounds.rentArrearsGrounds;
+      delete grounds.hasOtherGrounds;
+      delete grounds.otherGrounds;
+      delete grounds.otherGroundsDetails;
+      delete grounds.groundReasons;
+      delete grounds.walesDiscretionaryGrounds;
+      delete grounds.walesMandatoryGrounds;
+      delete grounds.walesEstateManagementGrounds;
+      delete grounds.walesGroundReasons;
+      if (grounds.otherTenancyGroundReasons) {
+        const asked: readonly string[] = otherTenancyGroundsNeedingReasons(normalised);
+        grounds.otherTenancyGroundReasons = grounds.otherTenancyGroundReasons.filter(item =>
+          asked.includes(item.value.ground ?? '')
+        );
+      }
+    }
+    if (!claimsRentArrears(normalised)) {
+      delete normalised.rentArrears;
+    }
+  } else if (grounds) {
+    delete grounds.otherTenancyGrounds;
+    delete grounds.otherTenancyGroundReasons;
+    if (isWalesClaimData(normalised)) {
+      keepOnlyWalesGroundsOffered(normalised, grounds);
+    }
   }
   for (const [answer, documents, reason] of REQUIRED_DOCUMENTS) {
     if (tenancy?.[answer] === 'NO') {

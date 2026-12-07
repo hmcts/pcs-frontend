@@ -1,0 +1,15 @@
+{% extends "make-a-claim/templates/question.njk" %}
+{% from "make-a-claim/templates/fields.njk" import formField %}
+
+{#
+  One section for each field: a heading naming the ground and the question about it, then its field.
+  `groundSections` holds each field's heading and question by the field's name.
+#}
+{% block formFields %}
+  {% for field in fields %}
+    {% set section = groundSections[field.name] %}
+    <h2 class="govuk-heading-m">{{ section.heading }}</h2>
+    <h3 class="govuk-heading-s">{{ section.question }}</h3>
+    {{ formField(field) }}
+  {% endfor %}
+{% endblock %}

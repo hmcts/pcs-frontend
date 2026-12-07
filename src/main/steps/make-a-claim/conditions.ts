@@ -8,7 +8,9 @@ import {
   groundsNeedingReasons,
   hasRegulatedRentArrearsGround,
   isExcludedClaim,
+  isOtherTenancyClaim,
   isRegulatedClaim,
+  otherTenancyGroundsNeedingReasons,
 } from '@services/citizenPossessionClaim.interface';
 
 export const isIndividual = (req: Request): boolean =>
@@ -32,7 +34,16 @@ export const hasExcludedGrounds = (req: Request): boolean =>
 
 export const isRegulatedTenancy = (req: Request): boolean => isRegulatedClaim(readClaim(req));
 
-export const asksAssuredGrounds = (req: Request): boolean => !isExcludedTenancy(req) && !isRegulatedTenancy(req);
+/** An "Other" tenancy in England, or occupation contract in Wales, asks the short list of grounds and their reasons on one page. */
+export const isOtherTenancy = (req: Request): boolean => isOtherTenancyClaim(readClaim(req));
+
+export const asksOtherTenancyReasons = (req: Request): boolean =>
+  isOtherTenancy(req) && otherTenancyGroundsNeedingReasons(readClaim(req)).length > 0;
+
+export const asksAssuredGrounds = (req: Request): boolean =>
+  !isExcludedTenancy(req) && !isRegulatedTenancy(req) && !isOtherTenancy(req);
+
+export const asksWalesGrounds = (req: Request): boolean => isWalesClaim(req) && !isOtherTenancy(req);
 
 /** A regulated tenancy is asked whether rent is owed after its grounds, and only when it chose Ground 1. */
 const asksRegulatedOwedRent = (req: Request): boolean => hasRegulatedRentArrearsGround(readClaim(req));
@@ -48,7 +59,7 @@ export const hasRentArrearsGrounds = (req: Request): boolean =>
 const asksOtherGrounds = (req: Request): boolean => {
   const grounds = readClaim(req).grounds;
   return (
-    isWalesClaim(req) ||
+    asksWalesGrounds(req) ||
     (asksAssuredGrounds(req) && (grounds?.hasRentArrearsGrounds === 'NO' || grounds?.hasOtherGrounds === 'YES'))
   );
 };

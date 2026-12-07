@@ -822,6 +822,9 @@ describe('claim mappings', () => {
       ['ASSURED', 'REGULATED'],
       ['REGULATED', 'ASSURED'],
       ['REGULATED', 'EXCLUDED'],
+      ['ASSURED', 'OTHER'],
+      ['OTHER', 'REGULATED'],
+      ['OTHER', 'ASSURED'],
     ] as const)('forgets the grounds, reasons, owed rent and rent arrears on changing from %s to %s', (from, to) => {
       const claim: CitizenPossessionClaim = {
         tenancy: { tenancyType: from },
@@ -834,6 +837,8 @@ describe('claim mappings', () => {
           groundReasons: [{ id: 'a', value: { ground: 'GROUND_6', reason: 'Works' } }],
           regulatedGrounds: ['REGULATED_GROUND_1'],
           regulatedGroundReasons: [{ id: 'b', value: { ground: 'REGULATED_GROUND_1', reason: 'Arrears' } }],
+          otherTenancyGrounds: ['ANTI_SOCIAL'],
+          otherTenancyGroundReasons: [{ id: 'c', value: { ground: 'ANTI_SOCIAL', reason: 'Noise' } }],
           hasExcludedGrounds: 'YES',
         },
         rentArrears: { rentAmount: '100000' },
@@ -843,12 +848,20 @@ describe('claim mappings', () => {
       expect(saved.rentArrears).toBeUndefined();
     });
 
-    it('keeps the grounds when the tenancy type changes between two that are not regulated', () => {
+    it('keeps the grounds when the tenancy type changes between two that ask the same list', () => {
       const claim: CitizenPossessionClaim = {
         tenancy: { tenancyType: 'ASSURED' },
         grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_6'] },
       };
-      expect(roundTrip('tenancy-type', { tenancyType: 'OTHER' }, claim).saved.grounds).toEqual(claim.grounds);
+      expect(roundTrip('tenancy-type', { tenancyType: 'EXCLUDED' }, claim).saved.grounds).toEqual(claim.grounds);
+    });
+
+    it('keeps the grounds when the tenancy type page is saved for later without a type', () => {
+      const claim: CitizenPossessionClaim = {
+        tenancy: { tenancyType: 'OTHER' },
+        grounds: { otherTenancyGrounds: ['OTHER'] },
+      };
+      expect(roundTrip('tenancy-type', {}, claim).saved.grounds).toEqual(claim.grounds);
     });
   });
 
@@ -859,6 +872,11 @@ describe('claim mappings', () => {
       {
         walesDiscretionaryGrounds: ['RENT_ARREARS_S157', 'ESTATE_MANAGEMENT_GROUNDS_S160', 'OTHER', 'NOT_A_GROUND'],
         'walesDiscretionaryGrounds.otherGroundsDetails': 'Subletting',
+        'walesDiscretionaryGrounds.walesEstateManagementGrounds': [
+          'RESERVE_SUCCESSORS',
+          'BUILDING_WORKS',
+          'NOT_A_GROUND',
+        ],
         walesMandatoryGrounds: ['FAILURE_TO_GIVE_UP_POSSESSION_S170', 'LANDLORD_BREAK_CLAUSE_S199'],
       },
       wales
@@ -868,6 +886,7 @@ describe('claim mappings', () => {
       expect(chosen.saved.grounds).toMatchObject({
         walesDiscretionaryGrounds: ['RENT_ARREARS_S157', 'ESTATE_MANAGEMENT_GROUNDS_S160'],
         walesMandatoryGrounds: ['FAILURE_TO_GIVE_UP_POSSESSION_S170', 'LANDLORD_BREAK_CLAUSE_S199'],
+        walesEstateManagementGrounds: ['RESERVE_SUCCESSORS', 'BUILDING_WORKS'],
         otherGrounds: ['OTHER'],
         otherGroundsDetails: 'Subletting',
         hasRentArrearsGrounds: 'YES',
@@ -875,6 +894,7 @@ describe('claim mappings', () => {
       expect(chosen.form).toEqual({
         walesDiscretionaryGrounds: ['RENT_ARREARS_S157', 'ESTATE_MANAGEMENT_GROUNDS_S160', 'OTHER'],
         'walesDiscretionaryGrounds.otherGroundsDetails': 'Subletting',
+        'walesDiscretionaryGrounds.walesEstateManagementGrounds': ['RESERVE_SUCCESSORS', 'BUILDING_WORKS'],
         walesMandatoryGrounds: ['FAILURE_TO_GIVE_UP_POSSESSION_S170', 'LANDLORD_BREAK_CLAUSE_S199'],
       });
       expect(chosen.answered).toBe(true);
@@ -890,7 +910,9 @@ describe('claim mappings', () => {
     });
 
     it('asks a reason for each ground but the rent arrears ones and Others, in the order the page lists them', () => {
-      expect(groundForReasonOf(request(), chosen.saved)).toBe('ESTATE_MANAGEMENT_GROUNDS_S160');
+      expect(groundForReasonOf(request(), chosen.saved)).toBe('BUILDING_WORKS');
+      expect(groundForReasonOf(request({ ground: 'RESERVE_SUCCESSORS' }), chosen.saved)).toBe('RESERVE_SUCCESSORS');
+      expect(groundForReasonOf(request({ ground: 'ESTATE_MANAGEMENT_GROUNDS_S160' }), chosen.saved)).toBeUndefined();
       expect(groundForReasonOf(request({ ground: 'LANDLORD_BREAK_CLAUSE_S199' }), chosen.saved)).toBe(
         'LANDLORD_BREAK_CLAUSE_S199'
       );
@@ -903,10 +925,10 @@ describe('claim mappings', () => {
         'ground-reason',
         { groundReason: 'Building works' },
         chosen.saved,
-        request({ ground: 'ESTATE_MANAGEMENT_GROUNDS_S160' })
+        request({ ground: 'BUILDING_WORKS' })
       );
       expect(first.saved.grounds?.walesGroundReasons).toEqual([
-        { id: expect.any(String), value: { ground: 'ESTATE_MANAGEMENT_GROUNDS_S160', reason: 'Building works' } },
+        { id: expect.any(String), value: { ground: 'BUILDING_WORKS', reason: 'Building works' } },
       ]);
       expect(first.saved.grounds?.groundReasons).toBeUndefined();
       expect(first.form).toEqual({ groundReason: 'Building works' });
@@ -918,6 +940,130 @@ describe('claim mappings', () => {
         first.saved
       );
       expect(dropped.saved.grounds?.walesGroundReasons).toEqual([]);
+    });
+
+    it('keeps the estate management grounds only with section 160, and drops their reasons with them', () => {
+      const withReasons: CitizenPossessionClaim = {
+        ...chosen.saved,
+        grounds: {
+          ...chosen.saved.grounds,
+          walesGroundReasons: [
+            { id: 'a', value: { ground: 'BUILDING_WORKS', reason: 'Works' } },
+            { id: 'b', value: { ground: 'LANDLORD_BREAK_CLAUSE_S199', reason: 'Break' } },
+          ],
+        },
+      };
+      const unticked = roundTrip(
+        'wales-grounds',
+        {
+          walesDiscretionaryGrounds: ['OTHER_BREACH_OF_CONTRACT_S157'],
+          'walesDiscretionaryGrounds.walesEstateManagementGrounds': ['BUILDING_WORKS'],
+          walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'],
+        },
+        withReasons
+      );
+      expect(unticked.saved.grounds?.walesEstateManagementGrounds).toEqual([]);
+      expect(unticked.saved.grounds?.walesGroundReasons).toEqual([
+        { id: 'b', value: { ground: 'LANDLORD_BREAK_CLAUSE_S199', reason: 'Break' } },
+      ]);
+    });
+
+    it('saves only the mandatory grounds a secure contract offers', () => {
+      const secure: CitizenPossessionClaim = { ...wales, tenancy: { occupationContractType: 'SECURE_CONTRACT' } };
+      expect(
+        roundTrip(
+          'wales-grounds',
+          { walesMandatoryGrounds: ['SERIOUS_ARREARS_PERIODIC_S181', 'LANDLORD_BREAK_CLAUSE_S199'] },
+          secure
+        ).saved.grounds
+      ).toMatchObject({ walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'], hasRentArrearsGrounds: 'NO' });
+    });
+
+    it.each([
+      ['STANDARD_CONTRACT', 'OTHER'],
+      ['SECURE_CONTRACT', 'OTHER'],
+      ['OTHER', 'STANDARD_CONTRACT'],
+      ['OTHER', 'SECURE_CONTRACT'],
+    ] as const)('forgets the grounds, reasons and rent arrears on changing the contract from %s to %s', (from, to) => {
+      const claim: CitizenPossessionClaim = {
+        ...wales,
+        tenancy: { occupationContractType: from },
+        grounds: {
+          hasRentArrearsGrounds: 'YES',
+          walesDiscretionaryGrounds: ['RENT_ARREARS_S157', 'ESTATE_MANAGEMENT_GROUNDS_S160'],
+          walesEstateManagementGrounds: ['BUILDING_WORKS'],
+          walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'],
+          walesGroundReasons: [{ id: 'a', value: { ground: 'BUILDING_WORKS', reason: 'Works' } }],
+          otherGrounds: ['OTHER'],
+          otherGroundsDetails: 'Subletting',
+          otherTenancyGrounds: ['RENT_ARREARS', 'OTHER'],
+          otherTenancyGroundReasons: [{ id: 'b', value: { ground: 'OTHER', reason: 'Subletting' } }],
+        },
+        rentArrears: { rentAmount: '100000' },
+      };
+      const { saved } = roundTrip('occupation-contract-type', { occupationContractType: to }, claim);
+      expect(saved.grounds).toEqual({});
+      expect(saved.rentArrears).toBeUndefined();
+    });
+
+    it('keeps the grounds on changing between a standard and a secure contract, for the draft save to reduce', () => {
+      const claim: CitizenPossessionClaim = {
+        ...wales,
+        tenancy: { occupationContractType: 'STANDARD_CONTRACT' },
+        grounds: { walesMandatoryGrounds: ['SERIOUS_ARREARS_PERIODIC_S181'] },
+      };
+      expect(
+        roundTrip('occupation-contract-type', { occupationContractType: 'SECURE_CONTRACT' }, claim).saved.grounds
+      ).toEqual(claim.grounds);
+    });
+  });
+
+  describe('Other tenancy grounds', () => {
+    const other: CitizenPossessionClaim = { tenancy: { tenancyType: 'OTHER', otherTenancyTypeDetails: 'Company let' } };
+
+    it('saves the grounds chosen from the short list, and drops the reasons of grounds no longer chosen', () => {
+      const chosen = roundTrip(
+        'other-tenancy-grounds',
+        { otherTenancyGrounds: ['OTHER', 'RENT_ARREARS', 'NOT_A_GROUND'] },
+        {
+          ...other,
+          grounds: {
+            otherTenancyGroundReasons: [
+              { id: 'a', value: { ground: 'ANTI_SOCIAL', reason: 'Noise' } },
+              { id: 'b', value: { ground: 'OTHER', reason: 'Subletting' } },
+            ],
+          },
+        }
+      );
+      expect(chosen.saved.grounds).toEqual({
+        otherTenancyGrounds: ['OTHER', 'RENT_ARREARS'],
+        otherTenancyGroundReasons: [{ id: 'b', value: { ground: 'OTHER', reason: 'Subletting' } }],
+      });
+      expect(chosen.form).toEqual({ otherTenancyGrounds: ['OTHER', 'RENT_ARREARS'] });
+      expect(chosen.answered).toBe(true);
+      expect(roundTrip('other-tenancy-grounds', {}, other).answered).toBe(false);
+    });
+
+    it('saves a reason for each chosen ground but rent arrears, in the grounds page order, keeping their ids', () => {
+      const claim: CitizenPossessionClaim = {
+        ...other,
+        grounds: {
+          otherTenancyGrounds: ['OTHER', 'RENT_ARREARS', 'BREACH_OF_THE_TENANCY'],
+          otherTenancyGroundReasons: [{ id: 'kept', value: { ground: 'OTHER', reason: 'Old' } }],
+        },
+      };
+      const reasons = roundTrip(
+        'other-tenancy-reasons',
+        { breachOfTheTenancyReason: 'Pets', otherGroundsReason: 'Unlicensed occupier', antisocialBehaviourReason: 'x' },
+        claim
+      );
+      expect(reasons.saved.grounds?.otherTenancyGroundReasons).toEqual([
+        { id: expect.any(String), value: { ground: 'BREACH_OF_THE_TENANCY', reason: 'Pets' } },
+        { id: 'kept', value: { ground: 'OTHER', reason: 'Unlicensed occupier' } },
+      ]);
+      expect(reasons.form).toEqual({ breachOfTheTenancyReason: 'Pets', otherGroundsReason: 'Unlicensed occupier' });
+      expect(reasons.answered).toBe(true);
+      expect(roundTrip('other-tenancy-reasons', { breachOfTheTenancyReason: 'Pets' }, claim).answered).toBe(false);
     });
   });
 

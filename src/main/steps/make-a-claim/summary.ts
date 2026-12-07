@@ -22,12 +22,16 @@ import {
   type CitizenDefendant,
   type CitizenPossessionClaim,
   type ClaimDocuments,
+  ESTATE_MANAGEMENT_GROUND,
+  EXCLUDED_GROUNDS,
   NOTICE_METHODS,
   NOTICE_METHOD_DETAILS,
   OTHER_GROUND,
+  WALES_ESTATE_MANAGEMENT_GROUNDS,
   type YesNo,
   groundReasonsOf,
   groundsNeedingReasons,
+  otherTenancyGroundsNeedingReasons,
   regulatedGroundsOf,
 } from '@services/citizenPossessionClaim.interface';
 
@@ -397,6 +401,23 @@ export function tenancyCard(req: Request, agreementFilesOnQuestion = false): Sum
       ...(grounds.excludedOtherGroundDetails ? [grounds.excludedOtherGroundDetails] : []),
     ])
     .add('excluded-reason', 'excludedReason', grounds.excludedReason)
+    .add(
+      'other-tenancy-grounds',
+      'otherTenancyGrounds',
+      EXCLUDED_GROUNDS.filter(g => grounds.otherTenancyGrounds?.includes(g)).map(g =>
+        t(`makeAClaim:summary.values.excludedGround.${g}`)
+      )
+    );
+  if (isStepShown(req, 'other-tenancy-reasons')) {
+    for (const ground of otherTenancyGroundsNeedingReasons(claim)) {
+      const label = t('makeAClaim:summary.labels.otherTenancyReason', {
+        ground: t(`makeAClaim:summary.values.otherTenancyReasonGround.${ground}`),
+      });
+      const reason = grounds.otherTenancyGroundReasons?.find(item => item.value.ground === ground)?.value.reason;
+      builder.add('other-tenancy-reasons', 'otherTenancyReason', reason, '', label);
+    }
+  }
+  builder
     .add('regulated-grounds', 'regulatedGrounds', [
       ...regulatedGroundsOf(claim).map(g => t(`makeAClaim:grounds.${g}`)),
       ...(grounds.otherGrounds?.includes(OTHER_GROUND) ? [t('makeAClaim:groundsOnList.OTHER')] : []),
@@ -410,9 +431,14 @@ export function tenancyCard(req: Request, agreementFilesOnQuestion = false): Sum
     )
     .add('other-grounds-claim', 'hasOtherGrounds', yesNo(t, grounds.hasOtherGrounds))
     .add('wales-grounds', 'walesGrounds', [
-      ...[...(grounds.walesDiscretionaryGrounds ?? []), ...(grounds.walesMandatoryGrounds ?? [])].map(g =>
-        t(`makeAClaim:grounds.${g}`)
-      ),
+      ...[...(grounds.walesDiscretionaryGrounds ?? []), ...(grounds.walesMandatoryGrounds ?? [])].flatMap(g => [
+        t(`makeAClaim:grounds.${g}`),
+        ...(g === ESTATE_MANAGEMENT_GROUND
+          ? WALES_ESTATE_MANAGEMENT_GROUNDS.filter(estate =>
+              grounds.walesEstateManagementGrounds?.includes(estate)
+            ).map(estate => t(`makeAClaim:grounds.${estate}`))
+          : []),
+      ]),
       ...(grounds.otherGrounds?.includes(OTHER_GROUND)
         ? [t('makeAClaim:grounds.WALES_OTHER'), grounds.otherGroundsDetails ?? '']
         : []),

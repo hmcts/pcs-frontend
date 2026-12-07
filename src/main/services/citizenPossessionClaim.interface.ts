@@ -102,6 +102,34 @@ export const WALES_MANDATORY_GROUNDS = [
 
 export type WalesGround = (typeof WALES_DISCRETIONARY_GROUNDS)[number] | (typeof WALES_MANDATORY_GROUNDS)[number];
 
+export type WalesMandatoryGround = (typeof WALES_MANDATORY_GROUNDS)[number];
+
+/** The mandatory grounds a secure contract offers; a standard contract offers them all. */
+export const WALES_SECURE_MANDATORY_GROUNDS: readonly WalesMandatoryGround[] = [
+  'FAILURE_TO_GIVE_UP_POSSESSION_S170',
+  'LANDLORD_NOTICE_FT_END_S186',
+  'FAIL_TO_GIVE_UP_BREAK_NOTICE_S191',
+  'LANDLORD_BREAK_CLAUSE_S199',
+];
+
+/** Section 160, whose estate management grounds are chosen under it and each have a reason in its place. */
+export const ESTATE_MANAGEMENT_GROUND = 'ESTATE_MANAGEMENT_GROUNDS_S160';
+
+/** The estate management grounds, as pcs-api's EstateManagementGroundsWales names them. */
+export const WALES_ESTATE_MANAGEMENT_GROUNDS = [
+  'BUILDING_WORKS',
+  'REDEVELOPMENT_SCHEMES',
+  'CHARITIES',
+  'DISABLED_SUITABLE_DWELLING',
+  'HOUSING_ASSOCIATIONS_AND_TRUSTS',
+  'SPECIAL_NEEDS_DWELLINGS',
+  'RESERVE_SUCCESSORS',
+  'JOINT_CONTRACT_HOLDERS',
+  'OTHER_ESTATE_MANAGEMENT_REASONS',
+] as const;
+
+export type WalesEstateManagementGround = (typeof WALES_ESTATE_MANAGEMENT_GROUNDS)[number];
+
 /** The Wales grounds that are claimed for rent arrears, and so lead into the rent arrears task. */
 export const WALES_RENT_ARREARS_GROUNDS: readonly string[] = [
   'RENT_ARREARS_S157',
@@ -152,12 +180,44 @@ const GROUNDS_WITHOUT_REASON: readonly string[] = [...RENT_ARREARS_GROUNDS, OTHE
 /** Every other ground in the order the grounds page lists them. */
 const LISTED_GROUNDS: readonly string[] = [...MANDATORY_OTHER_GROUNDS, ...DISCRETIONARY_OTHER_GROUNDS, OTHER_GROUND];
 
-/** Every Wales ground in the order the Wales grounds page lists them. */
-const LISTED_WALES_GROUNDS: readonly string[] = [...WALES_DISCRETIONARY_GROUNDS, ...WALES_MANDATORY_GROUNDS];
+/** Every Wales ground in the order the Wales grounds page lists them, the estate management grounds after section 160. */
+const LISTED_WALES_GROUNDS: readonly string[] = [
+  ...WALES_DISCRETIONARY_GROUNDS,
+  ...WALES_ESTATE_MANAGEMENT_GROUNDS,
+  ...WALES_MANDATORY_GROUNDS,
+];
 
 /** Whether the claim is for a property in Wales, which asks the Wales grounds instead of the England ones. */
 export const isWalesClaimData = (claim: CitizenPossessionClaim): boolean =>
   claim.eligibility?.legislativeCountry === 'Wales';
+
+/**
+ * Whether the tenancy in England, or the occupation contract in Wales, is "Other", which asks the short list of
+ * grounds and the reasons for them on one page.
+ */
+export function isOtherTenancyClaim(claim: CitizenPossessionClaim): boolean {
+  return isWalesClaimData(claim)
+    ? claim.tenancy?.occupationContractType === 'OTHER'
+    : claim.tenancy?.tenancyType === 'OTHER';
+}
+
+/** The mandatory Wales grounds offered for the claim's occupation contract. */
+export function walesMandatoryGroundsOffered(claim: CitizenPossessionClaim): readonly WalesMandatoryGround[] {
+  return claim.tenancy?.occupationContractType === 'SECURE_CONTRACT'
+    ? WALES_SECURE_MANDATORY_GROUNDS
+    : WALES_MANDATORY_GROUNDS;
+}
+
+/** The grounds of an "Other" tenancy or occupation contract that have a section on its reasons page. */
+export type OtherTenancyReasonGround = Exclude<ExcludedGround, 'RENT_ARREARS'>;
+
+/** The chosen grounds of an "Other" tenancy or occupation contract given a reason, in the grounds page order. */
+export function otherTenancyGroundsNeedingReasons(claim: CitizenPossessionClaim): OtherTenancyReasonGround[] {
+  return EXCLUDED_GROUNDS.filter(
+    (ground): ground is OtherTenancyReasonGround =>
+      ground !== 'RENT_ARREARS' && Boolean(claim.grounds?.otherTenancyGrounds?.includes(ground))
+  );
+}
 
 /** Whether the tenancy is a regulated tenancy in England, which asks its own grounds and whether rent is owed after them. */
 export function isRegulatedClaim(claim: CitizenPossessionClaim): boolean {
@@ -182,12 +242,20 @@ export function regulatedGroundsOf(claim: CitizenPossessionClaim): RegulatedGrou
  */
 export function groundsNeedingReasons(claim: CitizenPossessionClaim): string[] {
   const grounds = claim.grounds;
+  if (isOtherTenancyClaim(claim)) {
+    return [];
+  }
   if (isRegulatedClaim(claim)) {
     return regulatedGroundsOf(claim);
   }
   if (isWalesClaimData(claim)) {
-    return [...(grounds?.walesDiscretionaryGrounds ?? []), ...(grounds?.walesMandatoryGrounds ?? [])]
-      .filter(ground => !WALES_RENT_ARREARS_GROUNDS.includes(ground))
+    const discretionary = grounds?.walesDiscretionaryGrounds ?? [];
+    return [
+      ...discretionary,
+      ...(discretionary.includes(ESTATE_MANAGEMENT_GROUND) ? (grounds?.walesEstateManagementGrounds ?? []) : []),
+      ...(grounds?.walesMandatoryGrounds ?? []),
+    ]
+      .filter(ground => !WALES_RENT_ARREARS_GROUNDS.includes(ground) && ground !== ESTATE_MANAGEMENT_GROUND)
       .sort((a, b) => LISTED_WALES_GROUNDS.indexOf(a) - LISTED_WALES_GROUNDS.indexOf(b));
   }
   return (grounds?.otherGrounds ?? [])
@@ -369,8 +437,11 @@ export interface CitizenPossessionClaim {
     excludedGrounds?: ExcludedGround[];
     excludedOtherGroundDetails?: string;
     excludedReason?: string;
+    otherTenancyGrounds?: ExcludedGround[];
+    otherTenancyGroundReasons?: CcdCollectionItem<GroundReason>[];
     walesDiscretionaryGrounds?: (typeof WALES_DISCRETIONARY_GROUNDS)[number][];
-    walesMandatoryGrounds?: (typeof WALES_MANDATORY_GROUNDS)[number][];
+    walesMandatoryGrounds?: WalesMandatoryGround[];
+    walesEstateManagementGrounds?: WalesEstateManagementGround[];
     walesGroundReasons?: CcdCollectionItem<GroundReason>[];
     regulatedGrounds?: RegulatedGround[];
     regulatedGroundReasons?: CcdCollectionItem<GroundReason>[];
@@ -444,10 +515,13 @@ export function isExcludedClaim(claim: CitizenPossessionClaim): boolean {
 }
 
 /**
- * Whether the claim is for rent arrears, which asks for the rent arrears details and proof: an excluded tenancy's
- * rent arrears ground, or a rent arrears ground chosen on the rent arrears question or on the grounds list.
+ * Whether the claim is for rent arrears, which asks for the rent arrears details and proof: the rent arrears ground of
+ * an excluded or "Other" tenancy, or a rent arrears ground chosen on the rent arrears question or on the grounds list.
  */
 export function claimsRentArrears(claim: CitizenPossessionClaim): boolean {
+  if (isOtherTenancyClaim(claim)) {
+    return Boolean(claim.grounds?.otherTenancyGrounds?.includes('RENT_ARREARS'));
+  }
   if (isRegulatedClaim(claim)) {
     return hasRegulatedRentArrearsGround(claim) && claim.grounds?.hasRentArrearsGrounds === 'YES';
   }

@@ -89,6 +89,40 @@ describe('submitErrorItems', () => {
     expect(submitErrorItems(regulated, [code])[0].href).toBe(withReturnTo(page, 'check-your-answers'));
   });
 
+  const claimFor = (citizenPossessionClaim: object) =>
+    ({ res: { locals: { validatedCase: { id: CASE, data: { citizenPossessionClaim } } } } }) as unknown as Request;
+
+  it.each([
+    [{ tenancy: { tenancyType: 'OTHER' } }, 'REQUIRED:grounds.otherTenancyGrounds', claimPage('other-tenancy-grounds')],
+    [
+      { tenancy: { tenancyType: 'OTHER' } },
+      'REQUIRED:grounds.otherTenancyGroundReasons.ANTI_SOCIAL',
+      claimPage('other-tenancy-reasons'),
+    ],
+    [
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { occupationContractType: 'OTHER' } },
+      'TOO_LONG:grounds.otherTenancyGroundReasons.OTHER',
+      claimPage('other-tenancy-reasons'),
+    ],
+    [
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { occupationContractType: 'OTHER' } },
+      'TOO_LONG:tenancy.noTenancyAgreementReason',
+      claimPage('occupation-contract-agreement'),
+    ],
+    [
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { occupationContractType: 'SECURE_CONTRACT' } },
+      'REQUIRED:grounds.walesEstateManagementGrounds',
+      claimPage('wales-grounds'),
+    ],
+    [
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { occupationContractType: 'SECURE_CONTRACT' } },
+      'REQUIRED:grounds.walesGroundReasons.BUILDING_WORKS',
+      `${claimPage('ground-reason')}?ground=BUILDING_WORKS`,
+    ],
+  ])('links on a claim with %j the refusal %s to %s', (claim, code, page) => {
+    expect(submitErrorItems(claimFor(claim), [code])[0].href).toBe(withReturnTo(page, 'check-your-answers'));
+  });
+
   it.each([
     ['REQUIRED:tenancy.occupationContractType', 'occupation-contract-type'],
     ['REQUIRED:tenancy.otherOccupationContractDetails', 'occupation-contract-type'],

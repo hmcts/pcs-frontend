@@ -1,18 +1,34 @@
+import { readClaim } from '../claimDraft';
 import { longTextField } from '../fieldBuilders';
 import { FIELD_LIMITS } from '../fieldLimits';
-import { createMakeAClaimStep } from '../formStep';
+import { createMakeAClaimStep, isRendering } from '../formStep';
 
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 import {
+  ESTATE_MANAGEMENT_GROUND,
   OTHER_GROUND,
   WALES_DISCRETIONARY_GROUNDS,
+  WALES_ESTATE_MANAGEMENT_GROUNDS,
   WALES_MANDATORY_GROUNDS,
+  walesMandatoryGroundsOffered,
 } from '@services/citizenPossessionClaim.interface';
 
 const noneChosen = (value: unknown): boolean => value === undefined || (Array.isArray(value) && value.length === 0);
 
 const groundOptions = (grounds: readonly string[]) =>
   grounds.map(ground => ({ value: ground, translationKey: `makeAClaim:grounds.${ground}` }));
+
+const estateManagementGrounds = {
+  walesEstateManagementGrounds: {
+    name: 'walesEstateManagementGrounds',
+    type: 'checkbox' as const,
+    required: true,
+    legendClasses: 'govuk-fieldset__legend--s',
+    translationKey: { label: 'estateManagement.legend' },
+    errorMessage: 'errors.walesEstateManagementGrounds',
+    options: groundOptions(WALES_ESTATE_MANAGEMENT_GROUNDS),
+  },
+};
 
 export const step: StepDefinition = createMakeAClaimStep({
   stepName: 'wales-grounds',
@@ -25,7 +41,9 @@ export const step: StepDefinition = createMakeAClaimStep({
       legendClasses: 'govuk-fieldset__legend--m',
       translationKey: { label: 'discretionary.legend', hint: 'discretionary.hint' },
       options: [
-        ...groundOptions(WALES_DISCRETIONARY_GROUNDS),
+        ...groundOptions(WALES_DISCRETIONARY_GROUNDS).map(option =>
+          option.value === ESTATE_MANAGEMENT_GROUND ? { ...option, subFields: estateManagementGrounds } : option
+        ),
         {
           value: OTHER_GROUND,
           translationKey: 'makeAClaim:grounds.WALES_OTHER',
@@ -48,4 +66,15 @@ export const step: StepDefinition = createMakeAClaimStep({
       options: groundOptions(WALES_MANDATORY_GROUNDS),
     },
   ],
+  extendGetContent: (req, formContent) => {
+    if (isRendering(formContent)) {
+      // A secure contract offers fewer mandatory grounds than a standard contract
+      const offered: readonly string[] = walesMandatoryGroundsOffered(readClaim(req));
+      const mandatory = formContent.fields.find(field => field.name === 'walesMandatoryGrounds')?.component;
+      if (mandatory && Array.isArray(mandatory.items)) {
+        mandatory.items = mandatory.items.filter((item: { value?: string }) => offered.includes(item.value ?? ''));
+      }
+    }
+    return {};
+  },
 });

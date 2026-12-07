@@ -18,9 +18,13 @@
   },
   "errors": {
     "walesDiscretionaryGrounds": "Select at least one ground for possession",
-    "otherGroundsDetails": "Give details of your other grounds for possession"
+    "otherGroundsDetails": "Give details of your other grounds for possession",
+    "walesEstateManagementGrounds": "Select at least one estate management ground"
   },
   "fieldNames": {
     "otherGroundsDetails": "The details of your other grounds"
+  },
+  "estateManagement": {
+    "legend": "Estate management grounds"
   }
 }

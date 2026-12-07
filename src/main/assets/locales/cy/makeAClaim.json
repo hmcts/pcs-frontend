@@ -102,7 +102,16 @@
     "REGULATED_GROUND_8": "cyFormer employee of the landlord (Ground 8)",
     "REGULATED_GROUND_9": "cyOccupation by landlord or family member (Ground 9)",
     "REGULATED_GROUND_10": "cyTenant has overcharged subtenant (Ground 10)",
-    "REGULATED_GROUND_10A": "cyNo right to rent (Ground 10A)"
+    "REGULATED_GROUND_10A": "cyNo right to rent (Ground 10A)",
+    "BUILDING_WORKS": "cyBuilding works (ground A)",
+    "REDEVELOPMENT_SCHEMES": "cyRedevelopment schemes (ground B)",
+    "CHARITIES": "cyCharities (ground C)",
+    "DISABLED_SUITABLE_DWELLING": "cyDwelling suitable for disabled people (ground D)",
+    "HOUSING_ASSOCIATIONS_AND_TRUSTS": "cyHousing associations and housing trusts: people difficult to house (ground E)",
+    "SPECIAL_NEEDS_DWELLINGS": "cyGroups of dwellings for people with special needs (ground F)",
+    "RESERVE_SUCCESSORS": "cyReserve successors (ground G)",
+    "JOINT_CONTRACT_HOLDERS": "cyJoint contract-holders (ground H)",
+    "OTHER_ESTATE_MANAGEMENT_REASONS": "cyOther estate management reasons (ground I)"
   },
   "values": {
     "individualOrOrganisation": {
@@ -316,7 +325,9 @@
       "rentPaymentPattern": "cyHow do they pay their rent?",
       "rentDueWeekday": "cyWhich day of the week is rent due?",
       "rentInterval": "cyHow often should the defendant pay rent?",
-      "statementStart": "cyWhat date should your rent statement start?"
+      "statementStart": "cyWhat date should your rent statement start?",
+      "otherTenancyGrounds": "cyWhat are your grounds for possession?",
+      "otherTenancyReason": "cyGive details about your reasons for claiming possession ({{ground}})"
     },
     "notProvided": "cyNot provided",
     "provided": "cyProvided",
@@ -328,6 +339,12 @@
         "BREACH_OF_THE_TENANCY": "cyBreach of the tenancy",
         "ABSOLUTE_GROUNDS": "cyAbsolute grounds",
         "OTHER": "cyOther"
+      },
+      "otherTenancyReasonGround": {
+        "ANTI_SOCIAL": "cyAntisocial behaviour",
+        "BREACH_OF_THE_TENANCY": "cyBreach of the tenancy",
+        "ABSOLUTE_GROUNDS": "cyAbsolute grounds",
+        "OTHER": "cyOther grounds"
       }
     }
   },
@@ -403,6 +420,8 @@
       "excluded-grounds": "cyWhat are your grounds for possession?",
       "excluded-reason": "cyWhy are you making a possession claim?",
       "wales-grounds": "cyWhat are your grounds for possession?",
+      "other-tenancy-grounds": "cyWhat are your grounds for possession?",
+      "other-tenancy-reasons": "cyReasons for possession",
       "regulated-grounds": "cyWhat are your grounds for possession?",
       "epc-available": "cyCan you upload a copy of the energy performance certificate?",
       "upload-epc": "cyUpload energy performance certificate",

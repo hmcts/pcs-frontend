@@ -1385,13 +1385,22 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
     const grounds = await page(claimPath('wales-grounds'));
     expect(heading(grounds)).toBe('What are your grounds for possession?');
     const legends = [...grounds.querySelectorAll('legend')].map(legend => legend.textContent?.trim());
-    expect(legends).toEqual(['Discretionary grounds', 'Mandatory grounds']);
+    expect(legends).toEqual(['Discretionary grounds', 'Estate management grounds', 'Mandatory grounds']);
     const labels = [...grounds.querySelectorAll('.govuk-checkboxes__label')].map(label => label.textContent?.trim());
     expect(labels).toEqual([
       'Rent arrears (breach of contract) (section 157)',
       'Antisocial behaviour (breach of contract) (section 157)',
       'Other breach of contract (section 157)',
       'Estate management grounds (section 160)',
+      'Building works (ground A)',
+      'Redevelopment schemes (ground B)',
+      'Charities (ground C)',
+      'Dwelling suitable for disabled people (ground D)',
+      'Housing associations and housing trusts: people difficult to house (ground E)',
+      'Groups of dwellings for people with special needs (ground F)',
+      'Reserve successors (ground G)',
+      'Joint contract-holders (ground H)',
+      'Other estate management reasons (ground I)',
       'Others',
       'Failure to give up possession on date specified in contract-holder’s notice (section 170)',
       'Landlord’s notice given in relation to periodic standard contract (section 178)',
@@ -1426,6 +1435,7 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
 
     const saved = await app.post(claimPath('wales-grounds'), {
       walesDiscretionaryGrounds: ['RENT_ARREARS_S157', 'ESTATE_MANAGEMENT_GROUNDS_S160'],
+      'walesDiscretionaryGrounds.walesEstateManagementGrounds': ['BUILDING_WORKS'],
       walesMandatoryGrounds: ['SERIOUS_ARREARS_PERIODIC_S181', 'LANDLORD_BREAK_CLAUSE_S199'],
     });
     expect(saved.location).toBe(`${claimPath('ground-reason')}?nav=1`);
@@ -1435,13 +1445,11 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
       walesMandatoryGrounds: ['SERIOUS_ARREARS_PERIODIC_S181', 'LANDLORD_BREAK_CLAUSE_S199'],
     });
 
-    const reason = await page(`${claimPath('ground-reason')}?ground=ESTATE_MANAGEMENT_GROUNDS_S160`);
-    expect(heading(reason)).toBe(
-      'Why are you making a claim for possession under Estate management grounds (section 160)?'
-    );
+    const reason = await page(`${claimPath('ground-reason')}?ground=BUILDING_WORKS`);
+    expect(heading(reason)).toBe('Why are you making a claim for possession under Building works (ground A)?');
     expect(
       (
-        await app.post(`${claimPath('ground-reason')}?ground=ESTATE_MANAGEMENT_GROUNDS_S160`, {
+        await app.post(`${claimPath('ground-reason')}?ground=BUILDING_WORKS`, {
           groundReason: 'Building works',
         })
       ).location
@@ -1454,7 +1462,7 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
       ).location
     ).toMatch(toStep('tenancy-cya'));
     expect(storedClaim().grounds.walesGroundReasons).toEqual([
-      expect.objectContaining({ value: { ground: 'ESTATE_MANAGEMENT_GROUNDS_S160', reason: 'Building works' } }),
+      expect.objectContaining({ value: { ground: 'BUILDING_WORKS', reason: 'Building works' } }),
       expect.objectContaining({ value: { ground: 'LANDLORD_BREAK_CLAUSE_S199', reason: 'Break clause used' } }),
     ]);
     expect(storedClaim().grounds.groundReasons).toBeUndefined();

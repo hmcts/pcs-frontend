@@ -1,0 +1,45 @@
+{
+  "pageTitle": "Reasons for possession",
+  "heading": "Reasons for possession",
+  "hint": "You’ll be able to upload documents like witness statements and reports to support or further explain your reasons later on. You can enter up to 500 characters",
+  "sections": {
+    "ANTI_SOCIAL": {
+      "heading": "Antisocial behaviour",
+      "question": "Why are you making a claim for possession under this ground?"
+    },
+    "BREACH_OF_THE_TENANCY": {
+      "heading": "Breach of the tenancy",
+      "question": "Why are you making a claim for possession under this ground?"
+    },
+    "ABSOLUTE_GROUNDS": {
+      "heading": "Absolute grounds",
+      "question": "Why are you claiming possession?"
+    },
+    "OTHER": {
+      "heading": "Other grounds",
+      "question": "Why are you claiming possession?"
+    }
+  },
+  "labels": {
+    "antisocialBehaviourReason": "Give details about your reasons for claiming possession (Antisocial behaviour)",
+    "breachOfTheTenancyReason": "Give details about your reasons for claiming possession (Breach of the tenancy)",
+    "absoluteGroundsReason": "Give details about your reasons for claiming possession (Absolute grounds)",
+    "otherGroundsReason": "Give details about your reasons for claiming possession (Other grounds)"
+  },
+  "errors": {
+    "antisocialBehaviourReason": "Enter your reasons for claiming possession (Antisocial behaviour)",
+    "antisocialBehaviourReasonMaxLength": "Must be 500 characters or less",
+    "breachOfTheTenancyReason": "Enter your reasons for claiming possession (Breach of the tenancy)",
+    "breachOfTheTenancyReasonMaxLength": "Must be 500 characters or less",
+    "absoluteGroundsReason": "Enter your reasons for claiming possession (Absolute grounds)",
+    "absoluteGroundsReasonMaxLength": "Must be 500 characters or less",
+    "otherGroundsReason": "Enter your reasons for claiming possession (Other grounds)",
+    "otherGroundsReasonMaxLength": "Must be 500 characters or less"
+  },
+  "fieldNames": {
+    "antisocialBehaviourReason": "Your reason for making a possession claim",
+    "breachOfTheTenancyReason": "Your reason for making a possession claim",
+    "absoluteGroundsReason": "Your reason for making a possession claim",
+    "otherGroundsReason": "Your reason for making a possession claim"
+  }
+}

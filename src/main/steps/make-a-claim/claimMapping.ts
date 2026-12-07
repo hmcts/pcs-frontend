@@ -43,7 +43,9 @@ import {
   type CitizenDefendant,
   type CitizenPossessionClaim,
   DISCRETIONARY_GROUNDS_LISTED,
+  ESTATE_MANAGEMENT_GROUND,
   EXCLUDED_GROUNDS,
+  type ExcludedGround,
   type GroundReason,
   MANDATORY_GROUNDS_LISTED,
   NOTICE_METHODS,
@@ -51,6 +53,7 @@ import {
   type NoticeMethod,
   OTHER_GROUND,
   type OtherGround,
+  type OtherTenancyReasonGround,
   type ProofType,
   REGULATED_DISCRETIONARY_GROUNDS,
   REGULATED_MANDATORY_GROUNDS,
@@ -65,13 +68,16 @@ import {
   type RentTableRow,
   type RentWeekday,
   WALES_DISCRETIONARY_GROUNDS,
-  WALES_MANDATORY_GROUNDS,
+  WALES_ESTATE_MANAGEMENT_GROUNDS,
   WALES_RENT_ARREARS_GROUNDS,
   groundReasonsKeyOf,
   groundReasonsOf,
   groundsNeedingReasons,
+  isOtherTenancyClaim,
   isRegulatedClaim,
   isRentArrearsGround,
+  otherTenancyGroundsNeedingReasons,
+  walesMandatoryGroundsOffered,
 } from '@services/citizenPossessionClaim.interface';
 import { todayInLondon } from '@utils/formatLocalisedDate';
 
@@ -126,9 +132,18 @@ function groundsPageForm(
   };
 }
 
+/** Which list of grounds the tenancy or occupation contract is asked: a regulated tenancy's, the "Other" short list, or the rest. */
+function groundsListOf(claim: CitizenPossessionClaim): 'regulated' | 'otherTenancy' | 'standard' {
+  if (isRegulatedClaim(claim)) {
+    return 'regulated';
+  }
+  return isOtherTenancyClaim(claim) ? 'otherTenancy' : 'standard';
+}
+
 /**
- * A regulated tenancy has its own grounds, so changing to or from one deletes the grounds chosen for the other
- * tenancy type, their reasons, whether rent is owed and the rent arrears answers that followed from it.
+ * A regulated tenancy and an "Other" tenancy or occupation contract have their own grounds, so changing to or from
+ * one deletes the grounds chosen for the other type, their reasons, whether rent is owed and the rent arrears
+ * answers that followed from them.
  */
 function forgetGroundsOfOtherTenancyType(claim: CitizenPossessionClaim): void {
   if (claim.grounds) {
@@ -141,12 +156,45 @@ function forgetGroundsOfOtherTenancyType(claim: CitizenPossessionClaim): void {
       groundReasons: _groundReasons,
       regulatedGrounds: _regulatedGrounds,
       regulatedGroundReasons: _regulatedGroundReasons,
+      otherTenancyGrounds: _otherTenancyGrounds,
+      otherTenancyGroundReasons: _otherTenancyGroundReasons,
+      walesDiscretionaryGrounds: _walesDiscretionaryGrounds,
+      walesMandatoryGrounds: _walesMandatoryGrounds,
+      walesEstateManagementGrounds: _walesEstateManagementGrounds,
+      walesGroundReasons: _walesGroundReasons,
       ...kept
     } = claim.grounds;
     claim.grounds = kept;
   }
   delete claim.rentArrears;
 }
+
+/**
+ * Applies a change of tenancy or contract type, deleting the grounds of the old type when the new one asks a
+ * different list. A page saved for later without a type changes nothing.
+ */
+function changeTenancyType(
+  claim: CitizenPossessionClaim,
+  change: () => void,
+  answered: (tenancy: NonNullable<CitizenPossessionClaim['tenancy']>) => boolean
+): void {
+  const before = groundsListOf(claim);
+  change();
+  if (claim.tenancy && answered(claim.tenancy) && groundsListOf(claim) !== before) {
+    forgetGroundsOfOtherTenancyType(claim);
+  }
+}
+
+/** The field on the reasons page of an "Other" tenancy or occupation contract that holds each ground's reason. */
+export const OTHER_TENANCY_REASON_FIELDS: Record<OtherTenancyReasonGround, string> = {
+  ANTI_SOCIAL: 'antisocialBehaviourReason',
+  BREACH_OF_THE_TENANCY: 'breachOfTheTenancyReason',
+  ABSOLUTE_GROUNDS: 'absoluteGroundsReason',
+  OTHER: 'otherGroundsReason',
+};
+
+const otherTenancyReasonOf = (claim: CitizenPossessionClaim, ground: string): string | undefined =>
+  claim.grounds?.otherTenancyGroundReasons?.find(item => item.value.ground === ground)?.value.reason;
 
 /**
  * How each make a claim page reads its answers from the saved claim and writes them back. Every translation
@@ -711,17 +759,17 @@ export const claimMappings: Record<string, StepMapping> = {
       tenancyType: claim.tenancy?.tenancyType,
       'tenancyType.otherTenancyTypeDetails': claim.tenancy?.otherTenancyTypeDetails,
     }),
-    fromForm: (claim, body) => {
-      const wasRegulated = isRegulatedClaim(claim);
-      setNested(claim, 'tenancy', tenancy => {
-        tenancy.tenancyType = oneOf(body.tenancyType, TENANCY_TYPES);
-        tenancy.otherTenancyTypeDetails =
-          tenancy.tenancyType === 'OTHER' ? text(body['tenancyType.otherTenancyTypeDetails']) : undefined;
-      });
-      if (claim.tenancy?.tenancyType && isRegulatedClaim(claim) !== wasRegulated) {
-        forgetGroundsOfOtherTenancyType(claim);
-      }
-    },
+    fromForm: (claim, body) =>
+      changeTenancyType(
+        claim,
+        () =>
+          setNested(claim, 'tenancy', tenancy => {
+            tenancy.tenancyType = oneOf(body.tenancyType, TENANCY_TYPES);
+            tenancy.otherTenancyTypeDetails =
+              tenancy.tenancyType === 'OTHER' ? text(body['tenancyType.otherTenancyTypeDetails']) : undefined;
+          }),
+        tenancy => tenancy.tenancyType !== undefined
+      ),
     isAnswered: claim => claim.tenancy?.tenancyType !== undefined,
   },
 
@@ -746,13 +794,18 @@ export const claimMappings: Record<string, StepMapping> = {
       'occupationContractType.otherOccupationContractDetails': claim.tenancy?.otherOccupationContractDetails,
     }),
     fromForm: (claim, body) =>
-      setNested(claim, 'tenancy', tenancy => {
-        tenancy.occupationContractType = oneOf(body.occupationContractType, OCCUPATION_CONTRACT_TYPES);
-        tenancy.otherOccupationContractDetails =
-          tenancy.occupationContractType === 'OTHER'
-            ? text(body['occupationContractType.otherOccupationContractDetails'])
-            : undefined;
-      }),
+      changeTenancyType(
+        claim,
+        () =>
+          setNested(claim, 'tenancy', tenancy => {
+            tenancy.occupationContractType = oneOf(body.occupationContractType, OCCUPATION_CONTRACT_TYPES);
+            tenancy.otherOccupationContractDetails =
+              tenancy.occupationContractType === 'OTHER'
+                ? text(body['occupationContractType.otherOccupationContractDetails'])
+                : undefined;
+          }),
+        tenancy => tenancy.occupationContractType !== undefined
+      ),
     isAnswered: claim => claim.tenancy?.occupationContractType !== undefined,
   },
 
@@ -888,6 +941,7 @@ export const claimMappings: Record<string, StepMapping> = {
           ...(grounds?.otherGrounds?.includes(OTHER_GROUND) ? [OTHER_GROUND] : []),
         ],
         'walesDiscretionaryGrounds.otherGroundsDetails': grounds?.otherGroundsDetails,
+        'walesDiscretionaryGrounds.walesEstateManagementGrounds': grounds?.walesEstateManagementGrounds ?? [],
         walesMandatoryGrounds: grounds?.walesMandatoryGrounds ?? [],
       };
     },
@@ -898,17 +952,24 @@ export const claimMappings: Record<string, StepMapping> = {
           OTHER_GROUND,
         ] as const);
         grounds.walesDiscretionaryGrounds = discretionary.filter(ground => ground !== OTHER_GROUND);
-        grounds.walesMandatoryGrounds = checkedValues(body.walesMandatoryGrounds, WALES_MANDATORY_GROUNDS);
+        grounds.walesMandatoryGrounds = checkedValues(body.walesMandatoryGrounds, walesMandatoryGroundsOffered(claim));
+        grounds.walesEstateManagementGrounds = discretionary.includes(ESTATE_MANAGEMENT_GROUND)
+          ? checkedValues(
+              body['walesDiscretionaryGrounds.walesEstateManagementGrounds'],
+              WALES_ESTATE_MANAGEMENT_GROUNDS
+            )
+          : [];
         grounds.otherGrounds = discretionary.includes(OTHER_GROUND) ? [OTHER_GROUND] : [];
         grounds.otherGroundsDetails = discretionary.includes(OTHER_GROUND)
           ? text(body['walesDiscretionaryGrounds.otherGroundsDetails'])
           : undefined;
-        const chosen = [...grounds.walesDiscretionaryGrounds, ...grounds.walesMandatoryGrounds];
+        const chosen: string[] = [...grounds.walesDiscretionaryGrounds, ...grounds.walesMandatoryGrounds];
         grounds.hasRentArrearsGrounds = chosen.some(ground => WALES_RENT_ARREARS_GROUNDS.includes(ground))
           ? 'YES'
           : 'NO';
+        const asked = groundsNeedingReasons({ ...claim, grounds });
         grounds.walesGroundReasons = (grounds.walesGroundReasons ?? []).filter(
-          item => item.value.ground && chosen.includes(item.value.ground as (typeof chosen)[number])
+          item => item.value.ground && asked.includes(item.value.ground)
         );
       }),
     isAnswered: claim =>
@@ -973,6 +1034,42 @@ export const claimMappings: Record<string, StepMapping> = {
         grounds.excludedReason = text(body.excludedReason);
       }),
     isAnswered: claim => Boolean(claim.grounds?.excludedReason),
+  },
+
+  'other-tenancy-grounds': {
+    toForm: claim => ({ otherTenancyGrounds: claim.grounds?.otherTenancyGrounds ?? [] }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'grounds', grounds => {
+        const chosen = checkedValues(body.otherTenancyGrounds, EXCLUDED_GROUNDS);
+        grounds.otherTenancyGrounds = chosen;
+        grounds.otherTenancyGroundReasons = (grounds.otherTenancyGroundReasons ?? []).filter(
+          item => item.value.ground !== 'RENT_ARREARS' && chosen.includes(item.value.ground as ExcludedGround)
+        );
+      }),
+    isAnswered: claim => Boolean(claim.grounds?.otherTenancyGrounds?.length),
+  },
+
+  'other-tenancy-reasons': {
+    toForm: claim =>
+      Object.fromEntries(
+        otherTenancyGroundsNeedingReasons(claim).map(ground => [
+          OTHER_TENANCY_REASON_FIELDS[ground],
+          otherTenancyReasonOf(claim, ground),
+        ])
+      ),
+    fromForm: (claim, body) =>
+      setNested(claim, 'grounds', grounds => {
+        const existing = grounds.otherTenancyGroundReasons ?? [];
+        grounds.otherTenancyGroundReasons = otherTenancyGroundsNeedingReasons(claim).map(ground => ({
+          id: existing.find(item => item.value.ground === ground)?.id ?? newItemId(),
+          value: {
+            ground,
+            reason: text(body[OTHER_TENANCY_REASON_FIELDS[ground]]),
+          },
+        }));
+      }),
+    isAnswered: claim =>
+      otherTenancyGroundsNeedingReasons(claim).every(ground => Boolean(otherTenancyReasonOf(claim, ground))),
   },
 
   'notice-served': withReason('notice', 'noticeServed', 'noNoticeReason'),
