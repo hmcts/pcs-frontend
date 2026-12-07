@@ -55,6 +55,7 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   }
   if (claimant?.multipleClaimants === 'NO') {
     delete normalised.additionalClaimants;
+    delete normalised.additionalClaimantsConfirmed;
   }
   for (const { value } of normalised.additionalClaimants ?? []) {
     if (value.individualOrOrganisation === 'INDIVIDUAL') {

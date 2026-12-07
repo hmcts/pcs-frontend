@@ -2464,12 +2464,51 @@ describe('additional claimants', () => {
       );
     });
 
-    it('is Done once the additional claimants are answered and the summary continued from', async () => {
+    it('is Done once the additional claimants are answered, there are no more, and the summary is continued from', async () => {
       app = await bootMakeAClaim();
       givenClaim(WITH_JO);
+      expect((await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'no' })).location).toBe(
+        `${claimPath('claimant-cya')}?nav=1`
+      );
+      expect(storedClaim().additionalClaimantsConfirmed).toBe('YES');
       expect(await statusOfAboutYou()).toBe('In progress');
       await app.post(claimPath('claimant-cya'), {});
       expect(await statusOfAboutYou()).toBe('Done');
+    });
+
+    it('asks the claimants question again when the claimant left it unanswered after finishing a claimant', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(ASKED);
+      await app.post(at('additional-claimant-type'), { individualOrOrganisation: 'INDIVIDUAL' });
+      expect(storedClaim().additionalClaimantsConfirmed).toBe('NO');
+      givenClaim({ ...storedClaim(), additionalClaimants: [{ id: 'one', value: JO }] });
+      expect((await app.post(at('additional-claimant-text-message'), { contactByText: 'no' })).location).toBe(
+        claimPath('multiple-claimants')
+      );
+
+      const resumed = await app.post(claimPath('claimant-text-message'), { contactByText: 'no' });
+      expect(resumed.location).toBe(`${claimPath('multiple-claimants')}?nav=1`);
+      const changed = await app.post(`${claimPath('claimant-text-message')}?returnTo=claimant-cya`, {
+        contactByText: 'no',
+      });
+      expect(changed.location).toBe(`${claimPath('multiple-claimants')}?returnTo=claimant-cya`);
+      await app.post(claimPath('claimant-cya'), {});
+      expect(await statusOfAboutYou()).toBe('In progress');
+    });
+
+    it('shows a No to more claimants back, and asks again once another claimant is added', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...WITH_JO, additionalClaimantsConfirmed: 'YES' });
+      const checked = async () =>
+        (await page(claimPath('multiple-claimants'))).querySelector<HTMLInputElement>(
+          'input[name="multipleClaimants"]:checked'
+        )?.value;
+      expect(await checked()).toBe('no');
+      expect((await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'yes' })).location).toBe(
+        at('additional-claimant-type', 1)
+      );
+      expect(storedClaim().additionalClaimantsConfirmed).toBe('NO');
+      expect(await checked()).toBeUndefined();
     });
 
     it('stays in progress while an additional claimant is unanswered', async () => {
@@ -3357,6 +3396,7 @@ describe('changing an answer from a check your answers page', () => {
       { id: 'one', value: JO },
       { id: 'two', value: { ...JO, firstName: 'Al', lastName: 'Jones' } },
     ],
+    additionalClaimantsConfirmed: 'YES',
   };
   const SAM = {
     nameKnown: 'YES',

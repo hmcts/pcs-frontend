@@ -129,6 +129,8 @@ export interface CitizenPossessionClaim {
     multipleClaimants?: YesNo;
   };
   additionalClaimants?: CcdCollectionItem<CitizenAdditionalClaimant>[];
+  /** Draft only: YES once the claimant has said there are no more additional claimants to add. */
+  additionalClaimantsConfirmed?: YesNo;
   defendants?: CcdCollectionItem<CitizenDefendant>[];
   additionalDefendants?: YesNo;
   /** Draft only: YES once the claimant has said there are no more defendants to add. */
