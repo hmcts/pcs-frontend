@@ -242,6 +242,8 @@ export interface CitizenPossessionClaim {
   draftVersion?: number;
   /** The section check your answers pages the claimant has continued from since last changing those answers. */
   confirmedSections?: string[];
+  /** Sent only with a save the claimant made with Save for later, which pcs-api emails them about. Never stored. */
+  saveForLater?: YesNo;
   propertyAddress?: CcdCaseAddress;
   eligibility?: {
     claimantType?: CitizenClaimantType;

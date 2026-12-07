@@ -416,6 +416,49 @@ describe('saveClaimDraft', () => {
     });
   });
 
+  it('tells pcs-api a save made with Save for later was one, without keeping it on the claim', async () => {
+    service.updateDraft.mockResolvedValue({
+      id: CASE,
+      data: { citizenPossessionClaim: { claimant: { firstName: 'Billy' }, draftVersion: 2 } },
+    });
+    const req = request();
+    req.body = { action: 'saveForLater' };
+
+    await saveClaimDraft(req, { claimant: { firstName: 'Billy' } });
+
+    expect(service.updateDraft).toHaveBeenCalledWith(expect.anything(), 'token', CASE, {
+      citizenPossessionClaim: { claimant: { firstName: 'Billy' }, saveForLater: 'YES' },
+    });
+    expect(req.res?.locals.validatedCase?.data?.citizenPossessionClaim).toEqual({
+      claimant: { firstName: 'Billy' },
+      draftVersion: 2,
+    });
+  });
+
+  it('does not say a Save and continue was a Save for later, even from a claim that says so', async () => {
+    service.updateDraft.mockResolvedValue({ id: CASE, data: { citizenPossessionClaim: {} } });
+    const req = request();
+    req.body = { action: 'continue' };
+
+    await saveClaimDraft(req, { claimant: { firstName: 'Billy' }, saveForLater: 'YES' });
+
+    expect(service.updateDraft).toHaveBeenCalledWith(expect.anything(), 'token', CASE, {
+      citizenPossessionClaim: { claimant: { firstName: 'Billy' } },
+    });
+  });
+
+  it('takes a repeat of a Save for later that already went through as done', async () => {
+    service.updateDraft.mockRejectedValue(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
+    service.getCaseByIdForEvent.mockResolvedValue({
+      id: CASE,
+      data: { citizenPossessionClaim: { draftVersion: 5, claimant: { firstName: 'Billy' } } },
+    });
+    const req = request();
+    req.body = { action: 'saveForLater' };
+
+    await expect(saveClaimDraft(req, { draftVersion: 4, claimant: { firstName: 'Billy' } })).resolves.toBeUndefined();
+  });
+
   it('takes a repeat of a save that already went through as done', async () => {
     service.updateDraft.mockRejectedValue(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
     service.getCaseByIdForEvent.mockResolvedValue({
