@@ -7,7 +7,6 @@ export const doAnyOtherAdultsLiveInYourHome = {
   yesRadioOption: `Yes`,
   noRadioOption: `No`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   saveAndContinueButton: `Save and continue`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,
   selectIfAnyOtherAdultsErrorMessage: `Select if any other adults live in your home`,

@@ -4,7 +4,7 @@ export const tenancyTypeDetails = {
   detailsGivenByClaimantParagraph: `Manylion a roddwyd gan ${process.env.CLAIMANT_NAME}:`,
   isTenancyTypeCorrectQuestion: `A yw’r math o denantiaeth, contract meddiannaeth neu gytundeb trwydded yn gywir?`,
   giveCorrectTenancyTypeHiddenTextLabel: `Rhowch y math cywir o denantiaeth, contract meddiannaeth neu drwydded`,
-  giveCorrectTenancyTypeTextInput: `Short term tenancy`,
+  giveCorrectTenancyTypeTextInput: `Tenantiaeth tymor byr`,
   imNotSureRadioOption: `Nid wyf yn siŵr`,
   noRadioOption: `Nac ydy`,
   orHintText: `neu`,
@@ -14,10 +14,46 @@ export const tenancyTypeDetails = {
   backLink: `Yn ôl`,
   thereIsAProblemErrorMessageHeader: `Mae yna broblem`,
   emojiTextInput: `👉 😄`,
-  emojiGiveTheCorrectTenancyTypeErrorMessage: `Dylai Rhowch y math cywir o denantiaeth, contract meddiannaeth neu drwydded ond cynnwys llythrennau a i z, a nodau arbennig fel cysylltnod, bylchau a chollnod`,
+  emojiGiveTheCorrectTenancyTypeErrorMessage: `Dylai Rhowch y math cywir o denantiaeth, contract meddiannaeth neu drwydded ond gynnwys llythrennau a i z, a nodau arbennig fel cysylltnod, bylchau a chollnod`,
   selectIfTenancyDetailsErrorMessage: `Dewiswch ydy, nac ydy neu ddim yn siŵr`,
   enterCorrectTenancyDetailsErrorMessage: `Rhowch y manylion cywir ar gyfer y denantiaeth, drwydded neu gontract meddiannaeth`,
   characterLimitErrorMessage: `Rhaid i’r math cywir o denantiaeth, contract meddiannaeth neu drwydded fod yn 60 nod neu lai`,
-  tenancyDocumentDynamicLink:
-    'Gweld copi o’r denantiaeth, y contract meddiannaeth neu’r cytundeb trwydded (yn agor mewn tab newydd)',
+  tenancyDocumentDynamicLink: `Gweld copi o’r denantiaeth, y contract meddiannaeth neu’r cytundeb trwydded (yn agor mewn tab newydd)`,
+  secureOccupationContractText: `Mae’r eiddo yn cael ei osod o dan gontract meddiannaeth diogel`,
+  standardOccupationContractText: `Mae’r eiddo yn cael ei osod o dan gontract meddiannaeth safonol`,
+  otherTenancyTypeWalesText: `Rhoddodd yr hawlydd y wybodaeth ganlynol am eich math o denantiaeth, contract meddiannaeth neu gytundeb trwydded: `,
+  otherTenancyTypeText: `Rhoddodd yr hawlydd y wybodaeth ganlynol am eich math o denantiaeth, contract meddiannaeth neu gytundeb trwydded: `,
+
+  tenancyTypeIdentifiers: {
+    secureContract: `secure contract`,
+    standardContract: `standard contract`,
+    other: `other`,
+  },
+
+  tenancyAgreementTypes: [
+    `assured tenancy`,
+    `introductory tenancy`,
+    `secure tenancy`,
+    `flexible tenancy`,
+    `demoted tenancy`,
+  ],
+
+  tenancyAgreementText: (tenancyType: string) => {
+    const tenancyAgreementTexts: Record<string, string> = {
+      [`demoted tenancy`]: `Caiff yr eiddo ei osod o dan gytundeb tenantiaeth isradd`,
+    };
+
+    const text = tenancyAgreementTexts[tenancyType];
+
+    if (!text) {
+      throw new Error(`Welsh tenancy agreement text is not configured for tenancy type: ${tenancyType}`);
+    }
+
+    return text;
+  },
+
+  tenancyAgreementTextInput: `Tenantiaeth tymor byr`,
+
+  tenancyAgreementTextLabel: (article: string, tenancyType: string) =>
+    `Mae’r eiddo yn cael ei osod o dan gytundeb ${article} ${tenancyType}`,
 };

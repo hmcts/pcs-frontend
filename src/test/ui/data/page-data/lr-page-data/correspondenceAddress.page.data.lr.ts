@@ -32,7 +32,6 @@ export const correspondenceAddress = {
   backLink: `Back`,
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   sectionHiddenTitle: `Enter correspondence address`,
   enterUKPostcodeHiddenTextLabel: `Enter a UK postcode`,
   findAddressHiddenButton: `Find address`,

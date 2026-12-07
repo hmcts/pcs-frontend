@@ -5,7 +5,6 @@ export const counterClaimHaveYouAppliedForHelp = {
   yesRadioOption: `Do`,
   noRadioOption: `Naddo`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
-  cymraegLink: `Cymraeg`,
   saveAndContinueButton: `Cadw a pharhau`,
   thereIsAProblemErrorMessageHeader: `Mae yna broblem`,
   selectIfYouHaveAlreadyAppliedForHelpAdultsErrorMessage: `Dewiswch os ydych chi eisoes wedi gwneud cais am help gyda'ch ffi gwrth-hawliad?`,

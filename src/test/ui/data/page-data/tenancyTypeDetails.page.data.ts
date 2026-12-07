@@ -18,5 +18,34 @@ export const tenancyTypeDetails = {
   selectIfTenancyDetailsErrorMessage: `Select if these tenancy, licence or occupation contract details are correct`,
   enterCorrectTenancyDetailsErrorMessage: `Enter the correct tenancy, licence or occupation contract details`,
   characterLimitErrorMessage: `Tenancy, occupation contract or licence type must be 60 characters or less`,
-  tenancyDocumentDynamicLink: 'View a copy of the tenancy, occupation contract or licence agreement (opens in new tab)',
+  tenancyDocumentDynamicLink: `View a copy of the tenancy, occupation contract or licence agreement (opens in new tab)`,
+  secureOccupationContractText: `The property is let under a secure occupation contract`,
+  standardOccupationContractText: `The property is let under a standard occupation contract`,
+  otherTenancyTypeWalesText: `The claimant provided the following information about your tenancy, occupation contract or licence agreement type: `,
+  otherTenancyTypeText: `The claimant provided the following information about your tenancy, occupation contract or licence agreement type: `,
+
+  tenancyTypeIdentifiers: {
+    secureContract: `secure contract`,
+    standardContract: `standard contract`,
+    other: `other`,
+  },
+
+  tenancyAgreementTypes: [
+    `assured tenancy`,
+    `introductory tenancy`,
+    `secure tenancy`,
+    `flexible tenancy`,
+    `demoted tenancy`,
+  ],
+
+  tenancyAgreementText: (tenancyType: string) => {
+    const article = /^[aeiou]/i.test(tenancyType) ? `an` : `a`;
+
+    return `The property is let under ${article} ${tenancyType} agreement`;
+  },
+
+  tenancyAgreementTextInput: `Short term tenancy`,
+
+  tenancyAgreementTextLabel: (article: string, tenancyType: string) =>
+    `The property is let under ${article} ${tenancyType} agreement`,
 };

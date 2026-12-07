@@ -28,7 +28,6 @@ export const applyToStopOrDelayEviction = {
   n244FormLink: `ffurflen N244`,
   findYourLocalCourtLink: `dod o hyd i'ch llys lleol`,
   sendTheCompletedFormList: `anfonwch y ffurflen wedi'i llenwi i'r llys`,
-  cymraegLink: `Cymraeg`,
   backLink: `Yn ôl`,
   feedbackLink: `adborth (yn agor mewn tab newydd)`,
   pageSlug: `apply-to-stop-or-delay-the-eviction`,

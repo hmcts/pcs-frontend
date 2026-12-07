@@ -8,7 +8,6 @@ export const writtenTerms = {
   iamNotSureRadioOption: `Defendant is not sure`,
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,
   selectIfTheLandlordHasSentYouWrittenTermsOfTheOccupationContractErrorMessage: `Select if the landlord has sent the defendant written terms of the occupation contract`,
   pageSlug: `written-terms`,

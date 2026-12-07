@@ -8,7 +8,6 @@ export const incomeAndExpenses = {
   saveForLaterButton: `Save for later`,
   yesRadioOption: `Yes`,
   noRadioOption: 'No',
-  cymraegLink: `Cymraeg`,
   backLink: `Back`,
   feedbackLink: `feedback`,
   pageSlug: `income-and-expenses`,

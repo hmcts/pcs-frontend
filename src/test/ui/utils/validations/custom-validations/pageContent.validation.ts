@@ -3,6 +3,7 @@ import * as path from 'path';
 
 import { Page, test } from '@playwright/test';
 
+import { home } from '../../../data/index.selector';
 import { contactUs } from '../../../data/section-data/contactUs.section.data';
 import { contactUsCy } from '../../../data/section-data/contactUs.section.data.cy';
 import { isLdFlagged, resolveLdFlagged } from '../../actions/custom-actions/launchDarkly.action';
@@ -148,6 +149,11 @@ export class PageContentValidation implements IValidation {
   async validate(_page: Page, _validation: string, _fieldName?: string, _data?: never): Promise<void> {}
 
   async validateCurrentPage(page: Page, pageName: string): Promise<void> {
+    if (process.env.RUN_E2E_IN_WELSH === 'true') {
+      if (await page.getByText(home.cymraegLink, { exact: true }).isVisible()) {
+        await performAction('clickLink', home.cymraegLink);
+      }
+    }
     await page.waitForLoadState('load');
     await page
       .locator('h1')

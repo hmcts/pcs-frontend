@@ -7,7 +7,6 @@ export const incomeAndExpenses = {
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
   yesRadioOption: `Ydw`,
   noRadioOption: `Nac ydw`,
-  cymraegLink: `Cymraeg`,
   backLink: `Yn ôl`,
   feedbackLink: `adborth (yn agor mewn tab newydd)`,
   pageSlug: `income-and-expenses`,

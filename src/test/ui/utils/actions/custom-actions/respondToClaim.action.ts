@@ -3,7 +3,6 @@ import { Locator, Page, expect, test } from '@playwright/test';
 import { submitCaseApiData } from '../../../data/api-data';
 import { submitCaseApiDataWales } from '../../../data/api-data/submitCaseWales.api.data';
 import {
-  NoticeMethodPayload,
   accessYourCase,
   askYourSolicitorToRespond,
   checkYourAnswersRTC,
@@ -35,16 +34,14 @@ import {
   exemptLandLord,
   freeLegalAdvice,
   haveYouAppliedForUniversalCredit,
+  home,
   howMuchAffordToPay,
   incomeAndExpenses,
   installmentPayments,
-  landlordLicensed,
-  landlordRegistered,
   languageUsed,
   nonRentArrearsDispute,
   noticeDateWhenNotProvided,
   noticeDateWhenProvided,
-  noticeServiceMethodText,
   otherConsiderations,
   paymentDetails,
   paymentInterstitial,
@@ -54,6 +51,7 @@ import {
   rentArrears,
   repaymentsAgreed,
   repaymentsMade,
+  taskList,
   tenancyDateDetails,
   tenancyDateUnknown,
   tenancyTypeDetails,
@@ -65,6 +63,12 @@ import {
   writtenTerms,
   yourCircumstances,
   yourHouseholdAndCircumstances,
+} from '../../../data/index.selector';
+import {
+  NoticeMethodPayload,
+  landlordLicensed,
+  landlordRegistered,
+  noticeServiceMethodText,
 } from '../../../data/page-data';
 import { formatDateFromParts } from '../../common/date.utils';
 import {
@@ -94,11 +98,11 @@ import { FieldsStore } from './recordAnsweredFields.action';
 const rtcCyaMap = new Map<string, string>();
 const rtcSectionAnswers = new Map<string, Map<string, string>>();
 let activeRtcSection = '';
-const rtcUploadedDocumentsQuestion = 'Uploaded files';
-const rtcFinalCyaUploadedDocumentsQuestion = 'Upload any files that you think are relevant to your response';
-const rtcNoDocumentsUploadedValue = 'No files uploaded';
-const rtcNoAnswerProvidedValue = 'No answer provided';
-const rtcCyaFailurePreviewLimit = 10;
+const rtcUploadedDocumentsQuestion = checkYourAnswersRTC.rtcUploadedDocumentsQuestion;
+const rtcFinalCyaUploadedDocumentsQuestion = checkYourAnswersRTC.rtcFinalCyaUploadedDocumentsQuestion;
+const rtcNoDocumentsUploadedValue = checkYourAnswersRTC.rtcNoDocumentsUploadedValue;
+const rtcNoAnswerProvidedValue = checkYourAnswersRTC.rtcNoAnswerProvidedValue;
+const rtcCyaFailurePreviewLimit = checkYourAnswersRTC.rtcCyaFailurePreviewLimit;
 
 const rtcCyaLabels = {
   contactDetails: 'Contact details',
@@ -610,7 +614,7 @@ export class RespondToClaimAction implements IAction {
       option: contactData.radioOption,
     });
 
-    if (contactData.radioOption === 'Yes') {
+    if (contactData.radioOption === contactPreferencesTextMessage.yesRadioOption) {
       // The text-message number is rendered as its own row on the personal-details CYA.
       // Record it explicitly so section validation cannot pass without checking it.
       this.recordAnswer(rtcCyaLabels.textMessagePhoneNumber, String(contactData.mobileNumber));
@@ -754,6 +758,7 @@ export class RespondToClaimAction implements IAction {
 
   private async selectWhatRegularIncomeDoYouReceive(regularIncome?: actionRecord): Promise<void> {
     const regularIncomeQuestionLabel = this.getRtcCyaQuestionLabel(whatRegularIncomeDoYouReceive.mainHeader);
+
     if (!Array.isArray(regularIncome?.regularIncomeOptions)) {
       this.recordAnswer(regularIncomeQuestionLabel, rtcNoAnswerProvidedValue);
       await performAction('clickButton', whatRegularIncomeDoYouReceive.saveAndContinueButton);
@@ -776,6 +781,7 @@ export class RespondToClaimAction implements IAction {
           whatRegularIncomeDoYouReceive.giveDetailsAboutOtherSourcesOfIncomeHiddenTextLabel,
           value
         );
+
         selectedRegularIncomeEntries.push([this.getRtcCyaChoiceLabel(option), String(value)]);
         continue;
       }
@@ -785,7 +791,13 @@ export class RespondToClaimAction implements IAction {
       }
 
       await performAction('inputText', whatRegularIncomeDoYouReceive.totalAmountReceivedHiddenTextLabel, value);
-      await performAction('clickRadioButton', frequency);
+
+      const frequencyLabel =
+        String(frequency).toUpperCase() === 'WEEKLY'
+          ? whatRegularIncomeDoYouReceive.weekHiddenRadioOption
+          : whatRegularIncomeDoYouReceive.monthHiddenRadioOption;
+
+      await performAction('clickRadioButton', frequencyLabel);
 
       selectedRegularIncomeEntries.push([
         this.getRtcCyaChoiceLabel(option),
@@ -913,7 +925,10 @@ export class RespondToClaimAction implements IAction {
       option: adultsInHouseDetails.radioOption,
     });
 
-    if (adultsInHouseDetails.radioOption === 'Yes' && adultsInHouseDetails.details) {
+    if (
+      adultsInHouseDetails.radioOption === doAnyOtherAdultsLiveInYourHome.yesRadioOption &&
+      adultsInHouseDetails.details
+    ) {
       this.recordAnswer(
         doAnyOtherAdultsLiveInYourHome.giveDetailsAboutOtherAdultsHiddenTextLabel,
         adultsInHouseDetails.details
@@ -1041,62 +1056,67 @@ export class RespondToClaimAction implements IAction {
 
   private async tenancyOrContractTypeDetails(tenancyTypeDetailsInfo: actionRecord) {
     const tenancyType = formatTextToLowercaseSeparatedBySpace(tenancyTypeDetailsInfo.tenancyType as string);
-    const article = /^[aeiou]/i.test(tenancyType) ? 'an' : 'a';
+
+    const tenancyTypeIdentifiers = tenancyTypeDetails.tenancyTypeIdentifiers;
+
     if (process.env.WALES_POSTCODE === 'YES') {
-      if (tenancyType === 'secure contract') {
+      if (tenancyType === tenancyTypeIdentifiers.secureContract) {
         await performValidation('text', {
           elementType: 'listItem',
-          text: `The property is let under a secure occupation contract`,
+          text: tenancyTypeDetails.secureOccupationContractText,
         });
-      } else if (tenancyType === 'standard contract') {
+      } else if (tenancyType === tenancyTypeIdentifiers.standardContract) {
         await performValidation('text', {
           elementType: 'listItem',
-          text: `The property is let under a standard occupation contract`,
+          text: tenancyTypeDetails.standardOccupationContractText,
         });
-      } else if (tenancyType === 'other') {
+      } else if (tenancyType === tenancyTypeIdentifiers.other) {
         await performValidation('text', {
           elementType: 'listItem',
-          text: `The claimant provided the following information about your tenancy, occupation contract or licence agreement type: ${submitCaseApiDataWales.submitCaseRentOtherTenancy.otherLicenceTypeDetails}`,
+          text: `${tenancyTypeDetails.otherTenancyTypeWalesText}${submitCaseApiDataWales.submitCaseRentOtherTenancy.otherLicenceTypeDetails}`,
         });
       }
     } else {
-      if (
-        tenancyType === 'assured tenancy' ||
-        tenancyType === 'introductory tenancy' ||
-        tenancyType === 'secure tenancy' ||
-        tenancyType === 'flexible tenancy' ||
-        tenancyType === 'demoted tenancy'
-      ) {
+      if (tenancyTypeDetails.tenancyAgreementTypes.includes(tenancyType)) {
         await performValidation('text', {
           elementType: 'listItem',
-          text: `The property is let under ${article} ${tenancyType} agreement`,
+          text: tenancyTypeDetails.tenancyAgreementText(tenancyType),
         });
-      } else if (tenancyType === 'other') {
+      } else if (tenancyType === tenancyTypeIdentifiers.other) {
         await performValidation('text', {
           elementType: 'listItem',
-          text: `The claimant provided the following information about your tenancy, occupation contract or licence agreement type: ${submitCaseApiData.submitCasePayloadOtherTenancy.tenancy_DetailsOfOtherTypeOfTenancyLicence}`,
+          text: `${tenancyTypeDetails.otherTenancyTypeText}${submitCaseApiData.submitCasePayloadOtherTenancy.tenancy_DetailsOfOtherTypeOfTenancyLicence}`,
         });
       }
     }
+
     if (tenancyTypeDetailsInfo?.showTenancyDocumentLink) {
       await performValidation('text', {
         elementType: 'link',
         text: tenancyTypeDetails.tenancyDocumentDynamicLink,
       });
+
       await performValidation('validatePdfDocument', {
         linkText: tenancyTypeDetails.tenancyDocumentDynamicLink,
       });
     }
+
     this.recordAnswer(tenancyTypeDetails.isTenancyTypeCorrectQuestion, tenancyTypeDetailsInfo.tenancyOption);
+
     await performAction('clickRadioButton', {
       question: tenancyTypeDetails.isTenancyTypeCorrectQuestion,
       option: tenancyTypeDetailsInfo.tenancyOption,
     });
-    if (tenancyTypeDetailsInfo.tenancyOption === 'No' && tenancyTypeDetailsInfo.tenancyTypeInfo) {
+
+    if (
+      tenancyTypeDetailsInfo.tenancyOption === tenancyTypeDetails.noRadioOption &&
+      tenancyTypeDetailsInfo.tenancyTypeInfo
+    ) {
       this.recordAnswer(
         tenancyTypeDetails.giveCorrectTenancyTypeHiddenTextLabel,
         tenancyTypeDetailsInfo.tenancyTypeInfo
       );
+
       await performAction(
         'inputText',
         tenancyTypeDetails.giveCorrectTenancyTypeHiddenTextLabel,
@@ -1105,6 +1125,7 @@ export class RespondToClaimAction implements IAction {
     } else {
       this.deleteAnswer(tenancyTypeDetails.giveCorrectTenancyTypeHiddenTextLabel);
     }
+
     await performAction('clickButton', tenancyTypeDetails.saveAndContinueButton);
   }
 
@@ -1128,17 +1149,29 @@ export class RespondToClaimAction implements IAction {
   }
 
   private async selectCounterClaimFee(counterClaimFeeOption: actionRecord) {
-    let counterClaimFeeValue: number | string = 0;
-    if (counterClaimFeeOption.typeOfClaim === 'Something else') {
+    let counterClaimFeeValue: number;
+
+    const typeOfClaim = counterClaimFeeOption.typeOfClaim;
+
+    const isSomethingElse = typeOfClaim === 'Something else';
+
+    const isMoneyClaim = ['A sum of money or compensation', 'Swm o arian neu iawndal'].includes(typeOfClaim as string);
+
+    const isBothClaim = typeOfClaim === 'Both';
+
+    if (isSomethingElse) {
       counterClaimFeeValue = 387;
-    } else if (
-      counterClaimFeeOption.typeOfClaim === 'A sum of money or compensation' ||
-      counterClaimFeeOption.typeOfClaim === 'Both'
-    ) {
+    } else if (isMoneyClaim || isBothClaim) {
       if (counterClaimFeeOption.amount === null) {
         throw new Error('Amount is required for this type of claim');
       }
+
       const amount = Number(counterClaimFeeOption.amount);
+
+      if (!Number.isFinite(amount) || amount < 0) {
+        throw new Error(`Invalid counterclaim amount: ${counterClaimFeeOption.amount}`);
+      }
+
       if (amount <= 300) {
         counterClaimFeeValue = 35; // FEE0514
       } else if (amount <= 500) {
@@ -1158,15 +1191,22 @@ export class RespondToClaimAction implements IAction {
       } else {
         counterClaimFeeValue = 10000; // FEE0506
       }
+    } else {
+      throw new Error(`Unsupported counterclaim type: ${typeOfClaim}`);
     }
-    const basedOnInformationParagraph = `Based on the information provided, it will cost £${counterClaimFeeValue} to make your counterclaim.`;
-    await performValidation('text', { elementType: 'paragraph', text: basedOnInformationParagraph });
+
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: counterClaimFee.basedOnInformationParagraph(counterClaimFeeValue),
+    });
 
     this.recordAnswer(counterClaimFee.doYouNeedHelpPayingCounterClaimQuestion, counterClaimFeeOption.radioOption);
+
     await performAction('clickRadioButton', {
       question: counterClaimFee.doYouNeedHelpPayingCounterClaimQuestion,
       option: counterClaimFeeOption.radioOption,
     });
+
     await performAction('clickButton', counterClaimFee.saveAndContinueButton);
   }
 
@@ -1403,7 +1443,7 @@ export class RespondToClaimAction implements IAction {
 
   private async taskList(taskListData: actionRecord): Promise<void> {
     const caseNumber = `${process.env.CASE_NUMBER?.replace(/(\d{4})(?=\d)/g, '$1-').trim()}`;
-    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: home.caseNumberParagraph + caseNumber });
     // if (taskListData.subSection !== taskList.readInformationAboutLink) {
     //   await performValidation('text', taskListData.subSection, { elementType: 'taskListStatus', text: 'Available' });
     // }
@@ -1477,7 +1517,7 @@ export class RespondToClaimAction implements IAction {
       question: otherConsiderationsData.question,
       option: otherConsiderationsData.option,
     });
-    if (otherConsiderationsData.option === 'Yes') {
+    if (otherConsiderationsData.option === otherConsiderations.yesRadioOption) {
       this.recordAnswer(otherConsiderations.giveDetailsHiddenTextLabel, otherConsiderationsData.courtInfo);
       await performAction(
         'inputText',
@@ -1845,8 +1885,8 @@ export class RespondToClaimAction implements IAction {
   }
 
   private async verifyYourSupportLink(ysData: actionRecord, page: Page) {
-    const isResponseCompleted = String(ysData.respondTag).toLowerCase() === 'completed';
-    const isResponseInProgress = String(ysData.respondTag).toLowerCase() === 'in progress';
+    const isResponseCompleted = String(ysData.respondTag).toLowerCase() === taskList.doneDynamicTag;
+    const isResponseInProgress = String(ysData.respondTag).toLowerCase() === taskList.inProgressDynamicTag;
     const yourSupportText = String(ysData.ysSubHeader);
     const yourSupportTask = page.locator('li.govuk-task-list__item').filter({ hasText: yourSupportText });
     if (isResponseCompleted || isResponseInProgress) {
