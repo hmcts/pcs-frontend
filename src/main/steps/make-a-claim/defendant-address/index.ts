@@ -42,6 +42,7 @@ export const step: StepDefinition = createMakeAClaimStep({
         }
       : {}),
   }),
+  keepsOwnRedirectOnReturn: () => false,
   resolveRedirectAfterPost: async req =>
     itemIndexFromQuery(req) > 0
       ? getStepUrl('additional-defendants', flowConfig, req.res?.locals.validatedCase?.id)

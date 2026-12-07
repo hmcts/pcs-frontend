@@ -74,6 +74,7 @@
     "personsUnknown": "cyPersons unknown",
     "theDefendant": "cythe defendant",
     "addressNotAnswered": "cyNot answered",
+    "notProvided": "cyNot provided",
     "labels": {
       "individualOrOrganisation": "cyAre you claiming as an individual or a registered company?",
       "claimantName": "cyWhat is your name?",
@@ -86,11 +87,19 @@
       "defendantName": "cyDo you know the defendant’s name?",
       "nextDefendantName": "cyDo you know the next defendant’s name?",
       "defendantAddress": "cyIs {{name}}’s address for service {{address}}?",
-      "additionalDefendants": "cyDo you need to add another defendant?"
+      "additionalDefendants": "cyDo you need to add another defendant?",
+      "additionalClaimantType": "cyIs the next claimant an individual or a registered company?",
+      "additionalClaimantName": "cyWhat is their name?",
+      "additionalClaimantOrganisationName": "cyWhat is their company or organisation’s name?",
+      "additionalClaimantAddress": "cyWhat is their postal address?",
+      "additionalClaimantEmail": "cyWhat is their email address?",
+      "additionalClaimantPhone": "cyDo they want to be contacted by telephone?",
+      "additionalClaimantTextMessage": "cyAre they happy to be contacted by text message?"
     },
     "cards": {
       "aboutYou": "cyAbout you and your contact preferences",
-      "defendants": "cyAbout the defendants"
+      "defendants": "cyAbout the defendants",
+      "additionalClaimant": "cyAdditional claimant {{number}}"
     }
   },
   "startCheckYourAnswers": {
