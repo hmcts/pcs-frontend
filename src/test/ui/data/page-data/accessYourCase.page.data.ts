@@ -11,7 +11,6 @@ export const accessYourCase = {
   enterYourAccessCodeLabel: `Enter your access code`,
   thisHas12CharactersHintText: `This has 12 characters`,
   continueButton: `Continue`,
-  cancelLink: `Cancel`,
   thereIsAProblemErrorMessageHeader: 'There is a problem',
   enterYourClaimNumberErrorMessage: 'Enter your claim number',
   enterYourAccessCodeErrorMessage: 'Enter your access code',
