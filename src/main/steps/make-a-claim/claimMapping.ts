@@ -1058,7 +1058,7 @@ export const claimMappings: Record<string, StepMapping> = {
     toForm: (claim, req) => ({ statementStart: toDateParts(rentStatementRange(claim, req)?.statementStart) }),
     fromForm: (claim, body, req) => {
       const statementStart = dateFromBody(body, 'statementStart');
-      if (!statementStart) {
+      if (!statementStart || !isStatementDate(statementStart)) {
         return;
       }
       // Kept even when the statement would be too long to lay out, which only Save for later lets through.
@@ -1100,7 +1100,14 @@ export const claimMappings: Record<string, StepMapping> = {
       const rowIndex = rentStatementRowOf(req, claim);
       const datePaid = dateFromBody(body, 'datePaid');
       const amountPaid = strictPoundsToPence(body.amountPaid);
-      if (!datePaid || !amountPaid) {
+      const { earliest, latest } = paymentDateLimitsOf(req, claim);
+      if (
+        !datePaid ||
+        !amountPaid ||
+        !isStatementDate(datePaid) ||
+        (earliest !== undefined && datePaid < earliest) ||
+        (latest !== undefined && datePaid > latest)
+      ) {
         return;
       }
       setNested(claim, 'rentArrears', rentArrears => {
@@ -1128,7 +1135,16 @@ export const claimMappings: Record<string, StepMapping> = {
       const periodStart = rentStatementPeriodOf(req, claim);
       const dateDue = dateFromBody(body, 'dateDue');
       const amountDue = strictPoundsToPence(body.amountDue);
-      if (!periodStart || !dateDue || !amountDue) {
+      const periodEnd = periodStart ? rentPeriodEnd(periodStart, claim.rentArrears ?? {}) : undefined;
+      if (
+        !periodStart ||
+        !dateDue ||
+        !amountDue ||
+        Number(amountDue) <= 0 ||
+        !isStatementDate(dateDue) ||
+        dateDue < periodStart ||
+        (periodEnd !== undefined && dateDue > periodEnd)
+      ) {
         return;
       }
       setNested(claim, 'rentArrears', rentArrears => {
@@ -1256,6 +1272,15 @@ export const claimMappings: Record<string, StepMapping> = {
     isAnswered: claim => claim.submission?.statementOfTruthAgreed === 'YES',
   },
 };
+
+/**
+ * Whether a rent statement date is one its pages accept: from 1900 to today. Save for later skips the pages' checks,
+ * so the statement's mappings store no date outside this, or outside its period, rather than one counted in the
+ * arrears and then refused when the claimant comes to change it.
+ */
+function isStatementDate(date: string): boolean {
+  return date >= '1900-01-01' && date <= todayInLondon();
+}
 
 /** Whether a rent statement row still holds the payment the remove page was showing, so a repeated request removes nothing. */
 function isShownPayment(row: RentTableRow, body: FormBody): boolean {
