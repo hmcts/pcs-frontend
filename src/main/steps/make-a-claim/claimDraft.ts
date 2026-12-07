@@ -37,9 +37,49 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   const normalised = cloneDeep(claim);
   const { claimant } = normalised;
 
+  if (claimant?.individualOrOrganisation === 'INDIVIDUAL') {
+    delete claimant.organisationName;
+  }
   if (claimant?.individualOrOrganisation === 'ORGANISATION') {
     delete claimant.firstName;
     delete claimant.lastName;
+  }
+  for (const defendant of normalised.defendants ?? []) {
+    if (defendant.value.nameKnown === 'NO') {
+      delete defendant.value.firstName;
+      delete defendant.value.lastName;
+    }
+    if (defendant.value.addressSameAsProperty === 'YES') {
+      delete defendant.value.address;
+    }
+  }
+  if (claimant?.multipleClaimants === 'NO') {
+    delete normalised.additionalClaimants;
+    delete normalised.additionalClaimantsConfirmed;
+  }
+  for (const { value } of normalised.additionalClaimants ?? []) {
+    if (value.individualOrOrganisation === 'INDIVIDUAL') {
+      delete value.organisationName;
+    }
+    if (value.individualOrOrganisation === 'ORGANISATION') {
+      delete value.firstName;
+      delete value.lastName;
+    }
+    if (value.contactByPhone === 'NO') {
+      delete value.phoneNumber;
+    }
+    if (value.contactByText === 'NO') {
+      delete value.textMessageNumber;
+    }
+  }
+  if (normalised.defendants?.length) {
+    normalised.additionalDefendants = normalised.defendants.length > 1 ? 'YES' : 'NO';
+  }
+  if (claimant?.contactByText === 'NO') {
+    delete claimant.textMessageNumber;
+  }
+  if (claimant?.contactByPhone === 'NO') {
+    delete claimant.phoneNumber;
   }
   return normalised;
 }
