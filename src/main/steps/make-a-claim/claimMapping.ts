@@ -183,6 +183,17 @@ function updateItem<K extends keyof ItemTypes>(
   return adding;
 }
 
+/** Updates the additional claimant ?index= names; adding one means the claimant may have more to add. */
+function updateAdditionalClaimant(
+  claim: CitizenPossessionClaim,
+  req: Request,
+  update: (claimant: CitizenAdditionalClaimant) => void
+): void {
+  if (updateItem(claim, 'additionalClaimants', itemIndexFromQuery(req), update)) {
+    claim.additionalClaimantsConfirmed = 'NO';
+  }
+}
+
 /** Whether every question has been answered for an additional claimant. */
 export function additionalClaimantAnswered(claimant: CitizenAdditionalClaimant | undefined): boolean {
   if (!claimant?.individualOrOrganisation) {
@@ -471,10 +482,12 @@ export const claimMappings: Record<string, StepMapping> = {
   },
 
   'multiple-claimants': {
-    // Once another claimant has been added the question is asked again, so it starts unanswered
+    // Once another claimant has been added the question is asked again: only a No to that is shown back.
     toForm: claim =>
       claim.additionalClaimants?.some(claimant => additionalClaimantAnswered(claimant.value))
-        ? {}
+        ? claim.additionalClaimantsConfirmed === 'YES'
+          ? { multipleClaimants: 'no' }
+          : {}
         : { multipleClaimants: fromYesNo(claim.claimant?.multipleClaimants) },
     // Answering No after adding claimants means there are no more to add, so the ones added stay
     fromForm: (claim, body) => {
@@ -484,6 +497,9 @@ export const claimMappings: Record<string, StepMapping> = {
           additionalClaimantAnswered(claimant.value)
         );
       }
+      if (answered) {
+        claim.additionalClaimantsConfirmed = answered === 'NO' ? 'YES' : 'NO';
+      }
       setNested(claim, 'claimant', claimant => {
         claimant.multipleClaimants = answered === 'NO' && claim.additionalClaimants?.length ? 'YES' : answered;
       });
@@ -491,6 +507,7 @@ export const claimMappings: Record<string, StepMapping> = {
     isAnswered: claim =>
       claim.claimant?.multipleClaimants === 'NO' ||
       (claim.claimant?.multipleClaimants === 'YES' &&
+        claim.additionalClaimantsConfirmed === 'YES' &&
         Boolean(claim.additionalClaimants?.length) &&
         (claim.additionalClaimants ?? []).every(claimant => additionalClaimantAnswered(claimant.value))),
   },
@@ -500,7 +517,7 @@ export const claimMappings: Record<string, StepMapping> = {
       individualOrOrganisation: itemAt(claim, 'additionalClaimants', itemIndexFromQuery(req))?.individualOrOrganisation,
     }),
     fromForm: (claim, body, req) =>
-      updateItem(claim, 'additionalClaimants', itemIndexFromQuery(req), claimant => {
+      updateAdditionalClaimant(claim, req, claimant => {
         claimant.individualOrOrganisation = oneOf(body.individualOrOrganisation, ORGANISATION_TYPES);
       }),
   },
@@ -511,7 +528,7 @@ export const claimMappings: Record<string, StepMapping> = {
       return { firstName: claimant?.firstName, lastName: claimant?.lastName };
     },
     fromForm: (claim, body, req) =>
-      updateItem(claim, 'additionalClaimants', itemIndexFromQuery(req), claimant => {
+      updateAdditionalClaimant(claim, req, claimant => {
         claimant.firstName = text(body.firstName);
         claimant.lastName = text(body.lastName);
       }),
@@ -522,7 +539,7 @@ export const claimMappings: Record<string, StepMapping> = {
       organisationName: itemAt(claim, 'additionalClaimants', itemIndexFromQuery(req))?.organisationName,
     }),
     fromForm: (claim, body, req) =>
-      updateItem(claim, 'additionalClaimants', itemIndexFromQuery(req), claimant => {
+      updateAdditionalClaimant(claim, req, claimant => {
         claimant.organisationName = text(body.organisationName);
       }),
   },
@@ -534,7 +551,7 @@ export const claimMappings: Record<string, StepMapping> = {
         ADDITIONAL_CLAIMANT_ADDRESS
       ),
     fromForm: (claim, body, req) =>
-      updateItem(claim, 'additionalClaimants', itemIndexFromQuery(req), claimant => {
+      updateAdditionalClaimant(claim, req, claimant => {
         claimant.address = addressFromBody(body, ADDITIONAL_CLAIMANT_ADDRESS);
       }),
   },
@@ -544,7 +561,7 @@ export const claimMappings: Record<string, StepMapping> = {
       emailAddress: itemAt(claim, 'additionalClaimants', itemIndexFromQuery(req))?.emailAddress,
     }),
     fromForm: (claim, body, req) =>
-      updateItem(claim, 'additionalClaimants', itemIndexFromQuery(req), claimant => {
+      updateAdditionalClaimant(claim, req, claimant => {
         claimant.emailAddress = optionalText(body.emailAddress, body);
       }),
   },
@@ -558,7 +575,7 @@ export const claimMappings: Record<string, StepMapping> = {
       };
     },
     fromForm: (claim, body, req) =>
-      updateItem(claim, 'additionalClaimants', itemIndexFromQuery(req), claimant => {
+      updateAdditionalClaimant(claim, req, claimant => {
         claimant.contactByPhone = toYesNo(body.contactByPhone);
         claimant.phoneNumber = claimant.contactByPhone === 'YES' ? text(body['contactByPhone.phoneNumber']) : undefined;
       }),
@@ -573,7 +590,7 @@ export const claimMappings: Record<string, StepMapping> = {
       };
     },
     fromForm: (claim, body, req) =>
-      updateItem(claim, 'additionalClaimants', itemIndexFromQuery(req), claimant => {
+      updateAdditionalClaimant(claim, req, claimant => {
         claimant.contactByText = toYesNo(body.contactByText);
         claimant.textMessageNumber =
           claimant.contactByText === 'YES' ? text(body['contactByText.textMessageNumber']) : undefined;

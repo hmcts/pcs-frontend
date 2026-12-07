@@ -153,17 +153,121 @@ describe('additional claimants', () => {
     ).toBe(1);
   });
 
-  it('is answered once there are no others, or every other claimant is answered', () => {
+  it('counts the multiple claimants question answered once there are no others, or every other claimant is answered and there are no more', () => {
     const answered = (claim: CitizenPossessionClaim) =>
       claimMappings['multiple-claimants'].isAnswered?.(claim, request());
     expect(answered({ claimant: { multipleClaimants: 'NO' } })).toBe(true);
     expect(answered({ claimant: { multipleClaimants: 'YES' } })).toBe(false);
+    expect(answered({ claimant: { multipleClaimants: 'YES' }, additionalClaimantsConfirmed: 'YES' })).toBe(false);
     expect(
-      answered({ claimant: { multipleClaimants: 'YES' }, additionalClaimants: [{ value: ANSWERED_ADDITIONAL }] })
+      answered({
+        claimant: { multipleClaimants: 'YES' },
+        additionalClaimants: [{ value: ANSWERED_ADDITIONAL }],
+        additionalClaimantsConfirmed: 'YES',
+      })
     ).toBe(true);
+    for (const additionalClaimantsConfirmed of ['NO', undefined] as const) {
+      expect(
+        answered({
+          claimant: { multipleClaimants: 'YES' },
+          additionalClaimants: [{ value: ANSWERED_ADDITIONAL }],
+          additionalClaimantsConfirmed,
+        })
+      ).toBe(false);
+    }
     expect(
-      answered({ claimant: { multipleClaimants: 'YES' }, additionalClaimants: [{ value: { firstName: 'Jo' } }] })
+      answered({
+        claimant: { multipleClaimants: 'YES' },
+        additionalClaimants: [{ value: { firstName: 'Jo' } }],
+        additionalClaimantsConfirmed: 'YES',
+      })
     ).toBe(false);
+  });
+
+  it('asks the multiple claimants question afresh once a claimant has been added', () => {
+    const toForm = claimMappings['multiple-claimants'].toForm!;
+    expect(
+      toForm(
+        { claimant: { multipleClaimants: 'YES' }, additionalClaimants: [{ value: ANSWERED_ADDITIONAL }] },
+        request()
+      )
+    ).toEqual({});
+    expect(
+      toForm(
+        { claimant: { multipleClaimants: 'YES' }, additionalClaimants: [{ value: { firstName: 'Jo' } }] },
+        request()
+      )
+    ).toEqual({ multipleClaimants: 'yes' });
+  });
+
+  it('shows only a No back on the multiple claimants question asked again', () => {
+    const toForm = claimMappings['multiple-claimants'].toForm!;
+    const added = {
+      claimant: { multipleClaimants: 'YES' as const },
+      additionalClaimants: [{ value: ANSWERED_ADDITIONAL }],
+    };
+    expect(toForm({ ...added, additionalClaimantsConfirmed: 'YES' }, request())).toEqual({ multipleClaimants: 'no' });
+    expect(toForm({ ...added, additionalClaimantsConfirmed: 'NO' }, request())).toEqual({});
+  });
+
+  it('records whether there are more claimants to add from the answer to the question', () => {
+    const added: CitizenPossessionClaim = {
+      claimant: { multipleClaimants: 'YES' },
+      additionalClaimants: [{ id: 'one', value: ANSWERED_ADDITIONAL }],
+    };
+    const no = roundTrip('multiple-claimants', { multipleClaimants: 'no' }, added);
+    expect(no.saved.additionalClaimantsConfirmed).toBe('YES');
+    expect(no.answered).toBe(true);
+    const yes = roundTrip('multiple-claimants', { multipleClaimants: 'yes' }, no.saved);
+    expect(yes.saved.additionalClaimantsConfirmed).toBe('NO');
+    expect(yes.answered).toBe(false);
+    expect(roundTrip('multiple-claimants', {}, no.saved).saved.additionalClaimantsConfirmed).toBe('YES');
+  });
+
+  it('reopens the claimants list when a claimant is added, but not when one is changed', () => {
+    const claim: CitizenPossessionClaim = {
+      claimant: { multipleClaimants: 'YES' },
+      additionalClaimants: [{ id: 'one', value: ANSWERED_ADDITIONAL }],
+      additionalClaimantsConfirmed: 'YES',
+    };
+    expect(
+      roundTrip('additional-claimant-name', { firstName: 'Jo', lastName: 'Bloggs' }, claim, at(0)).saved
+        .additionalClaimantsConfirmed
+    ).toBe('YES');
+    expect(
+      roundTrip('additional-claimant-type', { individualOrOrganisation: 'INDIVIDUAL' }, claim, at(1)).saved
+        .additionalClaimantsConfirmed
+    ).toBe('NO');
+    expect(
+      roundTrip('additional-claimant-name', { firstName: 'Al', lastName: 'Jones' }, claim, at(1)).saved
+        .additionalClaimantsConfirmed
+    ).toBe('NO');
+    expect(roundTrip('additional-claimant-type', {}, claim, at(1)).saved.additionalClaimantsConfirmed).toBe('YES');
+  });
+
+  it('keeps the answered claimants on No, dropping the unfinished ones, and stays Yes while any are left', () => {
+    const claim: CitizenPossessionClaim = {
+      claimant: { multipleClaimants: 'YES' },
+      additionalClaimants: [
+        { id: 'one', value: ANSWERED_ADDITIONAL },
+        { id: 'two', value: { individualOrOrganisation: 'ORGANISATION' } },
+      ],
+    };
+    const { saved, answered } = roundTrip('multiple-claimants', { multipleClaimants: 'no' }, claim);
+    expect(saved.additionalClaimants?.map(item => item.id)).toEqual(['one']);
+    expect(saved.claimant?.multipleClaimants).toBe('YES');
+    expect(answered).toBe(true);
+
+    const unfinished = roundTrip(
+      'multiple-claimants',
+      { multipleClaimants: 'no' },
+      {
+        claimant: { multipleClaimants: 'YES' },
+        additionalClaimants: [{ id: 'two', value: { individualOrOrganisation: 'ORGANISATION' } }],
+      }
+    ).saved;
+    expect(unfinished.claimant?.multipleClaimants).toBe('NO');
+    expect(normaliseClaim(unfinished).additionalClaimants).toBeUndefined();
   });
 });
 
@@ -190,6 +294,14 @@ describe('removing an additional claimant', () => {
     const last = remove('yes', remove('yes', claim, 'one'), 'two');
     expect(last.claimant?.multipleClaimants).toBe('NO');
     expect(normaliseClaim(last).additionalClaimants).toBeUndefined();
+  });
+
+  it('keeps whether there are more claimants to add while any are left', () => {
+    const confirmed = { ...claim, additionalClaimantsConfirmed: 'YES' as const };
+    expect(remove('yes', confirmed, 'one').additionalClaimantsConfirmed).toBe('YES');
+    expect(normaliseClaim(remove('yes', remove('yes', confirmed, 'one'), 'two')).additionalClaimantsConfirmed).toBe(
+      undefined
+    );
   });
 });
 

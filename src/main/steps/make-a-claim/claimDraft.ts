@@ -87,6 +87,7 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   }
   if (claimant?.multipleClaimants === 'NO') {
     delete normalised.additionalClaimants;
+    delete normalised.additionalClaimantsConfirmed;
   }
   for (const additional of normalised.additionalClaimants ?? []) {
     const value = additional.value;

@@ -230,6 +230,10 @@ export function createMakeAClaimStep(config: MakeAClaimStepConfig): StepDefiniti
         ...sharedPageContent(req, config.interstitial),
         ...(config.extendGetContent ? await config.extendGetContent(req, formContent) : {}),
       };
+      const returnTo = returnToOf(req);
+      if (returnTo && returnTo !== config.stepName) {
+        content.backUrl = getStepUrl(returnTo, flowConfig, caseReferenceOf(req));
+      }
       if (isReturnToStep(config.stepName) && Array.isArray(content.cards)) {
         content.cards = cardsReturningTo(content.cards as SummaryCard[], config.stepName);
       }

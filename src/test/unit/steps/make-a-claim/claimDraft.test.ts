@@ -247,11 +247,18 @@ describe('normaliseClaim', () => {
     ]);
   });
 
-  it('drops the additional claimants when no one else is claiming', () => {
+  it('drops the additional claimants, and whether there are more, when no one else is claiming', () => {
+    const normalised = normaliseClaim({
+      claimant: { multipleClaimants: 'NO' },
+      additionalClaimants: [{ value: {} }],
+      additionalClaimantsConfirmed: 'YES',
+    });
+    expect(normalised.additionalClaimants).toBeUndefined();
+    expect(normalised.additionalClaimantsConfirmed).toBeUndefined();
     expect(
-      normaliseClaim({ claimant: { multipleClaimants: 'NO' }, additionalClaimants: [{ value: {} }] })
-        .additionalClaimants
-    ).toBeUndefined();
+      normaliseClaim({ claimant: { multipleClaimants: 'YES' }, additionalClaimantsConfirmed: 'YES' })
+        .additionalClaimantsConfirmed
+    ).toBe('YES');
   });
 
   it('keeps only the grounds that apply to the kind of tenancy', () => {

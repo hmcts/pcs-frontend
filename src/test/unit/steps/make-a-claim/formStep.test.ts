@@ -2,13 +2,20 @@ import type { NextFunction, Request, Response } from 'express';
 
 import { createMakeAClaimStep } from '../../../../main/steps/make-a-claim/formStep';
 
+import type { FormBuilderConfig } from '@modules/steps/formBuilder/formFieldConfig.interface';
+
 const post = jest.fn();
+let built: FormBuilderConfig | undefined;
 
 jest.mock('@modules/steps', () => ({
   ...jest.requireActual('@modules/steps'),
-  createFormStep: () => ({ name: 'remove-defendant', postController: { post } }),
+  createFormStep: (config: FormBuilderConfig) => {
+    built = config;
+    return { name: config.stepName, postController: { post } };
+  },
+  getTranslationFunction: () => (key: string) => key,
+  getStepTranslations: () => ({}),
 }));
-
 describe('a page that redirects requests it cannot be shown for', () => {
   const step = (redirect?: string) =>
     createMakeAClaimStep({ stepName: 'remove-defendant', fields: [], redirectWhen: () => redirect });
@@ -31,5 +38,39 @@ describe('a page that redirects requests it cannot be shown for', () => {
     await step('/summary').postController!.post({} as Request, response, jest.fn());
     expect(response.redirect).toHaveBeenCalledWith(303, '/summary');
     expect(post).not.toHaveBeenCalled();
+  });
+});
+
+describe('the Back link of a page opened from a summary page', () => {
+  const backUrlOf = async (query: Record<string, unknown>, ownBackUrl?: string, stepName = 'claimant-name') => {
+    createMakeAClaimStep({
+      stepName,
+      fields: [],
+      extendGetContent: () => (ownBackUrl ? { backUrl: ownBackUrl } : {}),
+    });
+    const req = {
+      method: 'GET',
+      query,
+      originalUrl: '/case/1/make-a-claim/claimant-name',
+      res: { locals: { validatedCase: { id: '1' } } },
+    } as unknown as Request;
+    const content = (await built!.extendGetContent!(req, { fields: [] } as never)) as Record<string, unknown>;
+    return content.backUrl;
+  };
+
+  it('goes to the summary page named by returnTo, in place of the page’s own Back link', async () => {
+    expect(await backUrlOf({ returnTo: 'claimant-cya' })).toBe('/case/1/make-a-claim/claimant-cya');
+    expect(
+      await backUrlOf({ index: '1', returnTo: 'defendant-cya' }, '/case/1/make-a-claim/defendant-name?index=1')
+    ).toBe('/case/1/make-a-claim/defendant-cya');
+    expect(await backUrlOf({ returnTo: 'rent-summary' }, '/own')).toBe('/case/1/make-a-claim/rent-summary');
+    expect(await backUrlOf({ returnTo: 'check-your-answers' }, '/own')).toBe('/case/1/make-a-claim/check-your-answers');
+  });
+
+  it('keeps the page’s own Back link without a returnTo it recognises, and on the summary page itself', async () => {
+    expect(await backUrlOf({}, '/own')).toBe('/own');
+    expect(await backUrlOf({ returnTo: 'https://example.com' }, '/own')).toBe('/own');
+    expect(await backUrlOf({ returnTo: 'task-list' }, '/own')).toBe('/own');
+    expect(await backUrlOf({ returnTo: 'claimant-cya' }, '/own', 'claimant-cya')).toBe('/own');
   });
 });
