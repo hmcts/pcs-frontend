@@ -3483,6 +3483,68 @@ describe('changing an answer from a check your answers page', () => {
     }
   });
 
+  describe('the Back link of a page opened from a Change link', () => {
+    const backLink = async (path: string) => (await page(path)).querySelector('.govuk-back-link')?.getAttribute('href');
+
+    it('goes to the summary the Change link came from, not the page before', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(ABOUT_YOU);
+      expect(await backLink(claimPath('claimant-name'))).not.toBe(claimPath('claimant-cya'));
+      expect(await backLink(`${claimPath('claimant-name')}?returnTo=claimant-cya`)).toBe(claimPath('claimant-cya'));
+    });
+
+    it('goes to the summary from an additional claimant page, which still names the claimant', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_JO);
+      expect(await backLink(`${claimPath('additional-claimant-address')}?index=1`)).toBe(
+        `${claimPath('additional-claimant-name')}?index=1`
+      );
+      const path = `${claimPath('additional-claimant-address')}?index=1&returnTo=claimant-cya`;
+      const document = await page(path);
+      expect(document.querySelector('.govuk-back-link')?.getAttribute('href')).toBe(claimPath('claimant-cya'));
+      expect(document.querySelector<HTMLInputElement>('input[name="additionalClaimant-addressLine1"]')?.value).toBe(
+        '1 Low Road'
+      );
+    });
+
+    it('goes to the defendants summary from a later defendant’s address', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(TWO_DEFENDANTS);
+      expect(await backLink(`${claimPath('defendant-address')}?index=1`)).toBe(
+        `${claimPath('defendant-name')}?index=1`
+      );
+      expect(await backLink(`${claimPath('defendant-address')}?index=1&returnTo=defendant-cya`)).toBe(
+        claimPath('defendant-cya')
+      );
+    });
+
+    it('goes to the summary from a page the change opened', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(ABOUT_YOU);
+      const opened = await app.post(`${claimPath('individual-or-organisation')}?returnTo=claimant-cya`, {
+        individualOrOrganisation: 'ORGANISATION',
+      });
+      expect(await backLink(opened.location!)).toBe(claimPath('claimant-cya'));
+    });
+
+    it('keeps going to the summary, and keeps returnTo on the form, when the answer is refused', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(ABOUT_YOU);
+      const refused = await app.post(`${claimPath('claimant-name')}?returnTo=claimant-cya`, {
+        firstName: '',
+        lastName: '',
+      });
+      expect(refused.status).toBe(400);
+      const document = new JSDOM(refused.text).window.document;
+      expect(document.querySelector('.govuk-back-link')?.getAttribute('href')).toBe(claimPath('claimant-cya'));
+      expect(document.querySelector('a.language, .govuk-language-toggle a')?.getAttribute('href')).toBe(
+        '?returnTo=claimant-cya&lang=cy'
+      );
+      // An empty action posts back to the page's own address, query and all.
+      expect(document.querySelector('form')?.getAttribute('action')).toBe('');
+    });
+  });
+
   it('keeps returnTo on the language toggle of a page opened from a Change link', async () => {
     app = await bootMakeAClaim();
     givenClaim(ABOUT_YOU);
