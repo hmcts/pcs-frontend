@@ -1273,10 +1273,31 @@ export function rentStatementPeriodOf(req: Request, claim: CitizenPossessionClai
   return typeof period === 'string' && rows.some(row => row.value.periodStart === period) ? period : undefined;
 }
 
-/** The rent statement row a payment page changes: ?row=n, when the statement has that row. */
+/**
+ * The rent statement row a payment page changes or removes: ?row=n, when the statement has that row. A link that also
+ * names the payment (?paid=yyyy-MM-dd&amount=pence) reaches the row still holding that payment, which moves when
+ * another payment is removed or the statement is laid out again, and no row once that payment has gone.
+ */
 export function rentStatementRowOf(req: Request, claim: CitizenPossessionClaim): number | undefined {
+  const rows = claim.rentArrears?.rentHistoryTable ?? [];
   const index = indexFromQuery(req.query?.row);
-  return index !== undefined && claim.rentArrears?.rentHistoryTable?.[index] ? index : undefined;
+  const paid = firstQueryValue(req.query?.paid);
+  const amount = firstQueryValue(req.query?.amount);
+  if (paid === undefined && amount === undefined) {
+    return index !== undefined && rows[index] ? index : undefined;
+  }
+  const holdsPayment = (row: RentTableRow | undefined): boolean =>
+    Boolean(row?.amountPaid) && (row?.datePaid ?? '') === (paid ?? '') && row?.amountPaid === amount;
+  if (index !== undefined && holdsPayment(rows[index]?.value)) {
+    return index;
+  }
+  const moved = rows.findIndex(row => holdsPayment(row.value));
+  return moved === -1 ? undefined : moved;
+}
+
+function firstQueryValue(value: unknown): string | undefined {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return typeof raw === 'string' ? raw : undefined;
 }
 
 /** The period a payment page is for, from ?row= or ?period=, or undefined when the statement does not have it. */
