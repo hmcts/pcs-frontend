@@ -1,0 +1,23 @@
+{% extends "xui-event-page.njk" %}
+
+{% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
+{% from "macros/csrf.njk" import csrfProtection %}
+{% from "macros/evictionDetailsCard.njk" import evictionDetailsCard %}
+{% import "macros/xuiButtons.njk" as buttons with context %}
+
+{% block page %}
+
+  {{ evictionDetailsCard(claimantType, claimantNames, defendantNames) }}
+
+  <form method="post" action="{{ formAction }}" novalidate>
+
+    {% for field in fields %}
+      {%if field.componentType == 'characterCount' %}
+          {{ govukCharacterCount(field.component) }}
+        {% endif %}
+    {% endfor %}
+
+    {{ csrfProtection(csrfToken) }}
+    {{ buttons.eventButtons("Submit", false) }}
+  </form>
+{% endblock %}

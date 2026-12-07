@@ -23,6 +23,10 @@ const FLAGGED_STAFF_JOURNEYS: readonly { flag: string; paths: readonly RegExp[] 
     flag: 'record-warrant-return-enabled',
     paths: [/^\/cases\/\d+\/event\/ext:recordWarrantReturn$/, /^\/case\/\d+\/record-warrant-return(?:\/.*)?$/],
   },
+  {
+    flag: 'assess-risk-level-enabled',
+    paths: [/^\/cases\/\d+\/event\/ext:addBailiffNote$/, /^\/case\/\d+\/add-bailiff-note(?:\/.*)?$/],
+  },
 ];
 
 const NON_PAGE_PATHS = [
@@ -50,7 +54,7 @@ function getJourneyFlag(path: string): string | undefined {
   return FLAGGED_STAFF_JOURNEYS.find(journey => journey.paths.some(pattern => pattern.test(path)))?.flag;
 }
 
-function getStaffRedirectUrl(path: string): string {
+export function getStaffRedirectUrl(path: string): string {
   const caseReference = CASE_PATH.exec(path)?.[1];
   if (caseReference) {
     const caseDetailsUrl = buildManageCaseDetailsRedirect(

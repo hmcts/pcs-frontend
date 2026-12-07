@@ -13,6 +13,6 @@
     {{ govukButton({ text: continueText, name: "action", value: "continue", preventDoubleClick: true }) }}
   </div>
   <p class="govuk-body">
-    <a class="govuk-link" href="{{ cancelUrl }}">Cancel</a>
+    <a class="govuk-link govuk-link--no-visited-state" href="{{ cancelUrl }}">Cancel</a>
   </p>
 {% endmacro %}

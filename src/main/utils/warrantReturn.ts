@@ -234,8 +234,8 @@ export function formatClaimants(ccdCase: CcdCaseData): string {
   }
 
   let claimantHtml = '<ul class="govuk-list">';
-  for (const defendant of allClaimants) {
-    const party: CcdParty = defendant.value;
+  for (const claimant of allClaimants) {
+    const party: CcdParty = claimant.value;
     if (party.orgName !== undefined) {
       claimantHtml += `<li>${party.orgName}</li>`;
     } else {

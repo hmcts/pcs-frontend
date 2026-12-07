@@ -1,0 +1,16 @@
+{% extends "xui-event-page.njk" %}
+
+{% from "macros/xuiConfirmationPanel.njk" import xuiConfirmationPanel %}
+
+{% block page %}
+
+  {{ xuiConfirmationPanel({
+    title: confirmationPanelTitle,
+    bodyLines: [caseReferenceDisplay, propertyAddressDisplay, caseName]
+  }) }}
+
+  <a href="{{ caseOverviewUrl }}" role="button" draggable="false" class="govuk-button" data-module="govuk-button">
+      Close and return to case details
+  </a>
+
+{% endblock %}
