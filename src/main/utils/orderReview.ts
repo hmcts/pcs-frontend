@@ -3,9 +3,9 @@ import { parseSnapshot, renderHtml } from '@hmcts-cft/docweave';
 import { hearingTime, noticeRequestLabel } from '@utils/makeOrderForm';
 import { NOTICE_DATE_PREFIXES, formatDate, parseDate } from '@utils/makeOrderFormat';
 import { type MoneyJudgmentsAnswers, judgmentsFromOrder, moneyJudgmentsRequest } from '@utils/moneyJudgments';
-import type { FormData, OrderLivePart, OrderStart } from '@utils/orderCase';
+import type { FormData, OrderApplication, OrderStart } from '@utils/orderCase';
 import { type OrderDetailsAnswers, orderDetailsRequest } from '@utils/orderDetails';
-import { applicationDecisions, claimOutcome, first } from '@utils/orderOutcome';
+import { type ApplicationDecision, applicationDecisions, claimOutcome, first } from '@utils/orderOutcome';
 
 export const REVIEW_REASONS = [
   { value: 'UNLESS_ORDER', text: 'Unless order' },
@@ -48,10 +48,8 @@ export interface OrderReviewAnswers {
   reviewDates: ReviewDateAnswer[];
   /** Complete once court staff confirm they have done every next step, which issuing the order needs. */
   nextSteps?: 'complete';
-  /** Whether the order finally resolves any part of the case, as court staff answer on proceed to issue. */
-  finalOrder?: 'yes' | 'no';
-  /** The live parts court staff chose that a final order resolves, each as {@link partKey} names it. */
-  finalParts?: string[];
+  /** The applications, by id, court staff say the order's wording resolves though the judge's answers do not. */
+  resolvedApplications?: string[];
   restitutionPermission?: 'yes' | 'no';
   serveAllParties?: 'yes' | 'no';
   partiesToServe: string[];
@@ -81,25 +79,6 @@ export const TASKS_OUTSTANDING =
   'You must complete all outstanding tasks before issuing this order and serving it on the parties';
 export const MAX_REVIEW_DATES = 10;
 export const MAX_REVIEW_DESCRIPTION_LENGTH = 500;
-export const NO_LIVE_PARTS =
-  'There are no open parts of the case for this order to finally resolve. Select No, or return the order to the Judge';
-
-/** A live part as the record page's checkboxes name it. */
-export function partKey({ kind, id }: OrderLivePart): string {
-  return `${kind}:${id}`;
-}
-
-/**
- * The parts a final order resolves: the case's only live part, without court staff choosing it, or those they chose.
- * An order that is not final resolves none.
- */
-export function finalParts({ answers, caseContext }: OrderReviewSession): OrderLivePart[] {
-  const live = caseContext.liveParts ?? [];
-  if (answers.finalOrder !== 'yes') {
-    return [];
-  }
-  return live.length === 1 ? live : live.filter(part => answers.finalParts?.includes(partKey(part)));
-}
 
 export function newAnswers(): OrderReviewAnswers {
   // Orders are under the County Court seal, without permission for restitution, unless the caseworker changes it.
@@ -194,21 +173,10 @@ export function validateReviewDates(answers: OrderReviewAnswers): ValidationIssu
   });
 }
 
-export function validateProceedToIssue(review: OrderReviewSession): ValidationIssue[] {
-  const { answers } = review;
-  const live = review.caseContext.liveParts;
+export function validateProceedToIssue(answers: OrderReviewAnswers): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   if (answers.nextSteps !== 'complete') {
     issues.push({ id: 'next-steps', message: 'Confirm all the next steps for court staff have been completed' });
-  }
-  if (!answers.finalOrder) {
-    issues.push({ id: 'final-order', message: 'Select if this order finally resolves any part of the case' });
-  } else if (answers.finalOrder === 'yes' && !finalParts(review).length) {
-    issues.push(
-      live?.length
-        ? { id: 'final-parts', message: 'Select which parts of the claim the final order refers to' }
-        : { id: 'final-order', message: NO_LIVE_PARTS }
-    );
   }
   if (!answers.restitutionPermission) {
     issues.push({
@@ -225,6 +193,25 @@ export function validateProceedToIssue(review: OrderReviewSession): ValidationIs
     issues.push({ id: 'seal', message: 'Select which seal this order should have' });
   }
   return issues;
+}
+
+/** The open applications the judge's answers leave as they are, which the order's wording may still resolve. */
+export function undecidedApplications({ order, caseContext }: OrderReviewSession): OrderApplication[] {
+  const decided = new Set(applicationDecisions(order.formData).map(({ genAppId }) => genAppId));
+  return caseContext.applications.filter(({ id }) => !decided.has(id));
+}
+
+/**
+ * What the order decides about each application: the judge's answers, which court staff cannot change, and the
+ * others court staff say its wording resolves.
+ */
+export function issuedDecisions(review: OrderReviewSession): ApplicationDecision[] {
+  return [
+    ...applicationDecisions(review.order.formData),
+    ...undecidedApplications(review)
+      .filter(({ id }) => review.answers.resolvedApplications?.includes(id))
+      .map(({ id }) => ({ genAppId: id, decision: 'DISPOSED' as const })),
+  ];
 }
 
 /**
@@ -251,11 +238,6 @@ export function reviewRequest(
   const serveAllParties = answers.serveAllParties === 'yes';
   const { orderType, formData } = order;
   const docweaveSnapshot = answers.orderDocumentJson ? parseSnapshot(answers.orderDocumentJson) : null;
-  // Court staff are asked about a transfer to the High Court only for a free-form outright order.
-  const transfer =
-    issuesFreeForm(review) && answers.orderDetails['order-does'] === 'outright'
-      ? answers.orderDetails['outright-transfer']
-      : undefined;
   return {
     action,
     orderId: order.id,
@@ -265,7 +247,7 @@ export function reviewRequest(
       order: docweaveSnapshot && {
         orderType,
         formData,
-        applicationDecisions: applicationDecisions(formData),
+        applicationDecisions: issuedDecisions(review),
         docweaveSnapshot,
         html: renderHtml(docweaveSnapshot),
       },
@@ -278,9 +260,6 @@ export function reviewRequest(
       partiesToServe: serveAllParties ? [] : answers.partiesToServe,
       seal: answers.seal,
       restitutionPermitted: answers.restitutionPermission === 'yes',
-      finalOrder: answers.finalOrder ? answers.finalOrder === 'yes' : undefined,
-      finalParts: finalParts(review).map(({ kind, id }) => ({ kind, id })),
-      enforcementTransferred: transfer ? transfer === 'yes' : undefined,
       ...moneyJudgmentsRequest(answers.moneyJudgments),
     },
   };

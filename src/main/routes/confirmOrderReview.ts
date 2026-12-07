@@ -58,17 +58,17 @@ import {
   type ValidationIssue,
   blankReviewDate,
   choice,
-  finalParts,
   issueSummary,
+  issuedDecisions,
   issuesFreeForm,
   list,
   newAnswers,
-  partKey,
   reviewRequest,
   staffMessage,
   startMoneyJudgments,
   text,
   ticked,
+  undecidedApplications,
   validateProceedToIssue,
   validateQuery,
   validateReviewDates,
@@ -210,6 +210,35 @@ function partyChoices(review: OrderReviewSession) {
   ];
 }
 
+/**
+ * The applications the order resolves or could, as court staff record them: those the judge disposed of, which they
+ * cannot change, and those the judge's answers left, which the wording may resolve. One the judge listed for a
+ * hearing stays open, so is not offered.
+ */
+function applicationChoices(review: OrderReviewSession) {
+  const partyName = partyNamesOf(review);
+  const undecided = new Set(undecidedApplications(review).map(({ id }) => id));
+  const resolved = new Set(
+    issuedDecisions(review).flatMap(({ genAppId, decision }) => (decision === 'DISPOSED' ? [genAppId] : []))
+  );
+  return review.caseContext.applications
+    .filter(({ id }) => undecided.has(id) || resolved.has(id))
+    .map(({ id, reference, applicant, applicantPartyId }) => {
+      const party = partyName(applicantPartyId);
+      return {
+        value: id,
+        text: `General application ${reference} - ${party === applicantPartyId ? applicant : party}`,
+        checked: resolved.has(id),
+        disabled: !undecided.has(id),
+        hint: {
+          text: undecided.has(id)
+            ? "The Judge's answers do not decide this application. Only select it if the order's wording does."
+            : 'Decided by the Judge. If this is wrong, return the order to the Judge with a query.',
+        },
+      };
+    });
+}
+
 function partyNamesOf(review: OrderReviewSession): (id: string) => string {
   const names = new Map(partyChoices(review).map(party => [party.value, party.text]));
   return id => names.get(id) ?? id;
@@ -248,8 +277,9 @@ function checkYourAnswersContent(req: Request, review: OrderReviewSession): Reco
   const row = (key: string, hiddenText: string, ...lines: string[]) => ({ key, hiddenText, lines });
   const reviewDates = answers.hasReviewDates === 'yes' ? answers.reviewDates : [];
   const partyName = partyNamesOf(review);
+  const applications = applicationChoices(review);
+  const resolved = applications.filter(({ checked }) => checked).map(application => application.text);
   const change = (section: string) => `${pageUrl(caseReferenceOf(req), 'record')}#${section}`;
-  const resolved = finalParts(review);
   return {
     issueSummary: issueSummary(review),
     sections: [
@@ -291,17 +321,12 @@ function checkYourAnswersContent(req: Request, review: OrderReviewSession): Reco
         href: change(SECTIONS.service),
         rows: [
           row('Next steps for court staff completed', 'next steps', answers.nextSteps === 'complete' ? 'Yes' : 'No'),
-          row(
-            'Does this order finally resolve any part of the case?',
-            'whether this order finally resolves any part of the case',
-            yesNo(answers.finalOrder)
-          ),
-          ...(resolved.length
+          ...(applications.length
             ? [
                 row(
-                  'Which parts of the claim does the final order refer to?',
-                  'which parts of the claim the final order refers to',
-                  ...resolved.map(part => part.label)
+                  'Which applications does this order finally resolve?',
+                  'which applications this order finally resolves',
+                  ...(resolved.length ? resolved : ['None'])
                 ),
               ]
             : []),
@@ -366,7 +391,6 @@ const VIEWS = {
   record: (_req: Request, review: OrderReviewSession, issues: ValidationIssue[]) => {
     const { answers } = review;
     const judgments = answers.moneyJudgments?.judgments ?? [];
-    const liveParts = review.caseContext.liveParts ?? [];
     return {
       staffMessage: staffMessage(review.order.formData),
       // The order as it will be issued, with any changes court staff made, to record from.
@@ -396,15 +420,7 @@ const VIEWS = {
       tasksOutstanding: TASKS_OUTSTANDING,
       seals: SEALS,
       parties: partyChoices(review),
-      // Court staff choose only among several live parts; the only one is the one a final order resolves.
-      liveParts:
-        liveParts.length > 1
-          ? liveParts.map(part => ({
-              value: partKey(part),
-              text: part.label,
-              checked: answers.finalParts?.includes(partKey(part)),
-            }))
-          : [],
+      applications: applicationChoices(review),
       issueSummary: issueSummary(review),
     };
   },
@@ -442,9 +458,6 @@ const showRefusal = (req: Request, res: Response, view: View) => (error: Callbac
   );
 
 const RETURN_FOR_CORRECTION = 'Return the order to the Judge with a query.';
-
-const PART_NO_LONGER_OPEN =
-  'A part of the case you selected is no longer open. Reload the order and choose the parts again';
 
 /** What stops the order being issued as the review page last sent it, by the rules the judge's order met. */
 export const NO_WORDING = "The order's wording did not load. Reload the page and review the order again";
@@ -490,7 +503,7 @@ function recordIssues(review: OrderReviewSession): ValidationIssue[] {
     ...(issuesFreeForm(review) ? validateOrderDetails(answers.orderDetails) : []),
     ...moneyJudgmentIssues(answers),
     ...validateReviewDates(answers),
-    ...validateProceedToIssue(review),
+    ...validateProceedToIssue(answers),
   ];
 }
 
@@ -538,10 +551,8 @@ function takeRecordAnswers(review: OrderReviewSession, body: Record<string, unkn
       : undefined;
 
   answers.nextSteps = list(body['next-steps']).includes('complete') ? 'complete' : undefined;
-  answers.finalOrder = choice(body['final-order'], ['yes', 'no'] as const);
-  // Kept while the answer is No, so changing back to Yes shows them again; a No order resolves none.
-  const live = new Set((review.caseContext.liveParts ?? []).map(partKey));
-  answers.finalParts = list(body['final-parts']).filter(key => live.has(key));
+  const undecided = new Set(undecidedApplications(review).map(({ id }) => id));
+  answers.resolvedApplications = list(body['resolved-applications']).filter(id => undecided.has(id));
   answers.restitutionPermission = choice(body['restitution-permission'], ['yes', 'no'] as const);
   answers.serveAllParties = choice(body['serve-all-parties'], ['yes', 'no'] as const);
   answers.partiesToServe = list(body['parties-to-serve']).filter(id => parties.has(id));
@@ -584,33 +595,6 @@ function changeList(review: OrderReviewSession, action: string): string | undefi
   return removing[1] === 'judgment' ? SECTIONS.moneyJudgments : SECTIONS.reviewDates;
 }
 
-async function startReview(req: Request, orderId?: string) {
-  const started = await ccdCaseService.startCaseEvent(
-    req.session.user!.accessToken,
-    caseReferenceOf(req),
-    CONFIRM_ORDER_REVIEW_EVENT_ID,
-    { orderId }
-  );
-  const payload = started.data.sdkEventPayload;
-  if (!payload) {
-    throw new HTTPError('Not permitted to review an order on this case', 403);
-  }
-  return { ...(JSON.parse(payload as string) as OrderStart), eventToken: started.eventToken };
-}
-
-/** Keep staff's edits when a review predates the parts question or a selected part has since closed. */
-async function refreshReviewParts(req: Request, review: OrderReviewSession) {
-  const current = await startReview(req, review.order.id);
-  if (current.order.id !== review.order.id || current.order.version !== review.order.version) {
-    throw new CallbackRejectedError(['The order has changed. Open its task and review the updated order'], 409);
-  }
-  if (!current.caseContext.liveParts) {
-    throw new HTTPError('The open parts of the case could not be loaded. Try again', 503);
-  }
-  review.caseContext.liveParts = current.caseContext.liveParts;
-  review.eventToken = current.eventToken;
-}
-
 export default function confirmOrderReviewRoutes(app: Application): void {
   app.get(route('intro'), ...journey, async (req: Request, res: Response, next) => {
     const caseReference = caseReferenceOf(req);
@@ -620,8 +604,20 @@ export default function confirmOrderReviewRoutes(app: Application): void {
       // The caseworker's task links to the review of one order, which pcs-api starts, and names the task.
       const orderId = typeof req.query.orderId === 'string' ? req.query.orderId : undefined;
       const taskId = typeof req.query.taskId === 'string' ? req.query.taskId : undefined;
-      const start = await startReview(req, orderId);
-      const review: OrderReviewSession = { ...start, answers: newAnswers(), taskId };
+      const started = await ccdCaseService.startCaseEvent(
+        req.session.user!.accessToken,
+        caseReference,
+        CONFIRM_ORDER_REVIEW_EVENT_ID,
+        { orderId }
+      );
+      const payload = started.data.sdkEventPayload;
+      if (!payload) {
+        // CCD starts the event for anyone who can see the case, but only shows the payload to the
+        // caseworkers it lets use the event.
+        throw new HTTPError('Not permitted to review an order on this case', 403);
+      }
+      const start = JSON.parse(payload as string) as OrderStart;
+      const review: OrderReviewSession = { ...start, eventToken: started.eventToken, answers: newAnswers(), taskId };
       req.session.orderReviews = { ...req.session.orderReviews, [caseReference]: review };
       // The review page, which a refresh shows again rather than starting the review afresh.
       res.redirect(pageUrl(caseReference, 'review'));
@@ -667,20 +663,11 @@ export default function confirmOrderReviewRoutes(app: Application): void {
     }
   });
 
-  app.get(route('record'), ...inJourney, async (req: Request, res: Response, next) => {
-    const review = reviewOf(req)!;
-    if (!review.answers.moneyJudgments) {
-      return res.redirect(pageUrl(caseReferenceOf(req), 'review'));
-    }
-    try {
-      if (!review.caseContext.liveParts) {
-        await refreshReviewParts(req, review);
-      }
-      render(req, res, 'record');
-    } catch (error) {
-      refusedOrderEvent(res, next, error, refusalPage(req, res));
-    }
-  });
+  app.get(route('record'), ...inJourney, (req: Request, res: Response) =>
+    reviewOf(req)!.answers.moneyJudgments
+      ? render(req, res, 'record')
+      : res.redirect(pageUrl(caseReferenceOf(req), 'review'))
+  );
 
   app.post(route('record'), ...inJourney, (req: Request, res: Response) => {
     const review = reviewOf(req)!;
@@ -696,9 +683,6 @@ export default function confirmOrderReviewRoutes(app: Application): void {
     const changed = changeList(review, action);
     if (changed) {
       return res.redirect(`${pageUrl(caseReference, 'record')}#${changed}`);
-    }
-    if (review.answers.finalOrder === 'yes' && !review.caseContext.liveParts) {
-      return res.redirect(pageUrl(caseReference, 'record'));
     }
     const issues = recordIssues(review);
     if (issues.length) {
@@ -730,15 +714,6 @@ export default function confirmOrderReviewRoutes(app: Application): void {
       await submitReview(req, review, 'ISSUE');
       return res.redirect(pageUrl(caseReference, 'confirmed'));
     } catch (error) {
-      if (error instanceof CallbackRejectedError && error.reasons.includes(PART_NO_LONGER_OPEN)) {
-        try {
-          await refreshReviewParts(req, review);
-          delete review.answers.finalOrder;
-          return showRefusal(req, res, 'record')(error);
-        } catch (refreshError) {
-          return refusedOrderEvent(res, next, refreshError, refusalPage(req, res));
-        }
-      }
       refusedOrderEvent(res, next, error, showRefusal(req, res, 'check-your-answers'));
     }
   });

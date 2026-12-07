@@ -330,21 +330,16 @@
           hint: "If you select No, only the parties you select, court staff and judges will see this order on the case. If you are not sure, go back to the review and send a query to the Judge.",
           conditionals: { no: partiesHtml }
         }) }}
-        {% set finalPartsHtml %}
+        {% if applications.length %}
           {{ govukCheckboxes({
-            name: "final-parts",
-            idPrefix: "final-parts",
+            name: "resolved-applications",
+            idPrefix: "resolved-applications",
             classes: "govuk-checkboxes--small",
-            fieldset: { legend: { text: "Which parts of the claim does the final order refer to?", classes: "govuk-fieldset__legend--s" } },
-            hint: { text: "Select all that apply." },
-            errorMessage: validationErrors["final-parts"],
-            items: liveParts
+            fieldset: { legend: { text: "Which applications does this order finally resolve?", classes: "govuk-fieldset__legend--s" } },
+            hint: { text: "The applications selected will close when you issue the order." },
+            items: applications
           }) }}
-        {% endset %}
-        {{ radios("final-order", "Does this order finally resolve any part of the case?", yesNo, answers.finalOrder, {
-          hint: "Select Yes if this order brings the main claim, a general application, counterclaim or enforcement action to an end. The whole case does not need to be concluded.",
-          conditionals: { yes: finalPartsHtml } if liveParts.length
-        }) }}
+        {% endif %}
         {{ radios("restitution-permission", "Has permission been given to issue a warrant/writ of restitution?", yesNo, answers.restitutionPermission) }}
         {{ radios("seal", "Which seal should this order have?", seals, answers.seal) }}
         {{ govukCheckboxes({
