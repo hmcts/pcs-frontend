@@ -1,0 +1,112 @@
+{
+  "buttons": {
+    "continue": "cyContinue",
+    "saveAndContinue": "cySave and continue",
+    "saveForLater": "cySave for later",
+    "cancel": "cyCancel"
+  },
+  "options": {
+    "yes": "cyYes",
+    "no": "cyNo"
+  },
+  "address": {
+    "labels": {
+      "addressLine1": "cyAddress line 1",
+      "addressLine2": "cyAddress line 2 (optional)",
+      "town": "cyTown or city",
+      "county": "cyCounty (optional)",
+      "postcode": "cyPostcode"
+    },
+    "finder": {
+      "enterPostcode": "cyEnter address details",
+      "postcodeHint": "cyEnter a UK postcode",
+      "findAddress": "cyFind address",
+      "selectAddress": "cySelect an address",
+      "enterManually": "cyEnter address manually",
+      "lookupPostcodeError": "cyEnter a postcode to find an address",
+      "postcodeNotFoundError": "cyWe could not find any addresses for that postcode",
+      "selectAddressError": "cySelect an address"
+    }
+  },
+  "taskList": {
+    "groups": {
+      "yourClaim": "cyYour claim",
+      "provideEvidence": "cyProvide evidence",
+      "reviewAndSubmit": "cyReview and submit"
+    },
+    "sections": {
+      "aboutYou": "cyAbout you and your contact preferences",
+      "defendants": "cyAbout the defendants",
+      "tenancyAndGrounds": "cyAbout the tenancy and your grounds for possession",
+      "notice": "cyAbout the notice you served",
+      "rentArrears": "cyProof of rent arrears",
+      "circumstances": "cyCircumstances",
+      "uploadDocuments": "cyUpload documents",
+      "checkAndSubmit": "cyCheck your answers and submit"
+    },
+    "status": {
+      "AVAILABLE": "cyAvailable",
+      "IN_PROGRESS": "cyIn progress",
+      "DONE": "cyDone",
+      "NOT_AVAILABLE_YET": "cyNot available yet"
+    },
+    "helpAndSupport": {
+      "heading": "cyHelp and support",
+      "fees": "cyHelp with fees",
+      "mediation": "cyFind out about mediation",
+      "hearing": "cyWhat to expect at a hearing",
+      "representYourself": "cyRepresent myself at a hearing",
+      "findLegalAdvice": "cyFind legal advice",
+      "findCourt": "cyFind information about my court"
+    }
+  },
+  "values": {
+    "individualOrOrganisation": {
+      "INDIVIDUAL": "cyAn individual",
+      "ORGANISATION": "cyA registered company"
+    }
+  },
+  "summary": {
+    "change": "cyChange",
+    "remove": "cyRemove",
+    "removeDefendantHidden": "cyDefendant {{number}} name {{name}}",
+    "notAnswered": "cyNo answer provided",
+    "personsUnknown": "cyPersons unknown",
+    "theDefendant": "cythe defendant",
+    "addressNotAnswered": "cyNot answered",
+    "notProvided": "cyNot provided",
+    "labels": {
+      "individualOrOrganisation": "cyAre you claiming as an individual or a registered company?",
+      "claimantName": "cyWhat is your name?",
+      "organisationName": "cyWhat is your company or organisation’s name?",
+      "claimantAddress": "cyYour postal address",
+      "emailAddress": "cyDo you want to receive email updates to {{accountEmail}}?",
+      "emailAddressOther": "cyWhat email address do you want updates to be sent to?",
+      "contactByPhone": "cyDo you want to be contacted by telephone?",
+      "contactByText": "cyAre you happy to be contacted by text message?",
+      "defendantName": "cyDo you know the defendant’s name?",
+      "nextDefendantName": "cyDo you know the next defendant’s name?",
+      "defendantAddress": "cyIs {{name}}’s address for service {{address}}?",
+      "additionalDefendants": "cyDo you need to add another defendant?",
+      "additionalClaimantType": "cyIs the next claimant an individual or a registered company?",
+      "additionalClaimantName": "cyWhat is their name?",
+      "additionalClaimantOrganisationName": "cyWhat is their company or organisation’s name?",
+      "additionalClaimantAddress": "cyWhat is their postal address?",
+      "additionalClaimantEmail": "cyWhat is their email address?",
+      "additionalClaimantPhone": "cyDo they want to be contacted by telephone?",
+      "additionalClaimantTextMessage": "cyAre they happy to be contacted by text message?"
+    },
+    "cards": {
+      "aboutYou": "cyAbout you and your contact preferences",
+      "defendants": "cyAbout the defendants",
+      "additionalClaimant": "cyAdditional claimant {{number}}"
+    }
+  },
+  "startCheckYourAnswers": {
+    "pageTitle": "cyCheck your answers before you start your claim",
+    "heading": "cyCheck your answers before you start your claim",
+    "propertyAddress": "cyProperty address",
+    "warning": "cyYou cannot change these answers after you continue.",
+    "warningFallback": "cyWarning"
+  }
+}

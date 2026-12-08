@@ -1,0 +1,17 @@
+export const uploadDocumentsToSupportYourApplication = {
+  mainHeader: `Uwchlwytho dogfennau i gefnogi eich cais (dewisol)`,
+  youShouldOnlyUploadDocumentsParagraph: `Dylech uwchlwytho dogfennau sy'n berthnasol i'ch cais yn unig, fel gorchymyn drafft neu ddatganiad tyst.`,
+  beforeYouUploadTheDocumentParagraph: `Cyn i chi uwchlwytho'r ddogfen, rhowch enw iddi sy'n dweud wrth y llys beth ydyw, er enghraifft ‘Llythyr cynnig swydd’.`,
+  eachDocumentParagraph: `Rhaid i bob dogfen fod yn llai na 100MB. Gallwch uwchlwytho'r mathau canlynol o ffeiliau: DOC/DOCX (Word), XLS/XLSX (Excel), PPT/PPTX (PowerPoint), PDF, RTF, TXT, CSV, JPG/JPEG, PNG, BMP, TIF/TIFF.`,
+  UploadAFileHeader: `Uwchlwytho ffeil`,
+  uploadFileHiddenOption: [`Cais Cyffredinol GA1`, `rentArrears.pdf`],
+  continueButton: `Parhau`,
+  cancelLink: `Canslo`,
+  backLink: `Yn ôl`,
+  feedbackLink: `adborth (yn agor mewn tab newydd)`,
+  pageSlug: `do-you-want-to-upload-documents-to-support-your-application`,
+  uploadAFileLabel: `Uwchlwytho ffeil`,
+  dragAndDropFilesParagraph: `Llusgwch a gollwng ffeiliau yma neu`,
+  chooseFilesButton: `Dewis ffeiliau`,
+  removeHiddenButton: `Dileu`,
+};
