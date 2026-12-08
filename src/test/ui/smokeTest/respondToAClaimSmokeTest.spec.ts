@@ -1,5 +1,5 @@
 import { createCaseApiData, submitCaseApiData } from '../data/api-data';
-import { freeLegalAdvice, startNow } from '../data/page-data';
+import { freeLegalAdvice, startNow } from '../data/index.selector';
 import { DASHBOARD_BEFORE_EACH_ENV_KEYS, logTestEnvAfterBeforeEach } from '../utils/common/log-test-env';
 import { test } from '../utils/common/test-with-case-role-cleanup';
 import { initializeExecutor, performAction } from '../utils/controller';
