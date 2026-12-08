@@ -1,7 +1,11 @@
+import type { Request } from 'express';
+
+import { otherGroundsDetailsOf } from '../claimMapping';
 import { longTextField } from '../fieldBuilders';
 import { FIELD_LIMITS } from '../fieldLimits';
 import { createMakeAClaimStep } from '../formStep';
 
+import { getStepTranslations } from '@modules/steps';
 import type { FormFieldConfig } from '@modules/steps/formBuilder/formFieldConfig.interface';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 import {
@@ -28,13 +32,29 @@ const groupOptions = (grounds: readonly string[]) => [
     ...groundOption(OTHER_GROUND),
     subFields: {
       otherGroundsDetails: longTextField('otherGroundsDetails', {
-        required: true,
+        required: (_formData, _allData, req) => otherBoxes(req).every(box => !box),
         maxLength: FIELD_LIMITS.otherGroundsDetails,
         errorMessage: 'errors.otherGroundsDetails',
+        validate: (_value, _formData, _allData, req) => {
+          const combined = req ? otherGroundsDetailsOf(req.body ?? {}) : undefined;
+          return combined && combined.length > FIELD_LIMITS.otherGroundsDetails
+            ? String(
+                (getStepTranslations(req!).errors as Record<string, string> | undefined)?.otherGroundsCombinedTooLong ??
+                  ''
+              )
+            : undefined;
+        },
       }),
     },
   },
 ];
+
+/** Both boxes for the details of Others, as submitted. One group's box may be left empty when the other's is filled. */
+const otherBoxes = (req: Request | undefined): (string | undefined)[] =>
+  (['mandatoryGrounds', 'discretionaryGrounds'] as const).map(group => {
+    const value = req?.body?.[`${group}.otherGroundsDetails`];
+    return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+  });
 
 const group = (name: string, translationPrefix: string, grounds: readonly string[], extra: Partial<FormFieldConfig>) =>
   ({

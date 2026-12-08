@@ -16,8 +16,11 @@ import {
   type CitizenDefendant,
   type CitizenPossessionClaim,
   type ClaimDocuments,
+  DISCRETIONARY_GROUNDS_LISTED,
   EXCLUDED_GROUNDS,
+  MANDATORY_GROUNDS_LISTED,
   OTHER_GROUND,
+  RENT_ARREARS_GROUNDS,
   type YesNo,
   groundReasonsOf,
   groundsNeedingReasons,
@@ -295,8 +298,19 @@ export function defendantsCard(req: Request): SummaryCard {
   return { id: 'defendants', title: t('makeAClaim:summary.cards.defendants'), rows: builder.build() };
 }
 
+/** The chosen values in the order their page lists them, whatever order pcs-api returned them in. */
+function inListOrder<T extends string>(listed: readonly string[], chosen: readonly T[] | undefined): T[] {
+  return [...(chosen ?? [])].sort((a, b) => listed.indexOf(a) - listed.indexOf(b));
+}
+
 /** The grounds the grounds page words on its own. */
 const GROUNDS_ON_LIST: Record<string, true> = { GROUND_8: true, GROUND_10: true, GROUND_11: true, OTHER: true };
+
+const LISTED_OTHER_GROUNDS: readonly string[] = [
+  ...MANDATORY_GROUNDS_LISTED,
+  ...DISCRETIONARY_GROUNDS_LISTED,
+  OTHER_GROUND,
+];
 
 export function tenancyCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
@@ -314,7 +328,9 @@ export function tenancyCard(req: Request): SummaryCard {
     .add('tenancy-agreement', 'tenancyAgreementAvailable', agreementValue(t, tenancy))
     .add('excluded-grounds-claim', 'hasExcludedGrounds', yesNo(t, grounds.hasExcludedGrounds))
     .add('excluded-grounds', 'excludedGrounds', [
-      ...(grounds.excludedGrounds ?? []).map(g => t(`makeAClaim:summary.values.excludedGround.${g}`)),
+      ...inListOrder(EXCLUDED_GROUNDS, grounds.excludedGrounds).map(g =>
+        t(`makeAClaim:summary.values.excludedGround.${g}`)
+      ),
       ...(grounds.excludedOtherGroundDetails ? [grounds.excludedOtherGroundDetails] : []),
     ])
     .add('excluded-reason', 'excludedReason', grounds.excludedReason)
@@ -334,11 +350,11 @@ export function tenancyCard(req: Request): SummaryCard {
     .add(
       'rent-arrears-grounds',
       'rentArrearsGrounds',
-      (grounds.rentArrearsGrounds ?? []).map(g => t(`makeAClaim:grounds.${g}`))
+      inListOrder(RENT_ARREARS_GROUNDS, grounds.rentArrearsGrounds).map(g => t(`makeAClaim:grounds.${g}`))
     )
     .add('other-grounds-claim', 'hasOtherGrounds', yesNo(t, grounds.hasOtherGrounds))
     .add('other-grounds', 'otherGrounds', [
-      ...(grounds.otherGrounds ?? []).map(g =>
+      ...inListOrder(LISTED_OTHER_GROUNDS, grounds.otherGrounds).map(g =>
         t(`makeAClaim:${g in GROUNDS_ON_LIST ? 'groundsOnList' : 'grounds'}.${g}`)
       ),
       ...(grounds.otherGroundsDetails ? [grounds.otherGroundsDetails] : []),

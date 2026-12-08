@@ -39,13 +39,14 @@ import {
   groundReasonsKeyOf,
   groundReasonsOf,
   groundsNeedingReasons,
+  isExcludedClaim,
   isOtherTenancyClaim,
   isRegulatedClaim,
   isRentArrearsGround,
 } from '@services/citizenPossessionClaim.interface';
 
 /** The details of the other grounds under the "Others" ticked in either group, once each, one group's after the other's. */
-function otherGroundsDetailsOf(body: FormBody): string | undefined {
+export function otherGroundsDetailsOf(body: FormBody): string | undefined {
   const inGroup = (group: 'mandatoryGrounds' | 'discretionaryGrounds') =>
     checkedValues(body[group], [OTHER_GROUND] as const).length > 0
       ? text(body[`${group}.otherGroundsDetails`])
@@ -75,7 +76,7 @@ function rememberOthersGroups(req: Request, body: FormBody): void {
 
 /**
  * A grounds page's two groups as the form shows them, with "Others" in the groups it was ticked in this session, or
- * the mandatory group, and the details under each.
+ * the mandatory group. The details are shown once, under the first group that has Others.
  */
 function groundsPageForm(
   req: Request,
@@ -87,24 +88,31 @@ function groundsPageForm(
   const othersGroups = req.session?.otherGroundsGroups?.[req.params?.caseReference as string] ?? [OTHERS_DEFAULT_GROUP];
   const inGroup = (group: string, grounds: readonly string[]) =>
     selected.filter(ground => (ground === OTHER_GROUND ? othersGroups.includes(group) : grounds.includes(ground)));
+  const detailsGroup = (['mandatoryGrounds', 'discretionaryGrounds'] as const).find(group =>
+    othersGroups.includes(group)
+  );
   return {
     mandatoryGrounds: inGroup('mandatoryGrounds', mandatory),
-    'mandatoryGrounds.otherGroundsDetails': details,
+    'mandatoryGrounds.otherGroundsDetails':
+      (detailsGroup ?? OTHERS_DEFAULT_GROUP) === 'mandatoryGrounds' ? details : undefined,
     discretionaryGrounds: inGroup('discretionaryGrounds', discretionary),
-    'discretionaryGrounds.otherGroundsDetails': details,
+    'discretionaryGrounds.otherGroundsDetails': detailsGroup === 'discretionaryGrounds' ? details : undefined,
   };
 }
 
-/** Which list of grounds the tenancy is asked: a regulated tenancy's, the "Other" short list, or the rest. */
-function groundsListOf(claim: CitizenPossessionClaim): 'regulated' | 'otherTenancy' | 'standard' {
+/** Which list of grounds the tenancy is asked: a regulated or excluded tenancy's, the "Other" short list, or the assured tenancy's. */
+function groundsListOf(claim: CitizenPossessionClaim): 'regulated' | 'excluded' | 'otherTenancy' | 'standard' {
   if (isRegulatedClaim(claim)) {
     return 'regulated';
+  }
+  if (isExcludedClaim(claim)) {
+    return 'excluded';
   }
   return isOtherTenancyClaim(claim) ? 'otherTenancy' : 'standard';
 }
 
 /**
- * A regulated tenancy and an "Other" tenancy have their own grounds, so changing to or from one deletes the grounds
+ * A regulated, an excluded and an "Other" tenancy each have their own grounds, so changing to or from one deletes the grounds
  * chosen for the other type, their reasons, whether rent is owed and the rent arrears answers that followed from them.
  */
 function forgetGroundsOfOtherTenancyType(claim: CitizenPossessionClaim): void {
@@ -694,6 +702,10 @@ export const claimMappings: Record<string, StepMapping> = {
         ].filter((ground, index, all) => all.indexOf(ground) === index);
         const rentArrears = ticked.filter(isRentArrearsGround) as RentArrearsGround[];
         const listed = ticked.filter(ground => !isRentArrearsGround(ground) && ground !== OTHER_GROUND);
+        if (grounds.hasRentArrearsGrounds === 'YES' && rentArrears.length === 0) {
+          grounds.hasRentArrearsGrounds = 'NO';
+          delete grounds.rentArrearsGrounds;
+        }
         const keepsRentArrearsApart = grounds.hasRentArrearsGrounds === 'YES';
         grounds.rentArrearsGrounds = keepsRentArrearsApart ? rentArrears : grounds.rentArrearsGrounds;
         grounds.otherGrounds = [

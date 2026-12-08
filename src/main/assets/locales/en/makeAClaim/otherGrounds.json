@@ -18,6 +18,7 @@
     "otherGroundsDetails": "Give details of your other grounds for possession"
   },
   "errors": {
+    "otherGroundsCombinedTooLong": "Must be 500 characters or less",
     "mandatoryGrounds": "Select at least one ground for possession",
     "otherGroundsDetails": "Give details of your other grounds for possession"
   },

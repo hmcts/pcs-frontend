@@ -688,6 +688,154 @@ describe('the grounds for possession on an assured tenancy', () => {
   });
 });
 
+describe('the details of Others on the grounds page', () => {
+  const NOT_OWED = {
+    ...ASSURED,
+    grounds: { hasRentArrearsGrounds: 'NO' },
+  };
+  const BOTH = {
+    mandatoryGrounds: ['OTHER'],
+    'mandatoryGrounds.otherGroundsDetails': 'a'.repeat(300),
+    discretionaryGrounds: ['OTHER'],
+    'discretionaryGrounds.otherGroundsDetails': 'b'.repeat(300),
+  };
+  const boxes = async () => {
+    const document = await page(claimPath('other-grounds'));
+    return ['mandatory', 'discretionary'].map(group =>
+      document.querySelector<HTMLTextAreaElement>(`textarea[name="${group}Grounds.otherGroundsDetails"]`)?.value.trim()
+    );
+  };
+
+  it('refuses details that together are over 500 characters, on a box that was filled', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(NOT_OWED);
+    const refused = await app.post(claimPath('other-grounds'), BOTH);
+    expect(refused.status).toBe(400);
+    expect(text(refused.text)).toContain('Must be 500 characters or less');
+    expect(ccd.draftSaves).toEqual([]);
+  });
+
+  it('accepts one box filled when Others is ticked in both groups, and shows the details once', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(NOT_OWED);
+    const saved = await app.post(claimPath('other-grounds'), {
+      ...BOTH,
+      'mandatoryGrounds.otherGroundsDetails': 'Subletting',
+      'discretionaryGrounds.otherGroundsDetails': '',
+    });
+    expect(saved.status).toBe(303);
+    expect(storedClaim().grounds.otherGroundsDetails).toBe('Subletting');
+    expect(await boxes()).toEqual(['Subletting', '']);
+  });
+
+  it('does not repeat or grow the details when the page is saved again', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(NOT_OWED);
+    await app.post(claimPath('other-grounds'), {
+      ...BOTH,
+      'mandatoryGrounds.otherGroundsDetails': 'Subletting',
+      'discretionaryGrounds.otherGroundsDetails': 'Nuisance',
+    });
+    expect(storedClaim().grounds.otherGroundsDetails).toBe('Subletting\nNuisance');
+    const [first, second] = await boxes();
+    expect(first).toBe('Subletting\nNuisance');
+    expect(second).toBe('');
+    await app.post(claimPath('other-grounds'), {
+      mandatoryGrounds: ['OTHER'],
+      'mandatoryGrounds.otherGroundsDetails': first ?? '',
+      discretionaryGrounds: ['OTHER'],
+      'discretionaryGrounds.otherGroundsDetails': second ?? '',
+    });
+    expect(storedClaim().grounds.otherGroundsDetails).toBe('Subletting\nNuisance');
+  });
+
+  it('still needs details when Others is ticked and neither box is filled', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(NOT_OWED);
+    const refused = await app.post(claimPath('other-grounds'), {
+      ...BOTH,
+      'mandatoryGrounds.otherGroundsDetails': '',
+      'discretionaryGrounds.otherGroundsDetails': '',
+    });
+    expect(text(refused.text)).toContain('Give details of your other grounds for possession');
+  });
+});
+
+describe('changes that leave answers behind', () => {
+  it('answers No to owed rent, and drops the rent arrears answers, when every rent arrears ground is unticked', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...ASSURED,
+      grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'YES' },
+      rentArrears: { rentAmount: '100000' },
+    });
+    await app.post(claimPath('other-grounds'), { discretionaryGrounds: ['GROUND_12'] });
+    expect(storedClaim().grounds).toMatchObject({ hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_12'] });
+    expect(storedClaim().grounds.rentArrearsGrounds).toBeUndefined();
+    expect(storedClaim().grounds.hasOtherGrounds).toBeUndefined();
+    expect(storedClaim().rentArrears).toBeUndefined();
+  });
+
+  it('drops the rent arrears answers when an excluded tenancy changes to an assured one', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...STARTED,
+      tenancy: { tenancyType: 'EXCLUDED' },
+      grounds: { hasExcludedGrounds: 'YES', excludedGrounds: ['RENT_ARREARS'] },
+      rentArrears: { rentAmount: '100000' },
+    });
+    await app.post(claimPath('tenancy-type'), { tenancyType: 'ASSURED' });
+    expect(storedClaim().rentArrears).toBeUndefined();
+    expect(storedClaim().grounds ?? {}).toEqual({});
+  });
+
+  it.each([
+    ['REGULATED', 'regulated-grounds'],
+    ['EXCLUDED', 'excluded-grounds'],
+    ['OTHER', 'other-tenancy-grounds'],
+    ['ASSURED', 'other-grounds'],
+  ])('sends a reason page with no ground to answer on a %s tenancy to %s', async (tenancyType, grounds) => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...STARTED, tenancy: { tenancyType }, grounds: {} });
+    expect((await app.get(claimPath('ground-reason'))).location).toBe(claimPath(grounds));
+  });
+});
+
+describe('the grounds rows of the check your answers page', () => {
+  it('list the grounds in the order their page lists them, whatever order they were saved in', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...STARTED,
+      tenancy: { tenancyType: 'ASSURED' },
+      grounds: {
+        hasRentArrearsGrounds: 'YES',
+        rentArrearsGrounds: ['GROUND_11', 'GROUND_8'],
+        hasOtherGrounds: 'YES',
+        otherGrounds: ['OTHER', 'GROUND_12', 'GROUND_6'],
+        otherGroundsDetails: 'Subletting',
+      },
+    });
+    const rows = await rowsOf(claimPath('tenancy-cya'));
+    const value = (key: string) => rows.find(row => row.key === key)?.value;
+    expect(value('What are your grounds for possession?')).toBe(
+      'Redevelopment (Ground 6) | Breach of tenancy (Ground 12) | Others | Subletting'
+    );
+    expect(
+      value('What are your rent arrears grounds for possession?')
+        ?.split(' | ')
+        .map(g => g.slice(-10))
+    ).toEqual(['(Ground 8)', 'Ground 11)']);
+    givenClaim({
+      ...STARTED,
+      tenancy: { tenancyType: 'EXCLUDED' },
+      grounds: { hasExcludedGrounds: 'YES', excludedGrounds: ['OTHER', 'ANTI_SOCIAL', 'RENT_ARREARS'] },
+    });
+    expect(
+      (await rowsOf(claimPath('tenancy-cya'))).find(row => row.key === 'What are your grounds for possession?')?.value
+    ).toBe('Rent arrears | Antisocial behaviour | Other');
+  });
+});
+
 describe('the reason for each ground', () => {
   const GROUNDS = {
     ...ASSURED,
