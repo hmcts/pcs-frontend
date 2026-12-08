@@ -1364,6 +1364,28 @@ describe('claim mappings', () => {
       expect(dueDates(moved)).toEqual(['2026-06-15', '2026-07-15', '2026-08-15']);
     });
 
+    it('keeps a period’s changed amount and date due when the same start date is saved again', () => {
+      const req = request();
+      const { saved } = roundTrip('statement-period', period, monthly, req);
+      const changed = roundTrip(
+        'rent-statement-due',
+        { dateDue: { day: '3', month: '7', year: '2026' }, amountDue: '1500' },
+        saved,
+        request({ period: '2026-07-01' })
+      ).saved;
+      const { saved: again } = roundTrip('statement-period', period, changed, req);
+      expect(again.rentArrears?.rentHistoryTable?.map(row => row.value)).toEqual(
+        changed.rentArrears?.rentHistoryTable?.map(row => row.value)
+      );
+      const { saved: earlier } = roundTrip(
+        'statement-period',
+        { statementStart: { day: '1', month: '5', year: '2026' } },
+        changed,
+        req
+      );
+      expect(dueDates(earlier)).toEqual(['2026-05-01', '2026-06-01', '2026-07-01', '2026-08-01']);
+    });
+
     it('uses the dates given only for the claim they were given for', () => {
       const req = request();
       const { saved } = roundTrip('statement-period', period, monthly, req);

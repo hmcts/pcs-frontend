@@ -176,16 +176,24 @@ export function exceedsRentPeriodLimit(input: RentPeriodsInput): boolean {
 /**
  * Lays the statement out again for a changed rent or statement period, carrying every payment already entered
  * over by its date: to the latest period due on or before it was paid, or the first period for one paid earlier.
- * No payment is dropped, even one outside the new statement period.
+ * No payment is dropped, even one outside the new statement period. With `keepChangedPeriods`, a period that is
+ * still in the statement keeps the amount and date due the claimant changed it to.
  */
 export function mergeRentPeriods(
-  generated: RentTableRow[],
-  existing: CcdCollectionItem<RentTableRow>[] | undefined
+  laidOut: RentTableRow[],
+  existing: CcdCollectionItem<RentTableRow>[] | undefined,
+  keepChangedPeriods = false
 ): CcdCollectionItem<RentTableRow>[] {
   const existingRows = existing ?? [];
-  if (generated.length === 0) {
+  if (laidOut.length === 0) {
     return existingRows;
   }
+  const primaryOf = (periodStart: string | undefined) =>
+    existingRows.find(row => row.value.periodStart === periodStart && row.value.amountDue);
+  const generated = laidOut.map(period => {
+    const kept = keepChangedPeriods ? primaryOf(period.periodStart)?.value : undefined;
+    return kept ? { ...period, dateDue: kept.dateDue, amountDue: kept.amountDue } : period;
+  });
   const payments = existingRows
     .filter(row => row.value.amountPaid)
     .map(row => ({ datePaid: row.value.datePaid, amountPaid: row.value.amountPaid as string }))
@@ -195,7 +203,7 @@ export function mergeRentPeriods(
     return (due ?? generated[0]).periodStart as string;
   };
   return generated.flatMap(period => {
-    const primary = existingRows.find(row => row.value.periodStart === period.periodStart && row.value.amountDue);
+    const primary = primaryOf(period.periodStart);
     const [first, ...others] = payments.filter(payment => periodFor(payment.datePaid) === period.periodStart);
     const paid = (payment: (typeof payments)[number]) => ({
       ...(payment.datePaid ? { datePaid: payment.datePaid } : {}),

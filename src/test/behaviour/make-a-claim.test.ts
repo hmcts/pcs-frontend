@@ -3738,6 +3738,47 @@ describe('build observation fixes', () => {
     ).toEqual(['1', '1', '2020']);
   });
 
+  it('refuses a start date with no rent due yet, and Save for later keeps nothing from it', async () => {
+    app = await bootMakeAClaim({ email: 'pl-0013@example.test' });
+    givenClaim(TABLE_CLAIM);
+    fixToday();
+    const noRentDue = { 'statementStart-day': '2', 'statementStart-month': '8', 'statementStart-year': '2026' };
+    const refused = await app.post(claimPath('statement-period'), noRentDue);
+    expect(text(refused.text)).toContain(
+      'The statement must include at least one date the rent was due. Choose an earlier start date'
+    );
+    const before = storedClaim().rentArrears.rentHistoryTable;
+    await app.post(claimPath('statement-period'), { ...noRentDue, action: 'saveForLater' });
+    expect(storedClaim().rentArrears.rentHistoryTable).toEqual(before);
+    expect(text((await app.get(claimPath('rent-statement'))).text)).toContain('for 1 June 2026 to 31 August 2026');
+
+    const dueToday = await app.post(claimPath('statement-period'), { ...noRentDue, 'statementStart-day': '1' });
+    expect(dueToday.location).toBe(`${claimPath('rent-statement')}?nav=1`);
+  });
+
+  it('keeps a period’s changed rent due when the same start date is saved again', async () => {
+    app = await bootMakeAClaim({ email: 'pl-0014@example.test' });
+    givenClaim(TABLE_CLAIM);
+    fixToday();
+    const start = { 'statementStart-day': '1', 'statementStart-month': '6', 'statementStart-year': '2026' };
+    await app.post(claimPath('statement-period'), start);
+    await app.post(`${claimPath('rent-statement-due')}?period=2026-07-01`, {
+      amountDue: '1500',
+      'dateDue-day': '1',
+      'dateDue-month': '7',
+      'dateDue-year': '2026',
+    });
+    const july = () =>
+      storedClaim().rentArrears.rentHistoryTable.find(
+        (row: { value: { dateDue?: string } }) => row.value.dateDue === '2026-07-01'
+      )?.value.amountDue;
+    expect(july()).toBe('150000');
+    await app.post(claimPath('statement-period'), start);
+    expect(july()).toBe('150000');
+    await app.post(claimPath('statement-period'), { ...start, 'statementStart-month': '5' });
+    expect(july()).toBe('100000');
+  });
+
   it('explains a declined card apart from other failed payments', async () => {
     app = await bootMakeAClaim();
     givenClaim({ submission: { serviceRequestReference: 'SR-1', feeAmount: '40400' } }, 'PENDING_CASE_ISSUED');

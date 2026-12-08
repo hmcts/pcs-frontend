@@ -23,6 +23,7 @@
       "month": "Month",
       "year": "Year"
     },
-    "tooManyPeriods": "The statement would cover more than {{limit}} rent periods. Choose a later start date"
+    "tooManyPeriods": "The statement would cover more than {{limit}} rent periods. Choose a later start date",
+    "noPeriods": "The statement must include at least one date the rent was due. Choose an earlier start date"
   }
 }

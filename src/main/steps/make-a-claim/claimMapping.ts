@@ -1210,26 +1210,35 @@ export const claimMappings: Record<string, StepMapping> = {
       if (!statementStart || !isStatementDate(statementStart)) {
         return;
       }
-      // Kept even when the statement would be too long to lay out, which only Save for later lets through.
-      rememberStatementStart(req, statementStart);
       const { rentAmount, rentFrequency, rentDueDay, rentDueWeekday, rentIntervalCount, rentIntervalUnit } =
         claim.rentArrears ?? {};
+      const generated =
+        rentAmount && rentFrequency
+          ? rentPeriodsWithinLimit({
+              rentAmount,
+              rentFrequency,
+              rentDueDay,
+              rentDueWeekday,
+              rentIntervalCount,
+              rentIntervalUnit,
+              statementStart,
+              statementEnd: todayInLondon(),
+            })
+          : undefined;
+      // A start date with no rent due yet is refused, as Save for later stores nothing the page would refuse.
+      if (generated?.length === 0) {
+        return;
+      }
+      // Saving the start date it already has keeps the claimant's changes to a period's amount or date due.
+      const unchanged = rentStatementRange(claim, req)?.statementStart === statementStart;
+      // Kept even when the statement would be too long to lay out, which only Save for later lets through.
+      rememberStatementStart(req, statementStart);
       if (rentAmount && rentFrequency) {
-        const generated = rentPeriodsWithinLimit({
-          rentAmount,
-          rentFrequency,
-          rentDueDay,
-          rentDueWeekday,
-          rentIntervalCount,
-          rentIntervalUnit,
-          statementStart,
-          statementEnd: todayInLondon(),
-        });
         if (!generated) {
           return;
         }
         setNested(claim, 'rentArrears', rentArrears => {
-          rentArrears.rentHistoryTable = mergeRentPeriods(generated, rentArrears.rentHistoryTable);
+          rentArrears.rentHistoryTable = mergeRentPeriods(generated, rentArrears.rentHistoryTable, unchanged);
         });
       }
     },
