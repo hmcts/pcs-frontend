@@ -74,6 +74,7 @@
     "personsUnknown": "Persons unknown",
     "theDefendant": "the defendant",
     "addressNotAnswered": "Not answered",
+    "notProvided": "Not provided",
     "labels": {
       "individualOrOrganisation": "Are you claiming as an individual or a registered company?",
       "claimantName": "What is your name?",
@@ -86,11 +87,19 @@
       "defendantName": "Do you know the defendant’s name?",
       "nextDefendantName": "Do you know the next defendant’s name?",
       "defendantAddress": "Is {{name}}’s address for service {{address}}?",
-      "additionalDefendants": "Do you need to add another defendant?"
+      "additionalDefendants": "Do you need to add another defendant?",
+      "additionalClaimantType": "Is the next claimant an individual or a registered company?",
+      "additionalClaimantName": "What is their name?",
+      "additionalClaimantOrganisationName": "What is their company or organisation’s name?",
+      "additionalClaimantAddress": "What is their postal address?",
+      "additionalClaimantEmail": "What is their email address?",
+      "additionalClaimantPhone": "Do they want to be contacted by telephone?",
+      "additionalClaimantTextMessage": "Are they happy to be contacted by text message?"
     },
     "cards": {
       "aboutYou": "About you and your contact preferences",
-      "defendants": "About the defendants"
+      "defendants": "About the defendants",
+      "additionalClaimant": "Additional claimant {{number}}"
     }
   },
   "startCheckYourAnswers": {

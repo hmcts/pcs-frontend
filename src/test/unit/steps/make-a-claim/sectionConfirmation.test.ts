@@ -27,6 +27,8 @@ describe('cyaShowing', () => {
     ['claimant-circumstances', 'situation-cya'],
     ['claimant-cya', 'claimant-cya'],
     ['remove-defendant', 'defendant-cya'],
+    ['additional-claimant-phone', 'claimant-cya'],
+    ['remove-claimant', 'claimant-cya'],
   ])('puts %s on %s', (stepName, cya) => {
     expect(cyaShowing(stepName)).toBe(cya);
   });

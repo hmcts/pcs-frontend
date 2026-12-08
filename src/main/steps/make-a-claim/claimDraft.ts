@@ -53,6 +53,25 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
       delete defendant.value.address;
     }
   }
+  if (claimant?.multipleClaimants === 'NO') {
+    delete normalised.additionalClaimants;
+    delete normalised.additionalClaimantsConfirmed;
+  }
+  for (const { value } of normalised.additionalClaimants ?? []) {
+    if (value.individualOrOrganisation === 'INDIVIDUAL') {
+      delete value.organisationName;
+    }
+    if (value.individualOrOrganisation === 'ORGANISATION') {
+      delete value.firstName;
+      delete value.lastName;
+    }
+    if (value.contactByPhone === 'NO') {
+      delete value.phoneNumber;
+    }
+    if (value.contactByText === 'NO') {
+      delete value.textMessageNumber;
+    }
+  }
   if (normalised.defendants?.length) {
     normalised.additionalDefendants = normalised.defendants.length > 1 ? 'YES' : 'NO';
   }
