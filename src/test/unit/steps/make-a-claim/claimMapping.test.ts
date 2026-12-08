@@ -774,6 +774,36 @@ describe('the tenancy', () => {
   });
 });
 
+describe('a page saved for later without the detail its choice needs', () => {
+  const answered = (step: string, claim: CitizenPossessionClaim) => claimMappings[step].isAnswered!(claim, request());
+
+  it.each([
+    ['tenancy-agreement', { tenancy: { tenancyAgreementAvailable: 'NO' } }, false],
+    ['tenancy-agreement', { tenancy: { tenancyAgreementAvailable: 'NO', noTenancyAgreementReason: 'Lost' } }, true],
+    ['tenancy-agreement', { tenancy: { tenancyAgreementAvailable: 'YES' } }, true],
+    ['tenancy-type', { tenancy: { tenancyType: 'OTHER' } }, false],
+    ['tenancy-type', { tenancy: { tenancyType: 'OTHER', otherTenancyTypeDetails: 'Company let' } }, true],
+    ['tenancy-type', { tenancy: { tenancyType: 'ASSURED' } }, true],
+    ['excluded-grounds', { grounds: { excludedGrounds: ['OTHER'] } }, false],
+    ['excluded-grounds', { grounds: { excludedGrounds: ['OTHER'], excludedOtherGroundDetails: 'x' } }, true],
+    ['excluded-grounds', { grounds: { excludedGrounds: ['ANTI_SOCIAL'] } }, true],
+    ['other-grounds', { grounds: { otherGrounds: ['GROUND_6', 'OTHER'] } }, false],
+    ['other-grounds', { grounds: { otherGrounds: ['GROUND_6', 'OTHER'], otherGroundsDetails: 'x' } }, true],
+    ['regulated-grounds', { grounds: { regulatedGrounds: ['REGULATED_GROUND_13'], otherGrounds: ['OTHER'] } }, false],
+    ['regulated-grounds', { grounds: { regulatedGrounds: ['REGULATED_GROUND_13'] } }, true],
+  ] as [string, CitizenPossessionClaim, boolean][])('%s with %j is answered: %s', (step, claim, expected) => {
+    expect(answered(step, claim)).toBe(expected);
+  });
+
+  it('counts the grounds page unanswered when only the rent arrears grounds question has answers', () => {
+    expect(
+      answered('other-grounds', {
+        grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'YES' },
+      })
+    ).toBe(false);
+  });
+});
+
 describe('the grounds', () => {
   it('saves whether rent is owed, and whether there are other grounds', () => {
     expect(roundTrip('rent-arrears-claim', { hasRentArrearsGrounds: 'yes' }).saved.grounds).toEqual({

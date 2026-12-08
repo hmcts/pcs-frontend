@@ -359,8 +359,21 @@ function withReason(field: string, reasonField: string): StepMapping {
         writable[field] = toYesNo(body[field]);
         writable[reasonField] = body[field] === 'no' ? text(body[`${field}.${reasonField}`]) : undefined;
       }),
-    isAnswered: claim => read(claim)?.[field] !== undefined,
+    isAnswered: claim => {
+      const tenancy = read(claim);
+      return tenancy?.[field] === 'YES' || (tenancy?.[field] === 'NO' && Boolean(tenancy[reasonField]));
+    },
   };
+}
+
+/** Whether Others, when chosen on a grounds page, has its details. */
+function othersDetailed(claim: CitizenPossessionClaim): boolean {
+  return !claim.grounds?.otherGrounds?.includes(OTHER_GROUND) || Boolean(claim.grounds.otherGroundsDetails);
+}
+
+/** Whether the grounds page's own answers are given: a ground chosen, and the details when it is Others. */
+function otherGroundsAnswered(claim: CitizenPossessionClaim): boolean {
+  return Boolean(claim.grounds?.otherGrounds?.length) && othersDetailed(claim);
 }
 
 function documentsAnswered(documents: unknown[] | undefined): boolean {
@@ -650,7 +663,9 @@ export const claimMappings: Record<string, StepMapping> = {
             tenancy.tenancyType === 'OTHER' ? text(body['tenancyType.otherTenancyTypeDetails']) : undefined;
         })
       ),
-    isAnswered: claim => claim.tenancy?.tenancyType !== undefined,
+    isAnswered: claim =>
+      claim.tenancy?.tenancyType !== undefined &&
+      (claim.tenancy.tenancyType !== 'OTHER' || Boolean(claim.tenancy.otherTenancyTypeDetails)),
   },
 
   'tenancy-start-date': {
@@ -719,9 +734,7 @@ export const claimMappings: Record<string, StepMapping> = {
         );
       });
     },
-    isAnswered: claim =>
-      Boolean(claim.grounds?.otherGrounds?.length) ||
-      (claim.grounds?.hasRentArrearsGrounds === 'YES' && Boolean(claim.grounds.rentArrearsGrounds?.length)),
+    isAnswered: claim => otherGroundsAnswered(claim),
   },
 
   'regulated-grounds': {
@@ -755,7 +768,8 @@ export const claimMappings: Record<string, StepMapping> = {
         );
       });
     },
-    isAnswered: claim => Boolean(claim.grounds?.regulatedGrounds?.length || claim.grounds?.otherGrounds?.length),
+    isAnswered: claim =>
+      Boolean(claim.grounds?.regulatedGrounds?.length || claim.grounds?.otherGrounds?.length) && othersDetailed(claim),
   },
 
   'ground-reason': {
@@ -802,7 +816,9 @@ export const claimMappings: Record<string, StepMapping> = {
           ? text(body['excludedGrounds.excludedOtherGroundDetails'])
           : undefined;
       }),
-    isAnswered: claim => Boolean(claim.grounds?.excludedGrounds?.length),
+    isAnswered: claim =>
+      Boolean(claim.grounds?.excludedGrounds?.length) &&
+      (!claim.grounds?.excludedGrounds?.includes('OTHER') || Boolean(claim.grounds.excludedOtherGroundDetails)),
   },
 
   'excluded-reason': {

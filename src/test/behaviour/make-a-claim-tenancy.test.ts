@@ -761,6 +761,35 @@ describe('the details of Others on the grounds page', () => {
   });
 });
 
+describe('changing an answer from the tenancy check your answers page', () => {
+  const COMPLETE = {
+    ...STARTED,
+    tenancy: ASSURED.tenancy,
+    grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'NO' },
+    confirmedSections: ['tenancy-cya'],
+  };
+
+  it('asks the grounds page when other grounds change from No to Yes', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(COMPLETE);
+    const changed = await app.post(`${claimPath('other-grounds-claim')}?returnTo=tenancy-cya`, {
+      hasOtherGrounds: 'yes',
+    });
+    expect(changed.location).toBe(`${claimPath('other-grounds')}?returnTo=tenancy-cya`);
+  });
+
+  it('asks the agreement reason page again when No was saved for later without its reason', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...COMPLETE, tenancy: { ...ASSURED.tenancy, noTenancyAgreementReason: undefined } });
+    const changed = await app.post(`${claimPath('tenancy-start-date')}?returnTo=tenancy-cya`, {
+      'tenancyStartDate-day': '1',
+      'tenancyStartDate-month': '2',
+      'tenancyStartDate-year': '2020',
+    });
+    expect(changed.location).toBe(`${claimPath('tenancy-agreement')}?returnTo=tenancy-cya`);
+  });
+});
+
 describe('changes that leave answers behind', () => {
   it('answers No to owed rent, and drops the rent arrears answers, when every rent arrears ground is unticked', async () => {
     app = await bootMakeAClaim();

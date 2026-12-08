@@ -949,7 +949,12 @@ describe('the task list', () => {
   it('confirms the tenancy and the notice sections separately', async () => {
     app = await bootMakeAClaim();
     givenClaim({
-      tenancy: { tenancyType: 'ASSURED', tenancyStartDate: '2022-09-27', tenancyAgreementAvailable: 'NO' },
+      tenancy: {
+        tenancyType: 'ASSURED',
+        tenancyStartDate: '2022-09-27',
+        tenancyAgreementAvailable: 'NO',
+        noTenancyAgreementReason: 'Lost in a flood',
+      },
       grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['OTHER'], otherGroundsDetails: 'Subletting' },
       confirmedSections: ['tenancy-cya'],
     });
