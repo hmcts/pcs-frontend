@@ -8,6 +8,7 @@
   ],
   "emptyTable": "There are no rent periods to show. Check the rent and the date the statement starts.",
   "problems": {
-    "periodNotFound": "That rent period is not in the statement"
+    "periodNotFound": "That rent period is not in the statement",
+    "nothingOwed": "The statement shows no rent owed. Check the rent due and the payments in each period"
   }
 }

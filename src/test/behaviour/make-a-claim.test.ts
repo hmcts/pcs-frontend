@@ -3756,6 +3756,51 @@ describe('build observation fixes', () => {
     expect(dueToday.location).toBe(`${claimPath('rent-statement')}?nav=1`);
   });
 
+  it('does not let the claimant continue from a statement that shows nothing owed', async () => {
+    app = await bootMakeAClaim({ email: 'pl-0015@example.test' });
+    const paidInFull = (amountPaid: string) => ({
+      ...TABLE_CLAIM,
+      rentArrears: {
+        ...TABLE_CLAIM.rentArrears,
+        rentHistoryTable: [
+          {
+            value: {
+              periodStart: '2026-06-01',
+              dateDue: '2026-06-01',
+              amountDue: '100000',
+              datePaid: '2026-06-05',
+              amountPaid,
+            },
+          },
+          {
+            value: {
+              periodStart: '2026-07-01',
+              dateDue: '2026-07-01',
+              amountDue: '100000',
+              datePaid: '2026-07-05',
+              amountPaid,
+            },
+          },
+        ],
+      },
+    });
+    for (const amountPaid of ['100000', '120000']) {
+      givenClaim(paidInFull(amountPaid));
+      const refused = await app.post(claimPath('rent-statement'), {});
+      expect(refused.location).toBe(`${claimPath('rent-statement')}?problem=nothingOwed`);
+      const shown = await page(refused.location as string);
+      expect(shown.title).toMatch(/^Error: Rent statement/);
+      expect(shown.querySelector('.govuk-error-summary')?.textContent).toContain(
+        'The statement shows no rent owed. Check the rent due and the payments in each period'
+      );
+      expect((await app.post(claimPath('rent-statement'), { action: 'saveForLater' })).location).not.toContain(
+        'nothingOwed'
+      );
+    }
+    givenClaim(TABLE_CLAIM);
+    expect((await app.post(claimPath('rent-statement'), {})).location).not.toContain('nothingOwed');
+  });
+
   it('keeps a period’s changed rent due when the same start date is saved again', async () => {
     app = await bootMakeAClaim({ email: 'pl-0014@example.test' });
     givenClaim(TABLE_CLAIM);

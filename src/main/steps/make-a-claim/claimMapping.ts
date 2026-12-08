@@ -34,6 +34,7 @@ import {
   removeRentTablePayment,
   rentPeriodEnd,
   rentPeriodsWithinLimit,
+  rentStatementTotal,
   statementStartOf,
 } from './rentHistory';
 
@@ -1245,8 +1246,9 @@ export const claimMappings: Record<string, StepMapping> = {
     isAnswered: claim => Boolean(claim.rentArrears?.rentHistoryTable?.length),
   },
 
+  // A statement that shows nothing owed isn't proof of rent arrears, so it doesn't answer the page.
   'rent-statement': {
-    isAnswered: claim => Boolean(claim.rentArrears?.rentHistoryTable?.length),
+    isAnswered: claim => rentStatementTotal(claim.rentArrears?.rentHistoryTable) > 0,
   },
 
   'rent-statement-payment': {
@@ -1500,6 +1502,7 @@ export function rentPaymentPeriodOf(req: Request, claim: CitizenPossessionClaim)
 
 /** The `?problem=` the rent statement is sent back with when a payment page names a period it does not have. */
 export const PERIOD_NOT_FOUND = 'periodNotFound';
+export const NOTHING_OWED = 'nothingOwed';
 
 /**
  * The dates a payment in a period must fall between: from when its rent was due to the period's last day. The first
