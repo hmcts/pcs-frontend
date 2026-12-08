@@ -316,12 +316,6 @@ function validateListing(
       'Enter a valid time of hearing, like 10:30am or 14:30'
     );
   }
-  // A draft saved when several could be chosen opens with none, for the judge to choose one.
-  add(
-    ['in-person', 'video', 'telephone', 'none'].includes(value(formData, `${prefix}-format`)),
-    `${prefix}-format`,
-    'Select in person, video hearing, telephone or not specified'
-  );
   if (directions.includes('defence')) {
     date(`${prefix}-defence-date`, 'Enter a valid defence date');
   }

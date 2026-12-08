@@ -20,8 +20,7 @@ export const NOTICE_STATEMENTS: Record<string, string> = {
 
 /**
  * The order's last numbered clause, if the judge said it was made on the court's own initiative or without notice. It
- * has a list of its own, whose number runs on from the clauses before it, and its own id: the statement was once an
- * unnumbered paragraph, and a draft saved with that still updates.
+ * has a list of its own, whose number runs on from the clauses before it.
  */
 export function addNoticeStatement(order: DocBuilder, data: OrderData): void {
   const choice = value(data, 'order-notice');
@@ -31,7 +30,7 @@ export function addNoticeStatement(order: DocBuilder, data: OrderData): void {
   }
   const datePrefix = NOTICE_DATE_PREFIXES[choice];
   order.orderedList('notice-clauses', list =>
-    list.item(`${choice}-clause`, content => {
+    list.item(`${choice}-statement`, content => {
       content
         .fact('statement', statement, { sourceId: selectedControlId(data, 'order-notice') })
         .fact('date', date(data, datePrefix), { sourceId: datePrefix })

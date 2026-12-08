@@ -7,8 +7,6 @@ import {
   openPage,
   recordAttendance,
   selectTab,
-  startWithOrder,
-  submittedOrders,
   type,
   typeDate,
   uncheck,
@@ -191,31 +189,6 @@ describe('make an order: adjournment', () => {
     const reopened = await openPage((await app.get(PAGE)).text);
     expect(control('[name="adj-format"]:checked').value).toBe('none');
     expect(reopened.documentText()).not.toContain('The hearing will be');
-  });
-
-  it('asks for one format on a draft saved with two', async () => {
-    const page = await openPage((await app.get(PAGE)).text);
-    recordAttendance();
-    selectTab('tab-adjournment');
-    check('adj-type', 'further-hearing');
-    typeDate('adj-hearing-date-next-list', '1', '10', '2026');
-    type('adj-time-estimate-minutes', '30');
-    expect((await app.post(PAGE, page.body('SAVE_DRAFT'))).status).toBe(302);
-    const { order } = submittedOrders()[0] as { order: { formData: Record<string, unknown> } };
-    startWithOrder({ formData: { ...order.formData, 'adj-format': ['in-person', 'video'] } });
-
-    const reopened = await openPage((await app.get(PAGE)).text);
-    expect(document.querySelector('[name="adj-format"]:checked')).toBeNull();
-    expect(reopened.documentText()).not.toContain('The hearing will be');
-    const refused = await app.post(PAGE, reopened.body('SUBMIT_FOR_REVIEW'));
-    expect(refused.status).toBe(400);
-    const corrected = await openPage(refused.text);
-    expect(control('#adj-format-error').textContent).toContain(
-      'Select in person, video hearing, telephone or not specified'
-    );
-    check('adj-format', 'telephone');
-    expect(corrected.documentText()).toContain('The hearing will be by telephone.');
-    expect((await app.post(PAGE, corrected.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
   });
 
   it('adds current rent to the conditions only when the judge chooses it', async () => {
