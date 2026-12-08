@@ -156,11 +156,13 @@ async function returnAfterChange(
 
 /**
  * Saves the claim, sending the claimant to the draft changed page when another tab saved first. Whether it was saved.
+ * `onRefused` runs before that redirect, because ending the response saves the session.
  */
 export async function saveFromPage(
   req: Request,
   claim: CitizenPossessionClaim,
-  confirmedSections: readonly string[]
+  confirmedSections: readonly string[],
+  onRefused?: () => void
 ): Promise<boolean> {
   try {
     await saveClaimDraft(req, claim, confirmedSections);
@@ -169,6 +171,7 @@ export async function saveFromPage(
     if (!isDraftChanged(error)) {
       throw error;
     }
+    onRefused?.();
     req.res?.redirect(303, draftChangedUrl(req.res.locals.validatedCase?.id ?? ''));
     return false;
   }
@@ -203,9 +206,11 @@ async function saveAnswers(req: Request, stepName: string, apply: (claim: Citize
   // The rent statement start date lives in the session, set as the answers are applied; a refused save undoes it.
   const remembered = req.session?.rentStatementPeriods;
   const claim = answeredClaim(req, apply);
-  if (!(await saveFromPage(req, claim, confirmationsAfterSave(readClaim(req), claim, stepName))) && req.session) {
-    req.session.rentStatementPeriods = remembered;
-  }
+  await saveFromPage(req, claim, confirmationsAfterSave(readClaim(req), claim, stepName), () => {
+    if (req.session) {
+      req.session.rentStatementPeriods = remembered;
+    }
+  });
 }
 
 /**
