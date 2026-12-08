@@ -2256,38 +2256,38 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@launchdarkly/eventsource@npm:0.2.5":
-  version: 0.2.5
-  resolution: "@launchdarkly/eventsource@npm:0.2.5"
-  checksum: 10/d622e2b0a212749c86fcd12957353ab3c05d169103f9f3e4d89e7739d6088c5dbc005921327ff17c7295673ba827b899051d8969c13f6fd536f0f9e61e426941
+"@launchdarkly/eventsource@npm:0.2.6":
+  version: 0.2.6
+  resolution: "@launchdarkly/eventsource@npm:0.2.6"
+  checksum: 10/8dced7234c11ba192051ef331bdd47e7b8d2b24c9d87d56c4021fc438d86ab0e07ec95c5d582b3b22abf2577d222ac67282200ca972c83508ef0c32798af6796
   languageName: node
   linkType: hard
 
-"@launchdarkly/js-sdk-common@npm:2.32.3":
-  version: 2.32.3
-  resolution: "@launchdarkly/js-sdk-common@npm:2.32.3"
-  checksum: 10/f164b921a4f9416c21685ec97721dffcc6be93186b17055c72bf7316043a113475475a57cd98ca69447b3be11f4b3b5c737c58717c29d3000312486cf55f90e2
+"@launchdarkly/js-sdk-common@npm:2.32.4":
+  version: 2.32.4
+  resolution: "@launchdarkly/js-sdk-common@npm:2.32.4"
+  checksum: 10/b36e36dc780abd5993205dddfd3015fc31e741797a0153e02f5855438265aa77e4fc5feace0586077f4cf37cf168ba6809a9fda8acec51528ae24ecef7c57fea
   languageName: node
   linkType: hard
 
-"@launchdarkly/js-server-sdk-common@npm:2.26.8":
-  version: 2.26.8
-  resolution: "@launchdarkly/js-server-sdk-common@npm:2.26.8"
+"@launchdarkly/js-server-sdk-common@npm:2.27.0":
+  version: 2.27.0
+  resolution: "@launchdarkly/js-server-sdk-common@npm:2.27.0"
   dependencies:
-    "@launchdarkly/js-sdk-common": "npm:2.32.3"
+    "@launchdarkly/js-sdk-common": "npm:2.32.4"
     semver: "npm:7.5.4"
-  checksum: 10/ed056dc1cea5e1dd912a023cbacc6e99c7168b2eed3a8ce697a155d5c087e4d81586aebdad096c312586803cea95faf9f0547894be064fbaa6bb112eed3e71b7
+  checksum: 10/58725465bbf9d4b7042fc773c68e26801af81380296601d27f89ed23c5bb63050f245217f8bcea13861c40b6d40433b589a22caeccfd5d5081515af01665f70f
   languageName: node
   linkType: hard
 
-"@launchdarkly/node-server-sdk@npm:9.17.1":
-  version: 9.17.1
-  resolution: "@launchdarkly/node-server-sdk@npm:9.17.1"
+"@launchdarkly/node-server-sdk@npm:9.17.2":
+  version: 9.17.2
+  resolution: "@launchdarkly/node-server-sdk@npm:9.17.2"
   dependencies:
-    "@launchdarkly/eventsource": "npm:0.2.5"
-    "@launchdarkly/js-server-sdk-common": "npm:2.26.8"
+    "@launchdarkly/eventsource": "npm:0.2.6"
+    "@launchdarkly/js-server-sdk-common": "npm:2.27.0"
     https-proxy-agent: "npm:^7.0.6"
-  checksum: 10/8661653529fa9584d93fa7349564e288b997e1ea397d3e086a570634ecfd167fafde7b5b09a3df5f4eaf7643c870f52d1609eeca1808f2739826ed512143534a
+  checksum: 10/fb3fd33ada1a1f51e6cb999c551f290d63712f0abf579bc97340c441b0a1187f4c26d4e01babaf38ddb390ccc6c114265934c1ebb6efe1f37b24867578803dfe
   languageName: node
   linkType: hard
 
@@ -11998,7 +11998,7 @@ __metadata:
     "@hmcts/nodejs-healthcheck": "npm:1.8.6"
     "@hmcts/playwright-common": "npm:1.1.8"
     "@hmcts/properties-volume": "npm:1.4.1"
-    "@launchdarkly/node-server-sdk": "npm:9.17.1"
+    "@launchdarkly/node-server-sdk": "npm:9.17.2"
     "@ministryofjustice/frontend": "npm:^11.0.0"
     "@opentelemetry/api": "npm:1.9.1"
     "@opentelemetry/winston-transport": "npm:0.31.0"
