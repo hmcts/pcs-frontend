@@ -19,10 +19,10 @@ export const tenancyTypeDetails = {
   enterCorrectTenancyDetailsErrorMessage: `Rhowch y manylion cywir ar gyfer y denantiaeth, drwydded neu gontract meddiannaeth`,
   characterLimitErrorMessage: `Rhaid i’r math cywir o denantiaeth, contract meddiannaeth neu drwydded fod yn 60 nod neu lai`,
   tenancyDocumentDynamicLink: `Gweld copi o’r denantiaeth, y contract meddiannaeth neu’r cytundeb trwydded (yn agor mewn tab newydd)`,
-  secureOccupationContractText: `Mae’r eiddo yn cael ei osod o dan gontract meddiannaeth diogel`,
-  standardOccupationContractText: `Mae’r eiddo yn cael ei osod o dan gontract meddiannaeth safonol`,
-  otherTenancyTypeWalesText: `Rhoddodd yr hawlydd y wybodaeth ganlynol am eich math o denantiaeth, contract meddiannaeth neu gytundeb trwydded: `,
-  otherTenancyTypeText: `Rhoddodd yr hawlydd y wybodaeth ganlynol am eich math o denantiaeth, contract meddiannaeth neu gytundeb trwydded: `,
+  secureOccupationContractHiddenText: `Mae’r eiddo yn cael ei osod o dan gontract meddiannaeth diogel`,
+  standardOccupationContractHiddenText: `Mae’r eiddo yn cael ei osod o dan gontract meddiannaeth safonol`,
+  otherTenancyTypeWalesHiddenText: `Rhoddodd yr hawlydd y wybodaeth ganlynol am eich math o denantiaeth, contract meddiannaeth neu gytundeb trwydded: `,
+  otherTenancyTypeHiddenText: `Rhoddodd yr hawlydd y wybodaeth ganlynol am eich math o denantiaeth, contract meddiannaeth neu gytundeb trwydded: `,
 
   tenancyTypeIdentifiers: {
     secureContract: `secure contract`,

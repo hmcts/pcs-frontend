@@ -19,10 +19,10 @@ export const tenancyTypeDetails = {
   enterCorrectTenancyDetailsErrorMessage: `Enter the correct tenancy, licence or occupation contract details`,
   characterLimitErrorMessage: `Tenancy, occupation contract or licence type must be 60 characters or less`,
   tenancyDocumentDynamicLink: `View a copy of the tenancy, occupation contract or licence agreement (opens in new tab)`,
-  secureOccupationContractText: `The property is let under a secure occupation contract`,
-  standardOccupationContractText: `The property is let under a standard occupation contract`,
-  otherTenancyTypeWalesText: `The claimant provided the following information about your tenancy, occupation contract or licence agreement type: `,
-  otherTenancyTypeText: `The claimant provided the following information about your tenancy, occupation contract or licence agreement type: `,
+  secureOccupationContractHiddenText: `The property is let under a secure occupation contract`,
+  standardOccupationContractHiddenText: `The property is let under a standard occupation contract`,
+  otherTenancyTypeWalesHiddenText: `The claimant provided the following information about your tenancy, occupation contract or licence agreement type: `,
+  otherTenancyTypeHiddenText: `The claimant provided the following information about your tenancy, occupation contract or licence agreement type: `,
 
   tenancyTypeIdentifiers: {
     secureContract: `secure contract`,

@@ -1063,17 +1063,17 @@ export class RespondToClaimAction implements IAction {
       if (tenancyType === tenancyTypeIdentifiers.secureContract) {
         await performValidation('text', {
           elementType: 'listItem',
-          text: tenancyTypeDetails.secureOccupationContractText,
+          text: tenancyTypeDetails.secureOccupationContractHiddenText,
         });
       } else if (tenancyType === tenancyTypeIdentifiers.standardContract) {
         await performValidation('text', {
           elementType: 'listItem',
-          text: tenancyTypeDetails.standardOccupationContractText,
+          text: tenancyTypeDetails.standardOccupationContractHiddenText,
         });
       } else if (tenancyType === tenancyTypeIdentifiers.other) {
         await performValidation('text', {
           elementType: 'listItem',
-          text: `${tenancyTypeDetails.otherTenancyTypeWalesText}${submitCaseApiDataWales.submitCaseRentOtherTenancy.otherLicenceTypeDetails}`,
+          text: `${tenancyTypeDetails.otherTenancyTypeWalesHiddenText}${submitCaseApiDataWales.submitCaseRentOtherTenancy.otherLicenceTypeDetails}`,
         });
       }
     } else {
@@ -1085,7 +1085,7 @@ export class RespondToClaimAction implements IAction {
       } else if (tenancyType === tenancyTypeIdentifiers.other) {
         await performValidation('text', {
           elementType: 'listItem',
-          text: `${tenancyTypeDetails.otherTenancyTypeText}${submitCaseApiData.submitCasePayloadOtherTenancy.tenancy_DetailsOfOtherTypeOfTenancyLicence}`,
+          text: `${tenancyTypeDetails.otherTenancyTypeHiddenText}${submitCaseApiData.submitCasePayloadOtherTenancy.tenancy_DetailsOfOtherTypeOfTenancyLicence}`,
         });
       }
     }
