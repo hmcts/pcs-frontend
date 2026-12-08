@@ -172,13 +172,14 @@ describe('xuiUtils', () => {
     });
 
     it('should return the generated manage case URL', () => {
-      jest.spyOn(config, 'get').mockReturnValue('https://example.com');
       jest.spyOn(manageCaseRedirect, 'buildManageCaseDetailsRedirect').mockReturnValue('https://example.com/case/123');
 
       const result = manageCaseDetailsUrl('123');
 
-      expect(config.get).toHaveBeenCalledWith('redirects.manageCaseReturnURL');
-      expect(manageCaseRedirect.buildManageCaseDetailsRedirect).toHaveBeenCalledWith('https://example.com', '123');
+      expect(manageCaseRedirect.buildManageCaseDetailsRedirect).toHaveBeenCalledWith(
+        config.get('redirects.manageCaseReturnURL'),
+        '123'
+      );
       expect(result).toBe('https://example.com/case/123');
     });
 

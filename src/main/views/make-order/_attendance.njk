@@ -63,6 +63,8 @@
       },
       classes: "govuk-input--width-20",
       value: draft[party.id + "-name"],
+      disabled: draft[party.id + "-attendance"] in unrepresentedAttendance,
+      attributes: { "data-representative-name": "" },
       errorMessage: validationErrors[party.id + "-name"]
     }) }}
   </div>

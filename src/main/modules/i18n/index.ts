@@ -7,9 +7,6 @@ import type { Express, NextFunction, Request, Response } from 'express';
 import i18next, { type InitOptions, type TFunction } from 'i18next';
 import Backend from 'i18next-fs-backend';
 import { LanguageDetector, handle as i18nextHandle } from 'i18next-http-middleware';
-import type { Environment } from 'nunjucks';
-import { z } from 'zod';
-import { makeZodI18nMap } from 'zod-i18n-map';
 
 import { ordinalDate, pluralPossessive } from './formatters';
 
@@ -103,6 +100,7 @@ export function getValidatedLanguage(req: Request): AllowedLang {
     (typeof req.query?.lang === 'string' && req.query.lang) ||
     (Array.isArray(req.query?.lang) && typeof req.query.lang[0] === 'string' && req.query.lang[0]) ||
     (typeof req.body?.lang === 'string' && req.body.lang) ||
+    (typeof req.cookies?.lang === 'string' && req.cookies.lang) ||
     '';
   const normalized = raw.toLowerCase().trim();
   return allowedLanguages.includes(normalized as AllowedLang) ? (normalized as AllowedLang) : 'en';
@@ -150,16 +148,6 @@ export function populateCommonTranslations(req: Request, res: Response, t: TFunc
   }
 }
 
-/** Sets up Nunjucks globals for i18n. */
-export function setupNunjucksGlobals(env: Environment | undefined, globals: Record<string, unknown>): void {
-  if (!env) {
-    return;
-  }
-  for (const [key, value] of Object.entries(globals)) {
-    env.addGlobal(key, value);
-  }
-}
-
 /** Creates i18next configuration. */
 function createI18nextConfig(localesDir: string, namespaces: string[]): InitOptions {
   return {
@@ -192,6 +180,9 @@ function createI18nextConfig(localesDir: string, namespaces: string[]): InitOpti
 export class I18n {
   private readonly logger = Logger.getLogger('i18n');
 
+  /** Settles once the translation resources for every namespace and language are loaded. */
+  public ready: Promise<void> = Promise.resolve();
+
   public enableFor(app: Express): void {
     const candidates = [
       process.env.LOCALES_DIR || '',
@@ -215,16 +206,19 @@ export class I18n {
     const ns = localesDir ? discoverNamespaces(localesDir, 'en') : ['common'];
     const i18nextConfig = createI18nextConfig(localesDir || '', ns);
 
-    i18next
-      .use(Backend)
-      .use(LanguageDetector)
-      .init(i18nextConfig, err => {
-        if (err) {
-          this.logger.error('[i18n] init error', err);
-        } else {
-          this.logger.info('[i18n] initialised OK');
-        }
-      });
+    this.ready = new Promise<void>(resolve => {
+      i18next
+        .use(Backend)
+        .use(LanguageDetector)
+        .init(i18nextConfig, err => {
+          if (err) {
+            this.logger.error('[i18n] init error', err);
+          } else {
+            this.logger.info('[i18n] initialised OK');
+          }
+          resolve();
+        });
+    });
 
     pluralPossessive(i18next);
     ordinalDate(i18next);
@@ -244,11 +238,7 @@ export class I18n {
       res.locals.t = t;
       res.locals.htmlLang = lang;
 
-      setupNunjucksGlobals(req.app.locals?.nunjucksEnv, { lang, t, htmlLang: lang });
-
       next();
     });
-
-    z.setErrorMap(makeZodI18nMap({ t: i18next.t }));
   }
 }

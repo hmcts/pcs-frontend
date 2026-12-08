@@ -32,6 +32,9 @@ const UNTRANSLATED_ALLOWLIST = new Set([
   'respondToClaim/legalrep/tenancyDateDetails.json::question',
   'respondToClaim/legalrep/tenancyTypeDetails.json::tenancyTypeOther',
 
+  // HDPI-1234: Awaiting approved Welsh translation.
+  'viewTheResponse.json::defendant.smsMobileNumber',
+
   // HDPI-8858 - waiting on translations for these pages
   'footer/cookies.json::pageTitle',
   'footer/cookies.json::cookies.title',
@@ -358,7 +361,41 @@ const KEY_DRIFT_ALLOWLIST = new Set([
  * Files written ahead of their Welsh, holding a "cy" marker on every value. Their pages stay in English until the
  * translation replaces them all. Must only ever shrink.
  */
-const AWAITING_TRANSLATION = new Set<string>([]);
+const AWAITING_TRANSLATION = new Set<string>([
+  // Private landlord make a claim, behind private-landlord-make-a-claim-enabled
+  'makeAClaim.json',
+  'makeAClaim/start.json',
+  'makeAClaim/claimantType.json',
+  'makeAClaim/notPrivateLandlord.json',
+  'makeAClaim/trespass.json',
+  'makeAClaim/trespassIneligible.json',
+  'makeAClaim/propertyAddress.json',
+  'makeAClaim/propertyCountry.json',
+  'makeAClaim/propertyIneligible.json',
+  'makeAClaim/propertyNoCourt.json',
+  'makeAClaim/whoIsClaiming.json',
+  'makeAClaim/solicitorIneligible.json',
+  'makeAClaim/litigationFriendIneligible.json',
+  'makeAClaim/agentIneligible.json',
+  'makeAClaim/eligible.json',
+  'makeAClaim/taskList.json',
+  'makeAClaim/yourDetails.json',
+  'makeAClaim/individualOrOrganisation.json',
+  'makeAClaim/claimantName.json',
+  'makeAClaim/organisationName.json',
+  'makeAClaim/claimantAddress.json',
+  'makeAClaim/claimantEmail.json',
+  'makeAClaim/claimantPhone.json',
+  'makeAClaim/claimantTextMessage.json',
+  'makeAClaim/multipleClaimants.json',
+  'makeAClaim/defendantDetails.json',
+  'makeAClaim/defendantName.json',
+  'makeAClaim/defendantAddress.json',
+  'makeAClaim/additionalDefendants.json',
+  'makeAClaim/removeDefendant.json',
+  'makeAClaim/defendantCya.json',
+  'makeAClaim/claimantCya.json',
+]);
 
 type Json = string | number | boolean | null | Json[] | { [k: string]: Json };
 

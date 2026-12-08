@@ -1,5 +1,4 @@
 {% extends "xui-layout.njk" %}
-{% extends "xui-event-page.njk" %}
 
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "macros/xuiConfirmationPanel.njk" import xuiConfirmationPanel %}
@@ -10,11 +9,15 @@
 {% block content %}
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds">
-  
-      {{ xuiConfirmationPanel({ 
-      titleText: title,
-      bodyLines: [caseNumber, propertyAddress, caseName] 
+
+      {{ caseTitle({
+        heading: pageHeading,
+        caseReference: caseNumber,
+        propertyAddress: propertyAddress,
+        caseName: caseName
       }) }}
+
+      {{ xuiConfirmationPanel({ title: title }) }}
 
       {# TODO HDPI-7344: the warrant number once there is one. #}
       <p class="govuk-body">We've sent an email to the claimant with the eviction date.</p>

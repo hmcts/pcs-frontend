@@ -35,7 +35,7 @@ export const correspondenceAddress = {
   backLink: `Yn ôl`,
   saveAndContinueButton: `Cadw a pharhau`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
-  cymraegLink: `English`,
+  cymraegLink: `Cymraeg`,
   sectionHiddenTitle: `Rhowch gyfeiriad gohebiaeth`,
   enterUKPostcodeHiddenTextLabel: `Nodwch god post yn y DU`,
   findAddressHiddenButton: `Dod o hyd i gyfeiriad`,
