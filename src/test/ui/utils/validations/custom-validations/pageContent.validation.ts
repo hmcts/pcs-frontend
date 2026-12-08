@@ -210,7 +210,10 @@ export class PageContentValidation implements IValidation {
 
   private async getPageData(pageName: string): Promise<object | null> {
     const pageData = this.loadPageDataFile(pageName);
-    if (!(pageName === 'home' || pageName === 'claims') && !test.info().title.includes('@LR')) {
+    if (
+      !(pageName === 'home' || pageName === 'claims' || pageName === 'accessYourCase') &&
+      !test.info().title.includes('@LR')
+    ) {
       const contactUsData = this.loadSectionDataFile('contactUs');
       if (contactUsData) {
         await performAction(
