@@ -47,9 +47,9 @@ function monthsFromToday(months: number): Date {
   return date;
 }
 
-/** The day quick dates in a control count from: the chosen hearing's date where the control asks for it, else today. */
-function quickDateBase(form: HTMLFormElement, control: Element): Date {
-  if (control.closest('[data-pills-from="hearing"]')) {
+/** The day quick dates count from: the chosen hearing's date where they count from the hearing, else today. */
+function quickDateBase(form: HTMLFormElement, fromHearing: boolean): Date {
+  if (fromHearing) {
     const context = readOrderContext(form);
     const day = context.hearings.find(({ id }) => id === chosenMadeAt(form, context))?.day;
     if (day) {
@@ -75,7 +75,6 @@ function sameDay(parts: DateParts, date: Date): boolean {
 /** Quick dates: "14 days" pills, and shorthand such as 2w or 3m typed into the day field. */
 export function initDatePills(form: HTMLFormElement): void {
   const { bankHolidays } = readOrderContext(form);
-  let filling = false;
   const controls = (): HTMLElement[] => [...form.querySelectorAll<HTMLElement>('.pcs-date-with-pills')];
   const partsOf = (control: HTMLElement): DateParts | undefined => {
     const day = control.querySelector<HTMLInputElement>('input[name$="-day"]');
@@ -84,25 +83,15 @@ export function initDatePills(form: HTMLFormElement): void {
   const pills = (control: HTMLElement): HTMLElement[] => [
     ...control.querySelectorAll<HTMLElement>('[data-date-pill-days]'),
   ];
-  // The pill the date came from shows as chosen, until the judge types a date of their own.
-  const press = (control: HTMLElement, chosen?: HTMLElement): void =>
-    pills(control).forEach(pill => pill.setAttribute('aria-pressed', String(pill === chosen)));
-  const pressed = (control: HTMLElement): HTMLElement | undefined =>
-    pills(control).find(pill => pill.getAttribute('aria-pressed') === 'true');
+  const fromHearing = (control: HTMLElement): boolean => control.dataset.pillsFrom === 'hearing';
   const fill = (control: HTMLElement, pill: HTMLElement): void => {
     const parts = partsOf(control);
     if (!parts) {
       return;
     }
-    const date = daysAfter(quickDateBase(form, control), Number(pill.dataset.datePillDays));
+    const date = daysAfter(quickDateBase(form, fromHearing(control)), Number(pill.dataset.datePillDays));
     setDate(parts, quickDate(pill, date, bankHolidays));
-    filling = true;
-    try {
-      parts[0].dispatchEvent(new Event('input', { bubbles: true }));
-    } finally {
-      filling = false;
-    }
-    press(control, pill);
+    parts[0].dispatchEvent(new Event('input', { bubbles: true }));
   };
   // An empty date that has a default is given it once the judge can see it, as when they choose the option it is for.
   const fillDefaults = (): void =>
@@ -114,31 +103,25 @@ export function initDatePills(form: HTMLFormElement): void {
       }
     });
 
-  // A saved date that is one of the quick dates shows that pill as chosen.
-  controls().forEach(control => {
-    const parts = partsOf(control);
-    const base = quickDateBase(form, control);
-    if (parts && !control.closest('[data-working-days]')) {
-      press(
-        control,
-        pills(control).find(pill => sameDay(parts, daysAfter(base, Number(pill.dataset.datePillDays))))
-      );
-    }
-  });
+  let hearingDay = quickDateBase(form, true);
   fillDefaults();
 
   form.addEventListener('change', event => {
     const target = event.target as HTMLInputElement;
     if (target.name === 'made-at') {
-      // A date from a pill counts from the hearing, so it moves with the judge's choice of hearing.
+      // A quick date counted from the hearing moves with the judge's choice of hearing.
       controls()
-        .filter(control => control.dataset.pillsFrom === 'hearing')
+        .filter(fromHearing)
         .forEach(control => {
-          const pill = pressed(control);
+          const parts = partsOf(control);
+          const pill = pills(control).find(
+            ({ dataset }) => parts && sameDay(parts, daysAfter(hearingDay, Number(dataset.datePillDays)))
+          );
           if (pill) {
             fill(control, pill);
           }
         });
+      hearingDay = quickDateBase(form, true);
     }
     if (target.type === 'radio' || target.type === 'checkbox') {
       fillDefaults();
@@ -147,14 +130,10 @@ export function initDatePills(form: HTMLFormElement): void {
 
   form.addEventListener('input', event => {
     const field = event.target;
-    if (!(field instanceof HTMLInputElement) || !/-(day|month|year)$/.test(field.name) || filling) {
+    if (!(field instanceof HTMLInputElement) || !field.name.endsWith('-day')) {
       return;
     }
-    const control = field.closest<HTMLElement>('.pcs-date-with-pills');
-    if (control) {
-      press(control);
-    }
-    const shorthand = field.name.endsWith('-day') && /^(\d+)\s*([dwm])$/i.exec(field.value.trim());
+    const shorthand = /^(\d+)\s*([dwm])$/i.exec(field.value.trim());
     const parts = shorthand && dateParts(form, field.name.slice(0, -'-day'.length));
     if (!shorthand || !parts || !Number.isSafeInteger(Number(shorthand[1]))) {
       return;
@@ -194,19 +173,6 @@ export function initOptionRows(form: HTMLFormElement): void {
       radio.checked = true;
       radio.dispatchEvent(new Event('change', { bubbles: true }));
     }
-  });
-  // Choosing an option clears what the judge gave for the others.
-  form.addEventListener('change', ({ target }) => {
-    const chosen = target instanceof HTMLInputElement && target.type === 'radio' && target.closest('[data-option-row]');
-    if (!chosen) {
-      return;
-    }
-    chosen.parentElement!.querySelectorAll<HTMLElement>(':scope > [data-option-row]').forEach(row => {
-      if (row !== chosen) {
-        row.querySelectorAll<HTMLInputElement>('.pcs-option-row__fields input').forEach(field => (field.value = ''));
-        row.querySelectorAll('[data-date-pill-days]').forEach(pill => pill.setAttribute('aria-pressed', 'false'));
-      }
-    });
   });
   // Only the chosen option's date is needed, so only it is marked required. Also run now,
   // as a browser that restores the form does not say so with a change event.

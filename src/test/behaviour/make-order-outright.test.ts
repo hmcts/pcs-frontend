@@ -146,22 +146,17 @@ describe('make an order: outright possession', () => {
     const page = await openPage((await app.get(PAGE)).text);
     const pill = (days: number): HTMLButtonElement =>
       control<HTMLButtonElement>(`#outright-by-date-pills [data-date-pill-days="${days}"]`);
-    const chosen = (): string[] =>
-      [14, 28, 42].filter(days => pill(days).getAttribute('aria-pressed') === 'true').map(String);
 
     check('outright-possession', 'by');
     expect(page.orderText()).toContain('on or before 4pm on 27 October 2026.');
-    expect(chosen()).toEqual(['14']);
 
     pill(28).click();
     expect(page.orderText()).toContain('on or before 4pm on 10 November 2026.');
     pill(42).click();
     expect(page.orderText()).toContain('on or before 4pm on 24 November 2026.');
-    expect(chosen()).toEqual(['42']);
 
-    // A date of the judge's own, past or future, deselects the quick date and is not overwritten.
+    // A date of the judge's own, past or future, is not overwritten.
     typeDate('outright-by-date', '1', '9', '2026');
-    expect(chosen()).toEqual([]);
     expect(page.orderText()).toContain('on or before 4pm on 1 September 2026.');
     check('outright-possession', 'forthwith');
     check('outright-possession', 'by');
@@ -175,6 +170,13 @@ describe('make an order: outright possession', () => {
     expect(page.orderText()).toContain('on or before 4pm on 27 October 2026.');
     check('made-at', '2');
     expect(page.orderText()).toContain('on or before 4pm on 4 December 2026.');
+
+    // Moves again from there, but a date of the judge's own stays as they gave it.
+    check('made-at', '1');
+    expect(page.orderText()).toContain('on or before 4pm on 27 October 2026.');
+    typeDate('outright-by-date', '1', '11', '2026');
+    check('made-at', '2');
+    expect(page.orderText()).toContain('on or before 4pm on 1 November 2026.');
   });
 
   it('requires judgment for arrears with a money judgment, and the payment terms only if the judge gives them', async () => {

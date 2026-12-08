@@ -151,29 +151,6 @@ describe('make an order: adjournment', () => {
     ]);
   });
 
-  it('clears the listing options the judge leaves', async () => {
-    await openPage((await app.get(PAGE)).text);
-    selectTab('tab-adjournment');
-    check('adj-type', 'further-hearing');
-    const day = (option: string): string => control(`[name="adj-hearing-date-${option}-day"]`).value;
-    const pill = (option: string): HTMLButtonElement =>
-      control<HTMLButtonElement>(`#adj-hearing-date-${option}-pills [data-date-pill-days="14"]`);
-
-    pill('specific').click();
-    type('adj-specific-time', '10:30am');
-    expect(day('specific')).not.toBe('');
-
-    // A quick date chooses its option, which keeps the date while the one left is cleared.
-    pill('next-list').click();
-    expect(control('[name="adj-when"][value="next-list"]').checked).toBe(true);
-    expect([day('next-list') !== '', pill('next-list').getAttribute('aria-pressed')]).toEqual([true, 'true']);
-    expect([day('specific'), pill('specific').getAttribute('aria-pressed')]).toEqual(['', 'false']);
-    expect(control('[name="adj-specific-time"]').value).toBe('');
-
-    check('adj-when', 'next-date');
-    expect([day('next-list'), pill('next-list').getAttribute('aria-pressed')]).toEqual(['', 'false']);
-  });
-
   it('holds the hearing in one format or none, and keeps none on a saved draft', async () => {
     const page = await openPage((await app.get(PAGE)).text);
     selectTab('tab-adjournment');
