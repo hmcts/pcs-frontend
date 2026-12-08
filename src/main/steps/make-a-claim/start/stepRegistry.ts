@@ -11,7 +11,6 @@ import { step as solicitorIneligible } from './solicitor-ineligible';
 import { step as start } from './start';
 import { step as trespass } from './trespass';
 import { step as trespassIneligible } from './trespass-ineligible';
-import { step as walesClaimantType } from './wales-claimant-type';
 import { step as whoIsClaiming } from './who-is-claiming';
 
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
@@ -25,7 +24,6 @@ export const startStepRegistry: Record<string, StepDefinition> = {
   'property-address': propertyAddress,
   'property-ineligible': propertyIneligible,
   'property-no-court': propertyNoCourt,
-  'wales-claimant-type': walesClaimantType,
   'who-is-claiming': whoIsClaiming,
   'solicitor-ineligible': solicitorIneligible,
   'litigation-friend-ineligible': litigationFriendIneligible,

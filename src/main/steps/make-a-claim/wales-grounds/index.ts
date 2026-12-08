@@ -2,6 +2,7 @@ import { readClaim } from '../claimDraft';
 import { longTextField } from '../fieldBuilders';
 import { FIELD_LIMITS } from '../fieldLimits';
 import { createMakeAClaimStep, isRendering } from '../formStep';
+import { redirectWhenBlocked } from '../walesBlocks';
 
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 import {
@@ -77,4 +78,6 @@ export const step: StepDefinition = createMakeAClaimStep({
     }
     return {};
   },
+  // Ticking section 178 after saying a mandatory document is missing stops the claim here
+  resolveRedirectAfterPost: redirectWhenBlocked('wales-grounds', 'MANDATORY_DOCUMENT_MISSING'),
 });

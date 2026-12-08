@@ -82,6 +82,24 @@ const ANSWERED_CLAIM = {
 const STATEMENT_DOCUMENTS = [{ value: { document: { document_filename: 'statement.pdf' } } }];
 
 /** A claim with every section done, so check your answers is open. */
+/** The Wales landlord answers that let a claim go ahead: written terms served, licensed, and each document served. */
+const WALES_LANDLORD_ANSWERS = {
+  writtenTermsServed: 'YES',
+  writtenTermsService: { methods: ['FIRST_CLASS_POST'], postedDate: '2022-09-20' },
+  writtenTermsAvailable: 'NO',
+  noWrittenTermsReason: 'Lost',
+  rentSmartWalesLicensed: 'YES',
+  landlordRegistrationNumber: 'RSW-1',
+  depositReceived: 'NO',
+  houseInMultipleOccupation: 'NO',
+  energyPerformanceServed: 'NO',
+  noEnergyPerformanceServedReason: 'Not issued',
+  gasSafetyReportServed: 'NO',
+  noGasSafetyReportServedReason: 'No gas supply',
+  electricalInstallationServed: 'NO',
+  noElectricalInstallationServedReason: 'Not inspected',
+} as const;
+
 const COMPLETE_CLAIM = {
   ...ANSWERED_CLAIM,
   rentArrears: {
@@ -415,41 +433,27 @@ describe('before a claim exists', () => {
       ]);
     });
 
-    it('shows the Wales claimant type of a property in Wales', async () => {
+    it('shows a property in Wales the same answers as one in England, with one claimant type', async () => {
       app = await bootMakeAClaim();
       await answer();
       ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'Wales' };
       await app.post('/make-a-claim/property-address', PROPERTY);
-      await app.post('/make-a-claim/wales-claimant-type', { walesClaimantType: 'PRIVATE_LANDLORD' });
       await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
 
-      expect(await rowsOf()).toEqual([
-        ...england.slice(0, 3),
-        {
-          key: 'What type of claimant are you?',
-          value: ['Private landlord'],
-          href: '/make-a-claim/wales-claimant-type',
-          hidden: 'What type of claimant are you?',
-        },
-        england[3],
-      ]);
+      expect(await rowsOf()).toEqual(england);
     });
 
-    it('goes back to it from the country and Wales claimant type once Myself is answered', async () => {
+    it('goes back to it from the country once Myself is answered', async () => {
       app = await bootMakeAClaim();
       await answer();
       ccd.propertyEligibility = { status: 'LEGISLATIVE_COUNTRY_REQUIRED' };
       await app.post('/make-a-claim/property-address', PROPERTY);
       ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'Wales' };
       await app.post('/make-a-claim/property-country', { legislativeCountry: 'Wales' });
-      await app.post('/make-a-claim/wales-claimant-type', { walesClaimantType: 'PRIVATE_LANDLORD' });
       await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
 
-      expect(
-        (await app.post('/make-a-claim/wales-claimant-type', { walesClaimantType: 'PRIVATE_LANDLORD' })).location
-      ).toBe(CHECK_YOUR_ANSWERS);
       expect((await app.post('/make-a-claim/property-country', { legislativeCountry: 'Wales' })).location).toBe(
-        '/make-a-claim/wales-claimant-type'
+        CHECK_YOUR_ANSWERS
       );
       expect(ccd.createRequests).toEqual([]);
     });
@@ -654,7 +658,7 @@ describe('before a claim exists', () => {
     }
   });
 
-  it('asks the Wales claimant type of a cross-border property in Wales before creating the claim', async () => {
+  it('asks who is claiming for a cross-border property in Wales before creating the claim', async () => {
     app = await bootMakeAClaim();
     await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
     await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
@@ -662,7 +666,7 @@ describe('before a claim exists', () => {
     await app.post('/make-a-claim/property-address', PROPERTY);
     ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'Wales' };
     expect((await app.post('/make-a-claim/property-country', { legislativeCountry: 'Wales' })).location).toBe(
-      '/make-a-claim/wales-claimant-type'
+      '/make-a-claim/who-is-claiming'
     );
     expect(ccd.createRequests).toEqual([]);
   });
@@ -735,7 +739,7 @@ describe('before a claim exists', () => {
 
     it.each([
       [{ status: 'ELIGIBLE', legislativeCountry: 'England' }, '/make-a-claim/who-is-claiming'],
-      [{ status: 'ELIGIBLE', legislativeCountry: 'Wales' }, '/make-a-claim/wales-claimant-type'],
+      [{ status: 'ELIGIBLE', legislativeCountry: 'Wales' }, '/make-a-claim/who-is-claiming'],
       [{ status: 'NOT_ENGLAND_OR_WALES' }, '/make-a-claim/property-ineligible'],
       [{ status: 'NO_COURT' }, '/make-a-claim/property-no-court'],
       [{ status: 'LEGISLATIVE_COUNTRY_REQUIRED' }, '/make-a-claim/property-country'],
@@ -832,9 +836,9 @@ describe('before a claim exists', () => {
       it('follows the country pcs-api finds, not the answer, for a postcode that is not on a border', async () => {
         app = await bootMakeAClaim();
         ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'Wales' };
-        expect(await giveProperty()).toBe('/make-a-claim/wales-claimant-type');
+        expect(await giveProperty()).toBe('/make-a-claim/who-is-claiming');
         expect((await app.post(country, { legislativeCountry: 'England' })).location).toBe(
-          '/make-a-claim/wales-claimant-type'
+          '/make-a-claim/who-is-claiming'
         );
       });
 
@@ -891,22 +895,21 @@ describe('before a claim exists', () => {
       });
     });
 
-    it('checks a cross-border property again in Wales, then asks the Wales claimant type', async () => {
+    it('checks a cross-border property again in Wales, then asks who is claiming', async () => {
       app = await bootMakeAClaim();
       ccd.propertyEligibility = { status: 'LEGISLATIVE_COUNTRY_REQUIRED' };
       await giveProperty();
       ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'Wales' };
       expect((await app.post('/make-a-claim/property-country', { legislativeCountry: 'Wales' })).location).toBe(
-        '/make-a-claim/wales-claimant-type'
+        '/make-a-claim/who-is-claiming'
       );
       expect(ccd.eligibilityChecks[1]).toEqual({ postcode: 'LU1 1AB', legislativeCountry: 'Wales' });
       expect(
-        new JSDOM((await app.get('/make-a-claim/wales-claimant-type')).text).window.document
+        new JSDOM((await app.get('/make-a-claim/who-is-claiming')).text).window.document
           .querySelector('.govuk-back-link')
           ?.getAttribute('href')
       ).toBe('/make-a-claim/property-country');
 
-      await app.post('/make-a-claim/wales-claimant-type', { walesClaimantType: 'PRIVATE_LANDLORD' });
       expect(await confirmMyself()).toBe(claimPath('eligible'));
       expect(ccd.createRequests[0].data.citizenPossessionClaim.eligibility.legislativeCountry).toBe('Wales');
     });
@@ -956,38 +959,14 @@ describe('before a claim exists', () => {
       ).location;
     };
 
-    it('asks the Wales claimant type, with the Welsh landlord types', async () => {
+    it('asks a private landlord who is claiming straight after the address, as in England', async () => {
       app = await bootMakeAClaim();
-      expect(await giveWelshProperty()).toBe('/make-a-claim/wales-claimant-type');
-      const page = new JSDOM((await app.get('/make-a-claim/wales-claimant-type')).text).window.document;
-
-      expect(page.title).toMatch(/^What type of claimant are you\? –/);
-      expect(page.querySelector('h1')?.textContent?.trim()).toBe('What type of claimant are you?');
-      expect([...page.querySelectorAll('.govuk-radios__label')].map(label => label.textContent?.trim())).toEqual([
-        'Private landlord',
-        'Registered community landlord',
-        'Mortgage provider',
-      ]);
-      expect(page.querySelector('input[name="walesClaimantType"]:checked')).toBeNull();
-      expect(page.querySelector('.govuk-back-link')?.getAttribute('href')).toBe('/make-a-claim/property-address');
-    });
-
-    it('asks a private landlord who is claiming, then creates the claim for the property in Wales', async () => {
-      app = await bootMakeAClaim();
-      await giveWelshProperty();
-      expect(
-        (await app.post('/make-a-claim/wales-claimant-type', { walesClaimantType: 'PRIVATE_LANDLORD' })).location
-      ).toBe('/make-a-claim/who-is-claiming');
+      expect(await giveWelshProperty()).toBe('/make-a-claim/who-is-claiming');
       expect(
         new JSDOM((await app.get('/make-a-claim/who-is-claiming')).text).window.document
           .querySelector('.govuk-back-link')
           ?.getAttribute('href')
-      ).toBe('/make-a-claim/wales-claimant-type');
-      expect(
-        new JSDOM((await app.get('/make-a-claim/wales-claimant-type')).text).window.document
-          .querySelector('input[name="walesClaimantType"]:checked')
-          ?.getAttribute('value')
-      ).toBe('PRIVATE_LANDLORD');
+      ).toBe('/make-a-claim/property-address');
 
       expect(await confirmMyself()).toBe(claimPath('eligible'));
       expect(ccd.createRequests[0].data.citizenPossessionClaim.eligibility).toEqual({
@@ -998,42 +977,10 @@ describe('before a claim exists', () => {
       expect(storedClaim().eligibility.legislativeCountry).toBe('Wales');
     });
 
-    it.each(['COMMUNITY_LANDLORD', 'MORTGAGE_LENDER'])('turns away a %s with the Wales wording', async type => {
+    it('no longer has a Wales claimant type page', async () => {
       app = await bootMakeAClaim();
       await giveWelshProperty();
-      expect((await app.post('/make-a-claim/wales-claimant-type', { walesClaimantType: type })).location).toBe(
-        '/make-a-claim/not-private-landlord'
-      );
-      const page = new JSDOM((await app.get('/make-a-claim/not-private-landlord')).text).window.document;
-      expect(text(page.body.innerHTML)).toContain(
-        'If you’re a registered community landlord or a mortgage provider, use MyHMCTS instead.'
-      );
-      expect(page.querySelector('.govuk-back-link')?.getAttribute('href')).toBe('/make-a-claim/wales-claimant-type');
-      expect(ccd.createRequests).toEqual([]);
-    });
-
-    it('asks a claimant to choose a Wales claimant type', async () => {
-      app = await bootMakeAClaim();
-      await giveWelshProperty();
-      const refused = await app.post('/make-a-claim/wales-claimant-type', {});
-      const page = new JSDOM(refused.text).window.document;
-      expect(page.title).toMatch(/^Error: /);
-      expect(text(page.body.innerHTML)).toContain('Select what type of claimant you are');
-    });
-
-    it('is not asked about a property in England', async () => {
-      app = await bootMakeAClaim();
-      await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
-      await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
-      expect((await app.post('/make-a-claim/property-address', PROPERTY)).location).toBe(
-        '/make-a-claim/who-is-claiming'
-      );
-      expect((await app.get('/make-a-claim/wales-claimant-type')).location).toBe('/make-a-claim/property-address');
-    });
-
-    it('needs the claimant to be signed in', async () => {
-      app = await bootMakeAClaim({ signedIn: false });
-      expect((await app.get('/make-a-claim/wales-claimant-type')).location).toBe('/login');
+      expect((await app.get('/make-a-claim/wales-claimant-type')).status).toBe(404);
     });
   });
 });
@@ -1244,7 +1191,7 @@ describe('the occupation contract for a property in Wales', () => {
           'tenancyAgreementAvailable.noTenancyAgreementReason': 'Lost in a flood',
         })
       ).location
-    ).toMatch(new RegExp(`^${claimPath('mandatory-documents')}`));
+    ).toMatch(new RegExp(`^${claimPath('written-terms-served')}`));
     expect(storedClaim().tenancy).toEqual({
       occupationContractType: 'STANDARD_CONTRACT',
       tenancyStartDate: '2022-09-27',
@@ -1279,6 +1226,137 @@ describe('the occupation contract for a property in Wales', () => {
   });
 });
 
+describe('the Wales private landlord questions and where a claim cannot continue', () => {
+  const WALES_CLAIM = {
+    ...ANSWERED_CLAIM,
+    eligibility: { ...ANSWERED_CLAIM.eligibility, legislativeCountry: 'Wales' },
+    tenancy: { occupationContractType: 'STANDARD_CONTRACT' },
+  };
+  const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
+  const heading = (document: Document) => document.querySelector('h1')?.textContent?.trim();
+  const toStep = (name: string) => new RegExp(`^${claimPath(name)}`);
+
+  it('stops a claim whose written terms were not served, with Back to the question', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WALES_CLAIM);
+
+    const stopped = await app.post(claimPath('written-terms-served'), { writtenTermsServed: 'no' });
+    expect(stopped.location).toBe(
+      `${claimPath('cannot-continue')}?reason=WRITTEN_TERMS_NOT_SERVED&from=written-terms-served`
+    );
+    const cannotContinue = await page(stopped.location);
+    expect(heading(cannotContinue)).toBe('You cannot continue with this claim');
+    expect(text(cannotContinue.body.innerHTML)).toContain('You must have served the written terms');
+    expect(cannotContinue.querySelector('.govuk-back-link')?.getAttribute('href')).toBe(
+      claimPath('written-terms-served')
+    );
+
+    expect((await app.post(claimPath('written-terms-served'), { writtenTermsServed: 'yes' })).location).toMatch(
+      toStep('written-terms-method')
+    );
+  });
+
+  it('asks how the written terms were served, then for a copy', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...WALES_CLAIM, tenancy: { ...WALES_CLAIM.tenancy, writtenTermsServed: 'YES' } });
+
+    const method = await page(claimPath('written-terms-method'));
+    expect(heading(method) ?? text(method.querySelector('legend')?.innerHTML ?? '')).toContain(
+      'How did you serve the written terms of the occupation contract?'
+    );
+    expect(
+      (
+        await app.post(claimPath('written-terms-method'), {
+          methods: ['FIRST_CLASS_POST'],
+          'methods.postedDate-day': '20',
+          'methods.postedDate-month': '9',
+          'methods.postedDate-year': '2022',
+        })
+      ).location
+    ).toMatch(toStep('written-terms-available'));
+    expect(storedClaim().tenancy.writtenTermsService).toMatchObject({
+      methods: ['FIRST_CLASS_POST'],
+      postedDate: '2022-09-20',
+    });
+    expect((await app.post(claimPath('written-terms-available'), { writtenTermsAvailable: 'yes' })).location).toMatch(
+      toStep('upload-written-terms')
+    );
+  });
+
+  it('stops a landlord neither licensed by Rent Smart Wales nor using a licensed agent', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WALES_CLAIM);
+
+    expect((await app.post(claimPath('rent-smart-wales'), { rentSmartWalesLicensed: 'yes' })).status).toBe(400);
+    expect((await app.post(claimPath('rent-smart-wales'), { rentSmartWalesLicensed: 'no' })).location).toMatch(
+      toStep('licensed-agent')
+    );
+    expect(
+      (
+        await app.post(claimPath('licensed-agent'), {
+          licensedAgentAppointed: 'yes',
+          'licensedAgentAppointed.licensedAgentName': 'Lettings Ltd',
+          'licensedAgentAppointed.licensedAgentRegistrationNumber': 'LA-1',
+        })
+      ).location
+    ).toMatch(toStep('wales-grounds'));
+    expect((await app.post(claimPath('licensed-agent'), { licensedAgentAppointed: 'no' })).location).toBe(
+      `${claimPath('cannot-continue')}?reason=NOT_LICENSED_BY_RENT_SMART_WALES&from=licensed-agent`
+    );
+  });
+
+  it('stops a section 178 claim whose document was not served, but not a claim on other grounds', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...WALES_CLAIM, grounds: { walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'] } });
+    const notServed = {
+      energyPerformanceServed: 'no',
+      'energyPerformanceServed.noEnergyPerformanceServedReason': 'Not issued',
+    };
+    expect((await app.post(claimPath('epc-served'), notServed)).location).toMatch(toStep('gas-safety-available'));
+
+    givenClaim({ ...WALES_CLAIM, grounds: { walesMandatoryGrounds: ['LANDLORD_NOTICE_PERIODIC_S178'] } });
+    expect((await app.post(claimPath('epc-served'), notServed)).location).toBe(
+      `${claimPath('cannot-continue')}?reason=MANDATORY_DOCUMENT_MISSING&from=epc-served`
+    );
+    expect(text((await app.get(claimPath('check-your-answers'))).text)).not.toContain('Submit');
+  });
+
+  it('asks about the deposit and an HMO licence', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WALES_CLAIM);
+
+    expect(heading(await page(claimPath('deposit-received')))).toBe(
+      'Did you receive a deposit from the contract holders?'
+    );
+    expect((await app.post(claimPath('deposit-received'), { depositReceived: 'yes' })).location).toMatch(
+      toStep('deposit-protected')
+    );
+    expect(text((await app.post(claimPath('deposit-protected'), { depositProtected: 'no' })).text)).toContain(
+      'Explain why the deposit was not protected'
+    );
+    expect((await app.post(claimPath('hmo'), { houseInMultipleOccupation: 'no' })).location).toMatch(
+      toStep('mandatory-documents')
+    );
+    expect((await app.post(claimPath('hmo'), { houseInMultipleOccupation: 'yes' })).location).toMatch(
+      toStep('hmo-licence-available')
+    );
+  });
+
+  it('asks a Wales claim to type the notice served, and why there is no notice in Wales terms', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...WALES_CLAIM, notice: { noticeServed: 'YES' } });
+
+    expect(text((await app.get(claimPath('wales-notice-type'))).text)).toContain('For example, Form RHW20');
+    expect((await app.post(claimPath('wales-notice-type'), { walesNoticeType: 'Form RHW20' })).location).toMatch(
+      toStep('notice-method')
+    );
+    expect(storedClaim().notice.walesNoticeType).toBe('Form RHW20');
+    expect(text((await app.get(claimPath('notice-served'))).text)).toContain(
+      'I am a landlord under a tenancy or licence which is not an occupation contract because:'
+    );
+  });
+});
+
 describe('the mandatory documents and grounds for a property in Wales', () => {
   const WALES_CLAIM = {
     ...ANSWERED_CLAIM,
@@ -1295,11 +1373,13 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
     const interstitial = await page(claimPath('mandatory-documents'));
     expect(heading(interstitial)).toBe('Mandatory documents');
     const body = text(interstitial.body.innerHTML);
-    expect(body).toContain('Under Welsh law, you must have provided a contract holder with certain documents.');
+    expect(body).toContain(
+      'Under Welsh law, you must have provided a contract holder with certain documents and served them on the contract holder.'
+    );
     expect(body).toContain('energy performance certificate');
     expect(body).toContain('current gas safety report');
     expect(body).toContain('current Electrical Installation Condition Report (EICR)');
-    expect(body).toContain('If you cannot upload a copy of a document, you must explain why.');
+    expect(body).toContain('If you cannot upload a copy of a document, or did not serve it, you must explain why.');
     expect((await app.post(claimPath('mandatory-documents'), {})).location).toMatch(toStep('epc-available'));
 
     const epc = await page(claimPath('epc-available'));
@@ -1339,7 +1419,7 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
           'hasGasSafetyReport.noGasSafetyReportReason': 'No gas at the property',
         })
       ).location
-    ).toMatch(toStep('eicr-available'));
+    ).toMatch(toStep('gas-safety-served'));
     expect(
       (await app.post(claimPath('eicr-available'), { hasElectricalInstallationConditionReport: 'yes' })).location
     ).toMatch(toStep('upload-eicr'));
@@ -1355,7 +1435,7 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
     expect(storedClaim().tenancy.energyPerformanceDocuments).toBeUndefined();
   });
 
-  it('shows the required documents on the tenancy summary', async () => {
+  it('shows the required documents on their own summary, apart from the tenancy', async () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...WALES_CLAIM,
@@ -1372,9 +1452,11 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
       grounds: { hasRentArrearsGrounds: 'NO', walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'] },
     });
 
+    const documents = text((await app.get(claimPath('wales-documents-cya'))).text);
+    expect(documents).toMatch(/Can you upload a copy of the energy performance certificate\? No\s*Not issued/);
+    expect(documents).toContain('Can you upload a copy of the current gas safety report? Yes');
     const summary = text((await app.get(claimPath('tenancy-cya'))).text);
-    expect(summary).toMatch(/Can you upload a copy of the energy performance certificate\? No\s*Not issued/);
-    expect(summary).toContain('Can you upload a copy of the current gas safety report? Yes');
+    expect(summary).not.toContain('energy performance certificate');
     expect(summary).toContain('Notice given under a landlord’s break clause (section 199)');
   });
 
@@ -2758,8 +2840,12 @@ describe('submitting the claim', () => {
         noGasSafetyReportReason: 'No gas supply',
         hasElectricalInstallationConditionReport: 'NO',
         noElectricalInstallationConditionReason: 'Not inspected',
+        ...WALES_LANDLORD_ANSWERS,
       },
+      notice: { ...COMPLETE_CLAIM.notice, noticeType: undefined, walesNoticeType: 'Form RHW20' },
+      otherInformation: { ...COMPLETE_CLAIM.otherInformation, uploadedDocumentChecklist: ['NOTICE_SERVED'] },
       grounds: { hasRentArrearsGrounds: 'YES', walesDiscretionaryGrounds: ['RENT_ARREARS_S157'] },
+      confirmedSections: [...ALL_SECTION_CYAS, 'wales-documents-cya'],
     });
     const document = new JSDOM((await app.get(claimPath('check-your-answers'))).text).window.document;
     expect(
@@ -2774,6 +2860,7 @@ describe('submitting the claim', () => {
       'Rent arrears summary',
       'Proof of rent arrears',
       'Circumstances',
+      'Deposit, licence and mandatory documents',
       'Upload documents',
       'Other information',
       'Your support',
@@ -2782,6 +2869,8 @@ describe('submitting the claim', () => {
     ]);
     const body = text(document.body.innerHTML);
     expect(body).toContain('What is their name? Jo Smith');
+    expect(body).toContain('Type of notice served Form RHW20');
+    expect(body).toMatch(/Registered and licensed with Rent Smart Wales Yes\s*RSW-1/);
     expect(body).toMatch(/Can you upload a copy of the energy performance certificate\? No\s*Not issued/);
     expect(body).toContain('Can you upload a copy of the current gas safety report? No');
     expect(body).not.toContain('Do you have grounds for possession?');

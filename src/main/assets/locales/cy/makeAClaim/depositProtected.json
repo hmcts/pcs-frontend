@@ -1,0 +1,17 @@
+{
+  "pageTitle": "cyWas the deposit protected in an authorised tenancy deposit scheme?",
+  "question": "cyWas the deposit protected in an authorised tenancy deposit scheme?",
+  "labels": {
+    "depositSchemeNumber": "cyDeposit scheme number",
+    "depositNotProtectedReason": "cyExplain why the deposit was not protected"
+  },
+  "errors": {
+    "depositProtected": "cySelect whether the deposit was protected",
+    "depositSchemeNumber": "cyEnter the deposit scheme number",
+    "depositNotProtectedReason": "cyExplain why the deposit was not protected"
+  },
+  "fieldNames": {
+    "depositSchemeNumber": "cyThe deposit scheme number",
+    "depositNotProtectedReason": "cyYour reason the deposit was not protected"
+  }
+}

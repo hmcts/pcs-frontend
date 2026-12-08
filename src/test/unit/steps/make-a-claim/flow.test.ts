@@ -37,11 +37,8 @@ describe('before the claim exists', () => {
     ['who-is-claiming', { whoIsClaiming: 'SOLICITOR' }, 'solicitor-ineligible'],
     ['who-is-claiming', { whoIsClaiming: 'LITIGATION_FRIEND' }, 'litigation-friend-ineligible'],
     ['who-is-claiming', { whoIsClaiming: 'AGENT' }, 'agent-ineligible'],
-    ['property-country', { legislativeCountry: 'Wales' }, 'wales-claimant-type'],
+    ['property-country', { legislativeCountry: 'Wales' }, 'who-is-claiming'],
     ['property-country', { legislativeCountry: 'England' }, 'who-is-claiming'],
-    ['wales-claimant-type', { walesClaimantType: 'PRIVATE_LANDLORD' }, 'who-is-claiming'],
-    ['wales-claimant-type', { walesClaimantType: 'COMMUNITY_LANDLORD' }, 'not-private-landlord'],
-    ['wales-claimant-type', { walesClaimantType: 'MORTGAGE_LENDER' }, 'not-private-landlord'],
     ['start', {}, 'claimant-type'],
   ])('goes from %s with %j to %s', async (step, answers, expected) => {
     await expect(nextFrom(step, answers)).resolves.toBe(expected);
@@ -74,9 +71,99 @@ describe('the claim journey', () => {
     [
       'occupation-contract-agreement',
       { eligibility: { legislativeCountry: 'Wales' }, tenancy: { tenancyAgreementAvailable: 'NO' } },
+      'written-terms-served',
+    ],
+    ['upload-occupation-contract', { eligibility: { legislativeCountry: 'Wales' } }, 'written-terms-served'],
+    [
+      'written-terms-served',
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { writtenTermsServed: 'YES' } },
+      'written-terms-method',
+    ],
+    [
+      'written-terms-method',
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { writtenTermsServed: 'YES' } },
+      'written-terms-available',
+    ],
+    [
+      'written-terms-available',
+      {
+        eligibility: { legislativeCountry: 'Wales' },
+        tenancy: { writtenTermsServed: 'YES', writtenTermsAvailable: 'YES' },
+      },
+      'upload-written-terms',
+    ],
+    [
+      'written-terms-available',
+      {
+        eligibility: { legislativeCountry: 'Wales' },
+        tenancy: { writtenTermsServed: 'YES', writtenTermsAvailable: 'NO' },
+      },
+      'rent-smart-wales',
+    ],
+    [
+      'upload-written-terms',
+      {
+        eligibility: { legislativeCountry: 'Wales' },
+        tenancy: { writtenTermsServed: 'YES', writtenTermsAvailable: 'YES' },
+      },
+      'rent-smart-wales',
+    ],
+    [
+      'rent-smart-wales',
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { rentSmartWalesLicensed: 'YES' } },
+      'wales-grounds',
+    ],
+    [
+      'rent-smart-wales',
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { rentSmartWalesLicensed: 'NO' } },
+      'licensed-agent',
+    ],
+    [
+      'licensed-agent',
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { rentSmartWalesLicensed: 'NO' } },
+      'wales-grounds',
+    ],
+    [
+      'deposit-received',
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { depositReceived: 'YES' } },
+      'deposit-protected',
+    ],
+    ['deposit-received', { eligibility: { legislativeCountry: 'Wales' }, tenancy: { depositReceived: 'NO' } }, 'hmo'],
+    ['deposit-protected', { eligibility: { legislativeCountry: 'Wales' }, tenancy: { depositReceived: 'YES' } }, 'hmo'],
+    [
+      'hmo',
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { houseInMultipleOccupation: 'YES' } },
+      'hmo-licence-available',
+    ],
+    [
+      'hmo',
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { houseInMultipleOccupation: 'NO' } },
       'mandatory-documents',
     ],
-    ['upload-occupation-contract', { eligibility: { legislativeCountry: 'Wales' } }, 'mandatory-documents'],
+    [
+      'hmo-licence-available',
+      {
+        eligibility: { legislativeCountry: 'Wales' },
+        tenancy: { houseInMultipleOccupation: 'YES', hmoLicenceAvailable: 'YES' },
+      },
+      'upload-hmo-licence',
+    ],
+    [
+      'hmo-licence-available',
+      {
+        eligibility: { legislativeCountry: 'Wales' },
+        tenancy: { houseInMultipleOccupation: 'YES', hmoLicenceAvailable: 'NO' },
+      },
+      'mandatory-documents',
+    ],
+    [
+      'upload-hmo-licence',
+      {
+        eligibility: { legislativeCountry: 'Wales' },
+        tenancy: { houseInMultipleOccupation: 'YES', hmoLicenceAvailable: 'YES' },
+      },
+      'mandatory-documents',
+    ],
     ['mandatory-documents', { eligibility: { legislativeCountry: 'Wales' } }, 'epc-available'],
     [
       'epc-available',
@@ -86,11 +173,26 @@ describe('the claim journey', () => {
     [
       'epc-available',
       { eligibility: { legislativeCountry: 'Wales' }, tenancy: { hasEnergyPerformanceCertificate: 'NO' } },
-      'gas-safety-available',
+      'epc-served',
     ],
     [
       'upload-epc',
       { eligibility: { legislativeCountry: 'Wales' }, tenancy: { hasEnergyPerformanceCertificate: 'YES' } },
+      'epc-served',
+    ],
+    [
+      'epc-served',
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { energyPerformanceServed: 'YES' } },
+      'epc-method',
+    ],
+    [
+      'epc-served',
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { energyPerformanceServed: 'NO' } },
+      'gas-safety-available',
+    ],
+    [
+      'epc-method',
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { energyPerformanceServed: 'YES' } },
       'gas-safety-available',
     ],
     [
@@ -101,11 +203,21 @@ describe('the claim journey', () => {
     [
       'gas-safety-available',
       { eligibility: { legislativeCountry: 'Wales' }, tenancy: { hasGasSafetyReport: 'NO' } },
-      'eicr-available',
+      'gas-safety-served',
     ],
     [
       'upload-gas-safety',
       { eligibility: { legislativeCountry: 'Wales' }, tenancy: { hasGasSafetyReport: 'YES' } },
+      'gas-safety-served',
+    ],
+    [
+      'gas-safety-served',
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { gasSafetyReportServed: 'YES' } },
+      'gas-safety-method',
+    ],
+    [
+      'gas-safety-method',
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { gasSafetyReportServed: 'YES' } },
       'eicr-available',
     ],
     [
@@ -113,8 +225,31 @@ describe('the claim journey', () => {
       { eligibility: { legislativeCountry: 'Wales' }, tenancy: { hasElectricalInstallationConditionReport: 'YES' } },
       'upload-eicr',
     ],
-    ['eicr-available', { eligibility: { legislativeCountry: 'Wales' } }, 'wales-grounds'],
-    ['upload-eicr', { eligibility: { legislativeCountry: 'Wales' } }, 'wales-grounds'],
+    [
+      'eicr-available',
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { hasElectricalInstallationConditionReport: 'NO' } },
+      'eicr-served',
+    ],
+    [
+      'upload-eicr',
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { hasElectricalInstallationConditionReport: 'YES' } },
+      'eicr-served',
+    ],
+    [
+      'eicr-served',
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { electricalInstallationServed: 'YES' } },
+      'eicr-method',
+    ],
+    [
+      'eicr-served',
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { electricalInstallationServed: 'NO' } },
+      'wales-documents-cya',
+    ],
+    [
+      'eicr-method',
+      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { electricalInstallationServed: 'YES' } },
+      'wales-documents-cya',
+    ],
     [
       'wales-grounds',
       {
@@ -249,8 +384,8 @@ describe('the claim journey', () => {
       ['ground-reason', other({ otherTenancyGrounds: ['OTHER'] }), 'tenancy-cya'],
       ['notice-cya', other({ otherTenancyGrounds: ['RENT_ARREARS'] }), 'rent-arrears'],
       ['notice-cya', other({ otherTenancyGrounds: ['BREACH_OF_THE_TENANCY'] }), 'circumstances'],
-      ['upload-eicr', walesOther(), 'other-tenancy-grounds'],
-      ['eicr-available', walesOther(), 'other-tenancy-grounds'],
+      ['rent-smart-wales', walesOther(), 'other-tenancy-grounds'],
+      ['licensed-agent', walesOther(), 'other-tenancy-grounds'],
       ['other-tenancy-grounds', walesOther({ otherTenancyGrounds: ['RENT_ARREARS'] }), 'tenancy-cya'],
       ['other-tenancy-grounds', walesOther({ otherTenancyGrounds: ['OTHER'] }), 'ground-reason'],
       ['notice-cya', walesOther({ otherTenancyGrounds: ['RENT_ARREARS'] }), 'rent-arrears'],

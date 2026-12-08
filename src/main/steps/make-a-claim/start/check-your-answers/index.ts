@@ -5,7 +5,7 @@ import { formatCcdAddressLines } from '../../../utils/ccdAddress';
 import { addressFromBody } from '../../formValues';
 import { createClaimFromStartAnswers, startAnswersRedirect } from '../createClaim';
 import { MAKE_A_CLAIM_START_ROUTE } from '../flow.config';
-import { isWelshProperty, offeredCountriesText } from '../propertyCountry';
+import { offeredCountriesText } from '../propertyCountry';
 import { createStartStep } from '../startStep';
 
 import { getAllFormData, getTranslationFunction, loadStepNamespaces } from '@modules/steps';
@@ -17,7 +17,6 @@ const QUESTION_STEPS = [
   'trespass',
   'property-address',
   'property-country',
-  'wales-claimant-type',
   'who-is-claiming',
 ] as const;
 
@@ -70,15 +69,6 @@ async function summaryRows(req: Request): Promise<SummaryRow[]> {
         'property-country',
         question('property-country', { countries: offeredCountriesText(req, tOf('property-country')) }),
         option('property-country', country)
-      )
-    );
-  }
-  if (isWelshProperty(req)) {
-    rows.push(
-      row(
-        'wales-claimant-type',
-        question('wales-claimant-type'),
-        option('wales-claimant-type', answers['wales-claimant-type']?.walesClaimantType)
       )
     );
   }

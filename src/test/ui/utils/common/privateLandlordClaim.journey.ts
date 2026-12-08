@@ -97,15 +97,10 @@ export async function giveProperty(page: Page, startUrl: string, property = ENGL
 
 /**
  * Answers the questions asked before the claim exists, then continues from the page that checks them, ending on
- * "You're eligible" for a new claim. A property in Wales is asked the Wales claimant type first.
+ * "You're eligible" for a new claim. A property in Wales is asked the same questions as one in England.
  */
 export async function becomeEligible(page: Page, startUrl: string, property = ENGLISH_PROPERTY): Promise<void> {
   await giveProperty(page, startUrl, property);
-  if (property === WELSH_PROPERTY) {
-    await expect(page.getByRole('radio', { name: 'Registered community landlord', exact: true })).toBeVisible();
-    await page.getByRole('radio', { name: 'Private landlord', exact: true }).check();
-    await continueOn(page);
-  }
   await page.getByRole('radio', { name: 'Myself – I’m the claimant', exact: true }).check();
   await continueOn(page);
   await expect(
@@ -232,29 +227,80 @@ export async function completeOccupationContractAndGrounds(page: Page): Promise<
     .getByLabel('Explain why you cannot upload a copy of the occupation contract or licence agreement')
     .fill('The contract was lost');
   await saveAndContinue(page);
-  await completeMandatoryDocuments(page);
+  await completeWrittenTermsAndLicence(page);
   await completeWalesGrounds(page);
 }
 
-/** The documents a property in Wales must have given the contract holder: two uploaded, one explained. */
-async function completeMandatoryDocuments(page: Page): Promise<void> {
+/** "How did you serve …?": by first class post, on a date. */
+async function servedByPost(page: Page, question: string): Promise<void> {
+  await expect(page.getByText(question)).toBeVisible();
+  await page
+    .getByRole('checkbox', {
+      name: 'By first class post or a different service which provides for delivery on the next business day',
+    })
+    .check();
+  await fillDate(page, 'methods.postedDate', '20', '9', '2022');
+  await saveAndContinue(page);
+}
+
+/** The written terms were served and cannot be uploaded; the landlord is licensed by Rent Smart Wales. */
+async function completeWrittenTermsAndLicence(page: Page): Promise<void> {
+  await expect(
+    page.getByRole('heading', {
+      level: 1,
+      name: 'Have you served written terms of the occupation contract on the contract holder?',
+    })
+  ).toBeVisible();
+  await answer(page, 'Yes');
+  await servedByPost(page, 'How did you serve the written terms of the occupation contract?');
+  await page.getByRole('radio', { name: 'No', exact: true }).check();
+  await page.getByLabel('Tell us why you do not have a copy').fill('The copy was lost');
+  await saveAndContinue(page);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Are you registered and licensed with Rent Smart Wales?' })
+  ).toBeVisible();
+  await page.getByRole('radio', { name: 'Yes', exact: true }).check();
+  await page.getByLabel('Landlord registration number').fill('RSW-0001');
+  await saveAndContinue(page);
+}
+
+/**
+ * Wales only: no deposit and not an HMO, then the documents a landlord must have given and served on the contract
+ * holder: two uploaded, one explained, each served by post.
+ */
+export async function completeWalesDocuments(page: Page): Promise<void> {
+  await openTask(page, 'Deposit, licence and mandatory documents');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Did you receive a deposit from the contract holders?' })
+  ).toBeVisible();
+  await answer(page, 'No');
+  await answer(page, 'No');
   await expect(page.getByRole('heading', { level: 1, name: 'Mandatory documents' })).toBeVisible();
   await continueOn(page);
   await answer(page, 'Yes');
   await expect(page.getByRole('heading', { level: 1, name: 'Upload energy performance certificate' })).toBeVisible();
   await performAction('uploadFile', 'NoticeServiceJurisdiction.docx');
   await saveAndContinue(page);
+  await answer(page, 'Yes');
+  await servedByPost(page, 'How did you serve the energy performance certificate?');
   await page.getByRole('radio', { name: 'No', exact: true }).check();
   await page
     .getByLabel('Explain why you cannot upload a copy of the current gas safety report.')
     .fill('The property has no gas supply');
   await saveAndContinue(page);
   await answer(page, 'Yes');
+  await servedByPost(page, 'How did you serve the gas safety report?');
+  await answer(page, 'Yes');
   await expect(
     page.getByRole('heading', { level: 1, name: 'Upload Electrical Installation Condition Report (EICR)' })
   ).toBeVisible();
   await performAction('uploadFile', 'NoticeServiceJurisdiction.docx');
   await saveAndContinue(page);
+  await answer(page, 'Yes');
+  await servedByPost(page, 'How did you serve the Electrical Installation Condition Report?');
+  await expect(page.getByRole('heading', { level: 1, name: 'Check your answers' })).toBeVisible();
+  await saveAndContinue(page);
+  await expectTaskStatus(page, 'Deposit, licence and mandatory documents', 'Done');
 }
 
 /** Rent arrears (section 157) leads into the rent arrears task; the other breach of contract needs a reason. */
@@ -304,11 +350,17 @@ async function completeGrounds(page: Page, otherGrounds: OtherGroundReasons = []
 }
 
 /** The served date is asked only under the method the notice was served by. */
-export async function completeNotice(page: Page): Promise<void> {
+/** In Wales the notice served is typed in, for example Form RHW20, instead of chosen. */
+export async function completeNotice(page: Page, wales = false): Promise<void> {
   await openTask(page, 'About the notice you served');
   await continueOn(page);
   await answer(page, 'Yes');
-  await answer(page, 'Notice seeking possession');
+  if (wales) {
+    await page.getByLabel('What type of notice did you serve?').fill('Form RHW20');
+    await saveAndContinue(page);
+  } else {
+    await answer(page, 'Notice seeking possession');
+  }
   await page.getByRole('checkbox', { name: 'By personally handing it to or leaving it with someone' }).check();
   await page.getByLabel('Who was the notice left with?').fill('Brian Springford');
   await fillDate(page, 'noticeMethods.handedDate', '9', '6', '2026');
@@ -427,9 +479,14 @@ export async function completeCircumstances(page: Page): Promise<void> {
   await expectTaskStatus(page, 'Circumstances', 'Done');
 }
 
-export async function completeUploadDocuments(page: Page): Promise<void> {
+/** In Wales the task also asks which documents have been uploaded. */
+export async function completeUploadDocuments(page: Page, wales = false): Promise<void> {
   await openTask(page, 'Upload documents');
   await saveAndContinue(page);
+  if (wales) {
+    await page.getByRole('checkbox', { name: 'Energy performance certificate' }).check();
+    await saveAndContinue(page);
+  }
   await expectTaskStatus(page, 'Upload documents', 'Done');
 }
 

@@ -16,6 +16,7 @@ import {
   completeRentArrearsWithUpload,
   completeTenancyAndGrounds,
   completeUploadDocuments,
+  completeWalesDocuments,
   continueOn,
   createLandlord,
   declineClaimFeeCard,
@@ -59,7 +60,7 @@ test.describe('Private landlord makes a possession claim @privateLandlord', () =
     await viewClaimantDashboardAndAccount(page);
   });
 
-  test('Rent arrears claim for a property in Wales, with the occupation contract, mandatory documents and Wales grounds', async ({
+  test('Rent arrears claim for a property in Wales, with the occupation contract, written terms, Rent Smart Wales, mandatory documents and Wales grounds', async ({
     page,
   }) => {
     await createLandlord();
@@ -68,10 +69,11 @@ test.describe('Private landlord makes a possession claim @privateLandlord', () =
     await completeAboutYou(page);
     await completeDefendants(page);
     await completeOccupationContractAndGrounds(page);
-    await completeNotice(page);
+    await completeNotice(page, true);
     await completeRentArrearsWithUpload(page);
     await completeCircumstances(page);
-    await completeUploadDocuments(page);
+    await completeWalesDocuments(page);
+    await completeUploadDocuments(page, true);
     await answerFinalQuestions(page);
     await submitClaim(page);
     await payClaimFee(page);
@@ -180,15 +182,10 @@ test.describe('Private landlord cannot use the service @privateLandlord', () => 
     ).toBeVisible();
   });
 
-  test('A registered community landlord with a property in Wales is sent to MyHMCTS', async ({ page }) => {
+  test('A private landlord with a property in Wales goes on to who is claiming, as in England', async ({ page }) => {
     await createLandlord();
     await giveProperty(page, startUrl, WELSH_PROPERTY);
-    await expect(page).toHaveURL(/\/make-a-claim\/wales-claimant-type$/);
-    await page.getByRole('radio', { name: 'Registered community landlord', exact: true }).check();
-    await continueOn(page);
-    await expect(
-      page.getByText('If you’re a registered community landlord or a mortgage provider, use MyHMCTS instead.')
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/make-a-claim\/who-is-claiming$/);
   });
 });
 

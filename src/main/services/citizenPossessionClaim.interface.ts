@@ -305,6 +305,37 @@ export const NOTICE_METHOD_DETAILS: Record<NoticeMethod, { date: string; details
 };
 
 /** FORTNIGHTLY is no longer offered but is kept so drafts that chose it still read. */
+/**
+ * How a document was served on the contract holder in Wales: the same ways, dates and details as serving notice,
+ * held in pcs-api's CitizenClaimServiceDetails.
+ */
+export interface ServiceDetails {
+  methods?: NoticeMethod[];
+  postedDate?: string;
+  deliveredDate?: string;
+  handedToName?: string;
+  handedDate?: string;
+  emailedTo?: string;
+  emailedDate?: string;
+  otherElectronicDetails?: string;
+  otherElectronicDate?: string;
+  otherMethodDetails?: string;
+  otherMethodDate?: string;
+}
+
+/** The documents a Wales claimant says they have uploaded, as pcs-api's UploadedDocumentChecklistType names them. */
+export const UPLOADED_DOCUMENT_CHECKLIST = [
+  'OCCUPATION_LICENCE',
+  'WRITTEN_TERMS_OF_OCCUPATION_CONTRACT',
+  'ENERGY_PERFORMANCE_CERTIFICATE',
+  'CURRENT_GAS_SAFETY_REPORT',
+  'CURRENT_EICR_REPORT',
+  'DEPOSIT_SCHEME',
+  'NOTICE_SERVED',
+] as const;
+
+export type UploadedDocumentChecklistItem = (typeof UPLOADED_DOCUMENT_CHECKLIST)[number];
+
 export type RentFrequency = 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'OTHER';
 
 /** How rent is paid when it is not weekly or monthly: at fixed intervals, or by an informal arrangement. */
@@ -428,6 +459,33 @@ export interface CitizenPossessionClaim {
     hasElectricalInstallationConditionReport?: YesNo;
     electricalInstallationDocuments?: ClaimDocuments;
     noElectricalInstallationConditionReason?: string;
+    energyPerformanceServed?: YesNo;
+    noEnergyPerformanceServedReason?: string;
+    energyPerformanceService?: ServiceDetails;
+    gasSafetyReportServed?: YesNo;
+    noGasSafetyReportServedReason?: string;
+    gasSafetyReportService?: ServiceDetails;
+    electricalInstallationServed?: YesNo;
+    noElectricalInstallationServedReason?: string;
+    electricalInstallationService?: ServiceDetails;
+    writtenTermsServed?: YesNo;
+    writtenTermsService?: ServiceDetails;
+    writtenTermsAvailable?: YesNo;
+    noWrittenTermsReason?: string;
+    writtenTermsDocuments?: ClaimDocuments;
+    rentSmartWalesLicensed?: YesNo;
+    landlordRegistrationNumber?: string;
+    licensedAgentAppointed?: YesNo;
+    licensedAgentName?: string;
+    licensedAgentRegistrationNumber?: string;
+    depositReceived?: YesNo;
+    depositProtected?: YesNo;
+    depositSchemeNumber?: string;
+    depositNotProtectedReason?: string;
+    houseInMultipleOccupation?: YesNo;
+    hmoLicenceAvailable?: YesNo;
+    noHmoLicenceReason?: string;
+    hmoLicenceDocuments?: ClaimDocuments;
   };
   grounds?: {
     hasRentArrearsGrounds?: YesNo;
@@ -454,6 +512,8 @@ export interface CitizenPossessionClaim {
     noNoticeReason?: string;
     noticeType?: NoticeType;
     noticeTypeOther?: string;
+    /** Wales only: the notice served, typed in, for example Form RHW20. */
+    walesNoticeType?: string;
     noticeMethods?: NoticeMethod[];
     postedDate?: string;
     deliveredDate?: string;
@@ -494,6 +554,7 @@ export interface CitizenPossessionClaim {
   };
   otherInformation?: {
     otherDocuments?: ClaimDocuments;
+    uploadedDocumentChecklist?: UploadedDocumentChecklistItem[];
     hasOtherReasons?: YesNo;
     otherReasonsDetail?: string;
     generalApplicationIntent?: YesNo;

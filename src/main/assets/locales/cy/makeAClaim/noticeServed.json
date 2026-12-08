@@ -3,7 +3,8 @@
   "question": "cyHave you served notice?",
   "hint": "cyA notice is a formal communication informing the defendant that you intend to repossess the property, like form 3A.",
   "labels": {
-    "noNoticeReason": "cyWhy have you not served notice to the defendants?"
+    "noNoticeReason": "cyWhy have you not served notice to the defendants?",
+    "noNoticeReason_wales": "cyI am a landlord under a tenancy or licence which is not an occupation contract because:"
   },
   "errors": {
     "noticeServed": "cySelect whether you have served notice",

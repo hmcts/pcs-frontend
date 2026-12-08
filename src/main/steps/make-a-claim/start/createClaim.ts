@@ -11,7 +11,6 @@ import { flowConfig } from '../flow.config';
 import { addressFromBody } from '../formValues';
 
 import { MAKE_A_CLAIM_START_ROUTE } from './flow.config';
-import { isWelshProperty } from './propertyCountry';
 
 import { clearFormData, getAllFormData } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
@@ -20,7 +19,6 @@ import type { LegislativeCountry } from '@services/citizenPossessionClaim.interf
 
 export { CHECK_YOUR_ANSWERS_URL, PROPERTY_INELIGIBLE_URL, PROPERTY_NO_COURT_URL };
 export const PROPERTY_COUNTRY_URL = `${MAKE_A_CLAIM_START_ROUTE}/property-country`;
-export const WALES_CLAIMANT_TYPE_URL = `${MAKE_A_CLAIM_START_ROUTE}/wales-claimant-type`;
 export const WHO_IS_CLAIMING_URL = `${MAKE_A_CLAIM_START_ROUTE}/who-is-claiming`;
 
 const eligibleUrl = (caseReference: string) => getStepUrl('eligible', flowConfig, caseReference);
@@ -41,8 +39,8 @@ export function refusedClaimRedirect(error: unknown): string | undefined {
 }
 
 /**
- * Where to send a claimant whose answers do not make them eligible to make a claim: back to the start, or to the
- * Wales claimant type when that is the one answer missing. Undefined when the claim can be created.
+ * Where to send a claimant whose answers do not make them eligible to make a claim: back to the start. Undefined
+ * when the claim can be created.
  */
 export function startAnswersRedirect(req: Request): string | undefined {
   const answers = getAllFormData(req);
@@ -53,9 +51,6 @@ export function startAnswersRedirect(req: Request): string | undefined {
     !addressFromBody(answers['property-address'] ?? {}, 'property')?.AddressLine1
   ) {
     return MAKE_A_CLAIM_START_ROUTE;
-  }
-  if (isWelshProperty(req) && answers['wales-claimant-type']?.walesClaimantType !== 'PRIVATE_LANDLORD') {
-    return WALES_CLAIMANT_TYPE_URL;
   }
   return undefined;
 }

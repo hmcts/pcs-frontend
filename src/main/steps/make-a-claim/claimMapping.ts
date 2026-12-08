@@ -67,6 +67,8 @@ import {
   type RentPaymentPattern,
   type RentTableRow,
   type RentWeekday,
+  type ServiceDetails,
+  UPLOADED_DOCUMENT_CHECKLIST,
   WALES_DISCRETIONARY_GROUNDS,
   WALES_ESTATE_MANAGEMENT_GROUNDS,
   WALES_RENT_ARREARS_GROUNDS,
@@ -216,8 +218,6 @@ export const ORGANISATION_TYPES = ['INDIVIDUAL', 'ORGANISATION'] as const;
 /** The prefix of the additional claimant address page's fields. */
 export const ADDITIONAL_CLAIMANT_ADDRESS = 'additionalClaimant';
 
-type NoticeDetailKey = 'postedDate' | 'deliveredDate' | 'handedDate' | 'handedToName' | 'emailedDate' | 'emailedTo';
-
 export function propertyAddressOf(req: Request): CcdCaseAddress | undefined {
   const data = req.res?.locals.validatedCase?.data;
   return data?.citizenPossessionClaim?.propertyAddress ?? data?.propertyAddress;
@@ -363,6 +363,52 @@ function withReason<K extends 'tenancy' | 'notice'>(key: K, field: string, reaso
         writable[reasonField] = body[field] === 'no' ? text(body[`${field}.${reasonField}`]) : undefined;
       }),
     isAnswered: claim => read(claim)?.[field] !== undefined,
+  };
+}
+
+type ServiceFields = Record<string, string | NoticeMethod[] | undefined>;
+
+/** The how-served answers, from the stored ways, dates and details, to the page's form under `field`. */
+function serviceToForm(field: string, methods: NoticeMethod[] | undefined, details: ServiceFields): FormBody {
+  const form: FormBody = { [field]: methods ?? [] };
+  for (const { date, details: detail } of Object.values(NOTICE_METHOD_DETAILS)) {
+    form[`${field}.${date}`] = toDateParts(details[date] as string | undefined);
+    if (detail) {
+      form[`${field}.${detail}`] = details[detail];
+    }
+  }
+  return form;
+}
+
+/** The ways chosen on a how-served page, with the date and details of each and nothing for the others. */
+function serviceFromBody(body: FormBody, field: string): ServiceDetails {
+  const methods = checkedValues(body[field], NOTICE_METHODS);
+  const service: ServiceFields = { methods };
+  for (const [method, { date, details }] of Object.entries(NOTICE_METHOD_DETAILS)) {
+    const chosen = methods.includes(method as NoticeMethod);
+    service[date] = chosen ? readDate(body, `${field}.${date}`) : undefined;
+    if (details) {
+      service[details] = chosen ? text(body[`${field}.${details}`]) : undefined;
+    }
+  }
+  return service as ServiceDetails;
+}
+
+type ServedDocument =
+  'writtenTermsService' | 'energyPerformanceService' | 'gasSafetyReportService' | 'electricalInstallationService';
+
+/** "How did you serve …?" for a document served on the contract holder in Wales. */
+function howServedStep(key: ServedDocument): StepMapping {
+  return {
+    toForm: claim => {
+      const service = claim.tenancy?.[key] ?? {};
+      return serviceToForm('methods', service.methods, service as ServiceFields);
+    },
+    fromForm: (claim, body) =>
+      setNested(claim, 'tenancy', tenancy => {
+        tenancy[key] = serviceFromBody(body, 'methods');
+      }),
+    isAnswered: claim => Boolean(claim.tenancy?.[key]?.methods?.length),
   };
 }
 
@@ -841,6 +887,94 @@ export const claimMappings: Record<string, StepMapping> = {
     isAnswered: claim => documentsAnswered(claim.tenancy?.electricalInstallationDocuments),
   },
 
+  'epc-served': withReason('tenancy', 'energyPerformanceServed', 'noEnergyPerformanceServedReason'),
+
+  'epc-method': howServedStep('energyPerformanceService'),
+
+  'gas-safety-served': withReason('tenancy', 'gasSafetyReportServed', 'noGasSafetyReportServedReason'),
+
+  'gas-safety-method': howServedStep('gasSafetyReportService'),
+
+  'eicr-served': withReason('tenancy', 'electricalInstallationServed', 'noElectricalInstallationServedReason'),
+
+  'eicr-method': howServedStep('electricalInstallationService'),
+
+  'written-terms-served': yesNoStep('tenancy', 'writtenTermsServed', claim => claim.tenancy?.writtenTermsServed),
+
+  'written-terms-method': howServedStep('writtenTermsService'),
+
+  'written-terms-available': withReason('tenancy', 'writtenTermsAvailable', 'noWrittenTermsReason'),
+
+  'upload-written-terms': {
+    isAnswered: claim => documentsAnswered(claim.tenancy?.writtenTermsDocuments),
+  },
+
+  'rent-smart-wales': {
+    toForm: claim => ({
+      rentSmartWalesLicensed: fromYesNo(claim.tenancy?.rentSmartWalesLicensed),
+      'rentSmartWalesLicensed.landlordRegistrationNumber': claim.tenancy?.landlordRegistrationNumber,
+    }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'tenancy', tenancy => {
+        tenancy.rentSmartWalesLicensed = toYesNo(body.rentSmartWalesLicensed);
+        const licensed = tenancy.rentSmartWalesLicensed === 'YES';
+        tenancy.landlordRegistrationNumber = licensed
+          ? text(body['rentSmartWalesLicensed.landlordRegistrationNumber'])
+          : undefined;
+        if (licensed) {
+          tenancy.licensedAgentAppointed = undefined;
+          tenancy.licensedAgentName = undefined;
+          tenancy.licensedAgentRegistrationNumber = undefined;
+        }
+      }),
+    isAnswered: claim => claim.tenancy?.rentSmartWalesLicensed !== undefined,
+  },
+
+  'licensed-agent': {
+    toForm: claim => ({
+      licensedAgentAppointed: fromYesNo(claim.tenancy?.licensedAgentAppointed),
+      'licensedAgentAppointed.licensedAgentName': claim.tenancy?.licensedAgentName,
+      'licensedAgentAppointed.licensedAgentRegistrationNumber': claim.tenancy?.licensedAgentRegistrationNumber,
+    }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'tenancy', tenancy => {
+        tenancy.licensedAgentAppointed = toYesNo(body.licensedAgentAppointed);
+        const appointed = tenancy.licensedAgentAppointed === 'YES';
+        tenancy.licensedAgentName = appointed ? text(body['licensedAgentAppointed.licensedAgentName']) : undefined;
+        tenancy.licensedAgentRegistrationNumber = appointed
+          ? text(body['licensedAgentAppointed.licensedAgentRegistrationNumber'])
+          : undefined;
+      }),
+    isAnswered: claim => claim.tenancy?.licensedAgentAppointed !== undefined,
+  },
+
+  'deposit-received': yesNoStep('tenancy', 'depositReceived', claim => claim.tenancy?.depositReceived),
+
+  'deposit-protected': {
+    toForm: claim => ({
+      depositProtected: fromYesNo(claim.tenancy?.depositProtected),
+      'depositProtected.depositSchemeNumber': claim.tenancy?.depositSchemeNumber,
+      'depositProtected.depositNotProtectedReason': claim.tenancy?.depositNotProtectedReason,
+    }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'tenancy', tenancy => {
+        tenancy.depositProtected = toYesNo(body.depositProtected);
+        tenancy.depositSchemeNumber =
+          tenancy.depositProtected === 'YES' ? text(body['depositProtected.depositSchemeNumber']) : undefined;
+        tenancy.depositNotProtectedReason =
+          tenancy.depositProtected === 'NO' ? text(body['depositProtected.depositNotProtectedReason']) : undefined;
+      }),
+    isAnswered: claim => claim.tenancy?.depositProtected !== undefined,
+  },
+
+  hmo: yesNoStep('tenancy', 'houseInMultipleOccupation', claim => claim.tenancy?.houseInMultipleOccupation),
+
+  'hmo-licence-available': withReason('tenancy', 'hmoLicenceAvailable', 'noHmoLicenceReason'),
+
+  'upload-hmo-licence': {
+    isAnswered: claim => documentsAnswered(claim.tenancy?.hmoLicenceDocuments),
+  },
+
   'rent-arrears-claim': yesNoStep('grounds', 'hasRentArrearsGrounds', claim => claim.grounds?.hasRentArrearsGrounds),
 
   'rent-arrears-grounds': {
@@ -1060,31 +1194,23 @@ export const claimMappings: Record<string, StepMapping> = {
   },
 
   'notice-method': {
-    toForm: claim => {
-      const notice = claim.notice ?? {};
-      const form: FormBody = { noticeMethods: notice.noticeMethods ?? [] };
-      for (const { date, details } of Object.values(NOTICE_METHOD_DETAILS)) {
-        form[`noticeMethods.${date}`] = toDateParts(notice[date as NoticeDetailKey]);
-        if (details) {
-          form[`noticeMethods.${details}`] = notice[details as NoticeDetailKey];
-        }
-      }
-      return form;
-    },
+    toForm: claim => serviceToForm('noticeMethods', claim.notice?.noticeMethods, (claim.notice ?? {}) as ServiceFields),
     fromForm: (claim, body) =>
       setNested(claim, 'notice', notice => {
-        const methods = checkedValues(body.noticeMethods, NOTICE_METHODS);
+        const { methods, ...details } = serviceFromBody(body, 'noticeMethods');
+        Object.assign(notice, details);
         notice.noticeMethods = methods;
-        const writable = notice as Record<string, string | undefined>;
-        for (const [method, { date, details }] of Object.entries(NOTICE_METHOD_DETAILS)) {
-          const chosen = methods.includes(method as NoticeMethod);
-          writable[date] = chosen ? readDate(body, `noticeMethods.${date}`) : undefined;
-          if (details) {
-            writable[details] = chosen ? text(body[`noticeMethods.${details}`]) : undefined;
-          }
-        }
       }),
     isAnswered: claim => Boolean(claim.notice?.noticeMethods?.length),
+  },
+
+  'wales-notice-type': {
+    toForm: claim => ({ walesNoticeType: claim.notice?.walesNoticeType }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'notice', notice => {
+        notice.walesNoticeType = text(body.walesNoticeType);
+      }),
+    isAnswered: claim => claim.notice?.walesNoticeType !== undefined,
   },
 
   'notice-available': withReason('notice', 'noticeAvailable', 'noticeUnavailableReason'),
@@ -1367,6 +1493,18 @@ export const claimMappings: Record<string, StepMapping> = {
       }
     },
     isAnswered: claim => Array.isArray(claim.otherInformation?.otherDocuments),
+  },
+
+  'uploaded-documents': {
+    toForm: claim => ({ uploadedDocumentChecklist: claim.otherInformation?.uploadedDocumentChecklist ?? [] }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'otherInformation', otherInformation => {
+        otherInformation.uploadedDocumentChecklist = checkedValues(
+          body.uploadedDocumentChecklist,
+          UPLOADED_DOCUMENT_CHECKLIST
+        );
+      }),
+    isAnswered: claim => Array.isArray(claim.otherInformation?.uploadedDocumentChecklist),
   },
 
   'other-reasons': {

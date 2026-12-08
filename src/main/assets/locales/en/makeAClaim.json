@@ -182,6 +182,15 @@
       "WEEKS": "week",
       "MONTHS": "month",
       "YEARS": "year"
+    },
+    "uploadedDocument": {
+      "OCCUPATION_LICENCE": "Occupation contract or licence",
+      "WRITTEN_TERMS_OF_OCCUPATION_CONTRACT": "Written terms of the occupation contract",
+      "ENERGY_PERFORMANCE_CERTIFICATE": "Energy performance certificate",
+      "CURRENT_GAS_SAFETY_REPORT": "Current gas safety report",
+      "CURRENT_EICR_REPORT": "Current Electrical Installation Condition Report (EICR)",
+      "DEPOSIT_SCHEME": "Deposit scheme (not required for community landlords)",
+      "NOTICE_SERVED": "The notice you served, for example RHW20"
     }
   },
   "taskList": {
@@ -197,6 +206,7 @@
       "notice": "About the notice you served",
       "rentArrears": "Proof of rent arrears",
       "circumstances": "Circumstances",
+      "walesDocuments": "Deposit, licence and mandatory documents",
       "uploadDocuments": "Upload documents",
       "checkAndSubmit": "Check your answers and submit"
     },
@@ -242,7 +252,8 @@
       "equality": "Equality and diversity questions",
       "rentSummary": "Rent arrears summary",
       "rentStatement": "Rent statement",
-      "proofOfRentArrears": "Proof of rent arrears"
+      "proofOfRentArrears": "Proof of rent arrears",
+      "walesDocuments": "Deposit, licence and mandatory documents"
     },
     "labels": {
       "individualOrOrganisation": "Are you claiming as an individual or a registered company?",
@@ -326,7 +337,26 @@
       "rentDueWeekday": "Which day of the week is rent due?",
       "rentInterval": "How often should the defendant pay rent?",
       "statementStart": "What date should your rent statement start?",
-      "otherTenancyGrounds": "What are your grounds for possession?"
+      "otherTenancyGrounds": "What are your grounds for possession?",
+      "writtenTermsServed": "Served written terms of the occupation contract",
+      "writtenTermsMethods": "How you served the written terms",
+      "writtenTermsAvailable": "Copy of the written terms",
+      "writtenTermsDocuments": "Written terms of the occupation contract",
+      "rentSmartWalesLicensed": "Registered and licensed with Rent Smart Wales",
+      "licensedAgentAppointed": "Licensed agent appointed",
+      "depositReceived": "Deposit received",
+      "depositProtected": "Deposit protected in an authorised scheme",
+      "houseInMultipleOccupation": "House in Multiple Occupation (HMO)",
+      "hmoLicenceAvailable": "Copy of your HMO licence",
+      "hmoLicenceDocuments": "HMO licence",
+      "energyPerformanceServed": "Served the energy performance certificate",
+      "energyPerformanceMethods": "How you served the energy performance certificate",
+      "gasSafetyReportServed": "Served the gas safety report",
+      "gasSafetyReportMethods": "How you served the gas safety report",
+      "electricalInstallationServed": "Served the EICR",
+      "electricalInstallationMethods": "How you served the EICR",
+      "walesNoticeType": "Type of notice served",
+      "uploadedDocumentChecklist": "Documents you have uploaded"
     },
     "notProvided": "Not provided",
     "provided": "Provided",

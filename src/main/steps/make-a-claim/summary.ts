@@ -378,28 +378,8 @@ export function tenancyCard(req: Request, agreementFilesOnQuestion = false): Sum
       documents(tenancy.tenancyAgreementDocuments)
     );
   }
+  addWrittenTermsAndLicence(builder, t, tenancy, req);
   builder
-    .add(
-      'epc-available',
-      'hasEnergyPerformanceCertificate',
-      withDetail(yesNo(t, tenancy.hasEnergyPerformanceCertificate), tenancy.noEnergyPerformanceCertificateReason)
-    )
-    .add('upload-epc', 'energyPerformanceDocuments', documents(tenancy.energyPerformanceDocuments))
-    .add(
-      'gas-safety-available',
-      'hasGasSafetyReport',
-      withDetail(yesNo(t, tenancy.hasGasSafetyReport), tenancy.noGasSafetyReportReason)
-    )
-    .add('upload-gas-safety', 'gasSafetyReportDocuments', documents(tenancy.gasSafetyReportDocuments))
-    .add(
-      'eicr-available',
-      'hasElectricalInstallationConditionReport',
-      withDetail(
-        yesNo(t, tenancy.hasElectricalInstallationConditionReport),
-        tenancy.noElectricalInstallationConditionReason
-      )
-    )
-    .add('upload-eicr', 'electricalInstallationDocuments', documents(tenancy.electricalInstallationDocuments))
     .add('excluded-grounds-claim', 'hasExcludedGrounds', yesNo(t, grounds.hasExcludedGrounds))
     .add('excluded-grounds', 'excludedGrounds', [
       ...(grounds.excludedGrounds ?? []).map(g => t(`makeAClaim:summary.values.excludedGround.${g}`)),
@@ -456,6 +436,151 @@ export function tenancyCard(req: Request, agreementFilesOnQuestion = false): Sum
   return { id: 'tenancy', title: t('makeAClaim:summary.cards.tenancy'), rows };
 }
 
+/** The ways a document or notice was served, with the date and details of each. */
+function addServiceRows(
+  builder: CardBuilder,
+  t: TFunction,
+  req: Request,
+  stepName: string,
+  labelKey: string,
+  methods: readonly string[] | undefined,
+  details: Record<string, unknown>
+): void {
+  builder.add(
+    stepName,
+    labelKey,
+    (methods ?? []).map(method => valueOf(t, 'noticeMethod', method) ?? '')
+  );
+  for (const method of NOTICE_METHODS) {
+    if (!methods?.includes(method)) {
+      continue;
+    }
+    const { date, details: detail } = NOTICE_METHOD_DETAILS[method];
+    if (detail) {
+      builder.add(stepName, detail, details[detail] as string | undefined);
+    }
+    builder.add(stepName, date, formatClaimDate(details[date] as string | undefined, req));
+  }
+}
+
+/** Wales: the written terms of the occupation contract and the Rent Smart Wales licence. */
+function addWrittenTermsAndLicence(builder: CardBuilder, t: TFunction, tenancy: CitizenTenancy, req: Request): void {
+  builder.add('written-terms-served', 'writtenTermsServed', yesNo(t, tenancy.writtenTermsServed));
+  addServiceRows(builder, t, req, 'written-terms-method', 'writtenTermsMethods', tenancy.writtenTermsService?.methods, {
+    ...tenancy.writtenTermsService,
+  });
+  builder
+    .add(
+      'written-terms-available',
+      'writtenTermsAvailable',
+      withDetail(yesNo(t, tenancy.writtenTermsAvailable), tenancy.noWrittenTermsReason)
+    )
+    .add('upload-written-terms', 'writtenTermsDocuments', documents(tenancy.writtenTermsDocuments))
+    .add(
+      'rent-smart-wales',
+      'rentSmartWalesLicensed',
+      withDetail(yesNo(t, tenancy.rentSmartWalesLicensed), tenancy.landlordRegistrationNumber)
+    )
+    .add(
+      'licensed-agent',
+      'licensedAgentAppointed',
+      tenancy.licensedAgentAppointed === 'YES'
+        ? [yesNo(t, 'YES') ?? '', tenancy.licensedAgentName ?? '', tenancy.licensedAgentRegistrationNumber ?? '']
+        : yesNo(t, tenancy.licensedAgentAppointed)
+    );
+}
+
+type WalesDocument = {
+  available: string;
+  upload: string;
+  served: string;
+  method: string;
+  key: 'energyPerformance' | 'gasSafetyReport' | 'electricalInstallation';
+  has: keyof CitizenTenancy;
+  noReason: keyof CitizenTenancy;
+  files: keyof CitizenTenancy;
+};
+
+const WALES_DOCUMENTS: WalesDocument[] = [
+  {
+    available: 'epc-available',
+    upload: 'upload-epc',
+    served: 'epc-served',
+    method: 'epc-method',
+    key: 'energyPerformance',
+    has: 'hasEnergyPerformanceCertificate',
+    noReason: 'noEnergyPerformanceCertificateReason',
+    files: 'energyPerformanceDocuments',
+  },
+  {
+    available: 'gas-safety-available',
+    upload: 'upload-gas-safety',
+    served: 'gas-safety-served',
+    method: 'gas-safety-method',
+    key: 'gasSafetyReport',
+    has: 'hasGasSafetyReport',
+    noReason: 'noGasSafetyReportReason',
+    files: 'gasSafetyReportDocuments',
+  },
+  {
+    available: 'eicr-available',
+    upload: 'upload-eicr',
+    served: 'eicr-served',
+    method: 'eicr-method',
+    key: 'electricalInstallation',
+    has: 'hasElectricalInstallationConditionReport',
+    noReason: 'noElectricalInstallationConditionReason',
+    files: 'electricalInstallationDocuments',
+  },
+];
+
+/** Wales: the deposit, a House in Multiple Occupation and the three documents a landlord must provide and serve. */
+export function walesDocumentsCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const tenancy: CitizenTenancy = readClaim(req).tenancy ?? {};
+  const builder = new CardBuilder(req, t)
+    .add('deposit-received', 'depositReceived', yesNo(t, tenancy.depositReceived))
+    .add(
+      'deposit-protected',
+      'depositProtected',
+      withDetail(yesNo(t, tenancy.depositProtected), tenancy.depositSchemeNumber ?? tenancy.depositNotProtectedReason)
+    )
+    .add('hmo', 'houseInMultipleOccupation', yesNo(t, tenancy.houseInMultipleOccupation))
+    .add(
+      'hmo-licence-available',
+      'hmoLicenceAvailable',
+      withDetail(yesNo(t, tenancy.hmoLicenceAvailable), tenancy.noHmoLicenceReason)
+    )
+    .add('upload-hmo-licence', 'hmoLicenceDocuments', documents(tenancy.hmoLicenceDocuments));
+  for (const document of WALES_DOCUMENTS) {
+    const record = tenancy as Record<string, unknown>;
+    const service = record[`${document.key}Service`] as Record<string, unknown> | undefined;
+    builder
+      .add(
+        document.available,
+        document.has,
+        withDetail(yesNo(t, record[document.has] as YesNo | undefined), record[document.noReason] as string | undefined)
+      )
+      .add(document.upload, document.files, documents(record[document.files] as ClaimDocuments | undefined));
+    const servedField =
+      document.key === 'electricalInstallation' ? 'electricalInstallationServed' : `${document.key}Served`;
+    const notServedReason = {
+      energyPerformance: 'noEnergyPerformanceServedReason',
+      gasSafetyReport: 'noGasSafetyReportServedReason',
+      electricalInstallation: 'noElectricalInstallationServedReason',
+    }[document.key];
+    builder.add(
+      document.served,
+      servedField,
+      withDetail(yesNo(t, record[servedField] as YesNo | undefined), record[notServedReason] as string | undefined)
+    );
+    addServiceRows(builder, t, req, document.method, `${document.key}Methods`, service?.methods as string[], {
+      ...service,
+    });
+  }
+  return { id: 'walesDocuments', title: t('makeAClaim:summary.cards.walesDocuments'), rows: builder.build() };
+}
+
 export function noticeCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const notice = readClaim(req).notice ?? {};
@@ -469,21 +594,8 @@ export function noticeCard(req: Request): SummaryCard {
         ? [valueOf(t, 'noticeType', 'OTHER') ?? '', notice.noticeTypeOther ?? '']
         : valueOf(t, 'noticeType', notice.noticeType)
     )
-    .add(
-      'notice-method',
-      'noticeMethods',
-      (notice.noticeMethods ?? []).map(method => valueOf(t, 'noticeMethod', method) ?? '')
-    );
-  for (const method of NOTICE_METHODS) {
-    if (!notice.noticeMethods?.includes(method)) {
-      continue;
-    }
-    const { date, details: detail } = NOTICE_METHOD_DETAILS[method];
-    if (detail) {
-      builder.add('notice-method', detail, details[detail]);
-    }
-    builder.add('notice-method', date, formatClaimDate(details[date], req));
-  }
+    .add('wales-notice-type', 'walesNoticeType', notice.walesNoticeType);
+  addServiceRows(builder, t, req, 'notice-method', 'noticeMethods', notice.noticeMethods, details);
   const rows = builder
     .add(
       'notice-available',
@@ -570,6 +682,11 @@ function uploadDocumentsCard(req: Request): SummaryCard {
   const otherInformation = readClaim(req).otherInformation ?? {};
   const rows = new CardBuilder(req, t)
     .add('upload-other-documents', 'otherDocuments', documents(otherInformation.otherDocuments))
+    .add(
+      'uploaded-documents',
+      'uploadedDocumentChecklist',
+      (otherInformation.uploadedDocumentChecklist ?? []).map(item => valueOf(t, 'uploadedDocument', item) ?? '')
+    )
     .build();
   return { id: 'uploadDocuments', title: t('makeAClaim:summary.cards.uploadDocuments'), rows };
 }
@@ -654,6 +771,7 @@ const SECTION_CARDS: Record<string, readonly ((req: Request) => SummaryCard | Su
   notice: [noticeCard],
   rentArrears: [rentSummaryCard, rentStatementCard],
   circumstances: [circumstancesCard],
+  walesDocuments: [walesDocumentsCard],
   uploadDocuments: [uploadDocumentsCard],
   checkAndSubmit: [otherInformationCard, supportCard, equalityCard, languageUsedCard],
 };

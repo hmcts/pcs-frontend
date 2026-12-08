@@ -6,6 +6,7 @@ import { MAKE_A_CLAIM_START_ROUTE, PROPERTY_INELIGIBLE_URL } from '../../constan
 import { isOtherTenancy, isRegulatedTenancy, isWalesClaim } from './conditions';
 import { flowConfig, taskListPath } from './flow.config';
 import { withReturnTo } from './returnTo';
+import { WALES_BLOCKS, type WalesBlock } from './walesBlocks';
 
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
@@ -39,6 +40,23 @@ const STEP_FOR_PATH: [pattern: RegExp, step: string][] = [
   [/^tenancy\.(hasElectricalInstallationConditionReport|noElectricalInstallationConditionReason)$/, 'eicr-available'],
   [/^tenancy\.electricalInstallationDocuments(\[\d+\])?$/, 'upload-eicr'],
   [/^tenancy\.tenancyAgreementDocuments(\[\d+\])?$/, 'upload-tenancy-agreement'],
+  [/^tenancy\.(energyPerformanceServed|energyPerformanceNotServedReason)$/, 'epc-served'],
+  [/^tenancy\.energyPerformanceService(\.[A-Za-z]+)?$/, 'epc-method'],
+  [/^tenancy\.(gasSafetyReportServed|gasSafetyReportNotServedReason)$/, 'gas-safety-served'],
+  [/^tenancy\.gasSafetyReportService(\.[A-Za-z]+)?$/, 'gas-safety-method'],
+  [/^tenancy\.(electricalInstallationServed|electricalInstallationNotServedReason)$/, 'eicr-served'],
+  [/^tenancy\.electricalInstallationService(\.[A-Za-z]+)?$/, 'eicr-method'],
+  [/^tenancy\.writtenTermsServed$/, 'written-terms-served'],
+  [/^tenancy\.writtenTermsService(\.[A-Za-z]+)?$/, 'written-terms-method'],
+  [/^tenancy\.(writtenTermsAvailable|noWrittenTermsReason)$/, 'written-terms-available'],
+  [/^tenancy\.writtenTermsDocuments(\[\d+\])?$/, 'upload-written-terms'],
+  [/^tenancy\.(rentSmartWalesLicensed|landlordRegistrationNumber)$/, 'rent-smart-wales'],
+  [/^tenancy\.(licensedAgentAppointed|licensedAgentName|licensedAgentRegistrationNumber)$/, 'licensed-agent'],
+  [/^tenancy\.depositReceived$/, 'deposit-received'],
+  [/^tenancy\.(depositProtected|depositSchemeNumber|depositNotProtectedReason)$/, 'deposit-protected'],
+  [/^tenancy\.houseInMultipleOccupation$/, 'hmo'],
+  [/^tenancy\.(hmoLicenceAvailable|noHmoLicenceReason)$/, 'hmo-licence-available'],
+  [/^tenancy\.hmoLicenceDocuments(\[\d+\])?$/, 'upload-hmo-licence'],
   [/^grounds$/, 'rent-arrears-claim'],
   [/^grounds\.rentArrearsGrounds$/, 'rent-arrears-grounds'],
   [/^grounds\.otherGrounds$/, 'other-grounds'],
@@ -69,6 +87,7 @@ const STEP_FOR_PATH: [pattern: RegExp, step: string][] = [
   [/^rentArrears\.recoverySteps$/, 'recovery-steps'],
   [/^notice\.(noticeServed|noNoticeReason)$/, 'notice-served'],
   [/^notice\.(noticeType|noticeTypeOther)$/, 'notice-type'],
+  [/^notice\.walesNoticeType$/, 'wales-notice-type'],
   [/^notice\.noticeUnavailableReason$/, 'notice-available'],
   [/^notice\.noticeDocuments(\[\d+\])?$/, 'upload-notice'],
   [
@@ -126,10 +145,13 @@ const MESSAGE_REFUSALS = [
 
 const SUBMIT_FAILED = 'failed';
 
-type SubmitRefusalOutcome = { redirect: string } | { codes: string[] };
+type SubmitRefusalOutcome = { redirect: string } | { blocked: WalesBlock } | { codes: string[] };
+
+const BLOCKED = /^BLOCKED:(.+)$/;
 
 /**
- * What to do when the submit fails: send the claimant to an ineligible page, or show them the problems to put
+ * What to do when the submit fails: send the claimant to an ineligible page or the page saying a Wales claim cannot
+ * continue, or show them the problems to put
  * right, carried as the codes pcs-api gave (or a general failure) for the check your answers page to explain.
  */
 export function submitRefusalOutcome(error: unknown): SubmitRefusalOutcome {
@@ -137,6 +159,13 @@ export function submitRefusalOutcome(error: unknown): SubmitRefusalOutcome {
   const ineligible = reasons.find(reason => INELIGIBLE_REDIRECTS[reason]);
   if (ineligible) {
     return { redirect: INELIGIBLE_REDIRECTS[ineligible] };
+  }
+  // A claim for a property in Wales that cannot go ahead, which the pages should have stopped already
+  const blocked = reasons
+    .map(reason => BLOCKED.exec(reason)?.[1])
+    .find((code): code is WalesBlock => WALES_BLOCKS.includes(code as WalesBlock));
+  if (blocked) {
+    return { blocked };
   }
   const known = reasons.filter(reason => ANSWER_REFUSAL.test(reason) || MESSAGE_REFUSALS.includes(reason));
   return { codes: known.length > 0 ? known : [SUBMIT_FAILED] };

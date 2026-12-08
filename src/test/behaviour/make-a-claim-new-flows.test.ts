@@ -864,12 +864,12 @@ describe('grounds for possession on an Other tenancy or occupation contract', ()
     );
   });
 
-  it('goes to the Welsh short list after the required documents on an Other contract', async () => {
+  it('goes to the Welsh short list after Rent Smart Wales on an Other contract', async () => {
     app = await bootMakeAClaim();
     givenClaim(WALES_OTHER);
-    const answered = await app.post(claimPath('eicr-available'), {
-      hasElectricalInstallationConditionReport: 'no',
-      'hasElectricalInstallationConditionReport.noElectricalInstallationConditionReason': 'Not inspected',
+    const answered = await app.post(claimPath('rent-smart-wales'), {
+      rentSmartWalesLicensed: 'yes',
+      'rentSmartWalesLicensed.landlordRegistrationNumber': 'RSW-1',
     });
     expect(answered.location).toMatch(new RegExp(`^${claimPath('other-tenancy-grounds')}`));
   });

@@ -21,6 +21,7 @@ import {
 } from '../submitErrors';
 import { submittedClaimRedirect } from '../submittedClaim';
 import { allCards } from '../summary';
+import { cannotContinueUrl, firstBlockUrl } from '../walesBlocks';
 
 import { Logger } from '@modules/logger';
 import { getTranslationFunction } from '@modules/steps';
@@ -38,11 +39,17 @@ const logger = Logger.getLogger('makeAClaimCheckYourAnswers');
  * answered in the first section that is not done, else the first of its summaries not yet confirmed, which then
  * returns here, or else that section's first page. Once it is available, a final question of its own task not yet
  * answered, such as the language used, is asked first. A page sent back with submit errors, such as a claim changed in
- * another tab, is still shown, so the claimant is told what happened.
+ * another tab, is still shown, so the claimant is told what happened. A claim for a property in Wales that cannot go
+ * ahead goes to the page that says why.
  */
 async function firstUnfinishedQuestion(req: Request): Promise<string | undefined> {
   if (req.method !== 'GET' || submitErrorCodes(req.query?.submitError).length > 0) {
     return undefined;
+  }
+  // A claim for a property in Wales that cannot go ahead is not offered for submit
+  const blocked = firstBlockUrl(req);
+  if (blocked) {
+    return blocked;
   }
   const statuses = await getAllSectionStatuses(flowConfig, stepRegistry, req, makeAClaimSectionConfirmation);
   const unansweredIn = (stepNames: readonly string[]) =>
@@ -156,7 +163,9 @@ export const step: StepDefinition = createMakeAClaimStep({
         303,
         'redirect' in outcome
           ? outcome.redirect
-          : `${req.originalUrl.split('?')[0]}?submitError=${encodeURIComponent(outcome.codes.join(','))}`
+          : 'blocked' in outcome
+            ? cannotContinueUrl(req, outcome.blocked)
+            : `${req.originalUrl.split('?')[0]}?submitError=${encodeURIComponent(outcome.codes.join(','))}`
       );
     }
   },

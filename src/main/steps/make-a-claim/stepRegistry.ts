@@ -9,6 +9,7 @@ import { step as additionalDefendants } from './additional-defendants';
 import { step as arrearsAtNotice } from './arrears-at-notice';
 import { step as arrearsCya } from './arrears-cya';
 import { step as arrearsProof } from './arrears-proof';
+import { step as cannotContinue } from './cannot-continue';
 import { step as checkYourAnswers } from './check-your-answers';
 import { step as circumstances } from './circumstances';
 import { step as claimantAddress } from './claimant-address';
@@ -24,18 +25,29 @@ import { step as defendantCircumstances } from './defendant-circumstances';
 import { step as defendantCya } from './defendant-cya';
 import { step as defendantDetails } from './defendant-details';
 import { step as defendantName } from './defendant-name';
+import { step as depositProtected } from './deposit-protected';
+import { step as depositReceived } from './deposit-received';
 import { step as eicrAvailable } from './eicr-available';
+import { step as eicrMethod } from './eicr-method';
+import { step as eicrServed } from './eicr-served';
 import { step as eligible } from './eligible';
 import { step as epcAvailable } from './epc-available';
+import { step as epcMethod } from './epc-method';
+import { step as epcServed } from './epc-served';
 import { step as equalityAndDiversity } from './equality-and-diversity';
 import { step as excludedGrounds } from './excluded-grounds';
 import { step as excludedGroundsClaim } from './excluded-grounds-claim';
 import { step as excludedReason } from './excluded-reason';
 import { step as gasSafetyAvailable } from './gas-safety-available';
+import { step as gasSafetyMethod } from './gas-safety-method';
+import { step as gasSafetyServed } from './gas-safety-served';
 import { step as generalApplication } from './general-application';
 import { step as groundReason } from './ground-reason';
+import { step as hmo } from './hmo';
+import { step as hmoLicenceAvailable } from './hmo-licence-available';
 import { step as individualOrOrganisation } from './individual-or-organisation';
 import { step as languageUsed } from './language-used';
+import { step as licensedAgent } from './licensed-agent';
 import { step as mandatoryDocuments } from './mandatory-documents';
 import { step as moneyJudgment } from './money-judgment';
 import { step as multipleClaimants } from './multiple-claimants';
@@ -67,6 +79,7 @@ import { step as rentDueWeekday } from './rent-due-weekday';
 import { step as rentFrequency } from './rent-frequency';
 import { step as rentInterval } from './rent-interval';
 import { step as rentPaymentPattern } from './rent-payment-pattern';
+import { step as rentSmartWales } from './rent-smart-wales';
 import { step as rentStatement } from './rent-statement';
 import { step as rentStatementDue } from './rent-statement-due';
 import { step as rentStatementPayment } from './rent-statement-payment';
@@ -83,12 +96,20 @@ import { step as tenancyType } from './tenancy-type';
 import { step as uploadEicr } from './upload-eicr';
 import { step as uploadEpc } from './upload-epc';
 import { step as uploadGasSafety } from './upload-gas-safety';
+import { step as uploadHmoLicence } from './upload-hmo-licence';
 import { step as uploadNotice } from './upload-notice';
 import { step as uploadOccupationContract } from './upload-occupation-contract';
 import { step as uploadOtherDocuments } from './upload-other-documents';
 import { step as uploadRentStatement } from './upload-rent-statement';
 import { step as uploadTenancyAgreement } from './upload-tenancy-agreement';
+import { step as uploadWrittenTerms } from './upload-written-terms';
+import { step as uploadedDocuments } from './uploaded-documents';
+import { step as walesDocumentsCya } from './wales-documents-cya';
 import { step as walesGrounds } from './wales-grounds';
+import { step as walesNoticeType } from './wales-notice-type';
+import { step as writtenTermsAvailable } from './written-terms-available';
+import { step as writtenTermsMethod } from './written-terms-method';
+import { step as writtenTermsServed } from './written-terms-served';
 import { step as yourDetails } from './your-details';
 import { step as yourSupport } from './your-support';
 
@@ -188,4 +209,25 @@ export const stepRegistry: Record<string, StepDefinition> = {
   'task-list': taskList,
   'remove-claimant': removeClaimant,
   'remove-defendant': removeDefendant,
+  'written-terms-served': writtenTermsServed,
+  'written-terms-method': writtenTermsMethod,
+  'written-terms-available': writtenTermsAvailable,
+  'upload-written-terms': uploadWrittenTerms,
+  'rent-smart-wales': rentSmartWales,
+  'licensed-agent': licensedAgent,
+  'wales-notice-type': walesNoticeType,
+  'deposit-received': depositReceived,
+  'deposit-protected': depositProtected,
+  hmo,
+  'hmo-licence-available': hmoLicenceAvailable,
+  'upload-hmo-licence': uploadHmoLicence,
+  'epc-served': epcServed,
+  'epc-method': epcMethod,
+  'gas-safety-served': gasSafetyServed,
+  'gas-safety-method': gasSafetyMethod,
+  'eicr-served': eicrServed,
+  'eicr-method': eicrMethod,
+  'wales-documents-cya': walesDocumentsCya,
+  'uploaded-documents': uploadedDocuments,
+  'cannot-continue': cannotContinue,
 };

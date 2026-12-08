@@ -3,8 +3,6 @@ import type { Request } from 'express';
 import { MAKE_A_CLAIM_START_ROUTE } from '../../../constants/makeAClaimRoutes';
 import { MAKE_A_CLAIM_JOURNEY } from '../flow.config';
 
-import { isWelshProperty, turnedAwayInWales } from './propertyCountry';
-
 import { getFormData } from '@modules/steps';
 import type { JourneyFlowConfig } from '@modules/steps/stepFlow.interface';
 
@@ -17,7 +15,7 @@ const answered =
 
 /**
  * The questions asked before a claim exists: who can use the service, then the property. A property in Wales is
- * asked the Wales claimant type. The claim is created once the claimant confirms their answers, which cannot be changed after that.
+ * asked the same questions as one in England. The claim is created once the claimant confirms their answers, which cannot be changed after that.
  */
 export const startFlowConfig: JourneyFlowConfig = {
   basePath: MAKE_A_CLAIM_START_ROUTE,
@@ -32,7 +30,6 @@ export const startFlowConfig: JourneyFlowConfig = {
     'property-address',
     'property-ineligible',
     'property-no-court',
-    'wales-claimant-type',
     'who-is-claiming',
     'solicitor-ineligible',
     'litigation-friend-ineligible',
@@ -50,10 +47,7 @@ export const startFlowConfig: JourneyFlowConfig = {
         { nextStep: 'not-private-landlord' },
       ],
     },
-    'not-private-landlord': {
-      requiresAuth: false,
-      previousStep: (req: Request) => (turnedAwayInWales(req) ? 'wales-claimant-type' : 'claimant-type'),
-    },
+    'not-private-landlord': { requiresAuth: false, previousStep: 'claimant-type' },
     trespass: {
       dependencies: ['claimant-type'],
       previousStep: 'claimant-type',
@@ -66,18 +60,10 @@ export const startFlowConfig: JourneyFlowConfig = {
     'property-address': { dependencies: ['trespass'], previousStep: 'trespass', defaultNext: 'who-is-claiming' },
     'property-ineligible': { previousStep: 'property-address' },
     'property-no-court': { previousStep: 'property-address' },
-    'wales-claimant-type': {
+    'who-is-claiming': {
       dependencies: ['property-address'],
       previousStep: (req: Request) =>
         getFormData(req, 'property-country').legislativeCountry ? 'property-country' : 'property-address',
-      routes: [
-        { condition: answered('walesClaimantType', 'PRIVATE_LANDLORD'), nextStep: 'who-is-claiming' },
-        { nextStep: 'not-private-landlord' },
-      ],
-    },
-    'who-is-claiming': {
-      dependencies: ['property-address'],
-      previousStep: (req: Request) => (isWelshProperty(req) ? 'wales-claimant-type' : 'property-address'),
       routes: [
         { condition: answered('whoIsClaiming', 'AGENT'), nextStep: 'agent-ineligible' },
         { condition: answered('whoIsClaiming', 'SOLICITOR'), nextStep: 'solicitor-ineligible' },
@@ -92,10 +78,7 @@ export const startFlowConfig: JourneyFlowConfig = {
     'property-country': {
       dependencies: ['property-address'],
       previousStep: 'property-address',
-      routes: [
-        { condition: answered('legislativeCountry', 'Wales'), nextStep: 'wales-claimant-type' },
-        { nextStep: 'who-is-claiming' },
-      ],
+      defaultNext: 'who-is-claiming',
     },
   },
 };

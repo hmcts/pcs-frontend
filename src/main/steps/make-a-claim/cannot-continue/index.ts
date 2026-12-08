@@ -1,0 +1,47 @@
+import type { Request } from 'express';
+
+import { flowConfig, taskListPath } from '../flow.config';
+import { caseReferenceOf, createMakeAClaimStep } from '../formStep';
+import { makeAClaimSections } from '../sections.config';
+import { WALES_BLOCKS, type WalesBlock } from '../walesBlocks';
+
+import { getStepTranslations } from '@modules/steps';
+import { getStepUrl } from '@modules/steps/flow';
+import type { StepDefinition } from '@modules/steps/stepFormData.interface';
+
+const INFO_TEMPLATE = 'make-a-claim/templates/info.njk';
+
+function blockOf(req: Request): WalesBlock {
+  const reason = req.query?.reason;
+  return WALES_BLOCKS.find(block => block === reason) ?? WALES_BLOCKS[0];
+}
+
+/** A page the claimant may have come from, named in the query; anything else goes back to the task list. */
+function backUrlOf(req: Request): string {
+  const from = req.query?.from;
+  const caseReference = caseReferenceOf(req);
+  return typeof from === 'string' && makeAClaimSections.some(section => section.steps.includes(from))
+    ? getStepUrl(from, flowConfig, caseReference)
+    : taskListPath(caseReference);
+}
+
+/**
+ * Where a claim for a property in Wales stops: the written terms not served, no Rent Smart Wales licence or licensed
+ * agent, or a mandatory document missing on a section 178 claim. The claimant can go back and change their answer, or
+ * return to the task list; the claim cannot be submitted until the answer changes.
+ * CONTENT TBC: the design gives no wording for this page, and whether the claimant can go back is to be confirmed.
+ */
+export const step: StepDefinition = createMakeAClaimStep({
+  stepName: 'cannot-continue',
+  stepDir: __dirname,
+  fields: [],
+  customTemplate: INFO_TEMPLATE,
+  extendGetContent: req => {
+    const content = getStepTranslations(req) as Record<string, Record<string, unknown>>;
+    return {
+      paragraphs: content.reasons?.[blockOf(req)],
+      backUrl: backUrlOf(req),
+      exitUrl: taskListPath(caseReferenceOf(req)),
+    };
+  },
+});
