@@ -7,20 +7,152 @@ import {
   type FormBody,
   addressFromBody,
   addressToForm,
+  checkedValues,
   fromYesNo,
   indexFromQuery,
   isCompleteAddress,
   oneOf,
+  readDate,
   text,
+  toDateParts,
   toYesNo,
 } from './formValues';
 
 import type { CcdCaseAddress, CcdCollectionItem } from '@services/ccdCase.interface';
-import type {
-  CitizenAdditionalClaimant,
-  CitizenDefendant,
-  CitizenPossessionClaim,
+import {
+  type CitizenAdditionalClaimant,
+  type CitizenDefendant,
+  type CitizenPossessionClaim,
+  DISCRETIONARY_GROUNDS_LISTED,
+  EXCLUDED_GROUNDS,
+  type ExcludedGround,
+  type GroundReason,
+  MANDATORY_GROUNDS_LISTED,
+  OTHER_GROUND,
+  type OtherGround,
+  REGULATED_DISCRETIONARY_GROUNDS,
+  REGULATED_MANDATORY_GROUNDS,
+  REGULATED_RENT_ARREARS_GROUND,
+  RENT_ARREARS_GROUNDS,
+  type RegulatedGround,
+  type RentArrearsGround,
+  groundReasonsKeyOf,
+  groundReasonsOf,
+  groundsNeedingReasons,
+  isExcludedClaim,
+  isOtherTenancyClaim,
+  isRegulatedClaim,
+  isRentArrearsGround,
 } from '@services/citizenPossessionClaim.interface';
+
+/** The details of the other grounds under the "Others" ticked in either group, once each, one group's after the other's. */
+export function otherGroundsDetailsOf(body: FormBody): string | undefined {
+  const inGroup = (group: 'mandatoryGrounds' | 'discretionaryGrounds') =>
+    checkedValues(body[group], [OTHER_GROUND] as const).length > 0
+      ? text(body[`${group}.otherGroundsDetails`])
+      : undefined;
+  const details = [inGroup('mandatoryGrounds'), inGroup('discretionaryGrounds')].filter(
+    (detail, index, all): detail is string => detail !== undefined && all.indexOf(detail) === index
+  );
+  return details.length ? details.join('\n') : undefined;
+}
+
+const OTHERS_DEFAULT_GROUP = 'mandatoryGrounds';
+
+/**
+ * pcs-api keeps "Others" once, whichever group it was ticked in, so the groups it was ticked in are remembered for
+ * the session to show it only where the claimant chose it.
+ */
+function rememberOthersGroups(req: Request, body: FormBody): void {
+  const caseReference = req.params?.caseReference as string | undefined;
+  if (!caseReference || !req.session) {
+    return;
+  }
+  const groups = (['mandatoryGrounds', 'discretionaryGrounds'] as const).filter(
+    group => checkedValues(body[group], [OTHER_GROUND] as const).length > 0
+  );
+  req.session.otherGroundsGroups = { ...req.session.otherGroundsGroups, [caseReference]: groups };
+}
+
+/**
+ * A grounds page's two groups as the form shows them, with "Others" in the groups it was ticked in this session, or
+ * the mandatory group. The details are shown once, under the first group that has Others.
+ */
+function groundsPageForm(
+  req: Request,
+  selected: readonly string[],
+  mandatory: readonly string[],
+  discretionary: readonly string[],
+  details: string | undefined
+): FormBody {
+  const othersGroups = req.session?.otherGroundsGroups?.[req.params?.caseReference as string] ?? [OTHERS_DEFAULT_GROUP];
+  const inGroup = (group: string, grounds: readonly string[]) =>
+    selected.filter(ground => (ground === OTHER_GROUND ? othersGroups.includes(group) : grounds.includes(ground)));
+  const detailsGroup = (['mandatoryGrounds', 'discretionaryGrounds'] as const).find(group =>
+    othersGroups.includes(group)
+  );
+  return {
+    mandatoryGrounds: inGroup('mandatoryGrounds', mandatory),
+    'mandatoryGrounds.otherGroundsDetails':
+      (detailsGroup ?? OTHERS_DEFAULT_GROUP) === 'mandatoryGrounds' ? details : undefined,
+    discretionaryGrounds: inGroup('discretionaryGrounds', discretionary),
+    'discretionaryGrounds.otherGroundsDetails': detailsGroup === 'discretionaryGrounds' ? details : undefined,
+  };
+}
+
+/** Which list of grounds the tenancy is asked: a regulated or excluded tenancy's, the "Other" short list, or the assured tenancy's. */
+function groundsListOf(claim: CitizenPossessionClaim): 'regulated' | 'excluded' | 'otherTenancy' | 'standard' {
+  if (isRegulatedClaim(claim)) {
+    return 'regulated';
+  }
+  if (isExcludedClaim(claim)) {
+    return 'excluded';
+  }
+  return isOtherTenancyClaim(claim) ? 'otherTenancy' : 'standard';
+}
+
+/**
+ * A regulated, an excluded and an "Other" tenancy each have their own grounds, so changing to or from one deletes the grounds
+ * chosen for the other type, their reasons, whether rent is owed and the rent arrears answers that followed from them.
+ */
+function forgetGroundsOfOtherTenancyType(claim: CitizenPossessionClaim): void {
+  if (claim.grounds) {
+    const {
+      hasRentArrearsGrounds: _owedRent,
+      rentArrearsGrounds: _rentArrearsGrounds,
+      hasOtherGrounds: _hasOtherGrounds,
+      otherGrounds: _otherGrounds,
+      otherGroundsDetails: _otherGroundsDetails,
+      groundReasons: _groundReasons,
+      regulatedGrounds: _regulatedGrounds,
+      regulatedGroundReasons: _regulatedGroundReasons,
+      otherTenancyGrounds: _otherTenancyGrounds,
+      otherTenancyGroundReasons: _otherTenancyGroundReasons,
+      ...kept
+    } = claim.grounds;
+    claim.grounds = kept;
+  }
+  delete claim.rentArrears;
+}
+
+/**
+ * Applies a change of tenancy type, deleting the grounds of the old type when the new one asks a different list. A
+ * page saved for later without a type changes nothing.
+ */
+function changeTenancyType(claim: CitizenPossessionClaim, change: () => void): void {
+  const before = groundsListOf(claim);
+  change();
+  if (claim.tenancy?.tenancyType !== undefined && groundsListOf(claim) !== before) {
+    forgetGroundsOfOtherTenancyType(claim);
+  }
+}
+
+/** The translation key of a ground's name on its reason page and in check your answers. */
+export function reasonGroundLabelKey(claim: CitizenPossessionClaim, ground: string): string {
+  return isOtherTenancyClaim(claim)
+    ? `makeAClaim:summary.values.otherTenancyReasonGround.${ground}`
+    : `makeAClaim:grounds.${ground}`;
+}
 
 /**
  * How each make a claim page reads its answers from the saved claim and writes them back. Every translation
@@ -30,8 +162,11 @@ interface StepMapping {
   toForm?: (claim: CitizenPossessionClaim, req: Request) => FormBody;
   fromForm?: (claim: CitizenPossessionClaim, body: FormBody, req: Request) => void;
   isAnswered?: (claim: CitizenPossessionClaim, req: Request) => boolean;
+  /** For a page asked once for each of several items, the query naming the first item not yet answered. */
+  unansweredQuery?: (claim: CitizenPossessionClaim) => string | undefined;
 }
 
+export const TENANCY_TYPES = ['ASSURED', 'EXCLUDED', 'REGULATED', 'OTHER'] as const;
 export const ORGANISATION_TYPES = ['INDIVIDUAL', 'ORGANISATION'] as const;
 
 /** The prefix of the additional claimant address page's fields. */
@@ -193,6 +328,56 @@ function setNested<K extends keyof CitizenPossessionClaim>(
  */
 function optionalText(value: unknown, body: FormBody): string | undefined {
   return body.action === 'saveForLater' ? text(value) : (text(value) ?? '');
+}
+
+function yesNoStep<K extends keyof CitizenPossessionClaim>(
+  key: K,
+  field: string,
+  read: (claim: CitizenPossessionClaim) => string | undefined
+): StepMapping {
+  return {
+    toForm: claim => ({ [field]: fromYesNo(read(claim) as 'YES' | 'NO' | undefined) }),
+    fromForm: (claim, body) =>
+      setNested(claim, key, value => {
+        (value as Record<string, unknown>)[field] = toYesNo(body[field]);
+      }),
+    isAnswered: claim => read(claim) !== undefined,
+  };
+}
+
+/** A yes or no question about the tenancy whose No answer asks why, as for a document the claimant cannot upload. */
+function withReason(field: string, reasonField: string): StepMapping {
+  const read = (claim: CitizenPossessionClaim) => claim.tenancy as Record<string, string | undefined> | undefined;
+  return {
+    toForm: claim => ({
+      [field]: fromYesNo(read(claim)?.[field] as 'YES' | 'NO' | undefined),
+      [`${field}.${reasonField}`]: read(claim)?.[reasonField],
+    }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'tenancy', value => {
+        const writable = value as Record<string, unknown>;
+        writable[field] = toYesNo(body[field]);
+        writable[reasonField] = body[field] === 'no' ? text(body[`${field}.${reasonField}`]) : undefined;
+      }),
+    isAnswered: claim => {
+      const tenancy = read(claim);
+      return tenancy?.[field] === 'YES' || (tenancy?.[field] === 'NO' && Boolean(tenancy[reasonField]));
+    },
+  };
+}
+
+/** Whether Others, when chosen on a grounds page, has its details. */
+function othersDetailed(claim: CitizenPossessionClaim): boolean {
+  return !claim.grounds?.otherGrounds?.includes(OTHER_GROUND) || Boolean(claim.grounds.otherGroundsDetails);
+}
+
+/** Whether the grounds page's own answers are given: a ground chosen, and the details when it is Others. */
+function otherGroundsAnswered(claim: CitizenPossessionClaim): boolean {
+  return Boolean(claim.grounds?.otherGrounds?.length) && othersDetailed(claim);
+}
+
+function documentsAnswered(documents: unknown[] | undefined): boolean {
+  return Array.isArray(documents) && documents.length > 0;
 }
 
 export const claimMappings: Record<string, StepMapping> = {
@@ -465,6 +650,199 @@ export const claimMappings: Record<string, StepMapping> = {
       ),
   },
 
+  'tenancy-type': {
+    toForm: claim => ({
+      tenancyType: claim.tenancy?.tenancyType,
+      'tenancyType.otherTenancyTypeDetails': claim.tenancy?.otherTenancyTypeDetails,
+    }),
+    fromForm: (claim, body) =>
+      changeTenancyType(claim, () =>
+        setNested(claim, 'tenancy', tenancy => {
+          tenancy.tenancyType = oneOf(body.tenancyType, TENANCY_TYPES);
+          tenancy.otherTenancyTypeDetails =
+            tenancy.tenancyType === 'OTHER' ? text(body['tenancyType.otherTenancyTypeDetails']) : undefined;
+        })
+      ),
+    isAnswered: claim =>
+      claim.tenancy?.tenancyType !== undefined &&
+      (claim.tenancy.tenancyType !== 'OTHER' || Boolean(claim.tenancy.otherTenancyTypeDetails)),
+  },
+
+  'tenancy-start-date': {
+    toForm: claim => ({ tenancyStartDate: toDateParts(claim.tenancy?.tenancyStartDate) }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'tenancy', tenancy => {
+        tenancy.tenancyStartDate = readDate(body, 'tenancyStartDate');
+      }),
+    isAnswered: claim => claim.tenancy?.tenancyStartDate !== undefined,
+  },
+
+  'tenancy-agreement': withReason('tenancyAgreementAvailable', 'noTenancyAgreementReason'),
+
+  'upload-tenancy-agreement': {
+    isAnswered: claim => documentsAnswered(claim.tenancy?.tenancyAgreementDocuments),
+  },
+
+  'rent-arrears-claim': yesNoStep('grounds', 'hasRentArrearsGrounds', claim => claim.grounds?.hasRentArrearsGrounds),
+
+  'rent-arrears-grounds': {
+    toForm: claim => ({ rentArrearsGrounds: claim.grounds?.rentArrearsGrounds ?? [] }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'grounds', grounds => {
+        grounds.rentArrearsGrounds = checkedValues(body.rentArrearsGrounds, RENT_ARREARS_GROUNDS);
+      }),
+    isAnswered: claim => Boolean(claim.grounds?.rentArrearsGrounds?.length),
+  },
+
+  'other-grounds-claim': yesNoStep('grounds', 'hasOtherGrounds', claim => claim.grounds?.hasOtherGrounds),
+
+  'other-grounds': {
+    toForm: (claim, req) =>
+      groundsPageForm(
+        req,
+        [
+          ...(claim.grounds?.otherGrounds ?? []),
+          ...(claim.grounds?.hasRentArrearsGrounds === 'YES' ? (claim.grounds.rentArrearsGrounds ?? []) : []),
+        ],
+        MANDATORY_GROUNDS_LISTED,
+        DISCRETIONARY_GROUNDS_LISTED,
+        claim.grounds?.otherGroundsDetails
+      ),
+    fromForm: (claim, body, req) => {
+      rememberOthersGroups(req, body);
+      setNested(claim, 'grounds', grounds => {
+        const ticked = [
+          ...checkedValues(body.mandatoryGrounds, [...MANDATORY_GROUNDS_LISTED, OTHER_GROUND] as const),
+          ...checkedValues(body.discretionaryGrounds, [...DISCRETIONARY_GROUNDS_LISTED, OTHER_GROUND] as const),
+        ].filter((ground, index, all) => all.indexOf(ground) === index);
+        const rentArrears = ticked.filter(isRentArrearsGround) as RentArrearsGround[];
+        const listed = ticked.filter(ground => !isRentArrearsGround(ground) && ground !== OTHER_GROUND);
+        if (grounds.hasRentArrearsGrounds === 'YES' && rentArrears.length === 0) {
+          grounds.hasRentArrearsGrounds = 'NO';
+          delete grounds.rentArrearsGrounds;
+        }
+        const keepsRentArrearsApart = grounds.hasRentArrearsGrounds === 'YES';
+        grounds.rentArrearsGrounds = keepsRentArrearsApart ? rentArrears : grounds.rentArrearsGrounds;
+        grounds.otherGrounds = [
+          ...(keepsRentArrearsApart ? [] : rentArrears),
+          ...listed,
+          ...(ticked.includes(OTHER_GROUND) ? [OTHER_GROUND] : []),
+        ] as OtherGround[];
+        grounds.otherGroundsDetails = ticked.includes(OTHER_GROUND) ? otherGroundsDetailsOf(body) : undefined;
+        grounds.groundReasons = (grounds.groundReasons ?? []).filter(
+          item => item.value.ground && grounds.otherGrounds?.includes(item.value.ground as OtherGround)
+        );
+      });
+    },
+    isAnswered: claim => otherGroundsAnswered(claim),
+  },
+
+  'regulated-grounds': {
+    toForm: (claim, req) =>
+      groundsPageForm(
+        req,
+        [
+          ...(claim.grounds?.regulatedGrounds ?? []),
+          ...(claim.grounds?.otherGrounds?.includes(OTHER_GROUND) ? [OTHER_GROUND] : []),
+        ],
+        REGULATED_MANDATORY_GROUNDS,
+        REGULATED_DISCRETIONARY_GROUNDS,
+        claim.grounds?.otherGroundsDetails
+      ),
+    fromForm: (claim, body, req) => {
+      rememberOthersGroups(req, body);
+      setNested(claim, 'grounds', grounds => {
+        const ticked = [
+          ...checkedValues(body.mandatoryGrounds, [...REGULATED_MANDATORY_GROUNDS, OTHER_GROUND] as const),
+          ...checkedValues(body.discretionaryGrounds, [...REGULATED_DISCRETIONARY_GROUNDS, OTHER_GROUND] as const),
+        ];
+        const chosen = ticked.filter((ground): ground is RegulatedGround => ground !== OTHER_GROUND);
+        grounds.regulatedGrounds = chosen;
+        grounds.otherGrounds = ticked.includes(OTHER_GROUND) ? [OTHER_GROUND] : [];
+        grounds.otherGroundsDetails = ticked.includes(OTHER_GROUND) ? otherGroundsDetailsOf(body) : undefined;
+        if (!chosen.includes(REGULATED_RENT_ARREARS_GROUND)) {
+          delete grounds.hasRentArrearsGrounds;
+        }
+        grounds.regulatedGroundReasons = (grounds.regulatedGroundReasons ?? []).filter(
+          item => item.value.ground && chosen.includes(item.value.ground as RegulatedGround)
+        );
+      });
+    },
+    isAnswered: claim =>
+      Boolean(claim.grounds?.regulatedGrounds?.length || claim.grounds?.otherGrounds?.length) && othersDetailed(claim),
+  },
+
+  'ground-reason': {
+    toForm: (claim, req) => {
+      const ground = groundForReasonOf(req, claim);
+      return { groundReason: groundReasonsOf(claim).find(item => item.value.ground === ground)?.value.reason };
+    },
+    fromForm: (claim, body, req) => {
+      const ground = groundForReasonOf(req, claim);
+      if (!ground) {
+        return;
+      }
+      setNested(claim, 'grounds', grounds => {
+        const existing = groundReasonsOf(claim).find(item => item.value.ground === ground);
+        const reason: CcdCollectionItem<GroundReason> = {
+          id: existing?.id ?? newItemId(),
+          value: { ground, reason: text(body.groundReason) },
+        };
+        const order = groundsNeedingReasons(claim);
+        const key = groundReasonsKeyOf(claim);
+        grounds[key] = [...(grounds[key] ?? []).filter(item => item.value.ground !== ground), reason].sort(
+          (x, y) => order.indexOf(x.value.ground as string) - order.indexOf(y.value.ground as string)
+        );
+      });
+    },
+    isAnswered: claim => groundWithoutReasonOf(claim) === undefined,
+    unansweredQuery: claim => {
+      const ground = groundWithoutReasonOf(claim);
+      return ground ? `?ground=${ground}` : undefined;
+    },
+  },
+
+  'excluded-grounds-claim': yesNoStep('grounds', 'hasExcludedGrounds', claim => claim.grounds?.hasExcludedGrounds),
+
+  'excluded-grounds': {
+    toForm: claim => ({
+      excludedGrounds: claim.grounds?.excludedGrounds ?? [],
+      'excludedGrounds.excludedOtherGroundDetails': claim.grounds?.excludedOtherGroundDetails,
+    }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'grounds', grounds => {
+        grounds.excludedGrounds = checkedValues(body.excludedGrounds, EXCLUDED_GROUNDS);
+        grounds.excludedOtherGroundDetails = grounds.excludedGrounds.includes('OTHER')
+          ? text(body['excludedGrounds.excludedOtherGroundDetails'])
+          : undefined;
+      }),
+    isAnswered: claim =>
+      Boolean(claim.grounds?.excludedGrounds?.length) &&
+      (!claim.grounds?.excludedGrounds?.includes('OTHER') || Boolean(claim.grounds.excludedOtherGroundDetails)),
+  },
+
+  'excluded-reason': {
+    toForm: claim => ({ excludedReason: claim.grounds?.excludedReason }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'grounds', grounds => {
+        grounds.excludedReason = text(body.excludedReason);
+      }),
+    isAnswered: claim => Boolean(claim.grounds?.excludedReason),
+  },
+
+  'other-tenancy-grounds': {
+    toForm: claim => ({ otherTenancyGrounds: claim.grounds?.otherTenancyGrounds ?? [] }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'grounds', grounds => {
+        const chosen = checkedValues(body.otherTenancyGrounds, EXCLUDED_GROUNDS);
+        grounds.otherTenancyGrounds = chosen;
+        grounds.otherTenancyGroundReasons = (grounds.otherTenancyGroundReasons ?? []).filter(
+          item => item.value.ground !== 'RENT_ARREARS' && chosen.includes(item.value.ground as ExcludedGround)
+        );
+      }),
+    isAnswered: claim => Boolean(claim.grounds?.otherTenancyGrounds?.length),
+  },
+
   'remove-defendant': {
     fromForm: (claim, body, req) => {
       const index = itemIndexOf(req, claim.defendants);
@@ -483,3 +861,17 @@ export const claimMappings: Record<string, StepMapping> = {
     },
   },
 };
+
+/** The ground a reason page is about: ?ground=, or the first that needs a reason. */
+export function groundForReasonOf(req: Request, claim: CitizenPossessionClaim): string | undefined {
+  const grounds = groundsNeedingReasons(claim);
+  const asked = Array.isArray(req.query?.ground) ? req.query.ground[0] : req.query?.ground;
+  return grounds.find(ground => ground === asked) ?? (asked === undefined ? grounds[0] : undefined);
+}
+
+/** The first chosen ground that needs a reason and has none yet. */
+function groundWithoutReasonOf(claim: CitizenPossessionClaim): string | undefined {
+  return groundsNeedingReasons(claim).find(
+    ground => !groundReasonsOf(claim).some(item => item.value.ground === ground && item.value.reason)
+  );
+}

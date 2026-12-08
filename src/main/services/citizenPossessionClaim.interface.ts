@@ -1,4 +1,4 @@
-import type { CcdCaseAddress, CcdCollectionItem } from './ccdCase.interface';
+import type { CcdCaseAddress, CcdCollectionItem, CcdDocumentReference } from './ccdCase.interface';
 
 /** The private landlord's possession claim as pcs-api's `citizenPossessionClaim` field holds it. */
 export type YesNo = 'YES' | 'NO';
@@ -56,6 +56,17 @@ export const DISCRETIONARY_OTHER_GROUNDS = [
   'GROUND_18',
 ] as const;
 
+/** The mandatory grounds the grounds page lists: the other mandatory grounds, then Ground 8. */
+export const MANDATORY_GROUNDS_LISTED = [...MANDATORY_OTHER_GROUNDS, 'GROUND_8'] as const;
+
+/** The discretionary grounds the grounds page lists, with Grounds 10 and 11 in their place after Ground 9. */
+export const DISCRETIONARY_GROUNDS_LISTED = [
+  'GROUND_9',
+  'GROUND_10',
+  'GROUND_11',
+  ...DISCRETIONARY_OTHER_GROUNDS.slice(1),
+] as const;
+
 export type OtherGround =
   | (typeof MANDATORY_OTHER_GROUNDS)[number]
   | (typeof DISCRETIONARY_OTHER_GROUNDS)[number]
@@ -75,6 +86,49 @@ export const EXCLUDED_GROUNDS = [
 ] as const;
 
 export type ExcludedGround = (typeof EXCLUDED_GROUNDS)[number];
+
+/** The regulated tenancy grounds the grounds page lists under "Mandatory grounds", as pcs-api's PrivateLandlordRegulatedGround names them. */
+export const REGULATED_MANDATORY_GROUNDS = [
+  'REGULATED_GROUND_11',
+  'REGULATED_GROUND_12',
+  'REGULATED_GROUND_13',
+  'REGULATED_GROUND_14',
+  'REGULATED_GROUND_15',
+  'REGULATED_GROUND_16',
+  'REGULATED_GROUND_20',
+] as const;
+
+/** The regulated tenancy grounds the grounds page lists under "Discretionary grounds". */
+export const REGULATED_DISCRETIONARY_GROUNDS = [
+  'REGULATED_GROUND_1',
+  'REGULATED_GROUND_2',
+  'REGULATED_GROUND_3',
+  'REGULATED_GROUND_4',
+  'REGULATED_GROUND_5',
+  'REGULATED_GROUND_6',
+  'REGULATED_GROUND_8',
+  'REGULATED_GROUND_9',
+  'REGULATED_GROUND_10',
+  'REGULATED_GROUND_10A',
+] as const;
+
+export type RegulatedGround =
+  (typeof REGULATED_MANDATORY_GROUNDS)[number] | (typeof REGULATED_DISCRETIONARY_GROUNDS)[number];
+
+/** Rent arrears or breach of the tenancy, after which a regulated tenancy is asked whether rent is owed. */
+export const REGULATED_RENT_ARREARS_GROUND: RegulatedGround = 'REGULATED_GROUND_1';
+
+/** Every regulated tenancy ground in the order the grounds page lists them. */
+const LISTED_REGULATED_GROUNDS: readonly string[] = [
+  ...REGULATED_MANDATORY_GROUNDS,
+  ...REGULATED_DISCRETIONARY_GROUNDS,
+];
+
+/** The grounds that need no reason: the rent arrears ones, and other grounds, which have their own details. */
+const GROUNDS_WITHOUT_REASON: readonly string[] = [...RENT_ARREARS_GROUNDS, OTHER_GROUND];
+
+/** Every other ground in the order the grounds page lists them. */
+const LISTED_GROUNDS: readonly string[] = [...MANDATORY_OTHER_GROUNDS, ...DISCRETIONARY_OTHER_GROUNDS, OTHER_GROUND];
 
 export type LegislativeCountry = 'England' | 'Wales';
 
@@ -100,6 +154,14 @@ export interface CitizenAdditionalClaimant {
   phoneNumber?: string;
   contactByText?: YesNo;
   textMessageNumber?: string;
+}
+
+/** Documents as CCD `Document` collection items, the way pcs-api keeps them in the claim. */
+export type ClaimDocuments = CcdCollectionItem<CcdDocumentReference>[];
+
+export interface GroundReason {
+  ground?: string;
+  reason?: string;
 }
 
 export interface CitizenPossessionClaim {
@@ -137,15 +199,98 @@ export interface CitizenPossessionClaim {
   defendantsConfirmed?: YesNo;
   tenancy?: {
     tenancyType?: CitizenTenancyType;
+    otherTenancyTypeDetails?: string;
+    tenancyStartDate?: string;
+    tenancyAgreementAvailable?: YesNo;
+    noTenancyAgreementReason?: string;
+    tenancyAgreementDocuments?: ClaimDocuments;
   };
   grounds?: {
     hasRentArrearsGrounds?: YesNo;
     rentArrearsGrounds?: RentArrearsGround[];
     hasOtherGrounds?: YesNo;
     otherGrounds?: OtherGround[];
+    otherGroundsDetails?: string;
+    groundReasons?: CcdCollectionItem<GroundReason>[];
     hasExcludedGrounds?: YesNo;
     excludedGrounds?: ExcludedGround[];
+    excludedOtherGroundDetails?: string;
+    excludedReason?: string;
+    otherTenancyGrounds?: ExcludedGround[];
+    otherTenancyGroundReasons?: CcdCollectionItem<GroundReason>[];
+    regulatedGrounds?: RegulatedGround[];
+    regulatedGroundReasons?: CcdCollectionItem<GroundReason>[];
   };
+  /** The Proof of rent arrears task's answers, kept here only so a change of grounds can delete them. */
+  rentArrears?: Record<string, unknown>;
+}
+
+/** Whether the claim is for a property in Wales, whose tenancy and grounds pages are asked differently. */
+export const isWalesClaimData = (claim: CitizenPossessionClaim): boolean =>
+  claim.eligibility?.legislativeCountry === 'Wales';
+
+/** Whether the tenancy in England is "Other", which asks the short list of grounds and the reasons for them. */
+export function isOtherTenancyClaim(claim: CitizenPossessionClaim): boolean {
+  return claim.tenancy?.tenancyType === 'OTHER' && !isWalesClaimData(claim);
+}
+
+/** The grounds of an "Other" tenancy that have a section on its reasons page. */
+export type OtherTenancyReasonGround = Exclude<ExcludedGround, 'RENT_ARREARS'>;
+
+/** The chosen grounds of an "Other" tenancy given a reason, in the grounds page order. */
+export function otherTenancyGroundsNeedingReasons(claim: CitizenPossessionClaim): OtherTenancyReasonGround[] {
+  return EXCLUDED_GROUNDS.filter(
+    (ground): ground is OtherTenancyReasonGround =>
+      ground !== 'RENT_ARREARS' && Boolean(claim.grounds?.otherTenancyGrounds?.includes(ground))
+  );
+}
+
+/** Whether the tenancy is a regulated tenancy in England, which asks its own grounds and whether rent is owed after them. */
+export function isRegulatedClaim(claim: CitizenPossessionClaim): boolean {
+  return claim.tenancy?.tenancyType === 'REGULATED' && !isWalesClaimData(claim);
+}
+
+/** Whether a regulated tenancy claim has Ground 1, rent arrears or breach of the tenancy, which asks whether rent is owed. */
+export function hasRegulatedRentArrearsGround(claim: CitizenPossessionClaim): boolean {
+  return isRegulatedClaim(claim) && Boolean(claim.grounds?.regulatedGrounds?.includes(REGULATED_RENT_ARREARS_GROUND));
+}
+
+/** The regulated tenancy grounds chosen, in the order the grounds page lists them. Each needs a reason. */
+export function regulatedGroundsOf(claim: CitizenPossessionClaim): RegulatedGround[] {
+  return [...(claim.grounds?.regulatedGrounds ?? [])].sort(
+    (a, b) => LISTED_REGULATED_GROUNDS.indexOf(a) - LISTED_REGULATED_GROUNDS.indexOf(b)
+  );
+}
+
+/**
+ * The grounds pcs-api needs a reason for, in the order the grounds page lists them, whatever order the saved
+ * claim holds them in.
+ */
+export function groundsNeedingReasons(claim: CitizenPossessionClaim): string[] {
+  if (isOtherTenancyClaim(claim)) {
+    return otherTenancyGroundsNeedingReasons(claim);
+  }
+  if (isRegulatedClaim(claim)) {
+    return regulatedGroundsOf(claim);
+  }
+  return (claim.grounds?.otherGrounds ?? [])
+    .filter(ground => !GROUNDS_WITHOUT_REASON.includes(ground))
+    .sort((a, b) => LISTED_GROUNDS.indexOf(a) - LISTED_GROUNDS.indexOf(b));
+}
+
+/** Where pcs-api keeps the reasons for the claim's grounds: by the tenancy type's own list. */
+export function groundReasonsKeyOf(
+  claim: CitizenPossessionClaim
+): 'groundReasons' | 'regulatedGroundReasons' | 'otherTenancyGroundReasons' {
+  if (isOtherTenancyClaim(claim)) {
+    return 'otherTenancyGroundReasons';
+  }
+  return isRegulatedClaim(claim) ? 'regulatedGroundReasons' : 'groundReasons';
+}
+
+/** The reasons the claimant has given, kept where pcs-api keeps them for the claim. */
+export function groundReasonsOf(claim: CitizenPossessionClaim): CcdCollectionItem<GroundReason>[] {
+  return claim.grounds?.[groundReasonsKeyOf(claim)] ?? [];
 }
 
 /** Whether the tenancy is an excluded tenancy or licence in England, whose grounds are asked separately from an assured tenancy's. */
@@ -154,10 +299,16 @@ export function isExcludedClaim(claim: CitizenPossessionClaim): boolean {
 }
 
 /**
- * Whether the claim is for rent arrears, which asks for the rent arrears details and proof: an excluded tenancy's
- * rent arrears ground, or a rent arrears ground chosen on the rent arrears question or on the grounds list.
+ * Whether the claim is for rent arrears, which asks for the rent arrears details and proof: the rent arrears ground of
+ * an excluded or "Other" tenancy, or a rent arrears ground chosen on the rent arrears question or on the grounds list.
  */
 export function claimsRentArrears(claim: CitizenPossessionClaim): boolean {
+  if (isOtherTenancyClaim(claim)) {
+    return Boolean(claim.grounds?.otherTenancyGrounds?.includes('RENT_ARREARS'));
+  }
+  if (isRegulatedClaim(claim)) {
+    return hasRegulatedRentArrearsGround(claim) && claim.grounds?.hasRentArrearsGrounds === 'YES';
+  }
   if (isExcludedClaim(claim)) {
     return (
       claim.grounds?.hasExcludedGrounds === 'YES' && Boolean(claim.grounds.excludedGrounds?.includes('RENT_ARREARS'))

@@ -54,3 +54,53 @@ export function textField(name: string, extra: Partial<FormFieldConfig> = {}): F
     ...extra,
   };
 }
+
+export function dateField(name: string, extra: Partial<FormFieldConfig> = {}): FormFieldConfig {
+  return {
+    name,
+    type: 'date',
+    required: true,
+    noFutureDate: true,
+    noCurrentDate: false,
+    translationKey: { label: `labels.${name.split('.').pop()}`, hint: `hints.${name.split('.').pop()}` },
+    legendClasses: 'govuk-fieldset__legend--s',
+    ...extra,
+  };
+}
+
+export function longTextField(name: string, extra: Partial<FormFieldConfig> = {}): FormFieldConfig {
+  return {
+    name,
+    type: 'character-count',
+    required: false,
+    maxLength: FIELD_LIMITS.defaultLongText,
+    translationKey: { label: `labels.${name.split('.').pop()}`, hint: `hints.${name.split('.').pop()}` },
+    labelClasses: 'govuk-label--s',
+    ...extra,
+  };
+}
+
+/** A free text answer asked as the page's heading. */
+export function pageHeadingLongText(name: string, extra: Partial<FormFieldConfig> = {}): FormFieldConfig {
+  return longTextField(name, {
+    translationKey: { label: 'question', hint: 'hint' },
+    labelClasses: 'govuk-label--l',
+    isPageHeading: true,
+    ...extra,
+  });
+}
+
+/** A Yes / No question whose No answer asks, in a required text box, why not. */
+export function yesNoWithReason(name: string, reasonName: string, maxLength: number): FormFieldConfig {
+  return yesNoQuestion(name, {
+    subFields: {
+      no: {
+        [reasonName]: longTextField(reasonName, {
+          required: true,
+          maxLength,
+          errorMessage: `errors.${reasonName}`,
+        }),
+      },
+    },
+  });
+}
