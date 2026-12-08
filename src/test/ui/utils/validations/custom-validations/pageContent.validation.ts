@@ -149,7 +149,7 @@ export class PageContentValidation implements IValidation {
   async validate(_page: Page, _validation: string, _fieldName?: string, _data?: never): Promise<void> {}
 
   async validateCurrentPage(page: Page, pageName: string): Promise<void> {
-    if (process.env.RUN_E2E_IN_WELSH === 'true') {
+    if (process.env.RUN_E2E_IN_WELSH === 'true' || test.info().title.includes('@WelshEnabled')) {
       if (await page.getByText(home.cymraegLink, { exact: true }).isVisible()) {
         await performAction('clickLink', home.cymraegLink);
       }
