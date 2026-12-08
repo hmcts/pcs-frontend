@@ -1,7 +1,21 @@
 import { MAKE_A_CLAIM_ROUTE } from '../../constants/makeAClaimRoutes';
 
 import { MAKE_A_CLAIM_EVENT_ID } from './claimDraft';
-import { isIndividual, isOrganisation } from './conditions';
+import {
+  asksEnglandOtherGrounds,
+  asksEnglandRentArrearsGrounds,
+  asksOwedRent,
+  hasExcludedGrounds,
+  hasTenancyAgreement,
+  isEnglandClaim,
+  isExcludedTenancy,
+  isIndividual,
+  isOrganisation,
+  isOtherTenancy,
+  isRegulatedTenancy,
+  isWalesClaim,
+  needsGroundReasons,
+} from './conditions';
 import { makeAClaimSections } from './sections.config';
 
 import { getStepUrl } from '@modules/steps/flow';
@@ -26,6 +40,32 @@ export const flowConfig: JourneyFlowConfig = {
   steps: {
     'claimant-name': { showCondition: isIndividual },
     'organisation-name': { showCondition: isOrganisation },
+    'tenancy-type': { showCondition: isEnglandClaim },
+    'tenancy-start-date': { showCondition: isEnglandClaim },
+    'tenancy-agreement': { showCondition: isEnglandClaim },
+    'upload-tenancy-agreement': { showCondition: req => isEnglandClaim(req) && hasTenancyAgreement(req) },
+    'occupation-contract-type': { showCondition: isWalesClaim },
+    'occupation-contract-start-date': { showCondition: isWalesClaim },
+    'occupation-contract-agreement': { showCondition: isWalesClaim },
+    'upload-occupation-contract': { showCondition: req => isWalesClaim(req) && hasTenancyAgreement(req) },
+    'excluded-grounds-claim': { showCondition: isExcludedTenancy },
+    'excluded-grounds': { showCondition: hasExcludedGrounds },
+    'excluded-reason': { showCondition: isExcludedTenancy },
+    'mandatory-documents': { showCondition: isWalesClaim },
+    'epc-available': { showCondition: isWalesClaim },
+    'upload-epc': { showCondition: isWalesClaim },
+    'gas-safety-available': { showCondition: isWalesClaim },
+    'upload-gas-safety': { showCondition: isWalesClaim },
+    'eicr-available': { showCondition: isWalesClaim },
+    'upload-eicr': { showCondition: isWalesClaim },
+    'other-tenancy-grounds': { showCondition: isOtherTenancy },
+    'regulated-grounds': { showCondition: isRegulatedTenancy },
+    'rent-arrears-claim': { showCondition: asksOwedRent },
+    'rent-arrears-grounds': { showCondition: asksEnglandRentArrearsGrounds },
+    'other-grounds-claim': { showCondition: asksEnglandRentArrearsGrounds },
+    'other-grounds': { showCondition: asksEnglandOtherGrounds },
+    'wales-grounds': { showCondition: isWalesClaim },
+    'ground-reason': { showCondition: needsGroundReasons },
     'additional-claimant-type': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'additional-claimant-name': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'additional-claimant-organisation-name': { showCondition: REACHED_BY_REDIRECT_ONLY },
