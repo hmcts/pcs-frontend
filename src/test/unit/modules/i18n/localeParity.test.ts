@@ -32,6 +32,10 @@ const UNTRANSLATED_ALLOWLIST = new Set([
   'respondToClaim/legalrep/tenancyDateDetails.json::question',
   'respondToClaim/legalrep/tenancyTypeDetails.json::tenancyTypeOther',
 
+  // Private landlord make a claim upload limits, awaiting the Welsh Language Unit
+  'common.json::errors.documentUpload.restrictedFileType',
+  'common.json::errors.documentUpload.restrictedFileTooLarge',
+
   // HDPI-1234: Awaiting approved Welsh translation.
   'viewTheResponse.json::defendant.smsMobileNumber',
 
@@ -402,6 +406,22 @@ const AWAITING_TRANSLATION = new Set<string>([
   'makeAClaim/additionalDefendants.json',
   'makeAClaim/removeDefendant.json',
   'makeAClaim/defendantCya.json',
+  'makeAClaim/tenancyDetails.json',
+  'makeAClaim/tenancyType.json',
+  'makeAClaim/tenancyStartDate.json',
+  'makeAClaim/tenancyAgreement.json',
+  'makeAClaim/uploadTenancyAgreement.json',
+  'makeAClaim/rentArrearsClaim.json',
+  'makeAClaim/excludedGroundsClaim.json',
+  'makeAClaim/excludedGrounds.json',
+  'makeAClaim/excludedReason.json',
+  'makeAClaim/rentArrearsGrounds.json',
+  'makeAClaim/otherGroundsClaim.json',
+  'makeAClaim/otherGrounds.json',
+  'makeAClaim/regulatedGrounds.json',
+  'makeAClaim/otherTenancyGrounds.json',
+  'makeAClaim/groundReason.json',
+  'makeAClaim/tenancyCya.json',
   'makeAClaim/claimantCya.json',
 ]);
 
