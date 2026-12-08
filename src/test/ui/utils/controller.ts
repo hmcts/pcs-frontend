@@ -88,7 +88,14 @@ function getExecutor(): { page: Page } {
 async function detectPageNavigation(): Promise<boolean> {
   const executor = getExecutor();
   const currentUrl = executor.page.url();
-  const testPages = ['start-now', 'choose-an-application', 'start-evidence-upload', 'claims', 'make-order'];
+  const testPages = [
+    'access-your-case',
+    'start-now',
+    'choose-an-application',
+    'start-evidence-upload',
+    'claims',
+    'make-order',
+  ];
   if (!startAxeAudit && testPages.some(page => currentUrl.includes(page))) {
     startAxeAudit = true;
     startFunctionalTests = true;
@@ -112,7 +119,7 @@ function isExternalPage(previousPageUrl: string, currentPageUrl: string): boolea
 }
 
 async function validatePageIfNavigated(action: string): Promise<void> {
-  if (action.includes('click') || action.includes('navigateToUrl')) {
+  if (action.includes('click') || action.includes('navigateToUrl') || /statementoftruth/i.test(action)) {
     const pageNavigated = await detectPageNavigation();
     const executor = getExecutor();
     if (pageNavigated) {

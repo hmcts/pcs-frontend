@@ -7,7 +7,6 @@ import type { Express, NextFunction, Request, Response } from 'express';
 import i18next, { type InitOptions, type TFunction } from 'i18next';
 import Backend from 'i18next-fs-backend';
 import { LanguageDetector, handle as i18nextHandle } from 'i18next-http-middleware';
-import type { Environment } from 'nunjucks';
 
 import { ordinalDate, pluralPossessive } from './formatters';
 
@@ -101,6 +100,7 @@ export function getValidatedLanguage(req: Request): AllowedLang {
     (typeof req.query?.lang === 'string' && req.query.lang) ||
     (Array.isArray(req.query?.lang) && typeof req.query.lang[0] === 'string' && req.query.lang[0]) ||
     (typeof req.body?.lang === 'string' && req.body.lang) ||
+    (typeof req.cookies?.lang === 'string' && req.cookies.lang) ||
     '';
   const normalized = raw.toLowerCase().trim();
   return allowedLanguages.includes(normalized as AllowedLang) ? (normalized as AllowedLang) : 'en';
@@ -145,16 +145,6 @@ export function populateCommonTranslations(req: Request, res: Response, t: TFunc
     if (!res.locals[key]) {
       res.locals[key] = value;
     }
-  }
-}
-
-/** Sets up Nunjucks globals for i18n. */
-export function setupNunjucksGlobals(env: Environment | undefined, globals: Record<string, unknown>): void {
-  if (!env) {
-    return;
-  }
-  for (const [key, value] of Object.entries(globals)) {
-    env.addGlobal(key, value);
   }
 }
 
@@ -247,8 +237,6 @@ export class I18n {
       res.locals.lang = lang;
       res.locals.t = t;
       res.locals.htmlLang = lang;
-
-      setupNunjucksGlobals(req.app.locals?.nunjucksEnv, { lang, t, htmlLang: lang });
 
       next();
     });

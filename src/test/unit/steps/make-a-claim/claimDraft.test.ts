@@ -1,0 +1,559 @@
+import type { Request } from 'express';
+
+import { CallbackRejectedError } from '../../../../main/HttpError';
+import { CcdCaseModel } from '../../../../main/services/ccdCaseData.model';
+import { ccdCaseService } from '../../../../main/services/ccdCaseService';
+import type { CitizenPossessionClaim } from '../../../../main/services/citizenPossessionClaim.interface';
+import {
+  answeredClaim,
+  answersChanged,
+  normaliseClaim,
+  restoreUnreadable,
+  saveClaimDraft,
+} from '../../../../main/steps/make-a-claim/claimDraft';
+import { UNREADABLE } from '../../../../main/steps/make-a-claim/formValues';
+
+jest.mock('../../../../main/services/ccdCaseService', () => ({
+  ccdCaseService: {
+    updateDraft: jest.fn(),
+    getCaseByIdForEvent: jest.fn(),
+  },
+}));
+
+const service = ccdCaseService as jest.Mocked<typeof ccdCaseService>;
+const CASE = '1777027600017761';
+
+function request(): Request {
+  const req = { session: { user: { accessToken: 'token' } } } as unknown as Request;
+  req.res = {
+    locals: {
+      validatedCase: new CcdCaseModel({
+        id: CASE,
+        data: { propertyAddress: { AddressLine1: '1' }, citizenPossessionClaim: {} },
+      }),
+    },
+  } as unknown as Request['res'];
+  return req;
+}
+
+describe('normaliseClaim', () => {
+  it('drops the name of an individual once the claimant says they are a registered company', () => {
+    expect(
+      normaliseClaim({ claimant: { individualOrOrganisation: 'ORGANISATION', firstName: 'A', lastName: 'B' } })
+    ).toEqual({ claimant: { individualOrOrganisation: 'ORGANISATION' } });
+  });
+
+  it('drops the company name once the claimant says they are an individual', () => {
+    expect(
+      normaliseClaim({
+        claimant: {
+          individualOrOrganisation: 'INDIVIDUAL',
+          firstName: 'A',
+          lastName: 'B',
+          organisationName: 'Lets Ltd',
+        },
+      })
+    ).toEqual({ claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'A', lastName: 'B' } });
+  });
+
+  it('drops the phone and mobile numbers once the claimant says No to calls and texts', () => {
+    expect(
+      normaliseClaim({
+        claimant: { contactByPhone: 'NO', phoneNumber: '1', contactByText: 'NO', textMessageNumber: '2' },
+      })
+    ).toEqual({ claimant: { contactByPhone: 'NO', contactByText: 'NO' } });
+  });
+
+  it('drops a defendant’s name they do not know, and their address when it is the property', () => {
+    expect(
+      normaliseClaim({
+        defendants: [
+          {
+            id: 'a',
+            value: {
+              nameKnown: 'NO',
+              firstName: 'Gone',
+              lastName: 'Gone',
+              addressSameAsProperty: 'YES',
+              address: { AddressLine1: '1' },
+            },
+          },
+          {
+            id: 'b',
+            value: { nameKnown: 'YES', firstName: 'Sam', addressSameAsProperty: 'NO', address: { AddressLine1: '2' } },
+          },
+        ],
+      }).defendants
+    ).toEqual([
+      { id: 'a', value: { nameKnown: 'NO', addressSameAsProperty: 'YES' } },
+      {
+        id: 'b',
+        value: { nameKnown: 'YES', firstName: 'Sam', addressSameAsProperty: 'NO', address: { AddressLine1: '2' } },
+      },
+    ]);
+  });
+
+  it('says there are additional defendants exactly when there is more than one', () => {
+    expect(normaliseClaim({ defendants: [{ value: {} }] }).additionalDefendants).toBe('NO');
+    expect(
+      normaliseClaim({ defendants: [{ value: {} }, { value: {} }], additionalDefendants: 'NO' }).additionalDefendants
+    ).toBe('YES');
+    expect(normaliseClaim({}).additionalDefendants).toBeUndefined();
+  });
+
+  it("drops each additional claimant's answers the claimant turned away from", () => {
+    const { additionalClaimants } = normaliseClaim({
+      claimant: { multipleClaimants: 'YES' },
+      additionalClaimants: [
+        {
+          value: {
+            individualOrOrganisation: 'ORGANISATION',
+            firstName: 'Jo',
+            organisationName: 'Acme Ltd',
+            contactByPhone: 'NO',
+            phoneNumber: '0123',
+            contactByText: 'NO',
+            textMessageNumber: '0456',
+          },
+        },
+        { value: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'Al', organisationName: 'Acme Ltd' } },
+      ],
+    });
+    expect(additionalClaimants).toEqual([
+      {
+        value: {
+          individualOrOrganisation: 'ORGANISATION',
+          organisationName: 'Acme Ltd',
+          contactByPhone: 'NO',
+          contactByText: 'NO',
+        },
+      },
+      { value: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'Al' } },
+    ]);
+  });
+
+  it('drops the additional claimants, and whether there are more, when no one else is claiming', () => {
+    const normalised = normaliseClaim({
+      claimant: { multipleClaimants: 'NO' },
+      additionalClaimants: [{ value: {} }],
+      additionalClaimantsConfirmed: 'YES',
+    });
+    expect(normalised.additionalClaimants).toBeUndefined();
+    expect(normalised.additionalClaimantsConfirmed).toBeUndefined();
+    expect(
+      normaliseClaim({ claimant: { multipleClaimants: 'YES' }, additionalClaimantsConfirmed: 'YES' })
+        .additionalClaimantsConfirmed
+    ).toBe('YES');
+  });
+
+  it('keeps a registered company’s name', () => {
+    const claim: CitizenPossessionClaim = {
+      claimant: { individualOrOrganisation: 'ORGANISATION', organisationName: 'Lets Ltd' },
+    };
+    expect(normaliseClaim(claim)).toEqual(claim);
+  });
+
+  it('keeps an individual’s name, and leaves the claim it was given alone', () => {
+    const claim: CitizenPossessionClaim = {
+      claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'A', lastName: 'B' },
+    };
+    expect(normaliseClaim(claim)).toEqual(claim);
+    expect(normaliseClaim(claim)).not.toBe(claim);
+  });
+
+  describe('the tenancy and grounds', () => {
+    const REASON = (ground: string) => ({ id: ground, value: { ground, reason: 'Because' } });
+
+    it('drops the details of a tenancy type that is not Other, and of an agreement answer that is not asked', () => {
+      expect(
+        normaliseClaim({
+          tenancy: { tenancyType: 'ASSURED', otherTenancyTypeDetails: 'Company let', tenancyAgreementAvailable: 'YES' },
+        }).tenancy
+      ).toEqual({ tenancyType: 'ASSURED', tenancyAgreementAvailable: 'YES' });
+      const cannotUpload = normaliseClaim({
+        tenancy: {
+          tenancyAgreementAvailable: 'NO',
+          noTenancyAgreementReason: 'Lost',
+          tenancyAgreementDocuments: [
+            { id: 'a', value: { document_url: 'u', document_binary_url: 'b', document_filename: 'a.pdf' } },
+          ],
+        },
+      });
+      expect(cannotUpload.tenancy).toEqual({ tenancyAgreementAvailable: 'NO', noTenancyAgreementReason: 'Lost' });
+      expect(
+        normaliseClaim({ tenancy: { tenancyAgreementAvailable: 'YES', noTenancyAgreementReason: 'Lost' } }).tenancy
+      ).toEqual({ tenancyAgreementAvailable: 'YES' });
+    });
+
+    it('drops the rent arrears grounds and other grounds question, and the rent arrears answers, when rent is not owed', () => {
+      const claim = normaliseClaim({
+        grounds: { hasRentArrearsGrounds: 'NO', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'YES' },
+        rentArrears: { rentAmount: '100000' },
+      });
+      expect(claim.grounds).toEqual({ hasRentArrearsGrounds: 'NO' });
+      expect(claim.rentArrears).toBeUndefined();
+    });
+
+    it('keeps the rent arrears answers while a rent arrears ground is still chosen on the grounds page', () => {
+      const claim = normaliseClaim({
+        grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_8'] },
+        rentArrears: { rentAmount: '100000' },
+      });
+      expect(claim.rentArrears).toEqual({ rentAmount: '100000' });
+    });
+
+    it('drops the other grounds, their details and their reasons when there are none, and the details when Others is not chosen', () => {
+      expect(
+        normaliseClaim({
+          grounds: {
+            hasOtherGrounds: 'NO',
+            otherGrounds: ['GROUND_6', 'OTHER'],
+            otherGroundsDetails: 'Subletting',
+            groundReasons: [REASON('GROUND_6')],
+          },
+        }).grounds
+      ).toEqual({ hasOtherGrounds: 'NO' });
+      expect(
+        normaliseClaim({ grounds: { otherGrounds: ['GROUND_6'], otherGroundsDetails: 'Subletting' } }).grounds
+      ).toEqual({ otherGrounds: ['GROUND_6'] });
+    });
+
+    it('keeps only the excluded grounds of an excluded tenancy, and drops the assured tenancy’s', () => {
+      const claim = normaliseClaim({
+        tenancy: { tenancyType: 'EXCLUDED' },
+        grounds: {
+          hasRentArrearsGrounds: 'YES',
+          rentArrearsGrounds: ['GROUND_8'],
+          hasOtherGrounds: 'YES',
+          otherGrounds: ['GROUND_6'],
+          groundReasons: [REASON('GROUND_6')],
+          hasExcludedGrounds: 'YES',
+          excludedGrounds: ['ANTI_SOCIAL'],
+          excludedOtherGroundDetails: 'Unlicensed',
+          excludedReason: 'Lodger',
+        },
+        rentArrears: { rentAmount: '100000' },
+      });
+      expect(claim.grounds).toEqual({
+        hasExcludedGrounds: 'YES',
+        excludedGrounds: ['ANTI_SOCIAL'],
+        excludedReason: 'Lodger',
+      });
+      expect(claim.rentArrears).toBeUndefined();
+    });
+
+    it('drops the excluded grounds on a No, and every excluded answer once the tenancy is not excluded', () => {
+      expect(
+        normaliseClaim({
+          tenancy: { tenancyType: 'EXCLUDED' },
+          grounds: { hasExcludedGrounds: 'NO', excludedGrounds: ['RENT_ARREARS'], excludedReason: 'Lodger' },
+        }).grounds
+      ).toEqual({ hasExcludedGrounds: 'NO', excludedReason: 'Lodger' });
+      expect(
+        normaliseClaim({
+          tenancy: { tenancyType: 'ASSURED' },
+          grounds: { hasExcludedGrounds: 'YES', excludedGrounds: ['ANTI_SOCIAL'], excludedReason: 'Lodger' },
+        }).grounds
+      ).toEqual({});
+    });
+
+    it('keeps the rent arrears answers of an excluded tenancy only while Rent arrears is a ground', () => {
+      const excluded = (excludedGrounds: ('RENT_ARREARS' | 'ANTI_SOCIAL')[]): CitizenPossessionClaim => ({
+        tenancy: { tenancyType: 'EXCLUDED' },
+        grounds: { hasExcludedGrounds: 'YES', excludedGrounds },
+        rentArrears: { rentAmount: '100000' },
+      });
+      expect(normaliseClaim(excluded(['RENT_ARREARS', 'ANTI_SOCIAL'])).rentArrears).toEqual({ rentAmount: '100000' });
+      expect(normaliseClaim(excluded(['ANTI_SOCIAL'])).rentArrears).toBeUndefined();
+    });
+
+    it('drops the regulated grounds’ answers that are not asked, and whether rent is owed without Ground 1', () => {
+      const regulated = (
+        regulatedGrounds: ('REGULATED_GROUND_1' | 'REGULATED_GROUND_13')[]
+      ): CitizenPossessionClaim => ({
+        tenancy: { tenancyType: 'REGULATED' },
+        grounds: {
+          regulatedGrounds,
+          hasRentArrearsGrounds: 'YES',
+          rentArrearsGrounds: ['GROUND_8'],
+          hasOtherGrounds: 'YES',
+          otherGrounds: ['GROUND_6', 'OTHER'],
+          groundReasons: [REASON('GROUND_6')],
+        },
+        rentArrears: { rentAmount: '100000' },
+      });
+      const withGround1 = normaliseClaim(regulated(['REGULATED_GROUND_1']));
+      expect(withGround1.grounds).toEqual({
+        regulatedGrounds: ['REGULATED_GROUND_1'],
+        hasRentArrearsGrounds: 'YES',
+        otherGrounds: ['OTHER'],
+      });
+      expect(withGround1.rentArrears).toEqual({ rentAmount: '100000' });
+      const without = normaliseClaim(regulated(['REGULATED_GROUND_13']));
+      expect(without.grounds).toEqual({ regulatedGrounds: ['REGULATED_GROUND_13'], otherGrounds: ['OTHER'] });
+      expect(without.rentArrears).toBeUndefined();
+    });
+
+    it('keeps only the Other tenancy’s grounds, and the reasons of the grounds still asked one', () => {
+      const claim = normaliseClaim({
+        tenancy: { tenancyType: 'OTHER' },
+        grounds: {
+          hasRentArrearsGrounds: 'YES',
+          otherGrounds: ['GROUND_6'],
+          groundReasons: [REASON('GROUND_6')],
+          otherTenancyGrounds: ['RENT_ARREARS', 'ANTI_SOCIAL'],
+          otherTenancyGroundReasons: [REASON('ANTI_SOCIAL'), REASON('ABSOLUTE_GROUNDS'), REASON('RENT_ARREARS')],
+        },
+        rentArrears: { rentAmount: '100000' },
+      });
+      expect(claim.grounds).toEqual({
+        otherTenancyGrounds: ['RENT_ARREARS', 'ANTI_SOCIAL'],
+        otherTenancyGroundReasons: [REASON('ANTI_SOCIAL')],
+      });
+      expect(claim.rentArrears).toEqual({ rentAmount: '100000' });
+      expect(
+        normaliseClaim({
+          tenancy: { tenancyType: 'OTHER' },
+          grounds: { otherTenancyGrounds: ['ANTI_SOCIAL'] },
+          rentArrears: { rentAmount: '100000' },
+        }).rentArrears
+      ).toBeUndefined();
+    });
+
+    it('drops the Other tenancy’s and the regulated tenancy’s grounds from any other tenancy', () => {
+      expect(
+        normaliseClaim({
+          tenancy: { tenancyType: 'ASSURED' },
+          grounds: {
+            hasRentArrearsGrounds: 'NO',
+            otherTenancyGrounds: ['ANTI_SOCIAL'],
+            otherTenancyGroundReasons: [REASON('ANTI_SOCIAL')],
+            regulatedGrounds: ['REGULATED_GROUND_1'],
+            regulatedGroundReasons: [REASON('REGULATED_GROUND_1')],
+          },
+        }).grounds
+      ).toEqual({ hasRentArrearsGrounds: 'NO' });
+    });
+  });
+});
+
+describe('restoreUnreadable', () => {
+  it('puts back a saved answer the page could not read, and takes every answer it could', () => {
+    expect(
+      restoreUnreadable(
+        { rentArrears: { rentAmount: '100000', currentArrears: '5000' }, claimant: { firstName: 'Billy' } },
+        { rentArrears: { rentAmount: UNREADABLE, currentArrears: '6000' }, claimant: { firstName: 'Bill' } }
+      )
+    ).toEqual({ rentArrears: { rentAmount: '100000', currentArrears: '6000' }, claimant: { firstName: 'Bill' } });
+  });
+
+  it('leaves an answer the claimant cleared cleared', () => {
+    expect(
+      restoreUnreadable({ rentArrears: { recoverySteps: 'Letters' } }, { rentArrears: { recoverySteps: undefined } })
+    ).toEqual({ rentArrears: { recoverySteps: undefined } });
+  });
+
+  it('drops an unreadable answer that had nothing saved', () => {
+    expect(restoreUnreadable({}, { notice: { postedDate: UNREADABLE } })).toEqual({
+      notice: { postedDate: undefined },
+    });
+  });
+
+  it('restores field by field inside the edited collection item, matched by id, by ground, or else by position', () => {
+    const saved = {
+      defendants: [
+        { id: 'a', value: { firstName: 'Ann' } },
+        { id: 'b', value: { firstName: 'Bob', lastName: 'Smith' } },
+      ],
+      rentArrears: { rentHistoryTable: [{ value: { datePaid: '2026-06-05', amountPaid: '100' } }] },
+      grounds: { groundReasons: [{ value: { ground: 'GROUND_2', reason: 'Mortgage' } }] },
+    };
+    const updated = {
+      defendants: [
+        { id: 'b', value: { firstName: 'Robert', lastName: UNREADABLE } },
+        { id: 'a', value: { firstName: 'Ann' } },
+      ],
+      rentArrears: { rentHistoryTable: [{ value: { datePaid: UNREADABLE, amountPaid: '200' } }] },
+      grounds: {
+        groundReasons: [{ value: { ground: 'GROUND_1' } }, { value: { ground: 'GROUND_2', reason: UNREADABLE } }],
+      },
+    };
+    expect(restoreUnreadable(saved, updated)).toEqual({
+      defendants: [
+        { id: 'b', value: { firstName: 'Robert', lastName: 'Smith' } },
+        { id: 'a', value: { firstName: 'Ann' } },
+      ],
+      rentArrears: { rentHistoryTable: [{ value: { datePaid: '2026-06-05', amountPaid: '200' } }] },
+      grounds: {
+        groundReasons: [{ value: { ground: 'GROUND_1' } }, { value: { ground: 'GROUND_2', reason: 'Mortgage' } }],
+      },
+    });
+  });
+
+  it('takes a changed list of choices whole', () => {
+    expect(restoreUnreadable({ grounds: { otherGrounds: ['GROUND_1'] } }, { grounds: { otherGrounds: [] } })).toEqual({
+      grounds: { otherGrounds: [] },
+    });
+  });
+});
+
+describe('answeredClaim', () => {
+  const answered = (body: Record<string, unknown>, apply: (claim: CitizenPossessionClaim) => void) => {
+    const req = request();
+    req.body = body;
+    req.res!.locals.validatedCase = new CcdCaseModel({
+      id: CASE,
+      data: { citizenPossessionClaim: { draftVersion: 4, claimant: { firstName: 'Billy', lastName: 'Wright' } } },
+    });
+    return answeredClaim(req, apply);
+  };
+
+  it('keeps a saved answer when the one given cannot be read', () => {
+    expect(
+      answered({ action: 'saveForLater' }, claim => {
+        claim.claimant = { firstName: UNREADABLE, lastName: 'Wrighte' };
+      }).claimant
+    ).toEqual({ firstName: 'Billy', lastName: 'Wrighte' });
+  });
+
+  it('takes the version the page was showing over the one the request loaded', () => {
+    expect(answered({ draftVersion: '3' }, () => undefined).draftVersion).toBe(3);
+    expect(answered({}, () => undefined).draftVersion).toBe(4);
+    expect(answered({ draftVersion: 'x' }, () => undefined).draftVersion).toBe(4);
+  });
+});
+
+describe('saveClaimDraft', () => {
+  beforeEach(() => jest.resetAllMocks());
+
+  it('saves the whole claim through the draft page and keeps the request’s case up to date', async () => {
+    service.updateDraft.mockResolvedValue({
+      id: CASE,
+      data: { citizenPossessionClaim: { claimant: { firstName: 'Billy' }, draftVersion: 2 } },
+    });
+    const req = request();
+
+    await saveClaimDraft(req, { claimant: { firstName: 'Billy' } });
+
+    expect(service.updateDraft).toHaveBeenCalledWith(
+      { id: 'citizenMakePossessionClaim', pageId: 'citizenMakePossessionClaimDraftSavePage' },
+      'token',
+      CASE,
+      { citizenPossessionClaim: { claimant: { firstName: 'Billy' } } }
+    );
+    expect(req.res?.locals.validatedCase?.data).toEqual({
+      propertyAddress: { AddressLine1: '1' },
+      citizenPossessionClaim: { claimant: { firstName: 'Billy' }, draftVersion: 2 },
+    });
+  });
+
+  it('takes a repeat of a save that already went through as done', async () => {
+    service.updateDraft.mockRejectedValue(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
+    service.getCaseByIdForEvent.mockResolvedValue({
+      id: CASE,
+      data: { citizenPossessionClaim: { draftVersion: 5, claimant: { firstName: 'Billy' } } },
+    });
+    const req = request();
+    await saveClaimDraft(req, { draftVersion: 4, claimant: { firstName: 'Billy' } });
+    expect(service.getCaseByIdForEvent).toHaveBeenCalledWith('token', CASE, 'citizenMakePossessionClaim');
+    expect(req.res?.locals.validatedCase?.data?.citizenPossessionClaim?.draftVersion).toBe(5);
+  });
+
+  it('takes the repeat as done when pcs-api returns the chosen grounds in another order', async () => {
+    service.updateDraft.mockRejectedValue(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
+    service.getCaseByIdForEvent.mockResolvedValue({
+      id: CASE,
+      data: { citizenPossessionClaim: { draftVersion: 5, grounds: { otherGrounds: ['GROUND_14', 'GROUND_1A'] } } },
+    });
+    await expect(
+      saveClaimDraft(request(), { draftVersion: 4, grounds: { otherGrounds: ['GROUND_1A', 'GROUND_14'] } })
+    ).resolves.toBeUndefined();
+  });
+
+  it('refuses a save after another tab saved different answers', async () => {
+    service.updateDraft.mockRejectedValue(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
+    service.getCaseByIdForEvent.mockResolvedValue({
+      id: CASE,
+      data: { citizenPossessionClaim: { draftVersion: 5, claimant: { firstName: 'Other tab' } } },
+    });
+    await expect(
+      saveClaimDraft(request(), { draftVersion: 4, claimant: { firstName: 'This tab' } })
+    ).rejects.toMatchObject({ reasons: ['DRAFT_CHANGED'] });
+  });
+
+  it('passes on any other failure without reading the claim again', async () => {
+    service.updateDraft.mockRejectedValue(new CallbackRejectedError(['CASE_ACCESS_DENIED'], 422));
+    await expect(saveClaimDraft(request(), {})).rejects.toMatchObject({ reasons: ['CASE_ACCESS_DENIED'] });
+    expect(service.getCaseByIdForEvent).not.toHaveBeenCalled();
+  });
+
+  it('normalises the claim once', async () => {
+    service.updateDraft.mockResolvedValue({ id: CASE, data: {} });
+    await saveClaimDraft(request(), { claimant: { individualOrOrganisation: 'ORGANISATION', firstName: 'A' } });
+    expect(service.updateDraft).toHaveBeenLastCalledWith(expect.anything(), 'token', CASE, {
+      citizenPossessionClaim: { claimant: { individualOrOrganisation: 'ORGANISATION' } },
+    });
+  });
+
+  it('refuses to save without a case', async () => {
+    const req = request();
+    delete req.res!.locals.validatedCase;
+    await expect(saveClaimDraft(req, {})).rejects.toThrow('Cannot save the claim');
+  });
+
+  it('keeps the saved confirmations rather than the claim’s own', async () => {
+    service.updateDraft.mockResolvedValue({ id: CASE, data: {} });
+    const req = request();
+    req.res!.locals.validatedCase!.data.citizenPossessionClaim = { confirmedSections: ['claimant-cya'] };
+    await saveClaimDraft(req, { confirmedSections: ['claimant-cya', 'defendant-cya'] });
+    expect(service.updateDraft).toHaveBeenLastCalledWith(expect.anything(), 'token', CASE, {
+      citizenPossessionClaim: { confirmedSections: ['claimant-cya'] },
+    });
+  });
+
+  it('saves the confirmations it is given once each, and none when there are none', async () => {
+    service.updateDraft.mockResolvedValue({ id: CASE, data: {} });
+    await saveClaimDraft(request(), {}, ['notice-cya', 'notice-cya']);
+    expect(service.updateDraft.mock.lastCall?.[3]).toEqual({
+      citizenPossessionClaim: { confirmedSections: ['notice-cya'] },
+    });
+    await saveClaimDraft(request(), { confirmedSections: ['notice-cya'] }, []);
+    expect(service.updateDraft.mock.lastCall?.[3].citizenPossessionClaim).not.toHaveProperty(
+      'confirmedSections',
+      expect.anything()
+    );
+  });
+});
+
+describe('answersChanged', () => {
+  it('ignores confirmations, draft versions, the property address and the order of choices', () => {
+    expect(
+      answersChanged(
+        { draftVersion: 1, confirmedSections: ['claimant-cya'], propertyAddress: { AddressLine1: '1' } },
+        { draftVersion: 2 }
+      )
+    ).toBe(false);
+    expect(
+      answersChanged(
+        { grounds: { otherGrounds: ['GROUND_14', 'GROUND_1A'] } },
+        { grounds: { otherGrounds: ['GROUND_1A', 'GROUND_14'] } }
+      )
+    ).toBe(false);
+  });
+
+  it('compares the answers as they would be saved', () => {
+    expect(
+      answersChanged(
+        { claimant: { individualOrOrganisation: 'ORGANISATION' } },
+        { claimant: { individualOrOrganisation: 'ORGANISATION', firstName: 'Gone' } }
+      )
+    ).toBe(false);
+    expect(
+      answersChanged(
+        { claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'A' } },
+        { claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'A', organisationName: 'Gone Ltd' } }
+      )
+    ).toBe(false);
+    expect(answersChanged({ claimant: { firstName: 'A' } }, { claimant: { firstName: 'B' } })).toBe(true);
+  });
+});

@@ -126,6 +126,22 @@ describe('moneyJudgments', () => {
     ]);
   });
 
+  it('refuses a decimal comma in a sum court staff record, and records a grouped sum as typed', () => {
+    const ambiguous = { ...blankJudgment(sides), arrears: '12,50', costs: '100,00' };
+    expect(
+      validateMoneyJudgments({ costs: 'NONE', hasMoneyJudgments: 'yes', judgments: [ambiguous] }).map(
+        issue => issue.message
+      )
+    ).toEqual(['Enter a valid arrears for money judgment 1', 'Enter a valid costs for money judgment 1']);
+
+    const grouped = { ...blankJudgment(sides), arrears: '1,000.50', costs: '12.50' };
+    const answers = { costs: 'NONE', hasMoneyJudgments: 'yes' as const, judgments: [grouped] };
+    expect(validateMoneyJudgments(answers)).toEqual([]);
+    expect(moneyJudgmentsRequest(answers).moneyJudgments).toEqual([
+      expect.objectContaining({ arrears: 1000.5, costs: 12.5 }),
+    ]);
+  });
+
   it('asks for the rest of the instalment terms when only how often is given', () => {
     const judgment = { ...blankJudgment(sides), arrears: '10', instalmentFrequency: 'WEEKLY' };
     expect(

@@ -83,6 +83,7 @@ describe('citizenCaseLink routes', () => {
         accessCode: '',
         respondToClaimBlocked: false,
         blockedMessage: undefined,
+        showBanner: true,
       });
     });
 
@@ -106,6 +107,7 @@ describe('citizenCaseLink routes', () => {
               text: 'The option to respond to a claim is not available at the moment.',
             },
           ],
+          showBanner: false,
         })
       );
     });
@@ -165,7 +167,10 @@ describe('citizenCaseLink routes', () => {
 
       expect(res.render).toHaveBeenCalledWith(
         'accessCode',
-        expect.objectContaining({ errors: expect.objectContaining({ claimNumber: expect.any(Object) }) })
+        expect.objectContaining({
+          errors: expect.objectContaining({ claimNumber: expect.any(Object) }),
+          showBanner: false,
+        })
       );
     });
 
@@ -252,7 +257,10 @@ describe('citizenCaseLink routes', () => {
 
       expect(res.render).toHaveBeenCalledWith(
         'accessCode',
-        expect.objectContaining({ errors: expect.objectContaining({ accessCode: expect.any(Object) }) })
+        expect.objectContaining({
+          errors: expect.objectContaining({ accessCode: expect.any(Object) }),
+          showBanner: false,
+        })
       );
     });
 
