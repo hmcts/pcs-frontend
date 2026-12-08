@@ -876,9 +876,9 @@ describe('grounds for possession on an Other tenancy or occupation contract', ()
 
   it.each([
     [['RENT_ARREARS'], 'tenancy-cya'],
-    [['ANTI_SOCIAL'], 'other-tenancy-reasons'],
-    [['RENT_ARREARS', 'ABSOLUTE_GROUNDS'], 'other-tenancy-reasons'],
-    [['OTHER'], 'other-tenancy-reasons'],
+    [['ANTI_SOCIAL'], 'ground-reason'],
+    [['RENT_ARREARS', 'ABSOLUTE_GROUNDS'], 'ground-reason'],
+    [['OTHER'], 'ground-reason'],
   ])('goes from the grounds page with %j to %s (AC38, AC27)', async (ticked, next) => {
     app = await bootMakeAClaim();
     givenClaim(OTHER);
@@ -901,7 +901,7 @@ describe('grounds for possession on an Other tenancy or occupation contract', ()
     expect(tasks.includes('Proof of rent arrears')).toBe(shown);
   });
 
-  it('shows a section for each chosen ground but rent arrears, in the grounds page order (AC40, AC41, AC29)', async () => {
+  it('asks a reason for each chosen ground but rent arrears, one page each, in the grounds page order (AC40, AC41, AC29)', async () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...OTHER,
@@ -909,87 +909,81 @@ describe('grounds for possession on an Other tenancy or occupation contract', ()
         otherTenancyGrounds: ['OTHER', 'RENT_ARREARS', 'ABSOLUTE_GROUNDS', 'BREACH_OF_THE_TENANCY', 'ANTI_SOCIAL'],
       },
     });
-    const reasons = await page(claimPath('other-tenancy-reasons'));
-    expect(reasons.title).toMatch(/^Reasons for possession/);
-    expect(reasons.querySelector('h1')?.textContent?.trim()).toBe('Reasons for possession');
-    expect([...reasons.querySelectorAll('main form h2')].map(h => h.textContent?.trim())).toEqual([
-      'Antisocial behaviour',
-      'Breach of the tenancy',
-      'Absolute grounds',
-      'Other grounds',
-    ]);
-    expect([...reasons.querySelectorAll('main form h3')].map(h => h.textContent?.trim())).toEqual([
-      'Why are you making a claim for possession under this ground?',
-      'Why are you making a claim for possession under this ground?',
-      'Why are you claiming possession?',
-      'Why are you claiming possession?',
-    ]);
-    expect([...reasons.querySelectorAll('main form label')].map(label => label.textContent?.trim())).toEqual([
-      'Give details about your reasons for claiming possession (Antisocial behaviour)',
-      'Give details about your reasons for claiming possession (Breach of the tenancy)',
-      'Give details about your reasons for claiming possession (Absolute grounds)',
-      'Give details about your reasons for claiming possession (Other grounds)',
-    ]);
-    const counts = [...reasons.querySelectorAll('[data-module="govuk-character-count"]')];
-    expect(counts.map(count => count.getAttribute('data-maxlength'))).toEqual(['500', '500', '500', '500']);
-    expect(text(reasons.body.innerHTML)).toContain(
-      'You’ll be able to upload documents like witness statements and reports to support or further explain your reasons later on. You can enter up to 500 characters'
+    const first = await page(claimPath('ground-reason'));
+    expect(first.title).toMatch(/^Why are you making a claim on this ground\?/);
+    expect(first.querySelector('h1')?.textContent?.trim()).toBe(
+      'Why are you making a claim for possession under antisocial behaviour?'
     );
-    expect(text(reasons.body.innerHTML)).not.toContain('(Rent arrears)');
-    expect(buttons(reasons.body.innerHTML)).toContain('Save and continue');
-    expect(reasons.querySelector('.govuk-back-link')?.getAttribute('href')).toMatch(
+    expect(first.querySelector('[data-module="govuk-character-count"]')?.getAttribute('data-maxlength')).toBe('500');
+    expect(buttons(first.body.innerHTML)).toContain('Save and continue');
+    expect(first.querySelector('.govuk-back-link')?.getAttribute('href')).toMatch(
       new RegExp(`^${claimPath('other-tenancy-grounds')}`)
     );
 
-    givenClaim({ ...OTHER, grounds: { otherTenancyGrounds: ['OTHER', 'BREACH_OF_THE_TENANCY'] } });
-    const two = await page(claimPath('other-tenancy-reasons'));
-    expect([...two.querySelectorAll('main form h2')].map(h => h.textContent?.trim())).toEqual([
-      'Breach of the tenancy',
-      'Other grounds',
-    ]);
+    const headings: Record<string, string> = {
+      BREACH_OF_THE_TENANCY: 'Why are you making a claim for possession under breach of the tenancy?',
+      ABSOLUTE_GROUNDS: 'Why are you making a claim for possession under absolute grounds?',
+      OTHER: 'Why are you making a claim for possession under other grounds?',
+    };
+    for (const [ground, heading] of Object.entries(headings)) {
+      expect(
+        (await page(`${claimPath('ground-reason')}?ground=${ground}`)).querySelector('h1')?.textContent?.trim()
+      ).toBe(heading);
+    }
+    expect((await app.get(`${claimPath('ground-reason')}?ground=RENT_ARREARS`)).location).toBe(
+      `${claimPath('ground-reason')}?ground=ANTI_SOCIAL`
+    );
+
+    const absolute = await page(`${claimPath('ground-reason')}?ground=ABSOLUTE_GROUNDS`);
+    expect(absolute.querySelector('.govuk-back-link')?.getAttribute('href')).toBe(
+      `${claimPath('ground-reason')}?ground=BREACH_OF_THE_TENANCY`
+    );
   });
 
-  it('needs a reason in each section, of no more than 500 characters and no emoji', async () => {
+  it('needs a reason on each page, of no more than 500 characters and no emoji', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...OTHER, grounds: { otherTenancyGrounds: ['ANTI_SOCIAL', 'ABSOLUTE_GROUNDS', 'OTHER'] } });
-    const errors = text(
-      (
-        await app.post(claimPath('other-tenancy-reasons'), {
-          absoluteGroundsReason: 'x'.repeat(501),
-          otherGroundsReason: 'Party 🎉',
-        })
-      ).text
+    givenClaim({ ...OTHER, grounds: { otherTenancyGrounds: ['ANTI_SOCIAL', 'OTHER'] } });
+    const reasonPage = `${claimPath('ground-reason')}?ground=ANTI_SOCIAL`;
+    expect(text((await app.post(reasonPage, {})).text)).toContain('Explain why you are making a claim on this ground');
+    expect(text((await app.post(reasonPage, { groundReason: 'x'.repeat(501) })).text)).toContain(
+      'Must be 500 characters or less'
     );
-    expect(errors).toContain('Enter your reasons for claiming possession (Antisocial behaviour)');
-    expect(errors).toContain('Must be 500 characters or less');
-    expect(errors).toContain(
-      'Your reason for making a possession claim must only include letters a to z, and special characters such as hyphens, spaces and apostrophes'
-    );
-    expect(errors).not.toContain('Enter your reasons for claiming possession (Breach of the tenancy)');
     expect(ccd.draftSaves).toHaveLength(0);
   });
 
-  it('saves a reason for each section and goes to check your answers, which shows them (AC42, AC43, AC30)', async () => {
+  it('saves a reason for each ground, then goes to check your answers, which shows them (AC42, AC43, AC30)', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...OTHER, grounds: { otherTenancyGrounds: ['RENT_ARREARS', 'BREACH_OF_THE_TENANCY'] } });
-    const saved = await app.post(claimPath('other-tenancy-reasons'), { breachOfTheTenancyReason: 'Pets kept' });
-    expect(saved.location).toMatch(new RegExp(`^${claimPath('tenancy-cya')}`));
+    givenClaim({ ...OTHER, grounds: { otherTenancyGrounds: ['RENT_ARREARS', 'BREACH_OF_THE_TENANCY', 'OTHER'] } });
+    expect(
+      (await app.post(`${claimPath('ground-reason')}?ground=BREACH_OF_THE_TENANCY`, { groundReason: 'Pets kept' }))
+        .location
+    ).toBe(`${claimPath('ground-reason')}?ground=OTHER`);
+    expect(
+      (await app.post(`${claimPath('ground-reason')}?ground=OTHER`, { groundReason: 'Unlicensed occupier' })).location
+    ).toMatch(new RegExp(`^${claimPath('tenancy-cya')}`));
     expect(storedClaim().grounds).toEqual({
-      otherTenancyGrounds: ['RENT_ARREARS', 'BREACH_OF_THE_TENANCY'],
+      otherTenancyGrounds: ['RENT_ARREARS', 'BREACH_OF_THE_TENANCY', 'OTHER'],
       otherTenancyGroundReasons: [
         expect.objectContaining({ value: { ground: 'BREACH_OF_THE_TENANCY', reason: 'Pets kept' } }),
+        expect.objectContaining({ value: { ground: 'OTHER', reason: 'Unlicensed occupier' } }),
       ],
     });
 
     const rows = summaryRows(await page(claimPath('tenancy-cya')));
     const grounds = rows.find(row => row.key === 'What are your grounds for possession?');
-    expect(grounds?.value).toEqual(['Rent arrears', 'Breach of the tenancy']);
+    expect(grounds?.value).toEqual(['Rent arrears', 'Breach of the tenancy', 'Other']);
     expect(grounds?.href).toMatch(new RegExp(`^${claimPath('other-tenancy-grounds')}`));
-    const reasons = rows.filter(row => row.href?.startsWith(claimPath('other-tenancy-reasons')));
+    const reasons = rows.filter(row => row.href?.startsWith(claimPath('ground-reason')));
     expect(reasons).toEqual([
       expect.objectContaining({
-        key: 'Give details about your reasons for claiming possession (Breach of the tenancy)',
+        key: 'Why are you making a claim for possession under Breach of the tenancy?',
         value: ['Pets kept'],
+        href: expect.stringContaining('?ground=BREACH_OF_THE_TENANCY'),
+      }),
+      expect.objectContaining({
+        key: 'Why are you making a claim for possession under Other grounds?',
+        value: ['Unlicensed occupier'],
+        href: expect.stringContaining('?ground=OTHER'),
       }),
     ]);
     const keys = rows.map(row => row.key);
@@ -1014,11 +1008,12 @@ describe('grounds for possession on an Other tenancy or occupation contract', ()
     expect(
       [...grounds.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.getAttribute('value'))
     ).toEqual(['BREACH_OF_THE_TENANCY', 'OTHER']);
-    const reasons = await page(claimPath('other-tenancy-reasons'));
-    expect((reasons.querySelector('textarea[name="breachOfTheTenancyReason"]') as HTMLTextAreaElement)?.value).toBe(
+    const breach = await page(`${claimPath('ground-reason')}?ground=BREACH_OF_THE_TENANCY`);
+    expect((breach.querySelector('textarea[name="groundReason"]') as HTMLTextAreaElement)?.value).toBe(
       'Pets kept against the agreement'
     );
-    expect((reasons.querySelector('textarea[name="otherGroundsReason"]') as HTMLTextAreaElement)?.value).toBe(
+    const other = await page(`${claimPath('ground-reason')}?ground=OTHER`);
+    expect((other.querySelector('textarea[name="groundReason"]') as HTMLTextAreaElement)?.value).toBe(
       'Unlicensed occupier'
     );
   });

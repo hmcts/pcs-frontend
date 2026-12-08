@@ -53,7 +53,6 @@ import {
   type NoticeMethod,
   OTHER_GROUND,
   type OtherGround,
-  type OtherTenancyReasonGround,
   type ProofType,
   REGULATED_DISCRETIONARY_GROUNDS,
   REGULATED_MANDATORY_GROUNDS,
@@ -76,7 +75,6 @@ import {
   isOtherTenancyClaim,
   isRegulatedClaim,
   isRentArrearsGround,
-  otherTenancyGroundsNeedingReasons,
   walesMandatoryGroundsOffered,
 } from '@services/citizenPossessionClaim.interface';
 import { todayInLondon } from '@utils/formatLocalisedDate';
@@ -185,16 +183,12 @@ function changeTenancyType(
   }
 }
 
-/** The field on the reasons page of an "Other" tenancy or occupation contract that holds each ground's reason. */
-export const OTHER_TENANCY_REASON_FIELDS: Record<OtherTenancyReasonGround, string> = {
-  ANTI_SOCIAL: 'antisocialBehaviourReason',
-  BREACH_OF_THE_TENANCY: 'breachOfTheTenancyReason',
-  ABSOLUTE_GROUNDS: 'absoluteGroundsReason',
-  OTHER: 'otherGroundsReason',
-};
-
-const otherTenancyReasonOf = (claim: CitizenPossessionClaim, ground: string): string | undefined =>
-  claim.grounds?.otherTenancyGroundReasons?.find(item => item.value.ground === ground)?.value.reason;
+/** The translation key of a ground's name on its reason page and in check your answers. */
+export function reasonGroundLabelKey(claim: CitizenPossessionClaim, ground: string): string {
+  return isOtherTenancyClaim(claim)
+    ? `makeAClaim:summary.values.otherTenancyReasonGround.${ground}`
+    : `makeAClaim:grounds.${ground}`;
+}
 
 /**
  * How each make a claim page reads its answers from the saved claim and writes them back. Every translation
@@ -1047,29 +1041,6 @@ export const claimMappings: Record<string, StepMapping> = {
         );
       }),
     isAnswered: claim => Boolean(claim.grounds?.otherTenancyGrounds?.length),
-  },
-
-  'other-tenancy-reasons': {
-    toForm: claim =>
-      Object.fromEntries(
-        otherTenancyGroundsNeedingReasons(claim).map(ground => [
-          OTHER_TENANCY_REASON_FIELDS[ground],
-          otherTenancyReasonOf(claim, ground),
-        ])
-      ),
-    fromForm: (claim, body) =>
-      setNested(claim, 'grounds', grounds => {
-        const existing = grounds.otherTenancyGroundReasons ?? [];
-        grounds.otherTenancyGroundReasons = otherTenancyGroundsNeedingReasons(claim).map(ground => ({
-          id: existing.find(item => item.value.ground === ground)?.id ?? newItemId(),
-          value: {
-            ground,
-            reason: text(body[OTHER_TENANCY_REASON_FIELDS[ground]]),
-          },
-        }));
-      }),
-    isAnswered: claim =>
-      otherTenancyGroundsNeedingReasons(claim).every(ground => Boolean(otherTenancyReasonOf(claim, ground))),
   },
 
   'notice-served': withReason('notice', 'noticeServed', 'noNoticeReason'),

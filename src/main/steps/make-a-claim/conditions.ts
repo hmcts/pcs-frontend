@@ -10,7 +10,6 @@ import {
   isExcludedClaim,
   isOtherTenancyClaim,
   isRegulatedClaim,
-  otherTenancyGroundsNeedingReasons,
 } from '@services/citizenPossessionClaim.interface';
 
 export const isIndividual = (req: Request): boolean =>
@@ -34,11 +33,8 @@ export const hasExcludedGrounds = (req: Request): boolean =>
 
 export const isRegulatedTenancy = (req: Request): boolean => isRegulatedClaim(readClaim(req));
 
-/** An "Other" tenancy in England, or occupation contract in Wales, asks the short list of grounds and their reasons on one page. */
+/** An "Other" tenancy in England, or occupation contract in Wales, asks the short list of grounds. */
 export const isOtherTenancy = (req: Request): boolean => isOtherTenancyClaim(readClaim(req));
-
-export const asksOtherTenancyReasons = (req: Request): boolean =>
-  isOtherTenancy(req) && otherTenancyGroundsNeedingReasons(readClaim(req)).length > 0;
 
 export const asksAssuredGrounds = (req: Request): boolean =>
   !isExcludedTenancy(req) && !isRegulatedTenancy(req) && !isOtherTenancy(req);
@@ -128,4 +124,5 @@ export const asksRentInterval = (req: Request): boolean =>
   usesTable(req) && rentArrearsOf(req)?.rentFrequency === 'OTHER';
 
 export const needsGroundReasons = (req: Request): boolean =>
-  (asksOtherGrounds(req) || isRegulatedTenancy(req)) && groundsNeedingReasons(readClaim(req)).length > 0;
+  (asksOtherGrounds(req) || isRegulatedTenancy(req) || isOtherTenancy(req)) &&
+  groundsNeedingReasons(readClaim(req)).length > 0;

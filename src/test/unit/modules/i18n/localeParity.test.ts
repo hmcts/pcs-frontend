@@ -443,7 +443,6 @@ const AWAITING_TRANSLATION = new Set<string>([
   'makeAClaim/otherGrounds.json',
   'makeAClaim/regulatedGrounds.json',
   'makeAClaim/otherTenancyGrounds.json',
-  'makeAClaim/otherTenancyReasons.json',
   'makeAClaim/groundReason.json',
   'makeAClaim/tenancyCya.json',
   'makeAClaim/noticeDetails.json',

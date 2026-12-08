@@ -243,27 +243,23 @@ describe('the claim journey', () => {
       ['tenancy-agreement', other(), 'other-tenancy-grounds'],
       ['upload-tenancy-agreement', other(), 'other-tenancy-grounds'],
       ['other-tenancy-grounds', other({ otherTenancyGrounds: ['RENT_ARREARS'] }), 'tenancy-cya'],
-      ['other-tenancy-grounds', other({ otherTenancyGrounds: ['ANTI_SOCIAL'] }), 'other-tenancy-reasons'],
-      [
-        'other-tenancy-grounds',
-        other({ otherTenancyGrounds: ['RENT_ARREARS', 'ABSOLUTE_GROUNDS'] }),
-        'other-tenancy-reasons',
-      ],
-      ['other-tenancy-grounds', other({ otherTenancyGrounds: ['OTHER'] }), 'other-tenancy-reasons'],
-      ['other-tenancy-reasons', other({ otherTenancyGrounds: ['OTHER'] }), 'tenancy-cya'],
+      ['other-tenancy-grounds', other({ otherTenancyGrounds: ['ANTI_SOCIAL'] }), 'ground-reason'],
+      ['other-tenancy-grounds', other({ otherTenancyGrounds: ['RENT_ARREARS', 'ABSOLUTE_GROUNDS'] }), 'ground-reason'],
+      ['other-tenancy-grounds', other({ otherTenancyGrounds: ['OTHER'] }), 'ground-reason'],
+      ['ground-reason', other({ otherTenancyGrounds: ['OTHER'] }), 'tenancy-cya'],
       ['notice-cya', other({ otherTenancyGrounds: ['RENT_ARREARS'] }), 'rent-arrears'],
       ['notice-cya', other({ otherTenancyGrounds: ['BREACH_OF_THE_TENANCY'] }), 'circumstances'],
       ['upload-eicr', walesOther(), 'other-tenancy-grounds'],
       ['eicr-available', walesOther(), 'other-tenancy-grounds'],
       ['other-tenancy-grounds', walesOther({ otherTenancyGrounds: ['RENT_ARREARS'] }), 'tenancy-cya'],
-      ['other-tenancy-grounds', walesOther({ otherTenancyGrounds: ['OTHER'] }), 'other-tenancy-reasons'],
+      ['other-tenancy-grounds', walesOther({ otherTenancyGrounds: ['OTHER'] }), 'ground-reason'],
       ['notice-cya', walesOther({ otherTenancyGrounds: ['RENT_ARREARS'] }), 'rent-arrears'],
     ] as [string, CitizenPossessionClaim, string][])('goes from %s with %j to %s', async (step, claim, expected) => {
       await expect(next(claim, step)).resolves.toBe(expected);
     });
 
     it('goes back from the reasons page to the grounds page, and from the grounds to the agreement pages', async () => {
-      await expect(previous(other({ otherTenancyGrounds: ['OTHER'] }), 'other-tenancy-reasons')).resolves.toBe(
+      await expect(previous(other({ otherTenancyGrounds: ['OTHER'] }), 'ground-reason')).resolves.toBe(
         'other-tenancy-grounds'
       );
       await expect(previous(other(), 'other-tenancy-grounds')).resolves.toBe('tenancy-agreement');

@@ -1044,7 +1044,7 @@ describe('claim mappings', () => {
       expect(roundTrip('other-tenancy-grounds', {}, other).answered).toBe(false);
     });
 
-    it('saves a reason for each chosen ground but rent arrears, in the grounds page order, keeping their ids', () => {
+    it("saves each ground's reason from its own page, in the grounds page order, keeping their ids", () => {
       const claim: CitizenPossessionClaim = {
         ...other,
         grounds: {
@@ -1052,18 +1052,25 @@ describe('claim mappings', () => {
           otherTenancyGroundReasons: [{ id: 'kept', value: { ground: 'OTHER', reason: 'Old' } }],
         },
       };
-      const reasons = roundTrip(
-        'other-tenancy-reasons',
-        { breachOfTheTenancyReason: 'Pets', otherGroundsReason: 'Unlicensed occupier', antisocialBehaviourReason: 'x' },
-        claim
+      const other1 = roundTrip(
+        'ground-reason',
+        { groundReason: 'Unlicensed occupier' },
+        claim,
+        request({ ground: 'OTHER' })
       );
-      expect(reasons.saved.grounds?.otherTenancyGroundReasons).toEqual([
+      expect(other1.answered).toBe(false);
+      const both = roundTrip(
+        'ground-reason',
+        { groundReason: 'Pets' },
+        other1.saved,
+        request({ ground: 'BREACH_OF_THE_TENANCY' })
+      );
+      expect(both.saved.grounds?.otherTenancyGroundReasons).toEqual([
         { id: expect.any(String), value: { ground: 'BREACH_OF_THE_TENANCY', reason: 'Pets' } },
         { id: 'kept', value: { ground: 'OTHER', reason: 'Unlicensed occupier' } },
       ]);
-      expect(reasons.form).toEqual({ breachOfTheTenancyReason: 'Pets', otherGroundsReason: 'Unlicensed occupier' });
-      expect(reasons.answered).toBe(true);
-      expect(roundTrip('other-tenancy-reasons', { breachOfTheTenancyReason: 'Pets' }, claim).answered).toBe(false);
+      expect(both.form).toEqual({ groundReason: 'Pets' });
+      expect(both.answered).toBe(true);
     });
   });
 

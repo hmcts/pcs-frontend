@@ -4,7 +4,6 @@ import { MAKE_A_CLAIM_EVENT_ID } from './claimDraft';
 import {
   asksEnglandOtherGrounds,
   asksEnglandRentArrearsGrounds,
-  asksOtherTenancyReasons,
   asksOwedRent,
   asksProofType,
   asksRentDueDay,
@@ -71,7 +70,6 @@ export const flowConfig: JourneyFlowConfig = {
     'eicr-available': { showCondition: isWalesClaim },
     'upload-eicr': { showCondition: hasWalesDocument('hasElectricalInstallationConditionReport') },
     'other-tenancy-grounds': { showCondition: isOtherTenancy },
-    'other-tenancy-reasons': { showCondition: asksOtherTenancyReasons },
     'regulated-grounds': { showCondition: isRegulatedTenancy },
     'rent-arrears-claim': { showCondition: asksOwedRent },
     'rent-arrears-grounds': { showCondition: asksEnglandRentArrearsGrounds },

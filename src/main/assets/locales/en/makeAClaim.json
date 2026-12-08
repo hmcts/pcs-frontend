@@ -326,8 +326,7 @@
       "rentDueWeekday": "Which day of the week is rent due?",
       "rentInterval": "How often should the defendant pay rent?",
       "statementStart": "What date should your rent statement start?",
-      "otherTenancyGrounds": "What are your grounds for possession?",
-      "otherTenancyReason": "Give details about your reasons for claiming possession ({{ground}})"
+      "otherTenancyGrounds": "What are your grounds for possession?"
     },
     "notProvided": "Not provided",
     "provided": "Provided",
@@ -421,7 +420,6 @@
       "excluded-reason": "Why are you making a possession claim?",
       "wales-grounds": "What are your grounds for possession?",
       "other-tenancy-grounds": "What are your grounds for possession?",
-      "other-tenancy-reasons": "Reasons for possession",
       "regulated-grounds": "What are your grounds for possession?",
       "epc-available": "Can you upload a copy of the energy performance certificate?",
       "upload-epc": "Upload energy performance certificate",

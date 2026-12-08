@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 
 import { readClaim } from '../claimDraft';
-import { claimMappings, groundForReasonOf } from '../claimMapping';
+import { claimMappings, groundForReasonOf, reasonGroundLabelKey } from '../claimMapping';
 import { pageHeadingLongText } from '../fieldBuilders';
 import { FIELD_LIMITS } from '../fieldLimits';
 import { flowConfig } from '../flow.config';
@@ -11,7 +11,7 @@ import { returnToOf, withReturnTo } from '../returnTo';
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
-import { groundsNeedingReasons } from '@services/citizenPossessionClaim.interface';
+import { groundsNeedingReasons, isOtherTenancyClaim } from '@services/citizenPossessionClaim.interface';
 
 export const reasonUrl = (req: Request, ground: string): string =>
   `${getStepUrl('ground-reason', flowConfig, req.res?.locals.validatedCase?.id)}?ground=${ground}`;
@@ -25,16 +25,27 @@ function redirectForUnknownGround(req: Request): string | undefined {
   const first = groundsNeedingReasons(claim)[0];
   const url = first
     ? reasonUrl(req, first)
-    : getStepUrl('other-grounds', flowConfig, req.res?.locals.validatedCase?.id);
+    : getStepUrl(
+        isOtherTenancyClaim(claim) ? 'other-tenancy-grounds' : 'other-grounds',
+        flowConfig,
+        req.res?.locals.validatedCase?.id
+      );
   const returnTo = returnToOf(req);
   return returnTo ? withReturnTo(url, returnTo) : url;
 }
 
 const LISTED_GROUND_LABEL = /^(.+) \(Ground ([^)]+)\)$/;
 
-/** A listed ground as "ground 7B (no right to rent)"; a Wales ground keeps its full label. */
+/**
+ * A listed ground as "ground 7B (no right to rent)", and a ground of an "Other" tenancy or contract as
+ * "antisocial behaviour". A Wales ground keeps its full label.
+ */
 function groundHeadingName(req: Request, ground: string): string {
-  const label = getTranslationFunction(req, ['makeAClaim', 'common'])(`makeAClaim:grounds.${ground}`);
+  const claim = readClaim(req);
+  const label = getTranslationFunction(req, ['makeAClaim', 'common'])(reasonGroundLabelKey(claim, ground));
+  if (isOtherTenancyClaim(claim)) {
+    return `${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+  }
   const listed = LISTED_GROUND_LABEL.exec(label);
   if (!listed) {
     return label;

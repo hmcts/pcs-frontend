@@ -326,8 +326,7 @@
       "rentDueWeekday": "cyWhich day of the week is rent due?",
       "rentInterval": "cyHow often should the defendant pay rent?",
       "statementStart": "cyWhat date should your rent statement start?",
-      "otherTenancyGrounds": "cyWhat are your grounds for possession?",
-      "otherTenancyReason": "cyGive details about your reasons for claiming possession ({{ground}})"
+      "otherTenancyGrounds": "cyWhat are your grounds for possession?"
     },
     "notProvided": "cyNot provided",
     "provided": "cyProvided",
@@ -421,7 +420,6 @@
       "excluded-reason": "cyWhy are you making a possession claim?",
       "wales-grounds": "cyWhat are your grounds for possession?",
       "other-tenancy-grounds": "cyWhat are your grounds for possession?",
-      "other-tenancy-reasons": "cyReasons for possession",
       "regulated-grounds": "cyWhat are your grounds for possession?",
       "epc-available": "cyCan you upload a copy of the energy performance certificate?",
       "upload-epc": "cyUpload energy performance certificate",

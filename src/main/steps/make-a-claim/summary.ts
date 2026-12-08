@@ -5,7 +5,13 @@ import type { TFunction } from 'i18next';
 import { formatCcdAddress, formatCcdAddressLines } from '../utils/ccdAddress';
 
 import { readClaim } from './claimDraft';
-import { accountEmailOf, propertyAddressOf, rentStatementRange, usableAccountEmailOf } from './claimMapping';
+import {
+  accountEmailOf,
+  propertyAddressOf,
+  reasonGroundLabelKey,
+  rentStatementRange,
+  usableAccountEmailOf,
+} from './claimMapping';
 import { usesTable } from './conditions';
 import { formatClaimDate } from './dates';
 import { flowConfig } from './flow.config';
@@ -31,7 +37,6 @@ import {
   type YesNo,
   groundReasonsOf,
   groundsNeedingReasons,
-  otherTenancyGroundsNeedingReasons,
   regulatedGroundsOf,
 } from '@services/citizenPossessionClaim.interface';
 
@@ -408,15 +413,6 @@ export function tenancyCard(req: Request, agreementFilesOnQuestion = false): Sum
         t(`makeAClaim:summary.values.excludedGround.${g}`)
       )
     );
-  if (isStepShown(req, 'other-tenancy-reasons')) {
-    for (const ground of otherTenancyGroundsNeedingReasons(claim)) {
-      const label = t('makeAClaim:summary.labels.otherTenancyReason', {
-        ground: t(`makeAClaim:summary.values.otherTenancyReasonGround.${ground}`),
-      });
-      const reason = grounds.otherTenancyGroundReasons?.find(item => item.value.ground === ground)?.value.reason;
-      builder.add('other-tenancy-reasons', 'otherTenancyReason', reason, '', label);
-    }
-  }
   builder
     .add('regulated-grounds', 'regulatedGrounds', [
       ...regulatedGroundsOf(claim).map(g => t(`makeAClaim:grounds.${g}`)),
@@ -451,7 +447,7 @@ export function tenancyCard(req: Request, agreementFilesOnQuestion = false): Sum
     ]);
   if (isStepShown(req, 'ground-reason')) {
     for (const ground of groundsNeedingReasons(claim)) {
-      const label = t('makeAClaim:summary.labels.groundReason', { ground: t(`makeAClaim:grounds.${ground}`) });
+      const label = t('makeAClaim:summary.labels.groundReason', { ground: t(reasonGroundLabelKey(claim, ground)) });
       const reason = groundReasonsOf(claim).find(item => item.value.ground === ground)?.value.reason;
       builder.add('ground-reason', 'groundReason', reason, `?ground=${ground}`, label);
     }

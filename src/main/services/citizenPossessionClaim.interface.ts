@@ -243,7 +243,7 @@ export function regulatedGroundsOf(claim: CitizenPossessionClaim): RegulatedGrou
 export function groundsNeedingReasons(claim: CitizenPossessionClaim): string[] {
   const grounds = claim.grounds;
   if (isOtherTenancyClaim(claim)) {
-    return [];
+    return otherTenancyGroundsNeedingReasons(claim);
   }
   if (isRegulatedClaim(claim)) {
     return regulatedGroundsOf(claim);
@@ -266,7 +266,10 @@ export function groundsNeedingReasons(claim: CitizenPossessionClaim): string[] {
 /** Where pcs-api keeps the reasons for the claim's grounds: by the country the property is in, or the tenancy's own. */
 export function groundReasonsKeyOf(
   claim: CitizenPossessionClaim
-): 'groundReasons' | 'walesGroundReasons' | 'regulatedGroundReasons' {
+): 'groundReasons' | 'walesGroundReasons' | 'regulatedGroundReasons' | 'otherTenancyGroundReasons' {
+  if (isOtherTenancyClaim(claim)) {
+    return 'otherTenancyGroundReasons';
+  }
   if (isRegulatedClaim(claim)) {
     return 'regulatedGroundReasons';
   }

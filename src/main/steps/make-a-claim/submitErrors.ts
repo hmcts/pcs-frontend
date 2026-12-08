@@ -46,10 +46,12 @@ const STEP_FOR_PATH: [pattern: RegExp, step: string][] = [
   [/^grounds\.hasExcludedGrounds$/, 'excluded-grounds-claim'],
   [/^grounds\.(excludedGrounds|excludedOtherGroundDetails)$/, 'excluded-grounds'],
   [/^grounds\.excludedReason$/, 'excluded-reason'],
-  [/^grounds\.(groundReasons|walesGroundReasons|regulatedGroundReasons)(\.[A-Z0-9_]+|\.reason)?$/, 'ground-reason'],
+  [
+    /^grounds\.(groundReasons|walesGroundReasons|regulatedGroundReasons|otherTenancyGroundReasons)(\.[A-Z0-9_]+|\.reason)?$/,
+    'ground-reason',
+  ],
   [/^grounds\.(walesDiscretionaryGrounds|walesMandatoryGrounds|walesEstateManagementGrounds)$/, 'wales-grounds'],
   [/^grounds\.otherTenancyGrounds$/, 'other-tenancy-grounds'],
-  [/^grounds\.otherTenancyGroundReasons(\.[A-Z0-9_]+)?$/, 'other-tenancy-reasons'],
   [/^grounds\.regulatedGrounds$/, 'regulated-grounds'],
   [/^grounds\.hasRentArrearsGrounds$/, 'rent-arrears-claim'],
   [/^rentArrears\.currentArrears$/, 'current-arrears'],
@@ -182,7 +184,10 @@ function answerUrl(step: string, caseId: string, query = ''): string {
 function queryForPath(path: string): string {
   const defendant = Number(/^(?:defendants|additionalClaimants)\[(\d+)\]/.exec(path)?.[1] ?? 0);
   const row = /^rentArrears\.rentHistoryTable\[(\d+)\]\.(datePaid|amountPaid)$/.exec(path)?.[1];
-  const ground = /^grounds\.(?:groundReasons|walesGroundReasons|regulatedGroundReasons)\.([A-Z0-9_]+)$/.exec(path)?.[1];
+  const ground =
+    /^grounds\.(?:groundReasons|walesGroundReasons|regulatedGroundReasons|otherTenancyGroundReasons)\.([A-Z0-9_]+)$/.exec(
+      path
+    )?.[1];
   if (ground) {
     return `?ground=${ground}`;
   }

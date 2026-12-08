@@ -97,12 +97,12 @@ describe('submitErrorItems', () => {
     [
       { tenancy: { tenancyType: 'OTHER' } },
       'REQUIRED:grounds.otherTenancyGroundReasons.ANTI_SOCIAL',
-      claimPage('other-tenancy-reasons'),
+      `${claimPage('ground-reason')}?ground=ANTI_SOCIAL`,
     ],
     [
       { eligibility: { legislativeCountry: 'Wales' }, tenancy: { occupationContractType: 'OTHER' } },
       'TOO_LONG:grounds.otherTenancyGroundReasons.OTHER',
-      claimPage('other-tenancy-reasons'),
+      `${claimPage('ground-reason')}?ground=OTHER`,
     ],
     [
       { eligibility: { legislativeCountry: 'Wales' }, tenancy: { occupationContractType: 'OTHER' } },
