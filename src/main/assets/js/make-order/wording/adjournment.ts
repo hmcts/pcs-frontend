@@ -51,7 +51,8 @@ export function addAdjournmentClauses(list: OrderedListBuilder, data: OrderData)
               terms.item('adjournment-instalments', content => {
                 addPaymentTerm(content, data, {
                   kind: 'instalments',
-                  lead: `instalment payments to ${claimant} of £`,
+                  lead: `payments to ${claimant} of £`,
+                  first: 'the first payment to be made',
                   fields: {
                     amount: `${prefix}-amount`,
                     frequency: `${prefix}-frequency`,

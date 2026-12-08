@@ -368,7 +368,7 @@ function validateAdjournment(formData: Record<string, unknown>): MakeOrderValida
     add(
       !(conditions.includes('current-rent-plus') && conditions.includes('payments')),
       'adj-gen',
-      'Select either current rent plus instalments or instalment payments, not both'
+      'Select either current rent plus an additional sum or regular payments, not both'
     );
     if (conditions.includes('restore')) {
       date('adj-gen-restore-date', 'Enter a valid restore application date');

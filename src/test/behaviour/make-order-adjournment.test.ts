@@ -228,7 +228,7 @@ describe('make an order: adjournment', () => {
     expect(page.orderText()).toContain(
       [
         'The claim is adjourned generally on condition that the Defendant makes the following payments towards any arrears:',
-        'instalment payments to the Claimant of £100.00 every month, the first instalment to be paid on or before 1 October 2026;',
+        'payments to the Claimant of £100.00 every month, the first payment to be made on or before 1 October 2026;',
       ].join('\n')
     );
 
@@ -256,7 +256,7 @@ describe('make an order: adjournment', () => {
       [
         'IT IS ORDERED THAT:',
         'The claim is adjourned generally on condition that the Defendant makes payment of current rent as it falls due together with the following payments towards any arrears:',
-        'instalment payments to the Claimant of £50.00 every month, the first instalment to be paid on or before 1 October 2026;',
+        'payments to the Claimant of £50.00 every month, the first payment to be made on or before 1 October 2026;',
         'The Claimant may apply to restore the claim if there is a breach of such condition or conditions. This application shall be made on notice to all parties. The Claimant shall set out in such application details of the alleged breach or breaches and attach any evidence relied upon in support.',
         'If no application to restore the claim is made by 1 March 2027 the claim shall stand as struck out without further application or order of the Court.',
       ].join('\n')
