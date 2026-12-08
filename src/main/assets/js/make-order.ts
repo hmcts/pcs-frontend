@@ -195,12 +195,25 @@ export function initOptionRows(form: HTMLFormElement): void {
       radio.dispatchEvent(new Event('change', { bubbles: true }));
     }
   });
-  // Only the chosen option's fields are needed, so only they are marked required. Also run now,
+  // Choosing an option clears what the judge gave for the others.
+  form.addEventListener('change', ({ target }) => {
+    const chosen = target instanceof HTMLInputElement && target.type === 'radio' && target.closest('[data-option-row]');
+    if (!chosen) {
+      return;
+    }
+    chosen.parentElement!.querySelectorAll<HTMLElement>(':scope > [data-option-row]').forEach(row => {
+      if (row !== chosen) {
+        row.querySelectorAll<HTMLInputElement>('.pcs-option-row__fields input').forEach(field => (field.value = ''));
+        row.querySelectorAll('[data-date-pill-days]').forEach(pill => pill.setAttribute('aria-pressed', 'false'));
+      }
+    });
+  });
+  // Only the chosen option's date is needed, so only it is marked required. Also run now,
   // as a browser that restores the form does not say so with a change event.
   const markChosenRequired = (): void =>
     form.querySelectorAll<HTMLElement>('[data-option-row]').forEach(row => {
       const chosen = row.querySelector<HTMLInputElement>('input[type="radio"]')?.checked ?? false;
-      row.querySelectorAll<HTMLInputElement>('.pcs-option-row__fields input.govuk-input').forEach(field => {
+      row.querySelectorAll<HTMLInputElement>('.pcs-option-row__fields .govuk-date-input__input').forEach(field => {
         field.required = chosen;
       });
     });

@@ -310,12 +310,18 @@ function validateListing(
   );
   if (when === 'specific') {
     const time = value(formData, `${prefix}-specific-time`);
-    if (!time) {
-      add(false, `${prefix}-specific-time`, 'Enter the time of hearing');
-    } else {
-      add(Boolean(parseTime(time)), `${prefix}-specific-time`, 'Enter a valid time of hearing, like 10:30am or 14:30');
-    }
+    add(
+      !time || Boolean(parseTime(time)),
+      `${prefix}-specific-time`,
+      'Enter a valid time of hearing, like 10:30am or 14:30'
+    );
   }
+  // A draft saved when several could be chosen opens with none, for the judge to choose one.
+  add(
+    ['in-person', 'video', 'telephone', 'none'].includes(value(formData, `${prefix}-format`)),
+    `${prefix}-format`,
+    'Select in person, video hearing, telephone or not specified'
+  );
   if (directions.includes('defence')) {
     date(`${prefix}-defence-date`, 'Enter a valid defence date');
   }

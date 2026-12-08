@@ -158,7 +158,7 @@ describe('make an order: limits', () => {
     ]);
   });
 
-  it('needs a real time for a hearing on a specific date', async () => {
+  it('takes a hearing on a specific date with no time, but not one it cannot read', async () => {
     const hearing = {
       'adj-type': 'further-hearing',
       'adj-when': 'specific',
@@ -167,11 +167,9 @@ describe('make an order: limits', () => {
       'adj-hearing-date-specific-year': '2026',
       'adj-time-estimate-minutes': '30',
     };
-    // The times parseTime reads are its unit test's; here, that the page asks for one it can read.
+    // The times parseTime reads are its unit test's; here, that the page refuses one it cannot read.
     expect(await errors('tab-adjournment', { ...hearing, 'adj-specific-time': '2 p.m.' })).toEqual([]);
-    expect(await errors('tab-adjournment', { ...hearing, 'adj-specific-time': '' })).toEqual([
-      'Enter the time of hearing',
-    ]);
+    expect(await errors('tab-adjournment', { ...hearing, 'adj-specific-time': '' })).toEqual([]);
     expect(await errors('tab-adjournment', { ...hearing, 'adj-specific-time': 'after lunch' })).toEqual([
       'Enter a valid time of hearing, like 10:30am or 14:30',
     ]);

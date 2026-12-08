@@ -35,6 +35,7 @@
 {% macro copy(text) %}<span class="pcs-inline-copy">{{ text }}</span>{% endmacro %}
 
 
+{# Saved answers from when the question took several choose none of the radios, nor the default. #}
 {% macro radios(name, params) %}
   {% set items = [] %}
   {% for item in params.items %}
@@ -44,7 +45,7 @@
       html: item.html,
       hint: item.hint,
       conditional: item.conditional,
-      checked: draftChecked(name, item.value) or (item.value == params.default and not draftValue(name)),
+      checked: draftValue(name) == item.value or (item.value == params.default and not draftValue(name)),
       disabled: item.disabled,
       attributes: item.attributes or ({ required: true } if not params.optional)
     }]) %}

@@ -1,3 +1,4 @@
+import { type DocWeaveSnapshot, renderHtml } from '@hmcts-cft/docweave';
 import { DateTime } from 'luxon';
 
 import {
@@ -9,6 +10,8 @@ import {
   futureDate,
   openPage,
   recordAttendance,
+  selectTab,
+  startWithOrder,
   submittedOrders,
   typeDate,
   workingDate,
@@ -166,6 +169,59 @@ describe("make an order: made on the court's own initiative or without notice", 
     expect(text).toContain('The hearing is adjourned generally');
     expect(text.split('\n').at(-1)).toBe(`${WITHOUT_NOTICE} ${shown(due)}.`);
     expect((await app.post(`${PAGE}?genAppId=gen-app-1`, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
+  });
+
+  it('numbers the statement as the last clause, after any decision on an application', async () => {
+    app = await bootApp({ application: APPLICATION });
+    const page = await openPage((await app.get(`${PAGE}?genAppId=gen-app-1`)).text);
+    /** The number the statement has in the order's HTML, where it is the one clause of the last list. */
+    const statementNumber = (): number => {
+      const order = document.createElement('div');
+      order.innerHTML = renderHtml(JSON.parse(control<HTMLTextAreaElement>('#order-document').value));
+      const last = order.lastElementChild as HTMLOListElement;
+      expect(last.children).toHaveLength(1);
+      expect(last.textContent).toMatch(/^(As this order was made|If you were not notified)/);
+      return last.start;
+    };
+    expect(page.documentText()).toContain(WITHOUT_NOTICE);
+    expect(statementNumber()).toBe(1);
+    check('app-gen-app-1-decision', 'dismiss');
+    expect(statementNumber()).toBe(2);
+    check('claim-order', 'yes');
+    selectTab('tab-strike-out');
+    check('strike-claim-outcome', 'dismissed');
+    check('order-notice', 'own-initiative');
+    expect(statementNumber()).toBe(3);
+  });
+
+  it('updates a draft saved with the statement as an unnumbered paragraph', async () => {
+    app = await bootApp();
+    const page = await openPage((await app.get(PAGE)).text);
+    recordAttendance();
+    selectTab('tab-strike-out');
+    check('strike-claim-outcome', 'dismissed');
+    check('order-notice', 'own-initiative');
+    expect((await app.post(PAGE, page.body('SAVE_DRAFT'))).status).toBe(302);
+    const { docweaveSnapshot } = (submittedOrders()[0] as { order: { docweaveSnapshot: DocWeaveSnapshot } }).order;
+    interface Node {
+      type: string;
+      attrs: { id: string };
+      content: Node[];
+    }
+    for (const saved of [docweaveSnapshot.current, docweaveSnapshot.generated]) {
+      const blocks = saved.content as unknown as Node[];
+      const [item] = blocks.pop()!.content;
+      const [paragraph] = JSON.parse(
+        JSON.stringify(item.content).replaceAll('own-initiative-clause', 'own-initiative-statement')
+      ) as Node[];
+      blocks.push({ ...paragraph, attrs: { ...paragraph.attrs, id: 'paragraph:own-initiative-statement' } });
+    }
+    startWithOrder({ docweaveSnapshot });
+
+    const reopened = await openPage((await app.get(PAGE)).text);
+    expect(reopened.documentText()).toBe(reopened.orderText());
+    expect(reopened.documentText().split(OWN_INITIATIVE)).toHaveLength(2);
+    expect((await app.post(PAGE, reopened.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
   });
 
   it('offers the default date, not one kept from before, on a draft saved with neither', async () => {

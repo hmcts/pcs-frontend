@@ -5,7 +5,10 @@ import {
   check,
   control,
   openPage,
+  recordAttendance,
   selectTab,
+  startWithOrder,
+  submittedOrders,
   type,
   typeDate,
   uncheck,
@@ -82,7 +85,7 @@ describe('make an order: adjournment', () => {
       [
         'IT IS ORDERED THAT:',
         'The hearing is adjourned to 1 October 2026 at 10:30am with a time estimate of 3 days, 4 hours and 30 minutes. The hearing will be in person.',
-        'The Defendant must submit a defence to the Court and all other parties by 4pm on 15 September 2026.',
+        'The Defendant must, by 4pm on 15 September 2026, submit to the Court a defence.',
       ].join('\n')
     );
 
@@ -119,6 +122,100 @@ describe('make an order: adjournment', () => {
     expect(heardAt('12:00')).toBe('midday');
     expect(heardAt('12am')).toBe('midnight');
     expect(heardAt('after lunch')).toBe('[hearing time not provided]');
+  });
+
+  it('adjourns to a specific date without a time', async () => {
+    const page = await openPage((await app.get(PAGE)).text);
+    recordAttendance();
+    selectTab('tab-adjournment');
+    check('adj-type', 'further-hearing');
+    typeDate('adj-hearing-date-specific', '1', '10', '2026');
+    type('adj-time-estimate-minutes', '30');
+    expect(control('[name="adj-hearing-date-specific-day"]').required).toBe(true);
+    expect(control('[name="adj-specific-time"]').required).toBe(false);
+    expect(page.orderText()).toContain(
+      'The hearing is adjourned to 1 October 2026 with a time estimate of 30 minutes. The hearing will be in person.'
+    );
+    expect((await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
+  });
+
+  it('directs a defence and any counterclaim, then a reply, to the Court', async () => {
+    const page = await openPage((await app.get(PAGE)).text);
+    selectTab('tab-adjournment');
+    check('adj-type', 'further-hearing');
+    check('adj-directions', 'counterclaim');
+    typeDate('adj-counterclaim-date', '5', '1', '2027');
+    check('adj-directions', 'claimant-reply');
+    typeDate('adj-claimant-reply-date', '19', '1', '2027');
+    expect(page.orderText().split('\n').slice(-2)).toEqual([
+      'The Defendant must, by 4pm on 5 January 2027, submit to the Court a defence and any counterclaim. The Defendant must pay any Court fees due.',
+      'The Claimant must, by 4pm on 19 January 2027, submit to the Court a defence to the counterclaim and any reply to the defence.',
+    ]);
+  });
+
+  it('clears the listing options the judge leaves', async () => {
+    await openPage((await app.get(PAGE)).text);
+    selectTab('tab-adjournment');
+    check('adj-type', 'further-hearing');
+    const day = (option: string): string => control(`[name="adj-hearing-date-${option}-day"]`).value;
+    const pill = (option: string): HTMLButtonElement =>
+      control<HTMLButtonElement>(`#adj-hearing-date-${option}-pills [data-date-pill-days="14"]`);
+
+    pill('specific').click();
+    type('adj-specific-time', '10:30am');
+    expect(day('specific')).not.toBe('');
+
+    // A quick date chooses its option, which keeps the date while the one left is cleared.
+    pill('next-list').click();
+    expect(control('[name="adj-when"][value="next-list"]').checked).toBe(true);
+    expect([day('next-list') !== '', pill('next-list').getAttribute('aria-pressed')]).toEqual([true, 'true']);
+    expect([day('specific'), pill('specific').getAttribute('aria-pressed')]).toEqual(['', 'false']);
+    expect(control('[name="adj-specific-time"]').value).toBe('');
+
+    check('adj-when', 'next-date');
+    expect([day('next-list'), pill('next-list').getAttribute('aria-pressed')]).toEqual(['', 'false']);
+  });
+
+  it('holds the hearing in one format or none, and keeps none on a saved draft', async () => {
+    const page = await openPage((await app.get(PAGE)).text);
+    selectTab('tab-adjournment');
+    check('adj-type', 'further-hearing');
+    check('adj-when', 'next-list');
+    expect(page.orderText()).toContain('The hearing will be in person.');
+    check('adj-format', 'video');
+    expect(page.orderText()).toContain('The hearing will be by video.');
+    check('adj-format', 'none');
+    expect(page.orderText()).not.toContain('The hearing will be');
+    expect((await app.post(PAGE, page.body('SAVE_DRAFT'))).status).toBe(302);
+
+    const reopened = await openPage((await app.get(PAGE)).text);
+    expect(control('[name="adj-format"]:checked').value).toBe('none');
+    expect(reopened.documentText()).not.toContain('The hearing will be');
+  });
+
+  it('asks for one format on a draft saved with two', async () => {
+    const page = await openPage((await app.get(PAGE)).text);
+    recordAttendance();
+    selectTab('tab-adjournment');
+    check('adj-type', 'further-hearing');
+    typeDate('adj-hearing-date-next-list', '1', '10', '2026');
+    type('adj-time-estimate-minutes', '30');
+    expect((await app.post(PAGE, page.body('SAVE_DRAFT'))).status).toBe(302);
+    const { order } = submittedOrders()[0] as { order: { formData: Record<string, unknown> } };
+    startWithOrder({ formData: { ...order.formData, 'adj-format': ['in-person', 'video'] } });
+
+    const reopened = await openPage((await app.get(PAGE)).text);
+    expect(document.querySelector('[name="adj-format"]:checked')).toBeNull();
+    expect(reopened.documentText()).not.toContain('The hearing will be');
+    const refused = await app.post(PAGE, reopened.body('SUBMIT_FOR_REVIEW'));
+    expect(refused.status).toBe(400);
+    const corrected = await openPage(refused.text);
+    expect(control('#adj-format-error').textContent).toContain(
+      'Select in person, video hearing, telephone or not specified'
+    );
+    check('adj-format', 'telephone');
+    expect(corrected.documentText()).toContain('The hearing will be by telephone.');
+    expect((await app.post(PAGE, corrected.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
   });
 
   it('adds current rent to the conditions only when the judge chooses it', async () => {

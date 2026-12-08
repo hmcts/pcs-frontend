@@ -54,12 +54,12 @@ export function possessive(text: string): string {
   return text.endsWith('s') ? `${text}'` : `${text}'s`;
 }
 
-/** "a, b and c", or with another conjunction, as in "in person or by video". */
-export function joinList(items: readonly string[], conjunction = 'and'): string {
+/** "a, b and c". */
+export function joinList(items: readonly string[]): string {
   if (items.length < 2) {
     return items[0] ?? '';
   }
-  return `${items.slice(0, -1).join(', ')} ${conjunction} ${items[items.length - 1]}`;
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
 export type PartyKind = 'claimant' | 'defendant';

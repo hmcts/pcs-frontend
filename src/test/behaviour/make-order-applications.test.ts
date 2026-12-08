@@ -325,7 +325,7 @@ describe('make an order: deciding applications', () => {
       typeDate(`${P}-list-defence-date`, '20', '10', '2026');
       expect(ordered(page.orderText()).slice(1)).toEqual([
         "The Defendant's application dated 1 October 2026 shall be listed for a hearing on notice to all parties on 2 November 2026 at 10:30am with a time estimate of 30 minutes.",
-        'The Defendant must submit a defence to the Court and all other parties by 4pm on 20 October 2026.',
+        'The Defendant must, by 4pm on 20 October 2026, submit to the Court a defence.',
       ]);
     });
   });

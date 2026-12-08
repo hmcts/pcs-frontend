@@ -33,8 +33,8 @@ const OWN_COSTS: readonly MakeOrderType[] = ['OUTRIGHT_POSSESSION', 'SUSPENDED_P
 /**
  * The order the form's answers make, one document whatever its type: the preamble, a suspended possession order's
  * suspension, the claim's clauses, then each application's. An order that leaves the claim as it is orders the costs
- * of the application, after the decisions. Any order ends with what a party may do about it if it was made on the court's own initiative
- * or without notice.
+ * of the application, after the decisions. Any order's last numbered clause is what a party may do about it, if it was
+ * made on the court's own initiative or without notice.
  */
 export function buildOrder(type: MakeOrderType, data: OrderData): DocWeaveDocument {
   const { claimant, defendant } = partyLabels(data);
