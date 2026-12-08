@@ -239,7 +239,13 @@ export function addPaymentTerm(content: InlineBuilder, data: OrderData, term: Pa
   content.fact(`${term.facts}-date`, date(data, term.fields.date), { sourceId: term.fields.date });
 }
 
-export const SAME_TERMS_COSTS = new Set(['same-terms', 'fixed-same-terms', 'summary-same-terms']);
+/** The costs a suspended possession order can suspend with possession. */
+export const SUSPENDABLE_COSTS = ['def-pay-cl-fixed', 'def-pay-cl-summary'];
+
+/** Whether the order suspends its costs with possession. The form disables the question where it does not apply. */
+export function costsSuspended(data: OrderData): boolean {
+  return selected(data, 'costs', 'yes') && selected(data, 'costs-same-terms', 'yes');
+}
 
 export interface CostsWording {
   /** Choices followed by an amount: the text before "£". */
@@ -257,23 +263,19 @@ export interface CostsWording {
 export function caseManCosts(claimant: string, defendant: string, of: 'claim' | 'application' = 'claim'): CostsWording {
   const pays = (payer: string, payee: string) => `${sentenceCase(payer)} shall pay ${possessive(payee)}`;
   const ofApplication = of === 'application' ? 'of the application ' : '';
-  const fixed = `${pays(defendant, claimant)} fixed costs ${ofApplication}of £`;
   const summary = (payer: string, payee: string) =>
     `${pays(payer, payee)} costs ${ofApplication}summarily assessed in the sum of £`;
   return {
     amounts: {
-      'def-pay-cl-fixed': fixed,
+      'def-pay-cl-fixed': `${pays(defendant, claimant)} fixed costs ${ofApplication}of £`,
       'def-pay-cl-summary': summary(defendant, claimant),
       'cl-pay-def-summary': summary(claimant, defendant),
-      'fixed-same-terms': fixed,
-      'summary-same-terms': summary(defendant, claimant),
     },
     fixed: {
       'in-case': 'Costs in the case.',
       reserved: 'Costs reserved.',
       'no-order': 'No order for costs.',
       'public-funding': `There shall be a detailed assessment of ${possessive(defendant)} publicly funded costs.`,
-      'same-terms': `${pays(defendant, claimant)} costs.`,
     },
   };
 }
@@ -306,7 +308,7 @@ export function addCosts(content: InlineBuilder, data: OrderData, wording: Costs
   } else {
     content.fact('choice', wording.fixed[choice] || wording.missing || '', { sourceId });
   }
-  if (SAME_TERMS_COSTS.has(choice)) {
+  if (costsSuspended(data)) {
     content.text(' Enforcement of this costs order is suspended on the same terms as the possession order.');
   }
 }

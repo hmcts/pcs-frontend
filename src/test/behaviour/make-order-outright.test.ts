@@ -148,35 +148,35 @@ describe('make an order: outright possession', () => {
       control<HTMLButtonElement>(`#outright-by-date-pills [data-date-pill-days="${days}"]`);
 
     check('outright-possession', 'by');
-    expect(page.orderText()).toContain('on or before 4pm on 27 October 2026.');
+    expect(page.orderText()).toContain('on or before 27 October 2026.');
 
     pill(28).click();
-    expect(page.orderText()).toContain('on or before 4pm on 10 November 2026.');
+    expect(page.orderText()).toContain('on or before 10 November 2026.');
     pill(42).click();
-    expect(page.orderText()).toContain('on or before 4pm on 24 November 2026.');
+    expect(page.orderText()).toContain('on or before 24 November 2026.');
 
     // A date of the judge's own, past or future, is not overwritten.
     typeDate('outright-by-date', '1', '9', '2026');
-    expect(page.orderText()).toContain('on or before 4pm on 1 September 2026.');
+    expect(page.orderText()).toContain('on or before 1 September 2026.');
     check('outright-possession', 'forthwith');
     check('outright-possession', 'by');
-    expect(page.orderText()).toContain('on or before 4pm on 1 September 2026.');
+    expect(page.orderText()).toContain('on or before 1 September 2026.');
   });
 
   it('counts the quick possession dates from the hearing the judge chooses to make the order at', async () => {
     app = await bootApp({ hearings: [{ id: 2, date: '2026-11-20T14:00:00', caseFacts: {} }] });
     const page = await openPage((await app.get(PAGE)).text);
     check('outright-possession', 'by');
-    expect(page.orderText()).toContain('on or before 4pm on 27 October 2026.');
+    expect(page.orderText()).toContain('on or before 27 October 2026.');
     check('made-at', '2');
-    expect(page.orderText()).toContain('on or before 4pm on 4 December 2026.');
+    expect(page.orderText()).toContain('on or before 4 December 2026.');
 
     // Moves again from there, but a date of the judge's own stays as they gave it.
     check('made-at', '1');
-    expect(page.orderText()).toContain('on or before 4pm on 27 October 2026.');
+    expect(page.orderText()).toContain('on or before 27 October 2026.');
     typeDate('outright-by-date', '1', '11', '2026');
     check('made-at', '2');
-    expect(page.orderText()).toContain('on or before 4pm on 1 November 2026.');
+    expect(page.orderText()).toContain('on or before 1 November 2026.');
   });
 
   it('requires judgment for arrears with a money judgment, and the payment terms only if the judge gives them', async () => {
@@ -194,13 +194,13 @@ describe('make an order: outright possession', () => {
     expect(rejected.text).toContain('Select judgment for arrears');
   });
 
-  it('gives possession by 4pm unless the judge changes or clears the time', async () => {
+  it('gives possession by a day, and by a time on it only if the judge gives one', async () => {
     app = await bootApp();
     const page = await openPage((await app.get(PAGE)).text);
     check('outright-possession', 'by');
     typeDate('outright-by-date', '1', '10', '2026');
-    expect(control('[name="outright-by-time"]').value).toBe('16:00');
-    expect(page.orderText()).toContain('on or before 4pm on 1 October 2026.');
+    expect(control('[name="outright-by-time"]').value).toBe('');
+    expect(page.orderText()).toContain('on or before 1 October 2026.');
 
     type('outright-by-time', '10:30');
     expect(page.orderText()).toContain('on or before 10:30am on 1 October 2026.');
@@ -274,7 +274,7 @@ describe('make an order: outright possession', () => {
       [
         'The Court heard from Sam Solicitor, the solicitor for the Claimant and the Defendant did not attend.',
         'IT IS ORDERED THAT:',
-        'The Defendant must leave and give up possession of 10 Test Street, Bristol, BS1 1AA to the Claimant on or before 4pm on 1 October 2026.',
+        'The Defendant must leave and give up possession of 10 Test Street, Bristol, BS1 1AA to the Claimant on or before 1 October 2026.',
         'This order for possession was made on mandatory grounds, namely Ground 8.',
         'There is judgment for the Claimant against the Defendant in the sum of £2,500.00.',
         "The Defendant shall pay the Claimant's fixed costs of £300.00.",

@@ -9,7 +9,7 @@ import { WITHOUT_HEARING, parseMoney, workingDayOnOrAfter } from '../../utils/ma
 import { type MakeOrderType as OrderType, UNREPRESENTED_ATTENDANCE } from '../../utils/makeOrderValidation';
 
 import { chosenMadeAt, readOrderContext, readOrderData } from './make-order/data';
-import { SAME_TERMS_COSTS } from './make-order/wording/common';
+import { SUSPENDABLE_COSTS } from './make-order/wording/common';
 import { buildOrder } from './make-order/wording/order';
 
 type DateParts = [HTMLInputElement, HTMLInputElement, HTMLInputElement];
@@ -294,7 +294,6 @@ export function initSuspendedMoneyOptions(form: HTMLFormElement): void {
       other.click(); // GOV.UK Frontend keeps the conditional reveal in step with a click.
     }
     sameTerms.disabled = !judgment.checked;
-    sameTerms.checked = sameTerms.checked && judgment.checked;
   };
   judgment.addEventListener('change', () => sync(judgment, adjourned));
   adjourned.addEventListener('change', () => sync(adjourned, judgment));
@@ -302,20 +301,17 @@ export function initSuspendedMoneyOptions(form: HTMLFormElement): void {
 }
 
 /**
- * Costs payable on the same terms as the suspension only exist for a suspended order. Other order
- * types disable them, which leaves them out of the form data but keeps the choice for coming back.
+ * Costs are suspended with possession only by a suspended order that has the defendant pay the claimant's. Otherwise
+ * the question is hidden and disabled, which leaves it out of the form data but keeps the answer for coming back.
  */
-export function syncSuspendedOnlyCosts(form: HTMLFormElement, type: OrderType): void {
-  const hidden = type !== 'SUSPENDED_POSSESSION';
-  const column = form.querySelector<HTMLElement>('[data-suspended-costs-column]');
-  if (column) {
-    column.hidden = hidden;
+function syncCostsSuspension(form: HTMLFormElement): void {
+  const question = form.querySelector<HTMLElement>('[data-costs-suspension]');
+  const choice = form.querySelector<HTMLInputElement>('input[name="costs-choice"]:checked')?.value ?? '';
+  const type = form.querySelector<HTMLInputElement>('#order-type')?.value;
+  if (question) {
+    question.hidden = type !== 'SUSPENDED_POSSESSION' || !SUSPENDABLE_COSTS.includes(choice);
+    question.querySelector('input')!.disabled = question.hidden;
   }
-  form.querySelectorAll<HTMLInputElement>('input[name="costs-choice"]').forEach(choice => {
-    if (SAME_TERMS_COSTS.has(choice.value)) {
-      choice.disabled = hidden;
-    }
-  });
 }
 
 /** The generated order for the form's current answers and selected order type. */
@@ -444,7 +440,7 @@ export function initMakeOrder(): void {
     if (type !== 'NO_ORDER_ON_CLAIM') {
       claimType = type;
     }
-    syncSuspendedOnlyCosts(form, type);
+    syncCostsSuspension(form);
     render();
   };
 
@@ -494,7 +490,10 @@ export function initMakeOrder(): void {
     }
   });
   form.addEventListener('input', render);
-  form.addEventListener('change', render);
+  form.addEventListener('change', () => {
+    syncCostsSuspension(form);
+    render();
+  });
   form.addEventListener('submit', followTab);
   // A draft order goes in as the judge's own clauses, after "IT IS ORDERED THAT:", which no decision or order type
   // takes away.

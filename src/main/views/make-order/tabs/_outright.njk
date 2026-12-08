@@ -12,11 +12,10 @@
   }) }}
   {{ compact.text("outright-by-time", {
     label: "Time (optional)",
-    hint: "For example, 16:00. Clear it to give no time.",
+    hint: "For example, 16:00",
     classes: "govuk-input--width-5",
     spellcheck: false,
-    optional: true,
-    default: "16:00"
+    optional: true
   }) }}
 {% endset %}
 {{ compact.radios("outright-possession", {

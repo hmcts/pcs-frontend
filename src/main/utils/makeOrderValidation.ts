@@ -145,7 +145,6 @@ function validateCosts(formData: Record<string, unknown>, suspended: boolean): M
     'def-pay-cl-fixed': 'fixed',
     'def-pay-cl-summary': 'summarily assessed',
     'cl-pay-def-summary': 'summarily assessed',
-    ...(suspended ? { 'fixed-same-terms': 'fixed', 'summary-same-terms': 'summarily assessed' } : {}),
   };
   const choice = value(formData, 'costs-choice');
   const amountType = amountTypes[choice];

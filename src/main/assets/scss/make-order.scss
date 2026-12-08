@@ -223,7 +223,7 @@ $pcs-case-facts-collapsed-reserve: calc(24px + #{govuk-spacing(3) * 2 + 2px});
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  // The claimant bank stacks its groups, and the suspended ones while they show, an even gap apart.
+  // The claimant bank stacks its groups, and the costs suspension while it shows, an even gap apart.
   > div {
     display: flex;
     flex-direction: column;
