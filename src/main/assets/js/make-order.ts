@@ -1,6 +1,7 @@
 import {
   type CreateDocEditorOptions,
   type DocWeaveDocument,
+  type DocWeaveSnapshot,
   createDocEditor,
   parseSnapshot,
 } from '@hmcts-cft/docweave';
@@ -455,13 +456,17 @@ export function initMakeOrder(): void {
     return;
   }
 
-  // One document whatever the order type: switching type changes the generated clauses in place, so wording the
-  // judge inserted stays, but their edits to a type's own clauses go with them.
+  // One document per order type, so the judge's edits stay with the type they made them on and are there on going back.
+  const documents: Partial<Record<OrderType, DocWeaveSnapshot>> = {};
   const render = (): void => editor.render(buildOrderDocument(form));
   // The claim's order type last chosen, for when the open tab is the parties' drafts, which is not an order type.
   let claimType: OrderType | undefined;
   const selectOrderType = (type: OrderType): void => {
-    orderTypeField.value = type;
+    if (type !== orderTypeField.value) {
+      documents[orderTypeField.value as OrderType] = editor.getSnapshot();
+      editor.load(documents[type]);
+      orderTypeField.value = type;
+    }
     if (type !== 'NO_ORDER_ON_CLAIM') {
       claimType = type;
     }
@@ -517,8 +522,7 @@ export function initMakeOrder(): void {
   form.addEventListener('input', render);
   form.addEventListener('change', render);
   form.addEventListener('submit', followTab);
-  // A draft order goes in as the judge's own clauses, after "IT IS ORDERED THAT:", which no decision or order type
-  // takes away.
+  // A draft order goes in as the judge's own clauses, after "IT IS ORDERED THAT:", which no decision takes away.
   form.addEventListener('click', ({ target }) => {
     const button = (target as Element).closest<HTMLElement>('[data-draft-order]');
     if (!button) {

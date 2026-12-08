@@ -10,6 +10,7 @@ import {
   selectTab,
   startWithOrder,
   submittedOrders,
+  writeInPreview,
 } from './harness';
 
 const PAGE = `/case/${CASE_REFERENCE}/make-order`;
@@ -72,6 +73,46 @@ describe('make an order: switching order type', () => {
     expect(wording).toContain('Costs reserved.');
     expect(wording).toContain(TRANSFER);
     expect(wording).not.toContain('give up possession');
+  });
+
+  describe("with the judge's own wording in a saved strike out or dismissal", () => {
+    const OWN_WORDING = 'The claim is totally without merit.';
+
+    beforeEach(async () => {
+      const page = await openPage((await app.get(PAGE)).text);
+      answerEveryOrderType();
+      selectTab('tab-strike-out');
+      writeInPreview(OWN_WORDING);
+      await app.post(PAGE, page.body('SAVE_DRAFT'));
+    });
+
+    it('leaves the wording out of every other order type, and has it on coming back, with answers changed since', async () => {
+      const page = await openPage((await app.get(PAGE)).text);
+      expect(page.documentText()).toContain(OWN_WORDING);
+
+      for (const tab of TABS.filter(other => other !== 'tab-strike-out')) {
+        selectTab(tab);
+        expect(page.documentText()).toBe(page.orderText());
+      }
+      check('costs-choice', 'no-order');
+      selectTab('tab-strike-out');
+
+      expect(page.documentText()).toContain(OWN_WORDING);
+      expect(page.documentText()).toContain("The Claimant's claim is dismissed.");
+      expect(page.documentText()).toContain('No order for costs.');
+      expect(page.documentText()).not.toContain('Costs reserved.');
+    });
+
+    it('sends an order of another type without it', async () => {
+      const page = await openPage((await app.get(PAGE)).text);
+      selectTab('tab-suspended');
+
+      expect((await app.post(PAGE, page.body('SAVE_DRAFT'))).status).toBe(302);
+      const sent = submittedOrders().at(-1) as unknown as SentOrder;
+      expect(sent.order.orderType).toBe('SUSPENDED_POSSESSION');
+      expect(renderText(sent.order.docweaveSnapshot)).toContain('give up possession');
+      expect(renderText(sent.order.docweaveSnapshot)).not.toContain(OWN_WORDING);
+    });
   });
 
   /** Saves the strike out/dismiss order, then has the case hold it with its claim's clauses rearranged as given. */

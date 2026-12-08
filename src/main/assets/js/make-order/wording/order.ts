@@ -16,8 +16,8 @@ import { addSuspendedClauses, addSuspendedOpening } from './suspended';
 /**
  * What each order type orders on the claim. A possession order places its own costs among its clauses; any other puts
  * them straight after its own, so costs always come before the transfer to the High Court. The preview keeps the
- * judge's edits by matching clauses across order types, which it cannot do for clauses that change places, so the
- * other types' costs clause has its own id: a draft saved when it followed the transfer still updates.
+ * judge's edits by matching clauses, which it cannot do for clauses that change places, so the other types' costs
+ * clause has its own id: a draft saved when it followed the transfer still updates.
  */
 const CLAIM_CLAUSES: Record<MakeOrderType, (list: OrderedListBuilder, data: OrderData) => void> = {
   OUTRIGHT_POSSESSION: addOutrightClauses,
