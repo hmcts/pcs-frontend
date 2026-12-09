@@ -116,6 +116,12 @@ describe('make an order: adjournment', () => {
     );
     expect((await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
 
+    // One typed, though, must be a time estimate.
+    type('adj-time-estimate-minutes', '75');
+    expect(page.orderText()).toContain('with a time estimate of [time not provided]');
+    expect((await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(400);
+    type('adj-time-estimate-minutes', '');
+
     typeDate('adj-hearing-date-next-date', '1', '10', '2026');
     expect(page.orderText()).toContain('with a time estimate of [time not provided]');
     const rejected = await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'));

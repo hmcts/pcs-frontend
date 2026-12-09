@@ -36,7 +36,9 @@ describe('make an order: before whom, where and when it was made', () => {
     wording!.textContent = 'This order is made by District Judge Corrected sitting at the ';
     await new Promise(resolve => setTimeout(resolve, 50));
     const saved = JSON.parse(document.querySelector<HTMLTextAreaElement>('#order-document')!.value);
-    expect(saved.current.content[0].content[0].text).toBe('This order is made by District Judge Corrected sitting at the ');
+    expect(saved.current.content[0].content[0].text).toBe(
+      'This order is made by District Judge Corrected sitting at the '
+    );
   });
 
   it('gives the case’s facts as they are, even text that would end the script the page sends them in', async () => {
