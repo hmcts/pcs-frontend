@@ -67,17 +67,17 @@
 {% endset %}
 
 {% set instalmentsHtml %}
-  {% call compact.row({ groupLabel: "Instalment payments" }) %}
+  {% call compact.row({ groupLabel: "Regular payments" }) %}
     {{ compact.copy("Payments of") }}
-    {{ compact.money({ id: "outright-mj-inst-amount", label: "Instalment amount", labelHidden: true }) }}
+    {{ compact.money({ id: "outright-mj-inst-amount", label: "Regular payment amount", labelHidden: true }) }}
     {{ compact.select("outright-mj-inst-freq", {
-      label: "Instalment frequency",
+      label: "Payment frequency",
       labelHidden: true,
       items: compact.paymentFrequencies,
       default: "monthly"
     }) }}
     {{ compact.copy("the first payment to be made on or before") }}
-    {{ compact.date({ id: "outright-mj-inst-date", legend: "First instalment deadline", legendHidden: true }) }}
+    {{ compact.date({ id: "outright-mj-inst-date", legend: "First payment deadline", legendHidden: true }) }}
   {% endcall %}
 {% endset %}
 
@@ -88,7 +88,7 @@
     legendHidden: true,
     items: [
       { value: "lump", text: "Initial payment", conditional: { html: lumpHtml } },
-      { value: "instalments", text: "Instalment payments", conditional: { html: instalmentsHtml } }
+      { value: "instalments", text: "Regular payments", conditional: { html: instalmentsHtml } }
     ]
   }) }}
 {% endset %}

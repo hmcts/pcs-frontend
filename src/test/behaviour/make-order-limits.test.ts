@@ -154,7 +154,7 @@ describe('make an order: limits', () => {
     };
     expect(await errors('tab-adjournment', { ...payments, 'adj-gen-instalment-frequency': 'fortnightly' })).toEqual([]);
     expect(await errors('tab-adjournment', { ...payments, 'adj-gen-instalment-frequency': 'yearly' })).toEqual([
-      'Select weekly, fortnightly or monthly instalments',
+      'Select weekly, fortnightly or monthly payments',
     ]);
   });
 

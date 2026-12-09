@@ -463,7 +463,7 @@ describe('make an order: deciding applications', () => {
       expect(conditions.hidden).toBe(false);
       const rejected = await app.post(WARRANT_PAGE, page.body('SUBMIT_FOR_REVIEW'));
       expect(rejected.text).toContain('Enter valid arrears');
-      expect(rejected.text).toContain('Select a one-off payment or instalments');
+      expect(rejected.text).toContain('Select a one-off payment or regular payments');
 
       type(`${W}-suspension-arrears`, '850');
       check(`${W}-suspension-payment-terms`, 'instalments');

@@ -16,10 +16,10 @@
   {% endset %}
 
   {% set instalmentsHtml %}
-    {% call compact.row({ groupLabel: "Instalments" }) %}
-      {{ compact.money({ id: prefix + "-instalment-amount", label: "Instalment amount", labelHidden: true }) }}
+    {% call compact.row({ groupLabel: "Regular payments" }) %}
+      {{ compact.money({ id: prefix + "-instalment-amount", label: "Regular payment amount", labelHidden: true }) }}
       {{ compact.select(prefix + "-instalment-frequency", {
-        label: "Instalment frequency",
+        label: "Payment frequency",
         labelHidden: true,
         items: compact.paymentFrequencies,
         default: "monthly"
@@ -35,7 +35,7 @@
     formGroup: { classes: "govuk-!-margin-bottom-0" },
     items: [
       { value: "one-off", html: 'Payment of<span class="govuk-visually-hidden"> a one-off amount</span>', conditional: { html: oneOffHtml } },
-      { value: "instalments", html: 'Payments of<span class="govuk-visually-hidden"> instalments</span>', conditional: { html: instalmentsHtml } }
+      { value: "instalments", html: 'Payments of<span class="govuk-visually-hidden"> regular amounts</span>', conditional: { html: instalmentsHtml } }
     ]
   }) }}
 {% endmacro %}

@@ -241,8 +241,8 @@ describe('make an order: adjournment', () => {
     for (const message of [
       'Enter a valid one-off payment amount',
       'Enter a valid one-off payment date',
-      'Enter a valid instalment amount',
-      'Enter a valid first instalment date',
+      'Enter a valid regular payment amount',
+      'Enter a valid first payment date',
     ]) {
       expect(refused.text).toContain(message);
     }

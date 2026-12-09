@@ -173,9 +173,9 @@ function validatePaymentTerms(formData: Record<string, unknown>, prefix: string)
     date(`${prefix}-oneoff-date`, 'Enter a valid one-off payment date');
   }
   if (terms.includes('instalments')) {
-    money(`${prefix}-instalment-amount`, 'Enter a valid instalment amount');
-    frequency(`${prefix}-instalment-frequency`, 'Select weekly, fortnightly or monthly instalments');
-    date(`${prefix}-instalment-date`, 'Enter a valid first instalment date');
+    money(`${prefix}-instalment-amount`, 'Enter a valid regular payment amount');
+    frequency(`${prefix}-instalment-frequency`, 'Select weekly, fortnightly or monthly payments');
+    date(`${prefix}-instalment-date`, 'Enter a valid first payment date');
   }
   return issues;
 }
@@ -191,7 +191,7 @@ function validatePaymentConditions(formData: Record<string, unknown>, prefix: st
   add(
     terms.includes('one-off') || terms.includes('instalments'),
     `${prefix}-payment-terms`,
-    'Select a one-off payment or instalments'
+    'Select a one-off payment or regular payments'
   );
   return [...issues, ...validatePaymentTerms(formData, prefix)];
 }
@@ -263,7 +263,7 @@ function validateOutright(formData: Record<string, unknown>): MakeOrderValidatio
       add(
         plans.includes('lump') || plans.includes('instalments'),
         'outright-mj-plan',
-        'Select initial payment or instalment payments'
+        'Select initial payment or regular payments'
       );
       if (plans.includes('lump')) {
         money('outright-mj-lump-amount', 'Enter a valid payment amount');
@@ -273,9 +273,9 @@ function validateOutright(formData: Record<string, unknown>): MakeOrderValidatio
         }
       }
       if (plans.includes('instalments')) {
-        money('outright-mj-inst-amount', 'Enter a valid instalment amount');
-        frequency('outright-mj-inst-freq', 'Select weekly, fortnightly or monthly instalments');
-        date('outright-mj-inst-date', 'Enter a valid first instalment date');
+        money('outright-mj-inst-amount', 'Enter a valid regular payment amount');
+        frequency('outright-mj-inst-freq', 'Select weekly, fortnightly or monthly payments');
+        date('outright-mj-inst-date', 'Enter a valid first payment date');
       }
     }
   }
