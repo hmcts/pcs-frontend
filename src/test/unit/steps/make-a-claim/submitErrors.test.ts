@@ -5,6 +5,7 @@ import { withReturnTo } from '../../../../main/steps/make-a-claim/returnTo';
 import {
   draftChangedUrl,
   isDraftChanged,
+  sectionDraftChangedItems,
   submitErrorCodes,
   submitErrorItems,
   submitRefusalOutcome,
@@ -255,6 +256,22 @@ describe('draft changed elsewhere', () => {
     expect(isDraftChanged(refused('DRAFT_NOT_FOUND'))).toBe(false);
     expect(isDraftChanged(new Error('DRAFT_CHANGED'))).toBe(false);
     expect(draftChangedUrl(CASE)).toBe(`${claimPage('check-your-answers')}?submitError=DRAFT_CHANGED`);
+  });
+
+  it("sends a refused save from a section's page to that section's check your answers page", () => {
+    expect(draftChangedUrl(CASE, 'claimant-name')).toBe(`${claimPage('claimant-cya')}?submitError=DRAFT_CHANGED`);
+    expect(draftChangedUrl(CASE, 'tenancy-cya')).toBe(`${claimPage('tenancy-cya')}?submitError=DRAFT_CHANGED`);
+    expect(draftChangedUrl(CASE, 'language-used')).toBe(`${claimPage('check-your-answers')}?submitError=DRAFT_CHANGED`);
+    expect(draftChangedUrl(CASE, 'not-a-step')).toBe(`${claimPage('check-your-answers')}?submitError=DRAFT_CHANGED`);
+  });
+
+  it("tells the claimant on a section's check your answers page, without asking them to submit again", () => {
+    const req = (submitError?: string) => ({ ...request(), query: { submitError } }) as unknown as Request;
+    expect(sectionDraftChangedItems(req('DRAFT_CHANGED'))).toEqual([
+      { text: 'makeAClaim:submitErrors.sectionDraftChanged' },
+    ]);
+    expect(sectionDraftChangedItems(req())).toEqual([]);
+    expect(sectionDraftChangedItems(req('failed'))).toEqual([]);
   });
 });
 

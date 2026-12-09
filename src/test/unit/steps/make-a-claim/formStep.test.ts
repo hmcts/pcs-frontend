@@ -36,6 +36,31 @@ describe('a save refused because another tab saved first', () => {
   });
 });
 
+describe('where a refused save sends the claimant (HDPI-10428)', () => {
+  const refusedFrom = async (url: string) => {
+    jest.mocked(saveClaimDraft).mockRejectedValueOnce(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
+    const redirect = jest.fn();
+    const req = { originalUrl: url, res: { locals: { validatedCase: { id: '1' } }, redirect } } as unknown as Request;
+    await saveFromPage(req, {}, []);
+    return redirect.mock.calls[0][1];
+  };
+
+  it('is the check your answers page of the section the page is in', async () => {
+    expect(await refusedFrom('/case/1/make-a-claim/claimant-cya')).toBe(
+      '/case/1/make-a-claim/claimant-cya?submitError=DRAFT_CHANGED'
+    );
+    expect(await refusedFrom('/case/1/make-a-claim/defendant-name?index=1')).toBe(
+      '/case/1/make-a-claim/defendant-cya?submitError=DRAFT_CHANGED'
+    );
+  });
+
+  it('is the final check your answers page for a page before submitting', async () => {
+    expect(await refusedFrom('/case/1/make-a-claim/language-used')).toBe(
+      '/case/1/make-a-claim/check-your-answers?submitError=DRAFT_CHANGED'
+    );
+  });
+});
+
 describe('a page that redirects requests it cannot be shown for', () => {
   const step = (redirect?: string) =>
     createMakeAClaimStep({ stepName: 'remove-defendant', fields: [], redirectWhen: () => redirect });

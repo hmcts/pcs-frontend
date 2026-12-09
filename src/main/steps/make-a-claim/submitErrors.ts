@@ -6,6 +6,7 @@ import { MAKE_A_CLAIM_START_ROUTE, PROPERTY_INELIGIBLE_URL } from '../../constan
 import { isOtherTenancy, isRegulatedTenancy, isWalesClaim } from './conditions';
 import { flowConfig, taskListPath } from './flow.config';
 import { withReturnTo } from './returnTo';
+import { SECTION_CYAS } from './sections.config';
 import { WALES_BLOCKS, type WalesBlock } from './walesBlocks';
 
 import { getTranslationFunction } from '@modules/steps';
@@ -280,7 +281,22 @@ export function isDraftChanged(error: unknown): boolean {
   return error instanceof CallbackRejectedError && error.reasons.includes(DRAFT_CHANGED);
 }
 
-/** Check your answers, reloaded with the claim as it is now, explaining it was changed elsewhere. */
-export function draftChangedUrl(caseId: string): string {
-  return `${getStepUrl('check-your-answers', flowConfig, caseId)}?submitError=${DRAFT_CHANGED}`;
+/**
+ * Where a save refused because another tab changed the claim goes: the check your answers page of the section the
+ * refused page is in, reloaded with the claim as it is now and explaining it was changed elsewhere. A page in no
+ * section with one of its own, such as those before submitting, goes to the final check your answers page.
+ */
+export function draftChangedUrl(caseId: string, stepName?: string): string {
+  const section = stepName ? flowConfig.sections?.find(candidate => candidate.steps.includes(stepName)) : undefined;
+  const sectionCya = section ? SECTION_CYAS[section.id as keyof typeof SECTION_CYAS] : undefined;
+  return `${getStepUrl(sectionCya ?? 'check-your-answers', flowConfig, caseId)}?submitError=${DRAFT_CHANGED}`;
+}
+
+/** The error summary a section's check your answers page shows when a save from it, or from its pages, was refused. */
+export function sectionDraftChangedItems(req: Request): ErrorSummaryItem[] {
+  if (!submitErrorCodes(req.query?.submitError).includes(DRAFT_CHANGED)) {
+    return [];
+  }
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  return [{ text: t('makeAClaim:submitErrors.sectionDraftChanged') }];
 }

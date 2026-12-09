@@ -3023,7 +3023,7 @@ describe('review fixes', () => {
     expect(shown).toBe('1');
     await app.post(claimPath('language-used'), { languageUsed: 'WELSH', draftVersion: '1' });
     const stale = await app.post(claimPath('rent-amount'), { rentAmount: '1200', draftVersion: shown as string });
-    expect(stale.location).toBe(`${claimPath('check-your-answers')}?submitError=DRAFT_CHANGED`);
+    expect(stale.location).toBe(`${claimPath('arrears-cya')}?submitError=DRAFT_CHANGED`);
     expect(storedClaim().rentArrears.rentAmount).toBe('100000');
   });
 
@@ -3049,7 +3049,7 @@ describe('review fixes', () => {
       'statementStart-year': '2026',
       draftVersion: '1',
     });
-    expect(stale.location).toBe(`${claimPath('check-your-answers')}?submitError=DRAFT_CHANGED`);
+    expect(stale.location).toBe(`${claimPath('arrears-cya')}?submitError=DRAFT_CHANGED`);
     const start = new JSDOM((await app.get(claimPath('statement-period'))).text).window.document;
     expect(start.querySelector<HTMLInputElement>('input[name="statementStart-month"]')?.value).toBe('9');
     expect(text((await app.get(claimPath('rent-statement'))).text)).toContain(
@@ -3202,14 +3202,15 @@ describe('review fixes', () => {
     expect(defendant).toContain('Enter an address manually');
   });
 
-  it('sends the claimant back to check their answers when the claim changed elsewhere', async () => {
+  it("sends the claimant back to the section's check your answers page when the claim changed elsewhere", async () => {
     app = await bootMakeAClaim();
     givenClaim(ANSWERED_CLAIM);
     ccd.changeDraftBeforeNextSave = true;
     const saved = await app.post(claimPath('rent-amount'), { rentAmount: '1200' });
-    expect(saved.location).toBe(`${claimPath('check-your-answers')}?submitError=DRAFT_CHANGED`);
+    expect(saved.location).toBe(`${claimPath('arrears-cya')}?submitError=DRAFT_CHANGED`);
     const page = text((await app.get(saved.location as string)).text);
-    expect(page).toContain('Your claim was changed in another tab or window');
+    expect(page).toContain('Your claim was changed in another tab or window. Check your answers below, then continue');
+    expect(page).not.toContain('submit your claim again');
   });
 
   it('shows each answer pcs-api refused at submit, linked to the page that asks it', async () => {

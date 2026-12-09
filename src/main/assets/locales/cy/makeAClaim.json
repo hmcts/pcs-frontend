@@ -408,6 +408,7 @@
     "checkAnswers": "cySome of your answers are missing. Check each section of your claim",
     "draftNotFound": "cyWe could not find your saved answers. Start your claim again",
     "draftChanged": "cyYour claim was changed in another tab or window. Check your answers below, then submit your claim again",
+    "sectionDraftChanged": "cyYour claim was changed in another tab or window. Check your answers below, then continue",
     "paymentServiceUnavailable": "cyYour claim could not be submitted because a service we need is not available. Try again later",
     "failed": "cyYour claim could not be submitted. Try again",
     "pages": {

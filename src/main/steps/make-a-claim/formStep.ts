@@ -160,7 +160,7 @@ async function returnAfterChange(
 }
 
 /**
- * Saves the claim, sending the claimant to the draft changed page when another tab saved first. Whether it was saved.
+ * Saves the claim, sending the claimant back to the section's check your answers page when another tab saved first. Whether it was saved.
  * `onRefused` runs before that redirect, because ending the response saves the session.
  */
 export async function saveFromPage(
@@ -177,7 +177,7 @@ export async function saveFromPage(
       throw error;
     }
     onRefused?.();
-    req.res?.redirect(303, draftChangedUrl(req.res.locals.validatedCase?.id ?? ''));
+    req.res?.redirect(303, draftChangedUrl(caseReferenceOf(req), stepNameOfUrl(req.originalUrl ?? req.path ?? '')));
     return false;
   }
 }
