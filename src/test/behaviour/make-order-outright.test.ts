@@ -177,6 +177,12 @@ describe('make an order: outright possession', () => {
     typeDate('outright-by-date', '1', '11', '2026');
     check('made-at', '2');
     expect(page.orderText()).toContain('on or before 1 November 2026.');
+
+    // Even a typed date that a quick date would have given, 28 days after the first hearing.
+    check('made-at', '1');
+    typeDate('outright-by-date', '10', '11', '2026');
+    check('made-at', '2');
+    expect(page.orderText()).toContain('on or before 10 November 2026.');
   });
 
   it('requires judgment for arrears with a money judgment, and the payment terms only if the judge gives them', async () => {

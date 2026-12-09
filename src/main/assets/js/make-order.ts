@@ -84,6 +84,8 @@ export function initDatePills(form: HTMLFormElement): void {
     ...control.querySelectorAll<HTMLElement>('[data-date-pill-days]'),
   ];
   const fromHearing = (control: HTMLElement): boolean => control.dataset.pillsFrom === 'hearing';
+  // Which quick date gave a date, so a change of hearing moves only those and never one the judge typed.
+  let filling = false;
   const fill = (control: HTMLElement, pill: HTMLElement): void => {
     const parts = partsOf(control);
     if (!parts) {
@@ -91,7 +93,13 @@ export function initDatePills(form: HTMLFormElement): void {
     }
     const date = daysAfter(quickDateBase(form, fromHearing(control)), Number(pill.dataset.datePillDays));
     setDate(parts, quickDate(pill, date, bankHolidays));
-    parts[0].dispatchEvent(new Event('input', { bubbles: true }));
+    filling = true;
+    try {
+      parts[0].dispatchEvent(new Event('input', { bubbles: true }));
+    } finally {
+      filling = false;
+    }
+    control.dataset.quickDays = pill.dataset.datePillDays;
   };
   // An empty date that has a default is given it once the judge can see it, as when they choose the option it is for.
   const fillDefaults = (): void =>
@@ -114,10 +122,9 @@ export function initDatePills(form: HTMLFormElement): void {
         .filter(fromHearing)
         .forEach(control => {
           const parts = partsOf(control);
-          const pill = pills(control).find(
-            ({ dataset }) => parts && sameDay(parts, daysAfter(hearingDay, Number(dataset.datePillDays)))
-          );
-          if (pill) {
+          const days = control.dataset.quickDays;
+          const pill = pills(control).find(({ dataset }) => dataset.datePillDays === days);
+          if (pill && parts && sameDay(parts, daysAfter(hearingDay, Number(days)))) {
             fill(control, pill);
           }
         });
@@ -130,6 +137,10 @@ export function initDatePills(form: HTMLFormElement): void {
 
   form.addEventListener('input', event => {
     const field = event.target;
+    if (!filling && field instanceof HTMLInputElement) {
+      // A date the judge types is theirs, whatever it matches.
+      delete field.closest<HTMLElement>('.pcs-date-with-pills')?.dataset.quickDays;
+    }
     if (!(field instanceof HTMLInputElement) || !field.name.endsWith('-day')) {
       return;
     }
