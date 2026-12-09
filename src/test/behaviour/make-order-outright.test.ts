@@ -194,6 +194,28 @@ describe('make an order: outright possession', () => {
     expect(rejected.text).toContain('Select judgment for arrears');
   });
 
+  it('lets the judge edit the costs wording, keeping only the amount as the form gives it', async () => {
+    app = await bootApp();
+    const page = await openPage((await app.get(PAGE)).text);
+    check('outright-possession', 'forthwith');
+    check('costs', 'yes');
+    check('costs-choice', 'def-pay-cl-fixed');
+    type('costs-def-pay-cl-fixed-amount', '300');
+    const clause = [...document.querySelectorAll('#order-editor .ProseMirror li p')].find(paragraph =>
+      paragraph.textContent?.includes('fixed costs')
+    )!;
+    const wording = [...clause.childNodes].find(node => node.nodeType === Node.TEXT_NODE);
+    expect(wording?.textContent).toBe("The Defendant shall pay the Claimant's fixed costs of £");
+
+    // As typing does, this changes the text on the page, which the editor then reads.
+    wording!.textContent = "The Defendant shall pay the Claimant's fixed costs of the claim of £";
+    await new Promise(resolve => setTimeout(resolve, 50));
+    type('costs-def-pay-cl-fixed-amount', '350');
+    expect(page.documentText()).toContain(
+      "The Defendant shall pay the Claimant's fixed costs of the claim of £350.00."
+    );
+  });
+
   it('gives possession by a day, and by a time on it only if the judge gives one', async () => {
     app = await bootApp();
     const page = await openPage((await app.get(PAGE)).text);

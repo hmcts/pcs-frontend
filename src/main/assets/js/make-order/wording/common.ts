@@ -298,15 +298,18 @@ export function addCosts(content: InlineBuilder, data: OrderData, wording: Costs
   const choice = value(data, 'costs-choice');
   const sourceId = selectedControlId(data, 'costs-choice');
   const amountId = `costs-${choice}-amount`;
+  // Only what the judge gave on the form is a fact, so they can edit the words around it.
   if (choice in wording.amounts) {
     content
-      .fact('choice', wording.amounts[choice], { sourceId })
+      .text(wording.amounts[choice])
       .fact('amount', money(value(data, amountId)), { sourceId: amountId })
       .text('.');
   } else if (choice === 'other') {
     content.fact('other', value(data, 'costs-other-text') || wording.missing || '', { sourceId: 'costs-other-text' });
+  } else if (choice in wording.fixed) {
+    content.text(wording.fixed[choice]);
   } else {
-    content.fact('choice', wording.fixed[choice] || wording.missing || '', { sourceId });
+    content.fact('choice', wording.missing ?? '', { sourceId });
   }
   if (costsSuspended(data)) {
     content.text(' Enforcement of this costs order is suspended on the same terms as the possession order.');
