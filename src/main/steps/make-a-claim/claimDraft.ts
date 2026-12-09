@@ -38,13 +38,27 @@ export function draftClaim(req: Request): CitizenPossessionClaim {
   return cloneDeep(readClaim(req));
 }
 
+/** The rent history each way of proving the arrears keeps; the evidence of the others is dropped. */
+const PROOF_EVIDENCE = {
+  UPLOAD_STATEMENT: 'rentStatementDocuments',
+  TABLE: 'rentHistoryTable',
+} as const;
+
+function keepOnlyProof(rentArrears: NonNullable<CitizenPossessionClaim['rentArrears']>): void {
+  for (const [proofType, evidence] of Object.entries(PROOF_EVIDENCE)) {
+    if (proofType !== rentArrears.proofType) {
+      delete rentArrears[evidence];
+    }
+  }
+}
+
 /**
  * Drops answers a later change made unreachable, so the saved claim never holds details for a question the
  * claimant no longer sees.
  */
 export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossessionClaim {
   const normalised = cloneDeep(claim);
-  const { claimant, tenancy, grounds } = normalised;
+  const { claimant, tenancy, grounds, notice } = normalised;
 
   if (claimant?.individualOrOrganisation === 'INDIVIDUAL') {
     delete claimant.organisationName;
@@ -171,6 +185,7 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
       delete normalised.rentArrears;
     }
   }
+  const { rentArrears } = normalised;
   if (grounds?.otherGrounds && !grounds.otherGrounds.includes(OTHER_GROUND)) {
     delete grounds.otherGroundsDetails;
   }
@@ -178,6 +193,37 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
     delete grounds.otherGrounds;
     delete grounds.otherGroundsDetails;
     delete grounds.groundReasons;
+  }
+  if (notice?.noticeServed === 'NO') {
+    delete rentArrears?.arrearsAtNoticeDate;
+  }
+  if (rentArrears) {
+    delete rentArrears.otherFrequencyDetails;
+  }
+  if (rentArrears?.rentFrequency && rentArrears.rentFrequency !== 'OTHER') {
+    delete rentArrears.rentPaymentPattern;
+  }
+  if (rentArrears?.rentFrequency && rentArrears.rentFrequency !== 'MONTHLY') {
+    delete rentArrears.rentDueDay;
+  }
+  if (rentArrears?.rentFrequency && rentArrears.rentFrequency !== 'WEEKLY') {
+    delete rentArrears.rentDueWeekday;
+  }
+  // Only an informal arrangement is proved by upload alone. Until "How do they pay their rent?" is answered, a
+  // statement created for weekly or monthly rent, and its payments, are kept for rent paid at fixed intervals.
+  if (rentArrears?.rentFrequency === 'OTHER' && rentArrears.rentPaymentPattern === 'INFORMAL') {
+    rentArrears.proofType = 'UPLOAD_STATEMENT';
+  }
+  if (rentArrears && rentArrears.proofType !== 'TABLE') {
+    delete rentArrears.rentDueDay;
+    delete rentArrears.rentDueWeekday;
+  }
+  if (rentArrears && (rentArrears.proofType !== 'TABLE' || rentArrears.rentFrequency !== 'OTHER')) {
+    delete rentArrears.rentIntervalCount;
+    delete rentArrears.rentIntervalUnit;
+  }
+  if (rentArrears?.proofType) {
+    keepOnlyProof(rentArrears);
   }
   return normalised;
 }

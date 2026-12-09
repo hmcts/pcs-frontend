@@ -133,6 +133,42 @@
       "EXCLUDED": "Excluded tenancy or licence",
       "REGULATED": "Regulated tenancy",
       "OTHER": "Other"
+    },
+    "rentFrequency": {
+      "WEEKLY": "Weekly",
+      "FORTNIGHTLY": "Fortnightly",
+      "MONTHLY": "Monthly",
+      "OTHER": "Other"
+    },
+    "proofType": {
+      "UPLOAD_STATEMENT": "Upload",
+      "TABLE": "Create"
+    },
+    "rentPaymentPattern": {
+      "FIXED_INTERVALS": "They pay rent at fixed intervals",
+      "INFORMAL": "We have an informal arrangement where they pay at different intervals"
+    },
+    "rentDueWeekday": {
+      "MONDAY": "Monday",
+      "TUESDAY": "Tuesday",
+      "WEDNESDAY": "Wednesday",
+      "THURSDAY": "Thursday",
+      "FRIDAY": "Friday",
+      "SATURDAY": "Saturday",
+      "SUNDAY": "Sunday"
+    },
+    "rentInterval": "Rent is due every {{number}} {{unit}}",
+    "rentIntervalUnit": {
+      "DAYS": "days",
+      "WEEKS": "weeks",
+      "MONTHS": "months",
+      "YEARS": "years"
+    },
+    "rentIntervalUnitSingular": {
+      "DAYS": "day",
+      "WEEKS": "week",
+      "MONTHS": "month",
+      "YEARS": "year"
     }
   },
   "summary": {
@@ -176,13 +212,29 @@
       "excludedGrounds": "What are your grounds for possession?",
       "excludedReason": "Why are you making a possession claim?",
       "regulatedGrounds": "What are your grounds for possession?",
-      "otherTenancyGrounds": "What are your grounds for possession?"
+      "otherTenancyGrounds": "What are your grounds for possession?",
+      "rentAmount": "How much is the current rent?",
+      "rentFrequency": "How often should rent be paid?",
+      "rentDueDay": "Which date of the month is rent due?",
+      "arrearsAtNoticeDate": "How much were the rent arrears on the date you served notice?",
+      "currentArrears": "How much are the rent arrears on today’s date?",
+      "proofType": "Upload or create a rent statement",
+      "rentStatementDocuments": "Upload files",
+      "moneyJudgmentWanted": "Do you want the court to make a money judgment for the outstanding rent arrears?",
+      "recoverySteps": "What steps have you already taken to recover any arrears?",
+      "rentPaymentPattern": "How do they pay their rent?",
+      "rentDueWeekday": "Which day of the week is rent due?",
+      "rentInterval": "How often should the defendant pay rent?",
+      "statementStart": "What date should your rent statement start?"
     },
     "cards": {
       "aboutYou": "About you and your contact preferences",
       "defendants": "About the defendants",
       "additionalClaimant": "Additional claimant {{number}}",
-      "tenancy": "About the tenancy and your grounds for possession"
+      "tenancy": "About the tenancy and your grounds for possession",
+      "rentSummary": "Rent arrears summary",
+      "rentStatement": "Rent statement",
+      "proofOfRentArrears": "Proof of rent arrears"
     },
     "values": {
       "excludedGround": {
@@ -198,7 +250,8 @@
         "ABSOLUTE_GROUNDS": "Absolute grounds",
         "OTHER": "Other grounds"
       }
-    }
+    },
+    "changeStatement": "Change the rent statement"
   },
   "startCheckYourAnswers": {
     "pageTitle": "Check your answers before you start your claim",
@@ -206,5 +259,18 @@
     "propertyAddress": "Property address",
     "warning": "You cannot change these answers after you continue.",
     "warningFallback": "Warning"
+  },
+  "rentTable": {
+    "period": "Period {{number}}",
+    "dueThisPeriod": "Due this period",
+    "dueRow": "Due period {{number}}",
+    "payment": "Payment {{number}}",
+    "arrearsThisPeriod": "Arrears this period",
+    "totalArrears": "Total arrears on statement",
+    "addPayment": "Add payment",
+    "change": "Change",
+    "remove": "Remove",
+    "calculatedHeading": "What has been calculated",
+    "calculated": "The defendant owes {{amount}} in rent arrears for {{start}} to {{end}}."
   }
 }

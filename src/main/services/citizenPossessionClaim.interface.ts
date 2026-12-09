@@ -130,6 +130,22 @@ const GROUNDS_WITHOUT_REASON: readonly string[] = [...RENT_ARREARS_GROUNDS, OTHE
 /** Every other ground in the order the grounds page lists them. */
 const LISTED_GROUNDS: readonly string[] = [...MANDATORY_OTHER_GROUNDS, ...DISCRETIONARY_OTHER_GROUNDS, OTHER_GROUND];
 
+export type RentFrequency = 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'OTHER';
+
+/** How rent is paid when it is not weekly or monthly: at fixed intervals, or by an informal arrangement. */
+export type RentPaymentPattern = 'FIXED_INTERVALS' | 'INFORMAL';
+
+export const RENT_WEEKDAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] as const;
+
+export type RentWeekday = (typeof RENT_WEEKDAYS)[number];
+
+/** The unit of "every [n] [unit]" for rent paid at fixed intervals, as pcs-api's RentIntervalUnit names them. */
+export const RENT_INTERVAL_UNITS = ['DAYS', 'WEEKS', 'MONTHS', 'YEARS'] as const;
+
+export type RentIntervalUnit = (typeof RENT_INTERVAL_UNITS)[number];
+
+export type ProofType = 'UPLOAD_STATEMENT' | 'TABLE';
+
 export type LegislativeCountry = 'England' | 'Wales';
 
 export type ClaimantKind = 'INDIVIDUAL' | 'ORGANISATION';
@@ -158,6 +174,14 @@ export interface CitizenAdditionalClaimant {
 
 /** Documents as CCD `Document` collection items, the way pcs-api keeps them in the claim. */
 export type ClaimDocuments = CcdCollectionItem<CcdDocumentReference>[];
+
+export interface RentTableRow {
+  periodStart?: string;
+  dateDue?: string;
+  amountDue?: string;
+  datePaid?: string;
+  amountPaid?: string;
+}
 
 export interface GroundReason {
   ground?: string;
@@ -221,8 +245,29 @@ export interface CitizenPossessionClaim {
     regulatedGrounds?: RegulatedGround[];
     regulatedGroundReasons?: CcdCollectionItem<GroundReason>[];
   };
-  /** The Proof of rent arrears task's answers, kept here only so a change of grounds can delete them. */
-  rentArrears?: Record<string, unknown>;
+  /** Only whether notice was served is read here: the rent arrears section asks about arrears at the notice date if it was. */
+  notice?: {
+    noticeServed?: YesNo;
+  };
+  rentArrears?: {
+    rentAmount?: string;
+    rentFrequency?: RentFrequency;
+    /** No longer asked or written; kept so drafts that hold it still read. */
+    otherFrequencyDetails?: string;
+    rentPaymentPattern?: RentPaymentPattern;
+    rentDueDay?: number;
+    rentDueWeekday?: RentWeekday;
+    rentIntervalCount?: number;
+    rentIntervalUnit?: RentIntervalUnit;
+    arrearsAtNoticeDate?: string;
+    currentArrears?: string;
+    currentArrearsDate?: string;
+    proofType?: ProofType;
+    rentStatementDocuments?: ClaimDocuments;
+    rentHistoryTable?: CcdCollectionItem<RentTableRow>[];
+    moneyJudgmentWanted?: YesNo;
+    recoverySteps?: string;
+  };
 }
 
 /** Whether the claim is for a property in Wales, whose tenancy and grounds pages are asked differently. */

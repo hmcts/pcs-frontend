@@ -1,0 +1,60 @@
+{
+  "pageTitle": "Upload rent statement",
+  "heading": "Upload rent statement",
+  "paragraphs": ["You must upload a document that follows the guidelines given on the previous page."],
+  "contentBlocks": [
+    {
+      "heading": "Before you upload your files"
+    },
+    {
+      "text": "Give your file a name that explains what it is. For example, ‘Rent statement for 15 Garden Drive’"
+    }
+  ],
+  "guidelines": {
+    "paragraphs": [
+      "Upload a document to provide proof of how rent arrears have built up over time. This document must follow the guidelines below."
+    ],
+    "contentBlocks": [
+      {
+        "heading": "Guidelines for uploading a rent statement"
+      },
+      {
+        "text": "Your rent statement must show:"
+      },
+      {
+        "bullets": [
+          "every date when a payment was supposed to be made",
+          "the amount that was due on each of those dates",
+          "the actual payments that were made, and when they were made",
+          "the running total of rent arrears"
+        ]
+      },
+      {
+        "text": "It must cover the time period of either:"
+      },
+      {
+        "bullets": [
+          "from the first date the defendants missed a payment",
+          "the last two years of payments, if the first date of their missed payment was more than two years ago"
+        ]
+      },
+      {
+        "text": "A bank statement will not be accepted."
+      },
+      {
+        "heading": "Before you upload your files"
+      },
+      {
+        "text": "Give your file a name that explains what it is. For example, ‘Rent statement for 15 Garden Drive’"
+      }
+    ]
+  },
+  "uploadLabel": "Upload rent statement",
+  "uploadHint": "You can upload a PDF, Word (DOCX) or Excel (XLSX) file. Each file must be smaller than 20MB.",
+  "uploadButton": "Upload file",
+  "filesAddedHeading": "Files added",
+  "deleteButton": "Remove",
+  "errors": {
+    "documents": "Upload a rent statement"
+  }
+}
