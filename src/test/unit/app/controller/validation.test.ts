@@ -105,13 +105,95 @@ describe('validateForm', () => {
       expect(errors.charCountField).toContain('must only include letters a to z');
     });
 
-    it('should strip HTML tags silently and write back to req.body without validation error', () => {
+    it('should refuse input that looks like HTML, keeping what was typed', () => {
       const req = { body: { testField: '<script>alert(1)</script>hello' }, session: {} } as Partial<Request>;
 
       const errors = validateForm(req as Request, emojiFields, {});
 
+      expect(errors.testField).toBe('Test field must not include < or >');
+      expect(req.body.testField).toBe('<script>alert(1)</script>hello');
+    });
+
+    it.each(['A<B Lettings', 'Acme <Ltd>', '<b>Acme</b> Ltd'])(
+      'should refuse "%s" rather than save part of it',
+      typed => {
+        const req = { body: { testField: typed }, session: {} } as Partial<Request>;
+
+        const errors = validateForm(req as Request, emojiFields, {});
+
+        expect(errors.testField).toBe('Test field must not include < or >');
+        expect(req.body.testField).toBe(typed);
+      }
+    );
+
+    it('should use the translated error for input that looks like HTML', () => {
+      const req = { body: { testField: 'A<B' }, session: {} } as Partial<Request>;
+
+      const errors = validateForm(req as Request, emojiFields, {
+        defaultHtmlNotAllowed: 'Ni ddylai {fieldName} gynnwys < neu >',
+      });
+
+      expect(errors.testField).toBe('Ni ddylai Test field gynnwys < neu >');
+    });
+
+    it('should keep a "<" that does not start a tag', () => {
+      const req = { body: { testField: '1 bed < 2 beds' }, session: {} } as Partial<Request>;
+
+      const errors = validateForm(req as Request, emojiFields, {});
+
       expect(errors.testField).toBeUndefined();
+      expect(req.body.testField).toBe('1 bed < 2 beds');
+    });
+
+    it('should still save input without its HTML on Save for later, which ignores errors', () => {
+      const req = {
+        body: { testField: '<script>alert(1)</script>hello', action: 'saveForLater' },
+        session: {},
+      } as Partial<Request>;
+
+      validateForm(req as Request, emojiFields, {});
+
       expect(req.body.testField).toBe('hello');
+    });
+  });
+  describe('spaces and invisible characters', () => {
+    const nameFields: FormFieldConfig[] = [{ name: 'lastName', type: 'text', required: true, maxLength: 60 }];
+
+    it('should not count trailing spaces towards the length limit (HDPI-10425)', () => {
+      const req = { body: { lastName: `${'X'.repeat(59)}   ` }, session: {} } as Partial<Request>;
+
+      const errors = validateForm(req as Request, nameFields, {});
+
+      expect(errors.lastName).toBeUndefined();
+      expect(req.body.lastName).toBe('X'.repeat(59));
+    });
+
+    it('should still refuse an answer over the limit once trimmed', () => {
+      const req = { body: { lastName: ` ${'X'.repeat(61)} ` }, session: {} } as Partial<Request>;
+
+      const errors = validateForm(req as Request, nameFields, {});
+
+      expect(errors.lastName).toBe('Must be 60 characters or less');
+    });
+
+    it.each(['\u200B', '\u200D', ' \u200B\u2060 ', '\uFEFF'])(
+      'should treat an answer of only invisible characters (%j) as missing (HDPI-10426)',
+      typed => {
+        const req = { body: { lastName: typed }, session: {} } as Partial<Request>;
+
+        const errors = validateForm(req as Request, nameFields, {});
+
+        expect(errors.lastName).toBe('This field is required');
+      }
+    );
+
+    it('should remove invisible characters inside an answer', () => {
+      const req = { body: { lastName: 'Jo\u200D' }, session: {} } as Partial<Request>;
+
+      const errors = validateForm(req as Request, nameFields, {});
+
+      expect(errors.lastName).toBeUndefined();
+      expect(req.body.lastName).toBe('Jo');
     });
   });
 });

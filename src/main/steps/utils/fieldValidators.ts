@@ -20,6 +20,16 @@ export function looksLikeHtml(text: string): boolean {
   return HTML_LIKE_PATTERN.test(text);
 }
 
+/**
+ * Zero-width and other invisible formatting characters (Unicode category Cf), such as U+200B and U+200D, which
+ * show nothing on the page. Emoji sequences use some of them, but emoji are refused anyway.
+ */
+const INVISIBLE_CHARACTERS = /\p{Cf}/gu;
+
+export function withoutInvisibleCharacters(text: string): string {
+  return text.replace(INVISIBLE_CHARACTERS, '');
+}
+
 export function stripHtmlTags(text: string): string {
   if (!looksLikeHtml(text)) {
     return text;
