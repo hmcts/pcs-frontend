@@ -15,18 +15,18 @@
 </div>
 {{ compact.text("suspended-by-time", {
   label: "Time (optional)",
-  hint: "For example, 16:00. Clear it to give no time.",
+  hint: "For example, 16:00",
   classes: "govuk-input--width-5",
   spellcheck: false,
-  optional: true,
-  default: "16:00"
+  optional: true
 }) }}
 
 {{ conditions.paymentConditions("suspended", "Suspended on condition of", true) }}
 
-{# Same terms is only available when the money-judgment option reveals it. #}
+{# Same terms is only available when the money-judgment option reveals it, and is ticked unless the judge unticks it. #}
 {% set sameTermsHtml %}
   {{ compact.checkboxes("suspended-mj-same-terms", {
+    default: "yes" if not draftChecked("suspended-options", "money-judgment-arrears"),
     items: [{
       value: "yes",
       text: "Suspended on the same terms as above",
