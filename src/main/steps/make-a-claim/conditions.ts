@@ -2,8 +2,62 @@ import type { Request } from 'express';
 
 import { readClaim } from './claimDraft';
 
+import {
+  groundsNeedingReasons,
+  hasRegulatedRentArrearsGround,
+  isExcludedClaim,
+  isOtherTenancyClaim,
+  isRegulatedClaim,
+} from '@services/citizenPossessionClaim.interface';
+
 export const isIndividual = (req: Request): boolean =>
   readClaim(req).claimant?.individualOrOrganisation === 'INDIVIDUAL';
 
 export const isOrganisation = (req: Request): boolean =>
   readClaim(req).claimant?.individualOrOrganisation === 'ORGANISATION';
+
+/** Whether the claim is for a property in Wales, which asks about the occupation contract instead of the tenancy. */
+export const isWalesClaim = (req: Request): boolean => readClaim(req).eligibility?.legislativeCountry === 'Wales';
+
+export const isEnglandClaim = (req: Request): boolean => !isWalesClaim(req);
+
+export const hasTenancyAgreement = (req: Request): boolean =>
+  readClaim(req).tenancy?.tenancyAgreementAvailable === 'YES';
+
+export const isExcludedTenancy = (req: Request): boolean => isExcludedClaim(readClaim(req));
+
+export const hasExcludedGrounds = (req: Request): boolean =>
+  isExcludedTenancy(req) && readClaim(req).grounds?.hasExcludedGrounds === 'YES';
+
+export const isRegulatedTenancy = (req: Request): boolean => isRegulatedClaim(readClaim(req));
+
+/** An "Other" tenancy asks the short list of grounds. */
+export const isOtherTenancy = (req: Request): boolean => isOtherTenancyClaim(readClaim(req));
+
+export const asksAssuredGrounds = (req: Request): boolean =>
+  !isExcludedTenancy(req) && !isRegulatedTenancy(req) && !isOtherTenancy(req);
+
+/** A regulated tenancy is asked whether rent is owed after its grounds, and only when it chose Ground 1. */
+const asksRegulatedOwedRent = (req: Request): boolean => hasRegulatedRentArrearsGround(readClaim(req));
+
+/** Whether rent is owed is asked before the assured grounds, or after a regulated tenancy's Ground 1. */
+export const asksOwedRent = (req: Request): boolean =>
+  isEnglandClaim(req) && (asksAssuredGrounds(req) || asksRegulatedOwedRent(req));
+
+export const hasRentArrearsGrounds = (req: Request): boolean =>
+  asksAssuredGrounds(req) && readClaim(req).grounds?.hasRentArrearsGrounds === 'YES';
+
+/** The grounds page is asked when no rent arrears grounds were claimed, or other grounds were. */
+const asksOtherGrounds = (req: Request): boolean => {
+  const grounds = readClaim(req).grounds;
+  return asksAssuredGrounds(req) && (grounds?.hasRentArrearsGrounds === 'NO' || grounds?.hasOtherGrounds === 'YES');
+};
+
+export const asksEnglandRentArrearsGrounds = (req: Request): boolean =>
+  isEnglandClaim(req) && hasRentArrearsGrounds(req);
+
+export const asksEnglandOtherGrounds = (req: Request): boolean => isEnglandClaim(req) && asksOtherGrounds(req);
+
+export const needsGroundReasons = (req: Request): boolean =>
+  (asksOtherGrounds(req) || isRegulatedTenancy(req) || isOtherTenancy(req)) &&
+  groundsNeedingReasons(readClaim(req)).length > 0;
