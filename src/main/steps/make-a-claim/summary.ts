@@ -33,7 +33,9 @@ import {
   NOTICE_METHODS,
   NOTICE_METHOD_DETAILS,
   OTHER_GROUND,
+  WALES_DISCRETIONARY_GROUNDS,
   WALES_ESTATE_MANAGEMENT_GROUNDS,
+  WALES_MANDATORY_GROUNDS,
   type YesNo,
   groundReasonsOf,
   groundsNeedingReasons,
@@ -406,8 +408,10 @@ export function tenancyCard(req: Request, agreementFilesOnQuestion = false): Sum
       (grounds.rentArrearsGrounds ?? []).map(g => t(`makeAClaim:grounds.${g}`))
     )
     .add('other-grounds-claim', 'hasOtherGrounds', yesNo(t, grounds.hasOtherGrounds))
+    // In the grounds page's order (discretionary, Others, mandatory): pcs-api keeps the chosen grounds as sets and
+    // returns them in any order.
     .add('wales-grounds', 'walesGrounds', [
-      ...[...(grounds.walesDiscretionaryGrounds ?? []), ...(grounds.walesMandatoryGrounds ?? [])].flatMap(g => [
+      ...WALES_DISCRETIONARY_GROUNDS.filter(g => grounds.walesDiscretionaryGrounds?.includes(g)).flatMap(g => [
         t(`makeAClaim:grounds.${g}`),
         ...(g === ESTATE_MANAGEMENT_GROUND
           ? WALES_ESTATE_MANAGEMENT_GROUNDS.filter(estate =>
@@ -418,6 +422,9 @@ export function tenancyCard(req: Request, agreementFilesOnQuestion = false): Sum
       ...(grounds.otherGrounds?.includes(OTHER_GROUND)
         ? [t('makeAClaim:grounds.WALES_OTHER'), grounds.otherGroundsDetails ?? '']
         : []),
+      ...WALES_MANDATORY_GROUNDS.filter(g => grounds.walesMandatoryGrounds?.includes(g)).map(g =>
+        t(`makeAClaim:grounds.${g}`)
+      ),
     ])
     .add('other-grounds', 'otherGrounds', [
       ...(grounds.otherGrounds ?? []).map(g =>

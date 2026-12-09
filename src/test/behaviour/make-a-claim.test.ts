@@ -1086,9 +1086,19 @@ describe('every page renders', () => {
     });
     const { stepRegistry } = await import('../../main/steps/make-a-claim/stepRegistry');
     // No ground needs a reason and there is no additional claimant in this claim, so those pages send the claimant on.
+    // Upload pages this claim doesn't ask for send the claimant back to the question before them.
     const redirected: Record<string, string> = {
       'ground-reason': claimPath('other-grounds'),
       'remove-claimant': claimPath('claimant-cya'),
+      'upload-tenancy-agreement': claimPath('tenancy-agreement'),
+      'upload-occupation-contract': claimPath('tenancy-agreement'),
+      'upload-written-terms': claimPath('tenancy-agreement'),
+      'upload-notice': claimPath('notice-available'),
+      'upload-rent-statement': claimPath('arrears-proof'),
+      'upload-epc': claimPath('task-list'),
+      'upload-gas-safety': claimPath('task-list'),
+      'upload-eicr': claimPath('task-list'),
+      'upload-hmo-licence': claimPath('task-list'),
     };
     const failures: string[] = [];
     for (const name of Object.keys(stepRegistry)) {
@@ -1266,6 +1276,59 @@ describe('the Wales private landlord questions and where a claim cannot continue
     expect(cannotContinue.querySelector('.govuk-back-link')?.getAttribute('href')).toBe(
       `${claimPath('written-terms-served')}?returnTo=tenancy-cya`
     );
+  });
+
+  it('counts a line break as one character, as the character count does, and keeps it as one', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WALES_CLAIM);
+
+    // 15 + 1 + 484 = 500 characters as the claimant sees them, but 501 as the browser sends them (CRLF).
+    const reason = `Lost in a flood\r\n${'r'.repeat(484)}`;
+    const saved = await app.post(claimPath('occupation-contract-agreement'), {
+      tenancyAgreementAvailable: 'no',
+      'tenancyAgreementAvailable.noTenancyAgreementReason': reason,
+    });
+    expect(saved.status).toBe(303);
+    expect(storedClaim().tenancy?.noTenancyAgreementReason).toBe(`Lost in a flood\n${'r'.repeat(484)}`);
+  });
+
+  it('gives the Wales error when the reason for not serving notice is left empty', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WALES_CLAIM);
+
+    const empty = text((await app.post(claimPath('notice-served'), { noticeServed: 'no' })).text);
+    expect(empty).toContain(
+      'Explain why you are a landlord under a tenancy or licence which is not an occupation contract'
+    );
+    expect(empty).not.toContain('Explain why you have not served notice');
+  });
+
+  it('lists the grounds on check your answers in the order the grounds page shows them', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...WALES_CLAIM,
+      grounds: {
+        // pcs-api returns the chosen grounds in any order.
+        walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160', 'ANTISOCIAL_BEHAVIOUR_S157', 'RENT_ARREARS_S157'],
+        walesEstateManagementGrounds: ['BUILDING_WORKS'],
+        walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'],
+        otherGrounds: ['OTHER'],
+        otherGroundsDetails: 'Subletting',
+      },
+    });
+
+    const summary = text((await app.get(claimPath('tenancy-cya'))).text);
+    const order = [
+      'Rent arrears (breach of contract) (section 157)',
+      'Antisocial behaviour (breach of contract) (section 157)',
+      'Estate management grounds (section 160)',
+      'Building works (ground A)',
+      'Others',
+      'Subletting',
+      'Notice given under a landlord’s break clause (section 199)',
+    ].map(label => summary.indexOf(label));
+    expect(order.every(index => index >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
   it('asks how the written terms were served, then for a copy', async () => {

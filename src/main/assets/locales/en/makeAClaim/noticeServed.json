@@ -8,7 +8,8 @@
   },
   "errors": {
     "noticeServed": "Select whether you have served notice",
-    "noNoticeReason": "Explain why you have not served notice"
+    "noNoticeReason": "Explain why you have not served notice",
+    "noNoticeReason_wales": "Explain why you are a landlord under a tenancy or licence which is not an occupation contract"
   },
   "fieldNames": {
     "noNoticeReason": "Your reason for not serving notice"

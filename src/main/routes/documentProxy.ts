@@ -39,6 +39,12 @@ const logger = Logger.getLogger('document-proxy');
 /** Thrown from saveDraftWithNewDocument when total draft size would exceed the cap (CDAM doc is deleted first). */
 const DOCUMENT_TOTAL_SIZE_EXCEEDED = 'DOCUMENT_TOTAL_SIZE_EXCEEDED';
 
+/**
+ * A storage refuses an upload with 409 when the page no longer applies, such as one open in an older tab after its
+ * question was answered No. The file is deleted from CDAM and the claimant told to check their answer.
+ */
+const UPLOAD_NOT_ASKED = 409;
+
 type RequestWithUploadValidation = Request & { uploadValidation?: UploadValidationOptions };
 
 export class UploadValidationFailure extends Error {
@@ -112,6 +118,7 @@ function getErrorTranslations(req: Request) {
     }),
     noFile: t('errors.documentUpload.noFileSelected'),
     uploadFailed: t('errors.documentUpload.uploadFailed'),
+    uploadNotAsked: t('errors.documentUpload.uploadNotAsked'),
     deleteFailed: t('errors.documentUpload.fileDeleteFailed'),
     documentNotFound: t('errors.documentUpload.documentUrlRequired'),
     downloadFailed: t('errors.documentUpload.downloadFailed'),
@@ -221,6 +228,9 @@ async function saveDraftWithNewDocument(req: Request, entry: CcdCollectionItem<C
   } catch (error) {
     if (error instanceof RedisLockTimeoutError) {
       await deleteOrphanedUpload('case lock timeout');
+    }
+    if (error instanceof HTTPError && error.status === UPLOAD_NOT_ASKED) {
+      await deleteOrphanedUpload('the page no longer applying');
     }
     throw error;
   }
@@ -414,6 +424,9 @@ export default function documentProxyRoutes(app: Application): void {
       } catch (error) {
         if (error instanceof HTTPError && error.status === 404) {
           return res.status(404).json({ error: { message: errors.documentNotFound } });
+        }
+        if (error instanceof HTTPError && error.status === UPLOAD_NOT_ASKED) {
+          return res.status(UPLOAD_NOT_ASKED).json({ error: { message: errors.uploadNotAsked } });
         }
         if (error instanceof HTTPError && error.status === 400 && error.message === DOCUMENT_TOTAL_SIZE_EXCEEDED) {
           return res.status(400).json({ error: { message: errors.totalTooLarge } });

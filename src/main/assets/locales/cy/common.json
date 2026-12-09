@@ -84,6 +84,7 @@
       "filenameTooLong": "Rhaid i enw’r ffeil fod yn {{maxLength}} nod neu lai",
       "noFileSelected": "Dewiswch ffeil i’w llwytho",
       "uploadFailed": "Ni ellid llwytho’r ffeil a ddewiswyd - rhowch gynnig arall arni",
+      "uploadNotAsked": "cyYour claim was changed in another tab or window. Go back and check your answer",
       "fileDeleteFailed": "Ni ellid dileu’r ffeil - rhowch gynnig arall arni",
       "documentUrlRequired": "Dewiswch ffeil i’w dileu",
       "uploadSuccess": "{{filename}} wedi’i uwchlwytho",

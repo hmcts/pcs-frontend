@@ -35,6 +35,8 @@ const UNTRANSLATED_ALLOWLIST = new Set([
   // Private landlord make a claim upload limits, awaiting the Welsh Language Unit
   'common.json::errors.documentUpload.restrictedFileType',
   'common.json::errors.documentUpload.restrictedFileTooLarge',
+  // An upload from a page the claim no longer asks for (HDPI-10495)
+  'common.json::errors.documentUpload.uploadNotAsked',
 
   // Private landlord claimant account page, behind private-landlord-make-a-claim-enabled
   'claimList.json::claimantHeading',
