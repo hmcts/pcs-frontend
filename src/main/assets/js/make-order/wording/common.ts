@@ -182,9 +182,8 @@ export function addPreamble(order: DocBuilder, data: OrderData): void {
   const { judge, court, date: madeOn } = data.before;
   order.paragraph('before', content =>
     content
-      .text('This order is made by ')
-      .fact('before-judge', judge)
-      .text(' on ')
+      // The judge's name is text, so a wrong or missing name can be corrected on the order.
+      .text(`This order is made by ${judge} on `)
       .fact('before-date', madeOn)
       .text(' at the ')
       .fact('before-court', court)
