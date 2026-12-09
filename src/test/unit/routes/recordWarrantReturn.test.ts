@@ -297,6 +297,7 @@ describe('recordWarrantReturnRoutes', () => {
       expect(res.render).toHaveBeenCalledWith(
         'record-warrant-return/check-your-answers',
         expect.objectContaining({
+          headerModel: expect.any(Object),
           caseReferenceDisplay: '1794-2315-4611-5667',
           propertyAddressDisplay: '1 High Street, London, SW1A 1AA',
           caseName: 'Housing Ltd vs Sam Smith',
@@ -789,6 +790,7 @@ describe('recordWarrantReturnRoutes', () => {
       expect(res.render).toHaveBeenCalledWith(
         'record-warrant-return/check-your-answers',
         expect.objectContaining({
+          headerModel: expect.any(Object),
           validationErrors: { 'record-warrant-return-form': { text: 'There is no warrant on this case' } },
           caseReferenceDisplay: '123',
           propertyAddressDisplay: '1 High Street, London, SW1A 1AA',

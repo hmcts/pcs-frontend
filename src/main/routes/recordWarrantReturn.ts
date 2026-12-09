@@ -119,6 +119,7 @@ function pageModel(req: Request, issues: ValidationIssue[] = []): Record<string,
   const caseReference = caseReferenceOf(req);
   return {
     footerModel: buildFooterModel(),
+    headerModel: xuiHeaderModel(req),
     formAction: req.originalUrl,
     errorSummary: errorSummary(issues),
     validationErrors: mapXuiValidation(issues),
@@ -242,7 +243,6 @@ function formModel(
     evictionSuccessfulReturnTypeList,
     evictionUnsuccessfulReturnTypeList,
     interimReturnTypeList,
-    headerModel: xuiHeaderModel(req),
     additionalDetailsMaxLength: ADDITIONAL_DETAILS_MAX_LENGTH,
     answers,
     evictionDateError: issues.find(issue => issue.id.startsWith(`${EVICTION_DATE_ID}-`))?.message,
@@ -361,7 +361,6 @@ export default function recordWarrantReturnRoutes(app: Application): void {
         ? next(error)
         : res.render('record-warrant-return/confirmation', {
             ...pageModel(req),
-            headerModel: xuiHeaderModel(req),
             caseReferenceDisplay: caseNumber,
             ...caseDetails,
             title: `Outcome recorded as ${returnNameLabel(confirmation)}`,
