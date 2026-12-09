@@ -9,7 +9,7 @@ import { WITHOUT_HEARING, parseMoney, workingDayOnOrAfter } from '../../utils/ma
 import { type MakeOrderType as OrderType, UNREPRESENTED_ATTENDANCE } from '../../utils/makeOrderValidation';
 
 import { chosenMadeAt, readOrderContext, readOrderData } from './make-order/data';
-import { SAME_TERMS_COSTS } from './make-order/wording/common';
+import { SUSPENDABLE_COSTS } from './make-order/wording/common';
 import { buildOrder } from './make-order/wording/order';
 
 type DateParts = [HTMLInputElement, HTMLInputElement, HTMLInputElement];
@@ -47,9 +47,9 @@ function monthsFromToday(months: number): Date {
   return date;
 }
 
-/** The day quick dates in a control count from: the chosen hearing's date where the control asks for it, else today. */
-function quickDateBase(form: HTMLFormElement, control: Element): Date {
-  if (control.closest('[data-pills-from="hearing"]')) {
+/** The day quick dates count from: the chosen hearing's date where they count from the hearing, else today. */
+function quickDateBase(form: HTMLFormElement, fromHearing: boolean): Date {
+  if (fromHearing) {
     const context = readOrderContext(form);
     const day = context.hearings.find(({ id }) => id === chosenMadeAt(form, context))?.day;
     if (day) {
@@ -75,7 +75,6 @@ function sameDay(parts: DateParts, date: Date): boolean {
 /** Quick dates: "14 days" pills, and shorthand such as 2w or 3m typed into the day field. */
 export function initDatePills(form: HTMLFormElement): void {
   const { bankHolidays } = readOrderContext(form);
-  let filling = false;
   const controls = (): HTMLElement[] => [...form.querySelectorAll<HTMLElement>('.pcs-date-with-pills')];
   const partsOf = (control: HTMLElement): DateParts | undefined => {
     const day = control.querySelector<HTMLInputElement>('input[name$="-day"]');
@@ -84,17 +83,15 @@ export function initDatePills(form: HTMLFormElement): void {
   const pills = (control: HTMLElement): HTMLElement[] => [
     ...control.querySelectorAll<HTMLElement>('[data-date-pill-days]'),
   ];
-  // The pill the date came from shows as chosen, until the judge types a date of their own.
-  const press = (control: HTMLElement, chosen?: HTMLElement): void =>
-    pills(control).forEach(pill => pill.setAttribute('aria-pressed', String(pill === chosen)));
-  const pressed = (control: HTMLElement): HTMLElement | undefined =>
-    pills(control).find(pill => pill.getAttribute('aria-pressed') === 'true');
+  const fromHearing = (control: HTMLElement): boolean => control.dataset.pillsFrom === 'hearing';
+  // Which quick date gave a date, so a change of hearing moves only those and never one the judge typed.
+  let filling = false;
   const fill = (control: HTMLElement, pill: HTMLElement): void => {
     const parts = partsOf(control);
     if (!parts) {
       return;
     }
-    const date = daysAfter(quickDateBase(form, control), Number(pill.dataset.datePillDays));
+    const date = daysAfter(quickDateBase(form, fromHearing(control)), Number(pill.dataset.datePillDays));
     setDate(parts, quickDate(pill, date, bankHolidays));
     filling = true;
     try {
@@ -102,7 +99,7 @@ export function initDatePills(form: HTMLFormElement): void {
     } finally {
       filling = false;
     }
-    press(control, pill);
+    control.dataset.quickDays = pill.dataset.datePillDays;
   };
   // An empty date that has a default is given it once the judge can see it, as when they choose the option it is for.
   const fillDefaults = (): void =>
@@ -114,31 +111,24 @@ export function initDatePills(form: HTMLFormElement): void {
       }
     });
 
-  // A saved date that is one of the quick dates shows that pill as chosen.
-  controls().forEach(control => {
-    const parts = partsOf(control);
-    const base = quickDateBase(form, control);
-    if (parts && !control.closest('[data-working-days]')) {
-      press(
-        control,
-        pills(control).find(pill => sameDay(parts, daysAfter(base, Number(pill.dataset.datePillDays))))
-      );
-    }
-  });
+  let hearingDay = quickDateBase(form, true);
   fillDefaults();
 
   form.addEventListener('change', event => {
     const target = event.target as HTMLInputElement;
     if (target.name === 'made-at') {
-      // A date from a pill counts from the hearing, so it moves with the judge's choice of hearing.
+      // A quick date counted from the hearing moves with the judge's choice of hearing.
       controls()
-        .filter(control => control.dataset.pillsFrom === 'hearing')
+        .filter(fromHearing)
         .forEach(control => {
-          const pill = pressed(control);
-          if (pill) {
+          const parts = partsOf(control);
+          const days = control.dataset.quickDays;
+          const pill = pills(control).find(({ dataset }) => dataset.datePillDays === days);
+          if (pill && parts && sameDay(parts, daysAfter(hearingDay, Number(days)))) {
             fill(control, pill);
           }
         });
+      hearingDay = quickDateBase(form, true);
     }
     if (target.type === 'radio' || target.type === 'checkbox') {
       fillDefaults();
@@ -147,14 +137,14 @@ export function initDatePills(form: HTMLFormElement): void {
 
   form.addEventListener('input', event => {
     const field = event.target;
-    if (!(field instanceof HTMLInputElement) || !/-(day|month|year)$/.test(field.name) || filling) {
+    if (!filling && field instanceof HTMLInputElement) {
+      // A date the judge types is theirs, whatever it matches.
+      delete field.closest<HTMLElement>('.pcs-date-with-pills')?.dataset.quickDays;
+    }
+    if (!(field instanceof HTMLInputElement) || !field.name.endsWith('-day')) {
       return;
     }
-    const control = field.closest<HTMLElement>('.pcs-date-with-pills');
-    if (control) {
-      press(control);
-    }
-    const shorthand = field.name.endsWith('-day') && /^(\d+)\s*([dwm])$/i.exec(field.value.trim());
+    const shorthand = /^(\d+)\s*([dwm])$/i.exec(field.value.trim());
     const parts = shorthand && dateParts(form, field.name.slice(0, -'-day'.length));
     if (!shorthand || !parts || !Number.isSafeInteger(Number(shorthand[1]))) {
       return;
@@ -195,12 +185,12 @@ export function initOptionRows(form: HTMLFormElement): void {
       radio.dispatchEvent(new Event('change', { bubbles: true }));
     }
   });
-  // Only the chosen option's fields are needed, so only they are marked required. Also run now,
+  // Only the chosen option's date is needed, so only it is marked required. Also run now,
   // as a browser that restores the form does not say so with a change event.
   const markChosenRequired = (): void =>
     form.querySelectorAll<HTMLElement>('[data-option-row]').forEach(row => {
       const chosen = row.querySelector<HTMLInputElement>('input[type="radio"]')?.checked ?? false;
-      row.querySelectorAll<HTMLInputElement>('.pcs-option-row__fields input.govuk-input').forEach(field => {
+      row.querySelectorAll<HTMLInputElement>('.pcs-option-row__fields .govuk-date-input__input').forEach(field => {
         field.required = chosen;
       });
     });
@@ -315,7 +305,6 @@ export function initSuspendedMoneyOptions(form: HTMLFormElement): void {
       other.click(); // GOV.UK Frontend keeps the conditional reveal in step with a click.
     }
     sameTerms.disabled = !judgment.checked;
-    sameTerms.checked = sameTerms.checked && judgment.checked;
   };
   judgment.addEventListener('change', () => sync(judgment, adjourned));
   adjourned.addEventListener('change', () => sync(adjourned, judgment));
@@ -323,20 +312,17 @@ export function initSuspendedMoneyOptions(form: HTMLFormElement): void {
 }
 
 /**
- * Costs payable on the same terms as the suspension only exist for a suspended order. Other order
- * types disable them, which leaves them out of the form data but keeps the choice for coming back.
+ * Costs are suspended with possession only by a suspended order that has the defendant pay the claimant's. Otherwise
+ * the question is hidden and disabled, which leaves it out of the form data but keeps the answer for coming back.
  */
-export function syncSuspendedOnlyCosts(form: HTMLFormElement, type: OrderType): void {
-  const hidden = type !== 'SUSPENDED_POSSESSION';
-  const column = form.querySelector<HTMLElement>('[data-suspended-costs-column]');
-  if (column) {
-    column.hidden = hidden;
+function syncCostsSuspension(form: HTMLFormElement): void {
+  const question = form.querySelector<HTMLElement>('[data-costs-suspension]');
+  const choice = form.querySelector<HTMLInputElement>('input[name="costs-choice"]:checked')?.value ?? '';
+  const type = form.querySelector<HTMLInputElement>('#order-type')?.value;
+  if (question) {
+    question.hidden = type !== 'SUSPENDED_POSSESSION' || !SUSPENDABLE_COSTS.includes(choice);
+    question.querySelector('input')!.disabled = question.hidden;
   }
-  form.querySelectorAll<HTMLInputElement>('input[name="costs-choice"]').forEach(choice => {
-    if (SAME_TERMS_COSTS.has(choice.value)) {
-      choice.disabled = hidden;
-    }
-  });
 }
 
 /** The generated order for the form's current answers and selected order type. */
@@ -465,7 +451,7 @@ export function initMakeOrder(): void {
     if (type !== 'NO_ORDER_ON_CLAIM') {
       claimType = type;
     }
-    syncSuspendedOnlyCosts(form, type);
+    syncCostsSuspension(form);
     render();
   };
 
@@ -515,7 +501,10 @@ export function initMakeOrder(): void {
     }
   });
   form.addEventListener('input', render);
-  form.addEventListener('change', render);
+  form.addEventListener('change', () => {
+    syncCostsSuspension(form);
+    render();
+  });
   form.addEventListener('submit', followTab);
   // A draft order goes in as the judge's own clauses, after "IT IS ORDERED THAT:", which no decision or order type
   // takes away.

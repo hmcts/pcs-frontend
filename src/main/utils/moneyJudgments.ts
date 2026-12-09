@@ -103,10 +103,7 @@ function dateOf(formData: FormData, prefix: string): DateAnswer {
 
 const COSTS_CHOICES: Record<string, string> = {
   'def-pay-cl-fixed': 'DEFENDANT_PAYS_FIXED',
-  'fixed-same-terms': 'DEFENDANT_PAYS_FIXED',
   'def-pay-cl-summary': 'DEFENDANT_PAYS_SUMMARY',
-  'summary-same-terms': 'DEFENDANT_PAYS_SUMMARY',
-  'same-terms': 'DEFENDANT_PAYS',
   'cl-pay-def-summary': 'CLAIMANT_PAYS_SUMMARY',
   'public-funding': 'PUBLIC_FUNDING',
   'in-case': 'COSTS_IN_CASE',
@@ -114,7 +111,6 @@ const COSTS_CHOICES: Record<string, string> = {
   'no-order': 'NO_ORDER',
   other: 'OTHER',
 };
-const SAME_TERMS_COSTS = new Set(['same-terms', 'fixed-same-terms', 'summary-same-terms']);
 
 /**
  * The money judgments and costs an order its form generated makes, from the judge's answers for its type, for court
@@ -162,7 +158,7 @@ export function judgmentsFromOrder(orderType: string, formData: FormData, sides:
       debtors: [...(claimantPays ? sides.claimants : sides.defendants)],
       creditors: [...(claimantPays ? sides.defendants : sides.claimants)],
       costs: costsAmount,
-      suspended: orderType === 'SUSPENDED_POSSESSION' && SAME_TERMS_COSTS.has(costsChoice),
+      suspended: orderType === 'SUSPENDED_POSSESSION' && all(formData['costs-same-terms']).includes('yes'),
     });
   }
   return {
