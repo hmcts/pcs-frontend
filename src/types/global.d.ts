@@ -46,6 +46,8 @@ interface CustomSessionData extends SessionData {
   ordersSentForReview?: Record<string, { caseReference: string; propertyAddress: string; caseName: string }>;
   orderReviews?: Record<string, import('../main/utils/orderReview').OrderReviewSession>;
   payment?: PaymentSessionState;
+  // The groups of the other grounds page "Others" was last ticked in, keyed by case reference.
+  otherGroundsGroups?: Record<string, string[]>;
   destroy(callback: (err?: Error) => void): void;
   clientContext?: ClientContextHeaders;
 }
