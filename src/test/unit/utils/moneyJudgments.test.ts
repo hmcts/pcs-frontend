@@ -122,7 +122,7 @@ describe('moneyJudgments', () => {
       ['judgment-1-one-off-date-day', 'Enter a real date the one-off payment is due for money judgment 1'],
       ['judgment-1-instalment-amount', 'Enter a valid instalment for money judgment 1'],
       ['judgment-1-instalment-frequency', 'Select how often instalments of money judgment 1 are paid'],
-      ['judgment-1-first-instalment-date-day', 'Enter a real date the first payment is due for money judgment 1'],
+      ['judgment-1-first-instalment-date-day', 'Enter a real date the first instalment is due for money judgment 1'],
       ['judgment-2-creditors', 'A party cannot both pay and be paid money judgment 2'],
     ]);
   });
