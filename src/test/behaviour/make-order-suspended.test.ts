@@ -107,7 +107,7 @@ describe('make an order: suspended possession', () => {
         'The Claimant may not enforce the possession order for as long as the Defendant pays the current rent when it is due and makes the following payments, first towards the arrears and then towards the costs order:',
         'payments of £100.00 to the Claimant every month, the first instalment to be paid on or before 1 November 2026;',
         'Once the Defendant has paid all the sums ordered, the Claimant may no longer enforce this order.',
-        "The Defendant shall pay the Claimant's fixed costs of £250.00. Enforcement of this costs order is suspended on the same terms as the possession order.",
+        "The Defendant shall pay the Claimant's fixed costs of £250.00. Enforcement of this costs order is suspended on the same terms as enforcement of the possession order.",
         'Any application for a warrant of possession must be heard on notice to all parties unless the Court orders otherwise.',
       ].join('\n')
     );
