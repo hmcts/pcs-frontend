@@ -27,13 +27,13 @@ type Tenancy = NonNullable<CitizenPossessionClaim['tenancy']>;
  * with the designer. To block on the served questions only, drop the three upload answers here and in pcs-api's
  * BLOCKING_DOCUMENT_ANSWERS.
  */
-const BLOCKING_DOCUMENT_ANSWERS: readonly (keyof Tenancy)[] = [
-  'hasEnergyPerformanceCertificate',
-  'energyPerformanceServed',
-  'hasGasSafetyReport',
-  'gasSafetyReportServed',
-  'hasElectricalInstallationConditionReport',
-  'electricalInstallationServed',
+const BLOCKING_DOCUMENT_ANSWERS: readonly (readonly [keyof Tenancy, string])[] = [
+  ['hasEnergyPerformanceCertificate', 'epc-available'],
+  ['energyPerformanceServed', 'epc-served'],
+  ['hasGasSafetyReport', 'gas-safety-available'],
+  ['gasSafetyReportServed', 'gas-safety-served'],
+  ['hasElectricalInstallationConditionReport', 'eicr-available'],
+  ['electricalInstallationServed', 'eicr-served'],
 ];
 
 /**
@@ -46,44 +46,76 @@ export function claimsSection178(claim: CitizenPossessionClaim): boolean {
   return Boolean(claim.grounds?.walesMandatoryGrounds?.includes(SECTION_178));
 }
 
-export function walesBlocksOf(claim: CitizenPossessionClaim): WalesBlock[] {
+const no = (answer: unknown) => answer === 'NO';
+
+/** The pages whose answers stop the claim with each block it has, in the order the claimant meets them. */
+function walesBlockCauses(claim: CitizenPossessionClaim): Map<WalesBlock, string[]> {
   const tenancy = claim.tenancy;
+  const causes = new Map<WalesBlock, string[]>();
   if (!isWalesClaimData(claim) || !tenancy) {
-    return [];
+    return causes;
   }
-  const no = (answer: YesNo | undefined) => answer === 'NO';
-  const blocks: WalesBlock[] = [];
   if (no(tenancy.writtenTermsServed)) {
-    blocks.push('WRITTEN_TERMS_NOT_SERVED');
+    causes.set('WRITTEN_TERMS_NOT_SERVED', ['written-terms-served']);
   }
   if (no(tenancy.rentSmartWalesLicensed) && no(tenancy.licensedAgentAppointed)) {
-    blocks.push('NOT_LICENSED_BY_RENT_SMART_WALES');
+    causes.set('NOT_LICENSED_BY_RENT_SMART_WALES', ['licensed-agent', 'rent-smart-wales']);
   }
-  if (claimsSection178(claim) && BLOCKING_DOCUMENT_ANSWERS.some(answer => no(tenancy[answer] as YesNo | undefined))) {
-    blocks.push('MANDATORY_DOCUMENT_MISSING');
+  const missing = BLOCKING_DOCUMENT_ANSWERS.filter(([answer]) => no(tenancy[answer] as YesNo | undefined));
+  if (claimsSection178(claim) && missing.length > 0) {
+    causes.set('MANDATORY_DOCUMENT_MISSING', [...missing.map(([, step]) => step), 'wales-grounds']);
   }
-  return blocks;
+  return causes;
 }
 
-/** The "cannot continue" page for a block, with Back to the page whose answer stopped the claimant. */
+export function walesBlocksOf(claim: CitizenPossessionClaim): WalesBlock[] {
+  return [...walesBlockCauses(claim).keys()];
+}
+
+/**
+ * The page Back should return to for a block: the page just saved, if its answer is one that stopped the claim, or
+ * else the first page whose answer did. A claimant who keeps a Yes on a document page, while another document's No
+ * still stops the claim, is sent back to that No.
+ */
+function causeOf(claim: CitizenPossessionClaim, block: WalesBlock, savedStep?: string): string | undefined {
+  const causes = walesBlockCauses(claim).get(block) ?? [];
+  return savedStep && causes.includes(savedStep) && !isDocumentPageAnsweredYes(claim, savedStep)
+    ? savedStep
+    : causes[0];
+}
+
+function isDocumentPageAnsweredYes(claim: CitizenPossessionClaim, step: string): boolean {
+  const answer = BLOCKING_DOCUMENT_ANSWERS.find(([, page]) => page === step)?.[0];
+  return answer !== undefined && !no(claim.tenancy?.[answer]);
+}
+
+/**
+ * The "cannot continue" page for a block, with Back to the page whose answer stopped the claimant: `fromStep`, or else
+ * the first page whose answer did, as for a claim pcs-api refused at submit.
+ */
 export function cannotContinueUrl(req: Request, block: WalesBlock, fromStep?: string): string {
-  const query = new URLSearchParams({ reason: block, ...(fromStep ? { from: fromStep } : {}) });
+  const from = fromStep ?? causeOf(readClaim(req), block);
+  const query = new URLSearchParams({ reason: block, ...(from ? { from } : {}) });
   return `${getStepUrl('cannot-continue', flowConfig, req.res?.locals.validatedCase?.id)}?${query.toString()}`;
 }
 
-/** The first block on the claim as it is now, if any: for summary pages and submit, which no single answer owns. */
-export function firstBlockUrl(req: Request, fromStep?: string): string | undefined {
+/**
+ * The first block on the claim as it is now, if any, for summary pages and submit, which no single answer owns. Back
+ * goes to the first page whose answer stopped the claim.
+ */
+export function firstBlockUrl(req: Request): string | undefined {
   const [block] = walesBlocksOf(readClaim(req));
-  return block ? cannotContinueUrl(req, block, fromStep) : undefined;
+  return block ? cannotContinueUrl(req, block) : undefined;
 }
 
 /**
  * After a page's answer is saved, where to send a claimant it has stopped: the "cannot continue" page for the
- * given blocks, if the claim now has one of them.
+ * given blocks, if the claim now has one of them, with Back to the answer that stopped it.
  */
-export function redirectWhenBlocked(fromStep: string, ...blocks: WalesBlock[]) {
+export function redirectWhenBlocked(savedStep: string, ...blocks: WalesBlock[]) {
   return async (req: Request): Promise<string | undefined> => {
-    const block = walesBlocksOf(readClaim(req)).find(candidate => blocks.includes(candidate));
-    return block ? cannotContinueUrl(req, block, fromStep) : undefined;
+    const claim = readClaim(req);
+    const block = walesBlocksOf(claim).find(candidate => blocks.includes(candidate));
+    return block ? cannotContinueUrl(req, block, causeOf(claim, block, savedStep)) : undefined;
   };
 }

@@ -4,7 +4,12 @@ import { CallbackRejectedError } from '../../../../main/HttpError';
 import type { CitizenPossessionClaim } from '../../../../main/services/citizenPossessionClaim.interface';
 import { claimMappings } from '../../../../main/steps/make-a-claim/claimMapping';
 import { submitRefusalOutcome } from '../../../../main/steps/make-a-claim/submitErrors';
-import { cannotContinueUrl, redirectWhenBlocked, walesBlocksOf } from '../../../../main/steps/make-a-claim/walesBlocks';
+import {
+  cannotContinueUrl,
+  firstBlockUrl,
+  redirectWhenBlocked,
+  walesBlocksOf,
+} from '../../../../main/steps/make-a-claim/walesBlocks';
 
 const CASE = '1777027600017761';
 const WALES = { eligibility: { legislativeCountry: 'Wales' } } as const;
@@ -83,6 +88,51 @@ describe('redirectWhenBlocked', () => {
     const req = requestFor({ ...WALES, tenancy: { hasGasSafetyReport: 'NO' }, grounds: S178 });
     await expect(redirectWhenBlocked('wales-grounds', 'MANDATORY_DOCUMENT_MISSING')(req)).resolves.toBe(
       cannotContinueUrl(req, 'MANDATORY_DOCUMENT_MISSING', 'wales-grounds')
+    );
+  });
+
+  it('sends Back to the document answered No, not to a document page kept at Yes', async () => {
+    const req = requestFor({
+      ...WALES,
+      tenancy: { energyPerformanceServed: 'YES', hasGasSafetyReport: 'NO' },
+      grounds: S178,
+    });
+    await expect(redirectWhenBlocked('epc-served', 'MANDATORY_DOCUMENT_MISSING')(req)).resolves.toBe(
+      `/case/${CASE}/make-a-claim/cannot-continue?reason=MANDATORY_DOCUMENT_MISSING&from=gas-safety-available`
+    );
+  });
+
+  it('keeps Back on a document page whose own answer is No', async () => {
+    const req = requestFor({
+      ...WALES,
+      tenancy: { hasGasSafetyReport: 'NO', electricalInstallationServed: 'NO' },
+      grounds: S178,
+    });
+    await expect(redirectWhenBlocked('eicr-served', 'MANDATORY_DOCUMENT_MISSING')(req)).resolves.toBe(
+      `/case/${CASE}/make-a-claim/cannot-continue?reason=MANDATORY_DOCUMENT_MISSING&from=eicr-served`
+    );
+  });
+});
+
+describe('cannotContinueUrl with no page given, as from check your answers or submit', () => {
+  it.each([
+    [{ writtenTermsServed: 'NO' }, undefined, 'WRITTEN_TERMS_NOT_SERVED', 'written-terms-served'],
+    [
+      { rentSmartWalesLicensed: 'NO', licensedAgentAppointed: 'NO' },
+      undefined,
+      'NOT_LICENSED_BY_RENT_SMART_WALES',
+      'licensed-agent',
+    ],
+    [{ energyPerformanceServed: 'NO' }, S178, 'MANDATORY_DOCUMENT_MISSING', 'epc-served'],
+  ] as const)('sends Back to the answer that stopped the claim (%j)', (tenancy, grounds, block, from) => {
+    const req = requestFor({ ...WALES, tenancy: { ...tenancy }, ...(grounds ? { grounds } : {}) });
+    expect(firstBlockUrl(req)).toBe(`/case/${CASE}/make-a-claim/cannot-continue?reason=${block}&from=${from}`);
+    expect(cannotContinueUrl(req, block)).toBe(firstBlockUrl(req));
+  });
+
+  it('goes to the task list when the claim no longer has that block', () => {
+    expect(cannotContinueUrl(requestFor(WALES), 'WRITTEN_TERMS_NOT_SERVED')).toBe(
+      `/case/${CASE}/make-a-claim/cannot-continue?reason=WRITTEN_TERMS_NOT_SERVED`
     );
   });
 });
