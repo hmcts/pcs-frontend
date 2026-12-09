@@ -5,14 +5,30 @@ import type { TFunction } from 'i18next';
 import { formatCcdAddress, formatCcdAddressLines } from '../utils/ccdAddress';
 
 import { readClaim } from './claimDraft';
-import { accountEmailOf, propertyAddressOf, usableAccountEmailOf } from './claimMapping';
+import { accountEmailOf, propertyAddressOf, reasonGroundLabelKey, usableAccountEmailOf } from './claimMapping';
+import { formatClaimDate } from './dates';
 import { flowConfig } from './flow.config';
 
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
-import type { CitizenDefendant, CitizenPossessionClaim, YesNo } from '@services/citizenPossessionClaim.interface';
+import {
+  type CitizenAdditionalClaimant,
+  type CitizenDefendant,
+  type CitizenPossessionClaim,
+  type ClaimDocuments,
+  DISCRETIONARY_GROUNDS_LISTED,
+  EXCLUDED_GROUNDS,
+  MANDATORY_GROUNDS_LISTED,
+  OTHER_GROUND,
+  RENT_ARREARS_GROUNDS,
+  type YesNo,
+  groundReasonsOf,
+  groundsNeedingReasons,
+  regulatedGroundsOf,
+} from '@services/citizenPossessionClaim.interface';
 
 type CitizenClaimant = NonNullable<CitizenPossessionClaim['claimant']>;
+type CitizenTenancy = NonNullable<CitizenPossessionClaim['tenancy']>;
 
 export interface SummaryRow {
   key: { text: string };
@@ -82,8 +98,24 @@ function yesNo(t: TFunction, value: YesNo | undefined): string | undefined {
   return value ? t(`makeAClaim:options.${value === 'YES' ? 'yes' : 'no'}`) : undefined;
 }
 
+function withDetail(answer: string | undefined, detail: string | undefined): string | string[] | undefined {
+  return answer && detail ? [answer, detail] : answer;
+}
+
 function valueOf(t: TFunction, group: string, value: string | undefined): string | undefined {
   return value ? t(`makeAClaim:values.${group}.${value}`) : undefined;
+}
+
+function documents(value: ClaimDocuments | undefined): string[] {
+  return (value ?? []).map(item => item.value.document_filename);
+}
+
+/** "Yes" with the names of the uploaded files, or "No" with the reason. */
+function agreementValue(t: TFunction, tenancy: CitizenTenancy): string | string[] | undefined {
+  if (tenancy.tenancyAgreementAvailable === 'YES') {
+    return [yesNo(t, 'YES') ?? '', ...documents(tenancy.tenancyAgreementDocuments)];
+  }
+  return withDetail(yesNo(t, tenancy.tenancyAgreementAvailable), tenancy.noTenancyAgreementReason);
 }
 
 /** The email question as the claimant saw it: the account email, or the plain question when it was too long to use. */
@@ -132,6 +164,85 @@ export function aboutYouCard(req: Request): SummaryCard {
     )
     .build();
   return { id: 'aboutYou', title: t('makeAClaim:summary.cards.aboutYou'), rows };
+}
+
+/** The name of an additional claimant, or their place in the list when they have none yet. */
+export function additionalClaimantDisplayName(
+  claimant: CitizenAdditionalClaimant | undefined,
+  index: number,
+  req: Request
+): string {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const name =
+    claimant?.individualOrOrganisation === 'ORGANISATION'
+      ? claimant.organisationName
+      : [claimant?.firstName, claimant?.lastName].filter(Boolean).join(' ');
+  return name || t('makeAClaim:summary.cards.additionalClaimant', { number: index + 1 });
+}
+
+/** One card for each claimant added after the first, with the answers asked for them. */
+export function additionalClaimantCards(req: Request): SummaryCard[] {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  return (readClaim(req).additionalClaimants ?? []).map((item, index) => {
+    const claimant = item.value;
+    const query = `?index=${index}`;
+    const builder = new CardBuilder(req, t).add(
+      'additional-claimant-type',
+      'additionalClaimantType',
+      valueOf(t, 'individualOrOrganisation', claimant.individualOrOrganisation),
+      query
+    );
+    builder.withAction(
+      `${getStepUrl('remove-claimant', flowConfig, req.res?.locals.validatedCase?.id)}?${item.id ? `id=${item.id}` : `index=${index}`}`,
+      t('makeAClaim:summary.remove'),
+      additionalClaimantDisplayName(claimant, index, req)
+    );
+    if (claimant.individualOrOrganisation === 'INDIVIDUAL') {
+      builder.add(
+        'additional-claimant-name',
+        'additionalClaimantName',
+        [claimant.firstName, claimant.lastName].filter(Boolean).join(' '),
+        query
+      );
+    } else if (claimant.individualOrOrganisation === 'ORGANISATION') {
+      builder.add(
+        'additional-claimant-organisation-name',
+        'additionalClaimantOrganisationName',
+        claimant.organisationName,
+        query
+      );
+    }
+    const rows = builder
+      .add('additional-claimant-address', 'additionalClaimantAddress', formatCcdAddressLines(claimant.address), query)
+      .add(
+        'additional-claimant-email',
+        'additionalClaimantEmail',
+        claimant.emailAddress === '' ? t('makeAClaim:summary.notProvided') : claimant.emailAddress,
+        query
+      )
+      .add(
+        'additional-claimant-phone',
+        'additionalClaimantPhone',
+        claimant.contactByPhone === 'YES'
+          ? [yesNo(t, 'YES') ?? '', claimant.phoneNumber ?? '']
+          : yesNo(t, claimant.contactByPhone),
+        query
+      )
+      .add(
+        'additional-claimant-text-message',
+        'additionalClaimantTextMessage',
+        claimant.contactByText === 'YES'
+          ? [yesNo(t, 'YES') ?? '', claimant.textMessageNumber ?? '']
+          : yesNo(t, claimant.contactByText),
+        query
+      )
+      .build();
+    return {
+      id: `additionalClaimant${index + 1}`,
+      title: t('makeAClaim:summary.cards.additionalClaimant', { number: index + 1 }),
+      rows,
+    };
+  });
 }
 
 export function defendantsCard(req: Request): SummaryCard {
@@ -185,4 +296,75 @@ export function defendantsCard(req: Request): SummaryCard {
     );
   }
   return { id: 'defendants', title: t('makeAClaim:summary.cards.defendants'), rows: builder.build() };
+}
+
+/** The chosen values in the order their page lists them, whatever order pcs-api returned them in. */
+function inListOrder<T extends string>(listed: readonly string[], chosen: readonly T[] | undefined): T[] {
+  return [...(chosen ?? [])].sort((a, b) => listed.indexOf(a) - listed.indexOf(b));
+}
+
+/** The grounds the grounds page words on its own. */
+const GROUNDS_ON_LIST: Record<string, true> = { GROUND_8: true, GROUND_10: true, GROUND_11: true, OTHER: true };
+
+const LISTED_OTHER_GROUNDS: readonly string[] = [
+  ...MANDATORY_GROUNDS_LISTED,
+  ...DISCRETIONARY_GROUNDS_LISTED,
+  OTHER_GROUND,
+];
+
+export function tenancyCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const claim = readClaim(req);
+  const { tenancy = {}, grounds = {} } = claim;
+  const builder = new CardBuilder(req, t)
+    .add(
+      'tenancy-type',
+      'tenancyType',
+      tenancy.tenancyType === 'OTHER'
+        ? [valueOf(t, 'tenancyType', 'OTHER') ?? '', tenancy.otherTenancyTypeDetails ?? '']
+        : valueOf(t, 'tenancyType', tenancy.tenancyType)
+    )
+    .add('tenancy-start-date', 'tenancyStartDate', formatClaimDate(tenancy.tenancyStartDate, req))
+    .add('tenancy-agreement', 'tenancyAgreementAvailable', agreementValue(t, tenancy))
+    .add('excluded-grounds-claim', 'hasExcludedGrounds', yesNo(t, grounds.hasExcludedGrounds))
+    .add('excluded-grounds', 'excludedGrounds', [
+      ...inListOrder(EXCLUDED_GROUNDS, grounds.excludedGrounds).map(g =>
+        t(`makeAClaim:summary.values.excludedGround.${g}`)
+      ),
+      ...(grounds.excludedOtherGroundDetails ? [grounds.excludedOtherGroundDetails] : []),
+    ])
+    .add('excluded-reason', 'excludedReason', grounds.excludedReason)
+    .add(
+      'other-tenancy-grounds',
+      'otherTenancyGrounds',
+      EXCLUDED_GROUNDS.filter(g => grounds.otherTenancyGrounds?.includes(g)).map(g =>
+        t(`makeAClaim:summary.values.excludedGround.${g}`)
+      )
+    )
+    .add('regulated-grounds', 'regulatedGrounds', [
+      ...regulatedGroundsOf(claim).map(g => t(`makeAClaim:grounds.${g}`)),
+      ...(grounds.otherGrounds?.includes(OTHER_GROUND) ? [t('makeAClaim:groundsOnList.OTHER')] : []),
+      ...(grounds.otherGroundsDetails ? [grounds.otherGroundsDetails] : []),
+    ])
+    .add('rent-arrears-claim', 'hasRentArrearsGrounds', yesNo(t, grounds.hasRentArrearsGrounds))
+    .add(
+      'rent-arrears-grounds',
+      'rentArrearsGrounds',
+      inListOrder(RENT_ARREARS_GROUNDS, grounds.rentArrearsGrounds).map(g => t(`makeAClaim:grounds.${g}`))
+    )
+    .add('other-grounds-claim', 'hasOtherGrounds', yesNo(t, grounds.hasOtherGrounds))
+    .add('other-grounds', 'otherGrounds', [
+      ...inListOrder(LISTED_OTHER_GROUNDS, grounds.otherGrounds).map(g =>
+        t(`makeAClaim:${g in GROUNDS_ON_LIST ? 'groundsOnList' : 'grounds'}.${g}`)
+      ),
+      ...(grounds.otherGroundsDetails ? [grounds.otherGroundsDetails] : []),
+    ]);
+  if (isStepShown(req, 'ground-reason')) {
+    for (const ground of groundsNeedingReasons(claim)) {
+      const label = t('makeAClaim:summary.labels.groundReason', { ground: t(reasonGroundLabelKey(claim, ground)) });
+      const reason = groundReasonsOf(claim).find(item => item.value.ground === ground)?.value.reason;
+      builder.add('ground-reason', 'groundReason', reason, `?ground=${ground}`, label);
+    }
+  }
+  return { id: 'tenancy', title: t('makeAClaim:summary.cards.tenancy'), rows: builder.build() };
 }
