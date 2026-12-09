@@ -51,7 +51,7 @@ describe('make an order: adjournment', () => {
     expect(page.orderText()).toContain('The counterclaim is adjourned generally with liberty to restore');
     expect(document.querySelector('[name="adj-subjects"][value="application"]')).toBeNull();
 
-    check('adj-gen', 'oneoff');
+    check('adj-gen-payment-terms', 'one-off');
     check('adj-gen', 'restore');
     typeDate('adj-gen-restore-date', '1', '3', '2027');
     const order = page.orderText();
@@ -168,37 +168,91 @@ describe('make an order: adjournment', () => {
     expect(reopened.documentText()).not.toContain('The hearing will be');
   });
 
-  it('adds current rent to the conditions only when the judge chooses it', async () => {
+  it('adjourns generally on current rent, a single payment and regular payments, in any combination', async () => {
     const page = await openPage((await app.get(PAGE)).text);
     selectTab('tab-adjournment');
     check('adj-type', 'generally');
-    check('adj-gen', 'payments');
-    type('adj-gen-payments-amount', '100');
-    typeDate('adj-gen-payments-date', '1', '10', '2026');
+    const condition = 'The claim is adjourned generally on condition that the Defendant makes';
+    const single = 'a payment to the Claimant of £500.00 by 1 October 2026;';
+    const regular =
+      'payments to the Claimant of £100.00 every month, the first payment to be made on or before 1 November 2026;';
+
+    check('adj-gen-payment-terms', 'instalments');
+    type('adj-gen-instalment-amount', '100');
+    typeDate('adj-gen-instalment-date', '1', '11', '2026');
     expect(page.orderText()).toContain(
-      [
-        'The claim is adjourned generally on condition that the Defendant makes the following payments towards any arrears:',
-        'payments to the Claimant of £100.00 every month, the first payment to be made on or before 1 October 2026;',
-      ].join('\n')
+      [`${condition} the following payments towards any arrears:`, regular].join('\n')
     );
 
-    uncheck('adj-gen', 'payments');
-    check('adj-gen', 'oneoff');
+    // A single payment comes first, and the regular payments pay the balance.
+    check('adj-gen-payment-terms', 'one-off');
     type('adj-gen-oneoff-amount', '500');
     typeDate('adj-gen-oneoff-date', '1', '10', '2026');
     expect(page.orderText()).toContain(
-      'The claim is adjourned generally on condition that the Defendant makes the following payments towards any arrears:'
+      [`${condition} the following payments towards any arrears:`, single, `and the balance by ${regular}`].join('\n')
     );
-    expect(page.orderText()).not.toContain('current rent');
+
+    check('adj-gen-current-rent', 'yes');
+    expect(page.orderText()).toContain(
+      `${condition} payment of current rent as it falls due together with the following payments towards any arrears:`
+    );
+    uncheck('adj-gen-payment-terms', 'instalments');
+    expect(page.orderText()).toContain(
+      [
+        `${condition} payment of current rent as it falls due together with the following payments towards any arrears:`,
+        single,
+      ].join('\n')
+    );
+
+    // Current rent alone is a condition too.
+    uncheck('adj-gen-payment-terms', 'one-off');
+    expect(page.orderText()).toContain(`${condition} payment of current rent as it falls due.`);
+    expect(page.orderText()).toContain('The Claimant may apply to restore the claim if there is a breach');
+
+    uncheck('adj-gen-current-rent', 'yes');
+    expect(page.orderText()).toContain('The claim is adjourned generally with liberty to restore');
+  });
+
+  it('needs the details of each payment chosen, and keeps the conditions on a saved draft', async () => {
+    const page = await openPage((await app.get(PAGE)).text);
+    recordAttendance();
+    selectTab('tab-adjournment');
+    check('adj-type', 'generally');
+    check('adj-gen-current-rent', 'yes');
+    check('adj-gen-payment-terms', 'one-off');
+    check('adj-gen-payment-terms', 'instalments');
+    const refused = await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'));
+    expect(refused.status).toBe(400);
+    for (const message of [
+      'Enter a valid one-off payment amount',
+      'Enter a valid one-off payment date',
+      'Enter a valid instalment amount',
+      'Enter a valid first instalment date',
+    ]) {
+      expect(refused.text).toContain(message);
+    }
+
+    type('adj-gen-oneoff-amount', '500');
+    typeDate('adj-gen-oneoff-date', '1', '10', '2026');
+    type('adj-gen-instalment-amount', '100');
+    typeDate('adj-gen-instalment-date', '1', '11', '2026');
+    const order = page.orderText();
+    expect((await app.post(PAGE, page.body('SAVE_DRAFT'))).status).toBe(302);
+    const reopened = await openPage((await app.get(PAGE)).text);
+    expect(control('[name="adj-gen-current-rent"]').checked).toBe(true);
+    expect(reopened.orderText()).toBe(order);
+    recordAttendance();
+    expect((await app.post(PAGE, reopened.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
   });
 
   it('adjourns generally on payment conditions with automatic strike out', async () => {
     const page = await openPage((await app.get(PAGE)).text);
     selectTab('tab-adjournment');
     check('adj-type', 'generally');
-    check('adj-gen', 'current-rent-plus');
-    type('adj-gen-current-rent-plus-amount', '50');
-    typeDate('adj-gen-current-rent-plus-date', '1', '10', '2026');
+    check('adj-gen-current-rent', 'yes');
+    check('adj-gen-payment-terms', 'instalments');
+    type('adj-gen-instalment-amount', '50');
+    typeDate('adj-gen-instalment-date', '1', '10', '2026');
     check('adj-gen', 'restore');
     typeDate('adj-gen-restore-date', '1', '3', '2027');
 
@@ -213,7 +267,8 @@ describe('make an order: adjournment', () => {
     );
 
     // Without payment conditions the claim is simply adjourned with liberty to restore.
-    uncheck('adj-gen', 'current-rent-plus');
+    uncheck('adj-gen-current-rent', 'yes');
+    uncheck('adj-gen-payment-terms', 'instalments');
     expect(page.orderText()).toContain(
       'The claim is adjourned generally with liberty to restore by application by any party on notice to all other parties. If no application is made by 4pm on 1 March 2027 the claim shall automatically be struck out without the need for any further application or order.'
     );

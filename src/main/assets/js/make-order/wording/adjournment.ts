@@ -2,7 +2,7 @@ import { type OrderedListBuilder } from '@hmcts-cft/docweave';
 
 import { type OrderData } from '../data';
 
-import { addPaymentTerm, date, joinList, partyLabels, sentenceCase, value, values } from './common';
+import { addPaymentTerm, date, joinList, partyLabels, selected, sentenceCase, value, values } from './common';
 import { addListing } from './listing';
 
 const SUBJECTS: Record<string, string> = {
@@ -23,49 +23,53 @@ export function addAdjournmentClauses(list: OrderedListBuilder, data: OrderData)
     const hearing = chosen.includes('counterclaim') ? `The hearing of ${subject}` : 'The hearing';
     addListing(list, data, 'adj', 'adjournment', `${hearing} is adjourned to `, { formats: true });
   } else if (type) {
-    const instalments = ['current-rent-plus', 'payments'].find(option => conditions.includes(option));
+    const terms = values(data, 'adj-gen-payment-terms');
+    const oneOff = terms.includes('one-off');
+    const regular = terms.includes('instalments');
+    const rent = selected(data, 'adj-gen-current-rent', 'yes');
     const restore = conditions.includes('restore');
-    if (instalments || conditions.includes('oneoff')) {
-      const payments =
-        instalments === 'current-rent-plus'
-          ? 'payment of current rent as it falls due together with the following payments towards any arrears:'
-          : 'the following payments towards any arrears:';
-      list.item(
-        'adjournment-condition',
-        `${sentenceCase(subject)} ${is} adjourned generally on condition that ${defendant} ${defendantVerb('makes', 'make')} ${payments}`,
-        item => {
-          item.orderedList('adjournment-payment-terms', terms => {
-            if (conditions.includes('oneoff')) {
-              terms.item('adjournment-one-off', content => {
-                addPaymentTerm(content, data, {
-                  kind: 'one-off',
-                  lead: `a payment to ${claimant} of £`,
-                  fields: { amount: 'adj-gen-oneoff-amount', date: 'adj-gen-oneoff-date' },
-                  facts: 'adjournment-one-off',
+    if (rent || oneOff || regular) {
+      const conditional = `${sentenceCase(subject)} ${is} adjourned generally on condition that ${defendant} ${defendantVerb('makes', 'make')} `;
+      const rentDue = 'payment of current rent as it falls due';
+      if (!oneOff && !regular) {
+        list.item('adjournment-condition', `${conditional}${rentDue}.`);
+      } else {
+        list.item(
+          'adjournment-condition',
+          `${conditional}${rent ? `${rentDue} together with ` : ''}the following payments towards any arrears:`,
+          item => {
+            item.orderedList('adjournment-payment-terms', subList => {
+              if (oneOff) {
+                subList.item('adjournment-one-off', content => {
+                  addPaymentTerm(content, data, {
+                    kind: 'one-off',
+                    lead: `a payment to ${claimant} of £`,
+                    fields: { amount: 'adj-gen-oneoff-amount', date: 'adj-gen-oneoff-date' },
+                    facts: 'adjournment-one-off',
+                  });
+                  content.text(';');
                 });
-                content.text(';');
-              });
-            }
-            if (instalments) {
-              const prefix = `adj-gen-${instalments}`;
-              terms.item('adjournment-instalments', content => {
-                addPaymentTerm(content, data, {
-                  kind: 'instalments',
-                  lead: `payments to ${claimant} of £`,
-                  first: 'the first payment to be made',
-                  fields: {
-                    amount: `${prefix}-amount`,
-                    frequency: `${prefix}-frequency`,
-                    date: `${prefix}-date`,
-                  },
-                  facts: `adjournment-${instalments}`,
+              }
+              if (regular) {
+                subList.item('adjournment-instalments', content => {
+                  addPaymentTerm(content, data, {
+                    kind: 'instalments',
+                    lead: `${oneOff ? 'and the balance by ' : ''}payments to ${claimant} of £`,
+                    first: 'the first payment to be made',
+                    fields: {
+                      amount: 'adj-gen-instalment-amount',
+                      frequency: 'adj-gen-instalment-frequency',
+                      date: 'adj-gen-instalment-date',
+                    },
+                    facts: 'adjournment-instalments',
+                  });
+                  content.text(';');
                 });
-                content.text(';');
-              });
-            }
-          });
-        }
-      );
+              }
+            });
+          }
+        );
+      }
       list.item(
         'adjournment-restore-right',
         `${sentenceCase(claimant)} may apply to restore ${subject} if there is a breach of such condition or conditions. This application shall be made on notice to all parties. ${sentenceCase(claimant)} shall set out in such application details of the alleged breach or breaches and attach any evidence relied upon in support.`

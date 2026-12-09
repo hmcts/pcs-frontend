@@ -146,15 +146,15 @@ describe('make an order: limits', () => {
   it('takes adjourned payments every week, fortnight or month', async () => {
     const payments = {
       'adj-type': 'generally',
-      'adj-gen': 'payments',
-      'adj-gen-payments-amount': '100',
-      'adj-gen-payments-date-day': '1',
-      'adj-gen-payments-date-month': '10',
-      'adj-gen-payments-date-year': '2026',
+      'adj-gen-payment-terms': 'instalments',
+      'adj-gen-instalment-amount': '100',
+      'adj-gen-instalment-date-day': '1',
+      'adj-gen-instalment-date-month': '10',
+      'adj-gen-instalment-date-year': '2026',
     };
-    expect(await errors('tab-adjournment', { ...payments, 'adj-gen-payments-frequency': 'fortnightly' })).toEqual([]);
-    expect(await errors('tab-adjournment', { ...payments, 'adj-gen-payments-frequency': 'yearly' })).toEqual([
-      'Select weekly, fortnightly or monthly payments',
+    expect(await errors('tab-adjournment', { ...payments, 'adj-gen-instalment-frequency': 'fortnightly' })).toEqual([]);
+    expect(await errors('tab-adjournment', { ...payments, 'adj-gen-instalment-frequency': 'yearly' })).toEqual([
+      'Select weekly, fortnightly or monthly instalments',
     ]);
   });
 

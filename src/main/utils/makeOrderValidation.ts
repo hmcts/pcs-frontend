@@ -333,7 +333,7 @@ function validateListing(
 }
 
 function validateAdjournment(formData: Record<string, unknown>): MakeOrderValidationIssue[] {
-  const { issues, add, money, date, frequency } = validation(formData);
+  const { issues, add, date } = validation(formData);
   const type = value(formData, 'adj-type');
 
   add(
@@ -346,23 +346,7 @@ function validateAdjournment(formData: Record<string, unknown>): MakeOrderValida
   }
   if (type === 'generally') {
     const conditions = values(formData, 'adj-gen');
-    const validatePayment = (option: string, prefix: string, instalments = true): void => {
-      if (conditions.includes(option)) {
-        money(`${prefix}-amount`, 'Enter a valid payment amount');
-        if (instalments) {
-          frequency(`${prefix}-frequency`, 'Select weekly, fortnightly or monthly payments');
-        }
-        date(`${prefix}-date`, 'Enter a valid payment date');
-      }
-    };
-    validatePayment('current-rent-plus', 'adj-gen-current-rent-plus');
-    validatePayment('payments', 'adj-gen-payments');
-    validatePayment('oneoff', 'adj-gen-oneoff', false);
-    add(
-      !(conditions.includes('current-rent-plus') && conditions.includes('payments')),
-      'adj-gen',
-      'Select either current rent plus an additional sum or regular payments, not both'
-    );
+    issues.push(...validatePaymentTerms(formData, 'adj-gen'));
     if (conditions.includes('restore')) {
       date('adj-gen-restore-date', 'Enter a valid restore application date');
     }

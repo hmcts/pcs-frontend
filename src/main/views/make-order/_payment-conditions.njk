@@ -6,7 +6,8 @@
 #}
 {% import "make-order/_compact.njk" as compact with context %}
 
-{% macro paymentConditions(prefix, legend, optional=false) %}
+{# The payments towards the arrears, a one-off payment, instalments or both, asked with ids that start with the prefix. #}
+{% macro paymentTerms(prefix) %}
   {% set oneOffHtml %}
     {% call compact.row({ groupLabel: "One-off payment" }) %}
       {{ compact.money({ id: prefix + "-oneoff-amount", label: "One-off payment amount", labelHidden: true }) }}
@@ -27,6 +28,19 @@
     {% endcall %}
   {% endset %}
 
+  {# A single payment and instalments may both apply. #}
+  {{ compact.checkboxes(prefix + "-payment-terms", {
+    legend: "Arrears to be paid by",
+    classes: "pcs-divided-options",
+    formGroup: { classes: "govuk-!-margin-bottom-0" },
+    items: [
+      { value: "one-off", html: 'Payment of<span class="govuk-visually-hidden"> a one-off amount</span>', conditional: { html: oneOffHtml } },
+      { value: "instalments", html: 'Payments of<span class="govuk-visually-hidden"> instalments</span>', conditional: { html: instalmentsHtml } }
+    ]
+  }) }}
+{% endmacro %}
+
+{% macro paymentConditions(prefix, legend, optional=false) %}
   <div class="govuk-form-group">
     <fieldset class="govuk-fieldset">
       <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ legend }}</legend>
@@ -41,16 +55,7 @@
         }) }}
       {% endcall %}
 
-      {# A single payment and instalments may both apply. #}
-      {{ compact.checkboxes(prefix + "-payment-terms", {
-        legend: "Arrears to be paid by",
-        classes: "pcs-divided-options",
-        formGroup: { classes: "govuk-!-margin-bottom-0" },
-        items: [
-          { value: "one-off", html: 'Payment of<span class="govuk-visually-hidden"> a one-off amount</span>', conditional: { html: oneOffHtml } },
-          { value: "instalments", html: 'Payments of<span class="govuk-visually-hidden"> instalments</span>', conditional: { html: instalmentsHtml } }
-        ]
-      }) }}
+      {{ paymentTerms(prefix) }}
     </fieldset>
   </div>
 {% endmacro %}
