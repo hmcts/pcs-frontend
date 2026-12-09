@@ -1303,6 +1303,25 @@ describe('the Wales private landlord questions and where a claim cannot continue
     expect(empty).not.toContain('Explain why you have not served notice');
   });
 
+  it('does not give the English form 3A as an example of a Wales notice', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WALES_CLAIM);
+    const wales = text((await app.get(claimPath('notice-served'))).text);
+    expect(wales).toContain('A notice is a formal communication informing the defendant');
+    expect(wales).not.toContain('form 3A');
+
+    givenClaim(ANSWERED_CLAIM);
+    expect(text((await app.get(claimPath('notice-served'))).text)).toContain('like form 3A');
+  });
+
+  it('gives a written terms example for the written terms file name', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...WALES_CLAIM, tenancy: { writtenTermsServed: 'YES', writtenTermsAvailable: 'YES' } });
+    const upload = text((await app.get(claimPath('upload-written-terms'))).text);
+    expect(upload).toContain("For example, 'written terms - 15 Garden Drive'");
+    expect(upload).not.toContain('Receipt of payment');
+  });
+
   it('lists the grounds on check your answers in the order the grounds page shows them', async () => {
     app = await bootMakeAClaim();
     givenClaim({

@@ -2,6 +2,7 @@
   "pageTitle": "Have you served notice?",
   "question": "Have you served notice?",
   "hint": "A notice is a formal communication informing the defendant that you intend to repossess the property, like form 3A.",
+  "hint_wales": "A notice is a formal communication informing the defendant that you intend to repossess the property.",
   "labels": {
     "noNoticeReason": "Why have you not served notice to the defendants?",
     "noNoticeReason_wales": "I am a landlord under a tenancy or licence which is not an occupation contract because:"
