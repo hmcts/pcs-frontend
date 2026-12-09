@@ -145,6 +145,7 @@ describe('make an order: without a hearing or an application', () => {
     check('claim-order', 'yes');
     selectTab('tab-adjournment');
     check('adj-type', 'generally');
+    uncheck('adj-gen-current-rent', 'yes');
     const lines = page.documentText().split('\n');
     expect(lines.slice(lines.indexOf('IT IS ORDERED THAT:'))).toEqual([
       'IT IS ORDERED THAT:',
