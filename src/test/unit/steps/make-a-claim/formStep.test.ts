@@ -1,6 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
 
-import { createMakeAClaimStep } from '../../../../main/steps/make-a-claim/formStep';
+import { CallbackRejectedError } from '../../../../main/HttpError';
+import { saveClaimDraft } from '../../../../main/steps/make-a-claim/claimDraft';
+import { createMakeAClaimStep, saveFromPage } from '../../../../main/steps/make-a-claim/formStep';
 
 import type { FormBuilderConfig } from '@modules/steps/formBuilder/formFieldConfig.interface';
 
@@ -16,6 +18,24 @@ jest.mock('@modules/steps', () => ({
   getTranslationFunction: () => (key: string) => key,
   getStepTranslations: () => ({}),
 }));
+jest.mock('../../../../main/steps/make-a-claim/claimDraft', () => ({
+  ...jest.requireActual('../../../../main/steps/make-a-claim/claimDraft'),
+  saveClaimDraft: jest.fn(),
+}));
+
+describe('a save refused because another tab saved first', () => {
+  it('undoes what the page changed in the session before redirecting, because ending the response saves the session', async () => {
+    jest.mocked(saveClaimDraft).mockRejectedValueOnce(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
+    const order: string[] = [];
+    const req = {
+      res: { locals: { validatedCase: { id: '1' } }, redirect: jest.fn(() => order.push('redirect')) },
+    } as unknown as Request;
+    const saved = await saveFromPage(req, {}, [], () => order.push('undo'));
+    expect(saved).toBe(false);
+    expect(order).toEqual(['undo', 'redirect']);
+  });
+});
+
 describe('a page that redirects requests it cannot be shown for', () => {
   const step = (redirect?: string) =>
     createMakeAClaimStep({ stepName: 'remove-defendant', fields: [], redirectWhen: () => redirect });
