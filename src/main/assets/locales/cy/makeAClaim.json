@@ -298,6 +298,18 @@
       "otherElectronicDate": "cyWhen was the notice sent?",
       "otherMethodDetails": "cyHow did you serve the notice?",
       "otherMethodDate": "cyWhen was the notice served?",
+      "documentService": {
+        "postedDate": "cyWhen was the document posted?",
+        "deliveredDate": "cyWhen was the document delivered?",
+        "handedToName": "cyWho was the document left with?",
+        "handedDate": "cyWhen was the document handed over?",
+        "emailedTo": "cyWhat email address was the document sent to?",
+        "emailedDate": "cyWhen was the email sent?",
+        "otherElectronicDetails": "cyHow was the document served by other electronic method?",
+        "otherElectronicDate": "cyWhen was the document sent?",
+        "otherMethodDetails": "cyHow did you serve the document?",
+        "otherMethodDate": "cyWhen was the document served?"
+      },
       "rentAmount": "cyHow much is the current rent?",
       "rentFrequency": "cyHow often should rent be paid?",
       "rentDueDay": "cyWhich date of the month is rent due?",

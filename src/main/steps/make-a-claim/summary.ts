@@ -436,7 +436,10 @@ export function tenancyCard(req: Request, agreementFilesOnQuestion = false): Sum
   return { id: 'tenancy', title: t('makeAClaim:summary.cards.tenancy'), rows };
 }
 
-/** The ways a document or notice was served, with the date and details of each. */
+/**
+ * The ways a document or notice was served, with the date and details of each. A Wales document's rows use
+ * `labelPrefix` 'documentService.', so they say "the document" rather than read as questions about the notice.
+ */
 function addServiceRows(
   builder: CardBuilder,
   t: TFunction,
@@ -444,7 +447,8 @@ function addServiceRows(
   stepName: string,
   labelKey: string,
   methods: readonly string[] | undefined,
-  details: Record<string, unknown>
+  details: Record<string, unknown>,
+  labelPrefix = ''
 ): void {
   builder.add(
     stepName,
@@ -457,18 +461,25 @@ function addServiceRows(
     }
     const { date, details: detail } = NOTICE_METHOD_DETAILS[method];
     if (detail) {
-      builder.add(stepName, detail, details[detail] as string | undefined);
+      builder.add(stepName, `${labelPrefix}${detail}`, details[detail] as string | undefined);
     }
-    builder.add(stepName, date, formatClaimDate(details[date] as string | undefined, req));
+    builder.add(stepName, `${labelPrefix}${date}`, formatClaimDate(details[date] as string | undefined, req));
   }
 }
 
 /** Wales: the written terms of the occupation contract and the Rent Smart Wales licence. */
 function addWrittenTermsAndLicence(builder: CardBuilder, t: TFunction, tenancy: CitizenTenancy, req: Request): void {
   builder.add('written-terms-served', 'writtenTermsServed', yesNo(t, tenancy.writtenTermsServed));
-  addServiceRows(builder, t, req, 'written-terms-method', 'writtenTermsMethods', tenancy.writtenTermsService?.methods, {
-    ...tenancy.writtenTermsService,
-  });
+  addServiceRows(
+    builder,
+    t,
+    req,
+    'written-terms-method',
+    'writtenTermsMethods',
+    tenancy.writtenTermsService?.methods,
+    { ...tenancy.writtenTermsService },
+    'documentService.'
+  );
   builder
     .add(
       'written-terms-available',
@@ -574,9 +585,16 @@ export function walesDocumentsCard(req: Request): SummaryCard {
       servedField,
       withDetail(yesNo(t, record[servedField] as YesNo | undefined), record[notServedReason] as string | undefined)
     );
-    addServiceRows(builder, t, req, document.method, `${document.key}Methods`, service?.methods as string[], {
-      ...service,
-    });
+    addServiceRows(
+      builder,
+      t,
+      req,
+      document.method,
+      `${document.key}Methods`,
+      service?.methods as string[],
+      { ...service },
+      'documentService.'
+    );
   }
   return { id: 'walesDocuments', title: t('makeAClaim:summary.cards.walesDocuments'), rows: builder.build() };
 }

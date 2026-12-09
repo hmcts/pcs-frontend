@@ -298,6 +298,18 @@
       "otherElectronicDate": "When was the notice sent?",
       "otherMethodDetails": "How did you serve the notice?",
       "otherMethodDate": "When was the notice served?",
+      "documentService": {
+        "postedDate": "When was the document posted?",
+        "deliveredDate": "When was the document delivered?",
+        "handedToName": "Who was the document left with?",
+        "handedDate": "When was the document handed over?",
+        "emailedTo": "What email address was the document sent to?",
+        "emailedDate": "When was the email sent?",
+        "otherElectronicDetails": "How was the document served by other electronic method?",
+        "otherElectronicDate": "When was the document sent?",
+        "otherMethodDetails": "How did you serve the document?",
+        "otherMethodDate": "When was the document served?"
+      },
       "rentAmount": "How much is the current rent?",
       "rentFrequency": "How often should rent be paid?",
       "rentDueDay": "Which date of the month is rent due?",

@@ -1460,6 +1460,42 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
     expect(summary).toContain('Notice given under a landlord’s break clause (section 199)');
   });
 
+  it('asks about the documents, not the notice, in how each Wales document was served', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...WALES_CLAIM,
+      tenancy: {
+        occupationContractType: 'STANDARD_CONTRACT',
+        writtenTermsServed: 'YES',
+        writtenTermsService: { methods: ['EMAIL'], emailedTo: 'holder@example.com', emailedDate: '2022-09-20' },
+        energyPerformanceServed: 'YES',
+        energyPerformanceService: { methods: ['PERMITTED_PLACE'], deliveredDate: '2022-09-21' },
+        gasSafetyReportServed: 'YES',
+        gasSafetyReportService: {
+          methods: ['PERSONALLY_HANDED'],
+          handedToName: 'The contract holder',
+          handedDate: '2022-09-22',
+        },
+      },
+    });
+
+    const tenancy = text((await app.get(claimPath('tenancy-cya'))).text);
+    expect(tenancy).toContain('What email address was the document sent to? holder@example.com');
+    const documents = text((await app.get(claimPath('wales-documents-cya'))).text);
+    expect(documents).toContain('When was the document delivered?');
+    expect(documents).toContain('Who was the document left with? The contract holder');
+    expect(documents).toContain('When was the document handed over?');
+    expect(`${tenancy} ${documents}`).not.toMatch(/the notice/);
+  });
+
+  it('goes on from the uploaded files to which documents were uploaded, in Wales only', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WALES_CLAIM);
+    expect((await app.post(claimPath('upload-other-documents'), { action: 'continue' })).location).toBe(
+      claimPath('uploaded-documents')
+    );
+  });
+
   it('lists the Wales grounds, discretionary first, in place of the England ones', async () => {
     app = await bootMakeAClaim();
     givenClaim({ ...WALES_CLAIM, tenancy: { occupationContractType: 'STANDARD_CONTRACT' } });
