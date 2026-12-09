@@ -314,7 +314,9 @@ export function addCosts(content: InlineBuilder, data: OrderData, wording: Costs
     content.fact('choice', wording.missing ?? '', { sourceId });
   }
   if (costsSuspended(data)) {
-    content.text(' Enforcement of this costs order is suspended on the same terms as enforcement of the possession order.');
+    content.text(
+      ' Enforcement of this costs order is suspended on the same terms as enforcement of the possession order.'
+    );
   }
 }
 
