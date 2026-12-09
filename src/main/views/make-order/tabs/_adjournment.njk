@@ -13,11 +13,14 @@
 {% endset %}
 
 {# Current rent, the payments towards the arrears and automatic strike out may each apply, in any combination. #}
+{# Current rent is ticked unless the judge unticked it when a draft last adjourned generally. #}
+{% set currentRentAsked = draftOrderType == "ADJOURNMENT" and draftChecked("adj-type", "generally") %}
 {% set generallyHtml %}
   <div class="govuk-form-group">
     <fieldset class="govuk-fieldset">
       <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Conditions (optional)</legend>
       {{ compact.checkboxes("adj-gen-current-rent", {
+        default: "yes" if not currentRentAsked,
         items: [{ value: "yes", text: "Current rent as it falls due" }]
       }) }}
       {{ conditions.paymentTerms("adj-gen") }}

@@ -161,6 +161,7 @@ describe('make an order: deciding applications', () => {
       check('claim-order', 'yes');
       selectTab('tab-adjournment');
       check('adj-type', 'generally');
+      uncheck('adj-gen-current-rent', 'yes');
       check('app-gen-app-2-decision', 'dismiss');
 
       const text = page.documentText();
@@ -185,6 +186,7 @@ describe('make an order: deciding applications', () => {
       check('claim-order', 'yes');
       selectTab('tab-adjournment');
       check('adj-type', 'generally');
+      uncheck('adj-gen-current-rent', 'yes');
       expect(ordered(page.documentText())).toEqual([
         'IT IS ORDERED THAT:',
         'The claim is adjourned generally with liberty to restore by application by any party on notice to all other parties.',

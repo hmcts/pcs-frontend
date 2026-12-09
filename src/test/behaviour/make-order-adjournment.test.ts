@@ -46,6 +46,7 @@ describe('make an order: adjournment', () => {
     check('claim-order', 'yes');
     selectTab('tab-adjournment');
     check('adj-type', 'generally');
+    uncheck('adj-gen-current-rent', 'yes');
     expect(page.orderText()).toContain('The claim is adjourned generally with liberty to restore');
     check('adj-subjects', 'counterclaim');
     expect(page.orderText()).toContain('The counterclaim is adjourned generally with liberty to restore');
@@ -172,6 +173,9 @@ describe('make an order: adjournment', () => {
     const page = await openPage((await app.get(PAGE)).text);
     selectTab('tab-adjournment');
     check('adj-type', 'generally');
+    // Current rent starts ticked.
+    expect(control<HTMLInputElement>('[name="adj-gen-current-rent"]').checked).toBe(true);
+    uncheck('adj-gen-current-rent', 'yes');
     const condition = 'The claim is adjourned generally on condition that the Defendant makes';
     const single = 'a payment to the Claimant of £500.00 by 1 October 2026;';
     const regular =
@@ -211,6 +215,17 @@ describe('make an order: adjournment', () => {
 
     uncheck('adj-gen-current-rent', 'yes');
     expect(page.orderText()).toContain('The claim is adjourned generally with liberty to restore');
+  });
+
+  it('keeps current rent unticked on a saved draft when the judge unticked it', async () => {
+    const page = await openPage((await app.get(PAGE)).text);
+    selectTab('tab-adjournment');
+    check('adj-type', 'generally');
+    uncheck('adj-gen-current-rent', 'yes');
+    expect((await app.post(PAGE, page.body('SAVE_DRAFT'))).status).toBe(302);
+    const reopened = await openPage((await app.get(PAGE)).text);
+    expect(control<HTMLInputElement>('[name="adj-gen-current-rent"]').checked).toBe(false);
+    expect(reopened.orderText()).toContain('The claim is adjourned generally with liberty to restore');
   });
 
   it('needs the details of each payment chosen, and keeps the conditions on a saved draft', async () => {
