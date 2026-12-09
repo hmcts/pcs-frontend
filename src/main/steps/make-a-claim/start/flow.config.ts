@@ -14,8 +14,9 @@ const answered =
     currentStepData[field] === value;
 
 /**
- * The questions asked before a claim exists: who can use the service, then the property. A property in Wales is
- * asked the same questions as one in England. The claim is created once the claimant confirms their answers, which cannot be changed after that.
+ * The questions asked before a claim exists: trespass, then the property, then who the claimant is. The claimant
+ * type comes after the property check, so that a property in Wales is offered the Wales claimant types. The claim is
+ * created once the claimant confirms their answers, which cannot be changed after that.
  */
 export const startFlowConfig: JourneyFlowConfig = {
   basePath: MAKE_A_CLAIM_START_ROUTE,
@@ -23,47 +24,51 @@ export const startFlowConfig: JourneyFlowConfig = {
   entryStepIdAtBasePath: 'start',
   stepOrder: [
     'start',
-    'claimant-type',
-    'not-private-landlord',
     'trespass',
     'trespass-ineligible',
     'property-address',
     'property-ineligible',
     'property-no-court',
+    'property-country',
+    'claimant-type',
+    'not-private-landlord',
     'who-is-claiming',
     'solicitor-ineligible',
     'litigation-friend-ineligible',
     'agent-ineligible',
     'check-your-answers',
-    'property-country',
   ],
   steps: {
-    start: { requiresAuth: false, defaultNext: 'claimant-type' },
-    'claimant-type': {
-      requiresAuth: false,
-      previousStep: 'start',
-      routes: [
-        { condition: answered('claimantType', 'PRIVATE_LANDLORD'), nextStep: 'trespass' },
-        { nextStep: 'not-private-landlord' },
-      ],
-    },
-    'not-private-landlord': { requiresAuth: false, previousStep: 'claimant-type' },
+    start: { requiresAuth: false, defaultNext: 'trespass' },
     trespass: {
-      dependencies: ['claimant-type'],
-      previousStep: 'claimant-type',
+      previousStep: 'start',
       routes: [
         { condition: answered('isTrespass', 'yes'), nextStep: 'trespass-ineligible' },
         { nextStep: 'property-address' },
       ],
     },
     'trespass-ineligible': { previousStep: 'trespass' },
-    'property-address': { dependencies: ['trespass'], previousStep: 'trespass', defaultNext: 'who-is-claiming' },
+    'property-address': { dependencies: ['trespass'], previousStep: 'trespass', defaultNext: 'claimant-type' },
     'property-ineligible': { previousStep: 'property-address' },
     'property-no-court': { previousStep: 'property-address' },
-    'who-is-claiming': {
+    'property-country': {
+      dependencies: ['property-address'],
+      previousStep: 'property-address',
+      defaultNext: 'claimant-type',
+    },
+    'claimant-type': {
       dependencies: ['property-address'],
       previousStep: (req: Request) =>
         getFormData(req, 'property-country').legislativeCountry ? 'property-country' : 'property-address',
+      routes: [
+        { condition: answered('claimantType', 'PRIVATE_LANDLORD'), nextStep: 'who-is-claiming' },
+        { nextStep: 'not-private-landlord' },
+      ],
+    },
+    'not-private-landlord': { previousStep: 'claimant-type' },
+    'who-is-claiming': {
+      dependencies: ['claimant-type'],
+      previousStep: 'claimant-type',
       routes: [
         { condition: answered('whoIsClaiming', 'AGENT'), nextStep: 'agent-ineligible' },
         { condition: answered('whoIsClaiming', 'SOLICITOR'), nextStep: 'solicitor-ineligible' },
@@ -75,10 +80,5 @@ export const startFlowConfig: JourneyFlowConfig = {
     'litigation-friend-ineligible': { previousStep: 'who-is-claiming' },
     'agent-ineligible': { previousStep: 'who-is-claiming' },
     'check-your-answers': { previousStep: 'who-is-claiming' },
-    'property-country': {
-      dependencies: ['property-address'],
-      previousStep: 'property-address',
-      defaultNext: 'who-is-claiming',
-    },
   },
 };

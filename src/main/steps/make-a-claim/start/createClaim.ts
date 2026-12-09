@@ -19,7 +19,7 @@ import type { LegislativeCountry } from '@services/citizenPossessionClaim.interf
 
 export { CHECK_YOUR_ANSWERS_URL, PROPERTY_INELIGIBLE_URL, PROPERTY_NO_COURT_URL };
 export const PROPERTY_COUNTRY_URL = `${MAKE_A_CLAIM_START_ROUTE}/property-country`;
-export const WHO_IS_CLAIMING_URL = `${MAKE_A_CLAIM_START_ROUTE}/who-is-claiming`;
+export const CLAIMANT_TYPE_URL = `${MAKE_A_CLAIM_START_ROUTE}/claimant-type`;
 
 const eligibleUrl = (caseReference: string) => getStepUrl('eligible', flowConfig, caseReference);
 

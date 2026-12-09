@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 
 import { radioQuestion } from '../../fieldBuilders';
-import { CHECK_YOUR_ANSWERS_URL, PROPERTY_INELIGIBLE_URL, WHO_IS_CLAIMING_URL } from '../createClaim';
+import { CHECK_YOUR_ANSWERS_URL, CLAIMANT_TYPE_URL, PROPERTY_INELIGIBLE_URL } from '../createClaim';
 import { offeredCountries, offeredCountriesText, propertyCountry } from '../propertyCountry';
 import { propertyEligibilityRedirect } from '../propertyEligibility';
 import { createStartStep } from '../startStep';
@@ -51,7 +51,10 @@ export const step: StepDefinition = createStartStep({
     if (checked !== 'England' && checked !== 'Wales') {
       return req.res?.redirect(303, PROPERTY_INELIGIBLE_URL);
     }
-    const claimingForThemselves = getFormData(req, 'who-is-claiming').whoIsClaiming === 'MYSELF';
-    req.res?.redirect(303, claimingForThemselves ? CHECK_YOUR_ANSWERS_URL : WHO_IS_CLAIMING_URL);
+    // The claimant type is asked after the country, since a property in Wales is offered other types
+    const answeredAfter =
+      getFormData(req, 'claimant-type').claimantType === 'PRIVATE_LANDLORD' &&
+      getFormData(req, 'who-is-claiming').whoIsClaiming === 'MYSELF';
+    req.res?.redirect(303, answeredAfter ? CHECK_YOUR_ANSWERS_URL : CLAIMANT_TYPE_URL);
   },
 });

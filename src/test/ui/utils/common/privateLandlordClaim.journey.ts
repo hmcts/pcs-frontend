@@ -77,18 +77,23 @@ export async function expectTaskStatus(page: Page, task: string, status: string)
 }
 
 /** From the public start page to signing in, the journey every claimant begins with. */
-export async function startAsPrivateLandlord(page: Page, startUrl: string): Promise<void> {
+/** Opens the start page and signs in for the first question, whether the claim is against trespassers. */
+export async function startAndSignIn(page: Page, startUrl: string): Promise<void> {
   await page.goto(startUrl);
   await expect(page.getByRole('heading', { level: 1, name: 'Make a property possession claim online' })).toBeVisible();
   await page.getByRole('button', { name: 'Start now' }).click();
+  await performAction('login');
+}
+
+/** Answers the claimant type, asked after the property so a property in Wales is offered the Wales types. */
+export async function choosePrivateLandlord(page: Page): Promise<void> {
   await page.getByRole('radio', { name: 'Private landlord', exact: true }).check();
   await continueOn(page);
-  await performAction('login');
 }
 
 /** Answers the start questions up to the property, which is checked as soon as it is given. */
 export async function giveProperty(page: Page, startUrl: string, property = ENGLISH_PROPERTY): Promise<void> {
-  await startAsPrivateLandlord(page, startUrl);
+  await startAndSignIn(page, startUrl);
   await page.getByRole('radio', { name: /^No – my claim is against a tenant/ }).check();
   await continueOn(page);
   await enterAddress(page, 'property', property);
@@ -97,10 +102,11 @@ export async function giveProperty(page: Page, startUrl: string, property = ENGL
 
 /**
  * Answers the questions asked before the claim exists, then continues from the page that checks them, ending on
- * "You're eligible" for a new claim. A property in Wales is asked the same questions as one in England.
+ * "You're eligible" for a new claim.
  */
 export async function becomeEligible(page: Page, startUrl: string, property = ENGLISH_PROPERTY): Promise<void> {
   await giveProperty(page, startUrl, property);
+  await choosePrivateLandlord(page);
   await page.getByRole('radio', { name: 'Myself – I’m the claimant', exact: true }).check();
   await continueOn(page);
   await expect(

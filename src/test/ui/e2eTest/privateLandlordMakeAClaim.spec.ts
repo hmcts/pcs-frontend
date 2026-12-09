@@ -7,6 +7,7 @@ import {
   WELSH_PROPERTY,
   answerFinalQuestions,
   becomeEligible,
+  choosePrivateLandlord,
   completeAboutYou,
   completeCircumstances,
   completeDefendants,
@@ -24,7 +25,7 @@ import {
   giveProperty,
   isMakeAClaimEnabled,
   payClaimFee,
-  startAsPrivateLandlord,
+  startAndSignIn,
   startClaim,
   submitClaim,
   viewClaimantDashboardAndAccount,
@@ -133,8 +134,8 @@ test.describe('Private landlord cannot use the service @privateLandlord', () => 
   });
 
   test('A mortgage provider is sent to MyHMCTS', async ({ page }) => {
-    await page.goto(startUrl);
-    await page.getByRole('button', { name: 'Start now' }).click();
+    await createLandlord();
+    await giveProperty(page, startUrl);
     await page.getByRole('radio', { name: 'Mortgage provider', exact: true }).check();
     await continueOn(page);
     await expect(page.getByRole('heading', { level: 1, name: 'You cannot use this service' })).toBeVisible();
@@ -143,7 +144,7 @@ test.describe('Private landlord cannot use the service @privateLandlord', () => 
 
   test('A claim against trespassers is sent to the paper forms', async ({ page }) => {
     await createLandlord();
-    await startAsPrivateLandlord(page, startUrl);
+    await startAndSignIn(page, startUrl);
     await page.getByRole('radio', { name: /^Yes – my claim is against a trespasser/ }).check();
     await continueOn(page);
     await expect(page.getByRole('heading', { level: 1, name: 'You cannot use this service yet' })).toBeVisible();
@@ -151,11 +152,12 @@ test.describe('Private landlord cannot use the service @privateLandlord', () => 
 
   test('A solicitor is sent to MyHMCTS', async ({ page }) => {
     await createLandlord();
-    await startAsPrivateLandlord(page, startUrl);
+    await startAndSignIn(page, startUrl);
     await page.getByRole('radio', { name: /^No – my claim is against a tenant/ }).check();
     await continueOn(page);
     await enterAddress(page, 'property', ENGLISH_PROPERTY);
     await continueOn(page);
+    await choosePrivateLandlord(page);
     await page.getByRole('radio', { name: 'A client – I’m their solicitor', exact: true }).check();
     await continueOn(page);
     await expect(page.getByText('Solicitors must make possession claims using MyHMCTS.')).toBeVisible();
@@ -163,11 +165,12 @@ test.describe('Private landlord cannot use the service @privateLandlord', () => 
 
   test('A litigation friend is sent to form N5', async ({ page }) => {
     await createLandlord();
-    await startAsPrivateLandlord(page, startUrl);
+    await startAndSignIn(page, startUrl);
     await page.getByRole('radio', { name: /^No – my claim is against a tenant/ }).check();
     await continueOn(page);
     await enterAddress(page, 'property', ENGLISH_PROPERTY);
     await continueOn(page);
+    await choosePrivateLandlord(page);
     await page.getByRole('radio', { name: 'Someone else – I’m their litigation friend', exact: true }).check();
     await continueOn(page);
     await expect(page.getByText('You cannot use this service to make a claim as a litigation friend.')).toBeVisible();
@@ -182,9 +185,13 @@ test.describe('Private landlord cannot use the service @privateLandlord', () => 
     ).toBeVisible();
   });
 
-  test('A private landlord with a property in Wales goes on to who is claiming, as in England', async ({ page }) => {
+  test('A property in Wales is offered the Wales claimant types', async ({ page }) => {
     await createLandlord();
     await giveProperty(page, startUrl, WELSH_PROPERTY);
+    await expect(page).toHaveURL(/\/make-a-claim\/claimant-type$/);
+    await expect(page.getByRole('radio', { name: 'Registered community landlord', exact: true })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /^Registered provider of social housing/ })).toHaveCount(0);
+    await choosePrivateLandlord(page);
     await expect(page).toHaveURL(/\/make-a-claim\/who-is-claiming$/);
   });
 });
