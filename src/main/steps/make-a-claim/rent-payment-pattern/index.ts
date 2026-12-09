@@ -12,6 +12,7 @@ const question = radioQuestion('rentPaymentPattern', RENT_PAYMENT_PATTERNS, {
 export const step: StepDefinition = createMakeAClaimStep({
   stepName: 'rent-payment-pattern',
   stepDir: __dirname,
+  walksPastRentSummary: true,
   fields: [
     {
       ...question,
