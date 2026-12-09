@@ -40,7 +40,7 @@ async function validateSolicitorCannotAccessCase(page: Page, solicitorEmail: str
   // performAction runs on the executor's page, so point it at the isolated page for this check.
   initializeExecutor(isolatedPage);
   try {
-    await performAction('navigateToUrl', home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
+    await isolatedPage.goto(home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
     await performAction('login', solicitorEmail);
     await performValidation('mainHeader', 'You do not have access to this page');
   } finally {
@@ -51,7 +51,7 @@ async function validateSolicitorCannotAccessCase(page: Page, solicitorEmail: str
 
 async function validateCitizenCannotAccessCase(page: Page, context: BrowserContext): Promise<void> {
   await clearBrowserSession(page, context);
-  await performAction('navigateToUrl', home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
+  await page.goto(home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
   await performAction('login', process.env.IDAM_PCS_USER_EMAIL as string);
   await performValidation('mainHeader', 'You do not have access to this page');
 }
