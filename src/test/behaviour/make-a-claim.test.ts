@@ -1485,7 +1485,7 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
       'Other estate management reasons (ground I)',
       'Others',
       'Failure to give up possession on date specified in contract-holder’s notice (section 170)',
-      'Landlord’s notice given in relation to periodic standard contract (section 178)',
+      'Landlord’s notice given in relation to periodic standard contract (section 173/178)',
       'Contract-holder under a periodic standard contract seriously in arrears with rent (section 181)',
       'Landlord’s notice in connection with end of fixed term given (section 186)',
       'Contract-holder under a fixed term standard contract seriously in arrears with rent (section 187)',

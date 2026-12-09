@@ -78,6 +78,6 @@ export const step: StepDefinition = createMakeAClaimStep({
     }
     return {};
   },
-  // Ticking section 178 after saying a mandatory document is missing stops the claim here
+  // Ticking section 173/178 after saying a mandatory document is missing stops the claim here
   resolveRedirectAfterPost: redirectWhenBlocked('wales-grounds', 'MANDATORY_DOCUMENT_MISSING'),
 });

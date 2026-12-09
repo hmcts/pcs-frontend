@@ -79,7 +79,7 @@
     "ESTATE_MANAGEMENT_GROUNDS_S160": "cyEstate management grounds (section 160)",
     "WALES_OTHER": "cyOthers",
     "FAILURE_TO_GIVE_UP_POSSESSION_S170": "cyFailure to give up possession on date specified in contract-holder’s notice (section 170)",
-    "LANDLORD_NOTICE_PERIODIC_S178": "cyLandlord’s notice given in relation to periodic standard contract (section 178)",
+    "LANDLORD_NOTICE_PERIODIC_S178": "cyLandlord’s notice given in relation to periodic standard contract (section 173/178)",
     "SERIOUS_ARREARS_PERIODIC_S181": "cyContract-holder under a periodic standard contract seriously in arrears with rent (section 181)",
     "LANDLORD_NOTICE_FT_END_S186": "cyLandlord’s notice in connection with end of fixed term given (section 186)",
     "SERIOUS_ARREARS_FIXED_TERM_S187": "cyContract-holder under a fixed term standard contract seriously in arrears with rent (section 187)",
@@ -189,7 +189,7 @@
       "ENERGY_PERFORMANCE_CERTIFICATE": "cyEnergy performance certificate",
       "CURRENT_GAS_SAFETY_REPORT": "cyCurrent gas safety report",
       "CURRENT_EICR_REPORT": "cyCurrent Electrical Installation Condition Report (EICR)",
-      "DEPOSIT_SCHEME": "cyDeposit scheme (not required for community landlords)",
+      "DEPOSIT_SCHEME": "cyDeposit scheme",
       "NOTICE_SERVED": "cyThe notice you served, for example RHW20"
     }
   },

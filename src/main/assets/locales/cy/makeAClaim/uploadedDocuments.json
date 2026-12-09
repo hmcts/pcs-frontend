@@ -8,7 +8,7 @@
     "ENERGY_PERFORMANCE_CERTIFICATE": "cyEnergy performance certificate",
     "CURRENT_GAS_SAFETY_REPORT": "cyCurrent gas safety report",
     "CURRENT_EICR_REPORT": "cyCurrent Electrical Installation Condition Report (EICR)",
-    "DEPOSIT_SCHEME": "cyDeposit scheme (not required for community landlords)",
+    "DEPOSIT_SCHEME": "cyDeposit scheme",
     "NOTICE_SERVED": "cyThe notice you served, for example RHW20"
   }
 }

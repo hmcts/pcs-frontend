@@ -4,8 +4,8 @@ import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 import { UPLOADED_DOCUMENT_CHECKLIST } from '@services/citizenPossessionClaim.interface';
 
 /**
- * Wales only: which documents the claimant has uploaded. CONTENT TBC: the design's list has no HMO licence or Rent
- * Smart Wales entry, and its deposit entry mentions community landlords, who cannot use this service.
+ * Wales only: which documents the claimant has uploaded. The list is the design's: the designer confirmed on 8 Dec 2026
+ * that it has no HMO licence entry. The legal-rep version of the deposit entry still mentions community landlords.
  */
 export const step: StepDefinition = createMakeAClaimStep({
   stepName: 'uploaded-documents',

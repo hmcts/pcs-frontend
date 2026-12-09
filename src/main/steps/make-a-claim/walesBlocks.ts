@@ -22,7 +22,7 @@ export type WalesBlock = (typeof WALES_BLOCKS)[number];
 type Tenancy = NonNullable<CitizenPossessionClaim['tenancy']>;
 
 /**
- * The answers whose No stops a claim with the section 178 ground, as the designer's spreadsheet marks them: the upload
+ * The answers whose No stops a claim with the section 173/178 ground, as the designer's spreadsheet marks them: the upload
  * and the served question for each document. CONTENT TBC: whether only "Have you served a copy?" should block is open
  * with the designer. To block on the served questions only, drop the three upload answers here and in pcs-api's
  * BLOCKING_DOCUMENT_ANSWERS.
@@ -37,8 +37,8 @@ const BLOCKING_DOCUMENT_ANSWERS: readonly (keyof Tenancy)[] = [
 ];
 
 /**
- * The ground that switches the documents block on. CONTENT TBC: the spreadsheet says "section 173/178", the grounds
- * page lists section 178 only.
+ * The ground that switches the documents block on: "Landlord’s notice given in relation to periodic standard contract
+ * (section 173/178)". The designer confirmed on 8 Dec 2026 that this one ground blocks completely.
  */
 const SECTION_178 = 'LANDLORD_NOTICE_PERIODIC_S178';
 

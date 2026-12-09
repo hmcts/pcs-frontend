@@ -1113,7 +1113,7 @@ describe('grounds for possession on a secure or standard contract in Wales', () 
       'Notice given under a landlord’s break clause (section 199)',
     ]);
     const body = text(grounds.body.innerHTML);
-    expect(body).not.toContain('(section 178)');
+    expect(body).not.toContain('(section 173/178)');
     expect(body).not.toContain('(section 181)');
     expect(body).not.toContain('(section 187)');
     expect(body).not.toContain('paragraph 25B(2) of Schedule 12');
