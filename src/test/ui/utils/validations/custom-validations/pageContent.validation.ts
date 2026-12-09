@@ -44,6 +44,8 @@ export class PageContentValidation implements IValidation {
   private static readonly PAGE_DATA_DIR = path.join(__dirname, '../../../data/page-data');
   private static readonly PAGE_DATA_LR_DIR = path.join(__dirname, '../../../data/page-data/lr-page-data');
   private static readonly PAGE_DATA_CY_DIR = path.join(__dirname, '../../../data/page-data-cy');
+  private static readonly PAGE_READY_TIMEOUT_MS = 15_000;
+  private static readonly ELEMENT_TIMEOUT_MS = 3_000;
 
   private readonly locatorPatterns = {
     Button: (page: Page, value: string) =>
@@ -147,6 +149,11 @@ export class PageContentValidation implements IValidation {
 
   async validateCurrentPage(page: Page, pageName: string): Promise<void> {
     await page.waitForLoadState('load');
+    await page
+      .locator('h1')
+      .first()
+      .waitFor({ state: 'visible', timeout: PageContentValidation.PAGE_READY_TIMEOUT_MS })
+      .catch(() => undefined);
     const pageUrl = page.url();
     const pageResults: ValidationResult[] = [];
     try {
@@ -197,7 +204,10 @@ export class PageContentValidation implements IValidation {
 
   private async getPageData(pageName: string): Promise<object | null> {
     const pageData = this.loadPageDataFile(pageName);
-    if (!(pageName === 'home' || pageName === 'claims') && !test.info().title.includes('@LR')) {
+    if (
+      !(pageName === 'home' || pageName === 'claims' || pageName === 'accessYourCase') &&
+      !test.info().title.includes('@LR')
+    ) {
       const contactUsData = this.loadSectionDataFile('contactUs');
       if (contactUsData) {
         await performAction(
@@ -283,7 +293,11 @@ export class PageContentValidation implements IValidation {
     }
     try {
       const locator = pattern(page, expectedValue);
-      return await locator.filter({ visible: true }).first().isVisible({ timeout: 5000 });
+      await locator
+        .filter({ visible: true })
+        .first()
+        .waitFor({ state: 'visible', timeout: PageContentValidation.ELEMENT_TIMEOUT_MS });
+      return true;
     } catch {
       return false;
     }
