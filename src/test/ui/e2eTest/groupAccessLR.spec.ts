@@ -1,4 +1,4 @@
-import { type BrowserContext, type Page, expect } from '@playwright/test';
+import { type BrowserContext, type Page } from '@playwright/test';
 
 import { createCaseApiData, submitCaseApiData } from '../data/api-data';
 import {
@@ -13,8 +13,6 @@ import { getPinUserAt } from '../utils/actions/custom-actions/fetchPINsAndValida
 import { RESPOND_TO_CLAIM_BEFORE_EACH_ENV_KEYS, logTestEnvAfterBeforeEach } from '../utils/common/log-test-env';
 import { test } from '../utils/common/test-with-case-role-cleanup';
 import { finaliseAllValidations, initializeExecutor, performAction, performValidation } from '../utils/controller';
-import { resolveIdamPassword } from '../utils/idamPassword';
-import { loginWithIdam } from '../utils/login';
 
 const home_url = process.env.TEST_URL;
 
@@ -39,20 +37,22 @@ async function validateSolicitorCannotAccessCase(page: Page, solicitorEmail: str
   const isolatedContext = await browser.newContext();
   const isolatedPage = await isolatedContext.newPage();
 
+  // performAction runs on the executor's page, so point it at the isolated page for this check.
+  initializeExecutor(isolatedPage);
   try {
-    await isolatedPage.goto(home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
-    await loginWithIdam(isolatedPage, solicitorEmail, resolveIdamPassword());
-    await expect(isolatedPage.getByRole('heading', { name: 'You do not have access to this page' })).toBeVisible();
+    await performAction('navigateToUrl', home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
+    await performAction('login', solicitorEmail);
+    await performValidation('mainHeader', 'You do not have access to this page');
   } finally {
+    initializeExecutor(page);
     await isolatedContext.close();
   }
 }
 
 async function validateCitizenCannotAccessCase(page: Page, context: BrowserContext): Promise<void> {
   await clearBrowserSession(page, context);
-  await page.goto(home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
-  await loginWithIdam(page, process.env.IDAM_PCS_USER_EMAIL as string, resolveIdamPassword());
-  await page.waitForLoadState();
+  await performAction('navigateToUrl', home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
+  await performAction('login', process.env.IDAM_PCS_USER_EMAIL as string);
   await performValidation('mainHeader', 'You do not have access to this page');
 }
 

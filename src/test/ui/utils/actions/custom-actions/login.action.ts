@@ -1,8 +1,9 @@
 import { Page } from '@playwright/test';
 
+import { idamSignIn } from '../../../data/page-data';
+import { performAction } from '../../controller';
 import { resolveIdamPassword } from '../../idamPassword';
 import { IAction, actionData } from '../../interfaces';
-import { loginWithIdam } from '../../login';
 
 export class LoginAction implements IAction {
   async execute(page: Page, action: string, userType?: actionData, roles?: actionData): Promise<void> {
@@ -25,7 +26,43 @@ export class LoginAction implements IAction {
       throw new Error('Email is required for login but not provided');
     }
 
-    await loginWithIdam(page, emailToUse, resolveIdamPassword());
+    const password = resolveIdamPassword();
+    const heading = page.locator('h1').first();
+    await heading.waitFor({ state: 'visible' });
+    const currentHeading = (await heading.innerText()).trim();
+
+    // Legacy idam-web-public: email and password on one page.
+    const isSinglePageSignIn =
+      (await page.locator('[name="username"]').count()) > 0 && (await page.locator('[name="password"]').count()) > 0;
+    if (isSinglePageSignIn) {
+      await performAction('inputText', idamSignIn.emailAddressLabel, emailToUse);
+      await performAction('inputText', idamSignIn.passwordLabel, password);
+      await performAction('clickButton', idamSignIn.signInButton);
+      return;
+    }
+
+    // hmcts-access: landing page, then separate email and password pages.
+    const hmctsAccessHeadings = [
+      idamSignIn.signInOrCreateAccountHeader,
+      idamSignIn.enterEmailHeader,
+      idamSignIn.enterPasswordHeader,
+    ];
+    if (!hmctsAccessHeadings.includes(currentHeading)) {
+      throw new Error(`Unexpected IDAM sign-in page heading: "${currentHeading}"`);
+    }
+    if (currentHeading === idamSignIn.signInOrCreateAccountHeader) {
+      await performAction('clickButtonAndVerifyPageNavigation', idamSignIn.signInButton, idamSignIn.enterEmailHeader);
+    }
+    if (currentHeading !== idamSignIn.enterPasswordHeader) {
+      await performAction('inputText', idamSignIn.emailAddressLabel, emailToUse);
+      await performAction(
+        'clickButtonAndVerifyPageNavigation',
+        idamSignIn.continueButton,
+        idamSignIn.enterPasswordHeader
+      );
+    }
+    await performAction('inputText', idamSignIn.passwordLabel, password);
+    await performAction('clickButton', idamSignIn.continueButton);
   }
 
   private async createUser(userType: string, roles: string[]): Promise<void> {
