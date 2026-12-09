@@ -1256,6 +1256,18 @@ describe('the Wales private landlord questions and where a claim cannot continue
     );
   });
 
+  it('sends Back to the question, not the summary, when the stopping answer came through a Change link', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WALES_CLAIM);
+
+    const cannotContinue = await page(
+      `${claimPath('cannot-continue')}?reason=WRITTEN_TERMS_NOT_SERVED&from=written-terms-served&returnTo=tenancy-cya`
+    );
+    expect(cannotContinue.querySelector('.govuk-back-link')?.getAttribute('href')).toBe(
+      `${claimPath('written-terms-served')}?returnTo=tenancy-cya`
+    );
+  });
+
   it('asks how the written terms were served, then for a copy', async () => {
     app = await bootMakeAClaim();
     givenClaim({ ...WALES_CLAIM, tenancy: { ...WALES_CLAIM.tenancy, writtenTermsServed: 'YES' } });

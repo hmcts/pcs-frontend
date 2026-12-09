@@ -2,6 +2,7 @@ import type { Request } from 'express';
 
 import { flowConfig, taskListPath } from '../flow.config';
 import { caseReferenceOf, createMakeAClaimStep } from '../formStep';
+import { returnToOf, withReturnTo } from '../returnTo';
 import { makeAClaimSections } from '../sections.config';
 import { WALES_BLOCKS, type WalesBlock } from '../walesBlocks';
 
@@ -16,13 +17,19 @@ function blockOf(req: Request): WalesBlock {
   return WALES_BLOCKS.find(block => block === reason) ?? WALES_BLOCKS[0];
 }
 
-/** A page the claimant may have come from, named in the query; anything else goes back to the task list. */
+/**
+ * A page the claimant may have come from, named in the query; anything else goes back to the task list. A claimant who
+ * came through a Change link on a summary page goes back to the answer with that summary still to return to.
+ */
 function backUrlOf(req: Request): string {
   const from = req.query?.from;
   const caseReference = caseReferenceOf(req);
-  return typeof from === 'string' && makeAClaimSections.some(section => section.steps.includes(from))
-    ? getStepUrl(from, flowConfig, caseReference)
-    : taskListPath(caseReference);
+  if (typeof from !== 'string' || !makeAClaimSections.some(section => section.steps.includes(from))) {
+    return taskListPath(caseReference);
+  }
+  const answerUrl = getStepUrl(from, flowConfig, caseReference);
+  const returnTo = returnToOf(req);
+  return returnTo ? withReturnTo(answerUrl, returnTo) : answerUrl;
 }
 
 /**
@@ -37,6 +44,7 @@ export const step: StepDefinition = createMakeAClaimStep({
   stepDir: __dirname,
   fields: [],
   customTemplate: INFO_TEMPLATE,
+  ownBackUrl: true,
   extendGetContent: req => {
     const content = getStepTranslations(req) as Record<string, Record<string, unknown>>;
     return {
