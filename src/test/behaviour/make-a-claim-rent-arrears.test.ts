@@ -699,6 +699,151 @@ describe('proof of rent arrears', () => {
     expect(statement).toContain('The defendant owes £600.00 in rent arrears for 3 June 2026 to 30 June 2026.');
   });
 
+  describe('changing how often rent is paid, from a summary page (HDPI-10524)', () => {
+    const MONTHLY_STATEMENT = {
+      ...ANSWERED_CLAIM,
+      rentArrears: {
+        ...ANSWERED_CLAIM.rentArrears,
+        rentDueDay: 1,
+        proofType: 'TABLE',
+        rentHistoryTable: [
+          { value: { periodStart: '2026-06-01', dateDue: '2026-06-01', amountDue: '100000' } },
+          { value: { periodStart: '2026-07-01', dateDue: '2026-07-01', amountDue: '100000' } },
+          { value: { periodStart: '2026-08-01', dateDue: '2026-08-01', amountDue: '100000' } },
+        ],
+      },
+    };
+    const dueDates = (): string[] =>
+      storedClaim().rentArrears.rentHistoryTable.map((row: { value: { dateDue: string } }) => row.value.dateDue);
+    const dayOf = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
+
+    it.each(['rent-summary', 'arrears-cya'] as const)(
+      'asks the day of the week after Weekly, then lays the statement out on it, from %s',
+      async returnTo => {
+        app = await bootMakeAClaim();
+        givenClaim(MONTHLY_STATEMENT);
+        fixToday();
+        const back = `returnTo=${returnTo}`;
+        expect((await app.post(`${claimPath('rent-frequency')}?${back}`, { rentFrequency: 'WEEKLY' })).location).toBe(
+          `${claimPath('rent-due-weekday')}?${back}`
+        );
+        expect(
+          (await app.post(`${claimPath('rent-due-weekday')}?${back}`, { rentDueWeekday: 'THURSDAY' })).location
+        ).toBe(claimPath(returnTo));
+        expect(storedClaim().rentArrears.rentDueWeekday).toBe('THURSDAY');
+        expect(dueDates().length).toBeGreaterThan(4);
+        expect(dueDates().every((date: string) => dayOf(date) === 4)).toBe(true);
+        expect(text((await app.get(claimPath('arrears-cya'))).text)).toContain(
+          'Which day of the week is rent due? Thursday'
+        );
+        expect((await app.post(claimPath('arrears-cya'), { action: 'continue' })).location).toBe(
+          claimPath('task-list')
+        );
+        expect(text((await app.get(claimPath('task-list'))).text)).toContain('Proof of rent arrears Done');
+      }
+    );
+
+    it.each(['rent-summary', 'arrears-cya'] as const)(
+      'asks the date of the month after Monthly, then lays the statement out on it, from %s',
+      async returnTo => {
+        app = await bootMakeAClaim();
+        givenClaim({
+          ...MONTHLY_STATEMENT,
+          rentArrears: {
+            ...MONTHLY_STATEMENT.rentArrears,
+            rentFrequency: 'WEEKLY',
+            rentDueDay: undefined,
+            rentDueWeekday: 'MONDAY',
+            rentHistoryTable: [
+              { value: { periodStart: '2026-06-01', dateDue: '2026-06-01', amountDue: '100000' } },
+              { value: { periodStart: '2026-06-08', dateDue: '2026-06-08', amountDue: '100000' } },
+            ],
+          },
+        });
+        fixToday();
+        const back = `returnTo=${returnTo}`;
+        expect((await app.post(`${claimPath('rent-frequency')}?${back}`, { rentFrequency: 'MONTHLY' })).location).toBe(
+          `${claimPath('rent-due-day')}?${back}`
+        );
+        expect((await app.post(`${claimPath('rent-due-day')}?${back}`, { rentDueDay: '15' })).location).toBe(
+          claimPath(returnTo)
+        );
+        expect(storedClaim().rentArrears.rentDueDay).toBe(15);
+        expect(dueDates().every((date: string) => date.endsWith('-15'))).toBe(true);
+        expect((await app.post(claimPath('arrears-cya'), { action: 'continue' })).location).toBe(
+          claimPath('task-list')
+        );
+        expect(text((await app.get(claimPath('task-list'))).text)).toContain('Proof of rent arrears Done');
+      }
+    );
+
+    it.each(['rent-summary', 'arrears-cya'] as const)(
+      'asks how they pay, whether to create a statement, then the interval after Other, from %s',
+      async returnTo => {
+        app = await bootMakeAClaim();
+        givenClaim(MONTHLY_STATEMENT);
+        fixToday();
+        const back = `returnTo=${returnTo}`;
+        expect((await app.post(`${claimPath('rent-frequency')}?${back}`, { rentFrequency: 'OTHER' })).location).toBe(
+          `${claimPath('rent-payment-pattern')}?${back}`
+        );
+        expect(
+          (await app.post(`${claimPath('rent-payment-pattern')}?${back}`, { rentPaymentPattern: 'FIXED_INTERVALS' }))
+            .location
+        ).toBe(`${claimPath('arrears-proof')}?${back}`);
+        expect((await app.post(`${claimPath('arrears-proof')}?${back}`, { proofType: 'TABLE' })).location).toBe(
+          `${claimPath('rent-interval')}?${back}`
+        );
+        expect(
+          (
+            await app.post(`${claimPath('rent-interval')}?${back}`, {
+              rentIntervalCount: '2',
+              rentIntervalUnit: 'WEEKS',
+            })
+          ).location
+        ).toBe(claimPath(returnTo));
+        expect(storedClaim().rentArrears.rentIntervalCount).toBe(2);
+        expect(dueDates().length).toBeGreaterThan(3);
+        expect((await app.post(claimPath('arrears-cya'), { action: 'continue' })).location).toBe(
+          claimPath('task-list')
+        );
+        expect(text((await app.get(claimPath('task-list'))).text)).toContain('Proof of rent arrears Done');
+      }
+    );
+
+    it('asks the interval again when the payment pattern alone is changed to fixed intervals', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({
+        ...MONTHLY_STATEMENT,
+        rentArrears: {
+          ...MONTHLY_STATEMENT.rentArrears,
+          rentFrequency: 'OTHER',
+          rentPaymentPattern: 'INFORMAL',
+          proofType: undefined,
+          rentDueDay: undefined,
+          rentHistoryTable: undefined,
+        },
+      });
+      fixToday();
+      expect(
+        (
+          await app.post(`${claimPath('rent-payment-pattern')}?returnTo=rent-summary`, {
+            rentPaymentPattern: 'FIXED_INTERVALS',
+          })
+        ).location
+      ).toBe(`${claimPath('arrears-proof')}?returnTo=rent-summary`);
+    });
+
+    it('goes straight back to the summary when the answer already asks no new question', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(MONTHLY_STATEMENT);
+      fixToday();
+      expect(
+        (await app.post(`${claimPath('rent-frequency')}?returnTo=rent-summary`, { rentFrequency: 'MONTHLY' })).location
+      ).toBe(claimPath('rent-summary'));
+    });
+  });
+
   it('changes the amount and date of the rent due in a period', async () => {
     app = await bootMakeAClaim();
     givenClaim({

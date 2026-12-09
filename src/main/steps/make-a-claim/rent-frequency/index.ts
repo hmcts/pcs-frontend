@@ -11,6 +11,7 @@ import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 export const step: StepDefinition = createMakeAClaimStep({
   stepName: 'rent-frequency',
   stepDir: __dirname,
+  walksPastRentSummary: true,
   fields: [
     radioQuestion('rentFrequency', RENT_FREQUENCIES, {
       validator: (value: unknown): boolean | string =>
