@@ -496,6 +496,32 @@ function answersOf(claim: CitizenPossessionClaim | undefined): unknown {
   return withoutIds({ ...answers, submission: signed });
 }
 
+/**
+ * Whether `after` has lost any answer `before` gives: a field gone, a choice no longer chosen or a collection item
+ * removed. Answers normalising works out again, such as whether there are additional defendants, are not losses.
+ */
+function dropsAnswers(before: unknown, after: unknown): boolean {
+  if (before === undefined) {
+    return false;
+  }
+  if (after === undefined) {
+    return true;
+  }
+  if (Array.isArray(before)) {
+    if (!Array.isArray(after)) {
+      return true;
+    }
+    if (before.every(item => typeof item === 'string')) {
+      return before.some(item => !after.includes(item));
+    }
+    return before.length > after.length || before.some((item, index) => dropsAnswers(item, after[index]));
+  }
+  if (isPlainObject(before)) {
+    return !isPlainObject(after) || Object.entries(before).some(([key, value]) => dropsAnswers(value, after[key]));
+  }
+  return false;
+}
+
 /** Whether saving `updated` over `saved` would change any of the claimant's answers. */
 export function answersChanged(saved: CitizenPossessionClaim, updated: CitizenPossessionClaim): boolean {
   return !isEqual(answersOf(normaliseClaim(saved)), answersOf(normaliseClaim(updated)));
@@ -537,7 +563,14 @@ export async function saveClaimDraft(
       [...(stored?.confirmedSections ?? [])].sort(),
       [...(normalised.confirmedSections ?? [])].sort()
     );
-    if (!sameConfirmations || !isEqual(answersOf(stored), answersOf(normalised))) {
+    // Nor is a save whose own answers the stored claim no longer has room for, as for a name typed in a tab still
+    // showing "an individual" after another tab chose "a registered company": normalising against the stored
+    // answers drops it, so what is left matches what is stored, but the claimant's answer was never saved.
+    if (
+      !sameConfirmations ||
+      dropsAnswers(answersOf(claim), answersOf(normalised)) ||
+      !isEqual(answersOf(stored), answersOf(normalised))
+    ) {
       throw error;
     }
     saved = stored;
