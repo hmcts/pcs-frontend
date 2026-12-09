@@ -53,15 +53,16 @@ export class LoginAction implements IAction {
     if (currentHeading === idamSignIn.signInOrCreateAccountHeader) {
       await performAction('clickButtonAndVerifyPageNavigation', idamSignIn.signInButton, idamSignIn.enterEmailHeader);
     }
+    // On hmcts-access the page heading is the field's label.
     if (currentHeading !== idamSignIn.enterPasswordHeader) {
-      await performAction('inputText', idamSignIn.emailAddressLabel, emailToUse);
+      await performAction('inputText', idamSignIn.enterEmailHeader, emailToUse);
       await performAction(
         'clickButtonAndVerifyPageNavigation',
         idamSignIn.continueButton,
         idamSignIn.enterPasswordHeader
       );
     }
-    await performAction('inputText', idamSignIn.passwordLabel, password);
+    await performAction('inputText', idamSignIn.enterPasswordHeader, password);
     await performAction('clickButton', idamSignIn.continueButton);
   }
 
