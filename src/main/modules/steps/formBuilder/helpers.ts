@@ -2,7 +2,7 @@ import type { Request } from 'express';
 import type { TFunction } from 'i18next';
 import _ from 'lodash';
 
-import { stripHtmlTags } from '../../../steps/utils/fieldValidators';
+import { stripHtmlTags, withoutInvisibleCharacters } from '../../../steps/utils/fieldValidators';
 
 import { getNestedFieldName, isOptionSelected } from './conditionalFields';
 import { getDateTranslationKey, validateDateField } from './dateValidation';
@@ -199,7 +199,13 @@ export function getCustomErrorTranslations(t: TFunction, fields: FormFieldConfig
   const stepSpecificErrors: Record<string, string> = {};
 
   const nestedKeys = ['required', 'custom', 'missingOne', 'missingTwo', 'futureDate'];
-  const commonErrorKeys = ['defaultRequired', 'defaultInvalid', 'defaultMaxLength', 'defaultSpecialCharacter'];
+  const commonErrorKeys = [
+    'defaultRequired',
+    'defaultInvalid',
+    'defaultMaxLength',
+    'defaultSpecialCharacter',
+    'defaultHtmlNotAllowed',
+  ];
 
   for (const key of commonErrorKeys) {
     const errorKey = `errors.${key}`;
@@ -336,6 +342,19 @@ export function validateForm(
   // Merge current form data into all data for validation context
   const validationAllData = { ...mergedAllData, ...formData };
 
+  /** The field's short name for error messages, such as "First name". */
+  const fieldDisplayName = (field: FormFieldConfig, fieldName: string): string => {
+    const translationLabelKey =
+      typeof field.translationKey === 'object' ? field.translationKey.label : field.translationKey;
+    const shortName = t ? getTranslation(t, `fieldNames.${fieldName.split('.').pop()}`) : undefined;
+    const resolvedLabel = translationLabelKey && t ? getTranslation(t, translationLabelKey) : undefined;
+    if (shortName ?? resolvedLabel) {
+      return (shortName ?? resolvedLabel) as string;
+    }
+    const lastSegment = _.startCase(fieldName.split('.').pop() ?? fieldName);
+    return lastSegment.charAt(0).toUpperCase() + lastSegment.slice(1).toLowerCase();
+  };
+
   // Helper function to validate a single field (including nested subFields)
   const validateField = (field: FormFieldConfig, parentFieldName?: string, parentOptionValue?: string): void => {
     // Check if field should be validated (is visible)
@@ -445,17 +464,34 @@ export function validateForm(
         }
       }
     } else {
-      // Sanitise text fields before required/validator checks so that input that
-      // reduces to empty after stripping (e.g. '<script>...</script>') is correctly
-      // treated as missing rather than silently accepted.
       if (
         typeof value === 'string' &&
         (field.type === 'character-count' || field.type === 'text' || field.type === 'textarea')
       ) {
-        const sanitizedText = stripHtmlTags(value.trim());
-        if (sanitizedText !== value.trim()) {
-          value = sanitizedText;
-          req.body[fieldName] = sanitizedText;
+        // Invisible characters and surrounding spaces are not part of an answer: they are removed before the
+        // checks, so they neither count towards the length limit nor make a blank answer look given.
+        const tidied = withoutInvisibleCharacters(value).trim();
+        if (tidied !== value) {
+          value = tidied;
+          req.body[fieldName] = tidied;
+          formData[fieldName] = tidied;
+        }
+        // Input that looks like HTML is refused rather than silently changed, so a claimant's answer is never
+        // saved as something other than what they typed. Save for later ignores errors, so it still saves the
+        // answer without the HTML, as before.
+        const sanitizedText = stripHtmlTags(tidied);
+        if (sanitizedText !== tidied) {
+          if (req.body?.action === 'saveForLater') {
+            value = sanitizedText;
+            req.body[fieldName] = sanitizedText;
+            formData[fieldName] = sanitizedText;
+          } else {
+            const htmlNotAllowedMsg = translations?.defaultHtmlNotAllowed?.replace(
+              '{fieldName}',
+              fieldDisplayName(field, fieldName)
+            );
+            errors[fieldName] = htmlNotAllowedMsg || `${fieldDisplayName(field, fieldName)} must not include < or >`;
+          }
         }
       }
 
@@ -534,11 +570,6 @@ export function validateForm(
           }
         }
 
-        const toSentenceCase = (name: string): string => {
-          const lastSegment = _.startCase(name.split('.').pop() ?? name);
-          return lastSegment.charAt(0).toUpperCase() + lastSegment.slice(1).toLowerCase();
-        };
-
         //emoji validation
         if (field.type === 'character-count' || field.type === 'text' || (field.type === 'textarea' && value)) {
           const text = (value as string)?.trim();
@@ -546,11 +577,7 @@ export function validateForm(
 
           if (!allowedCharsRegex.test(text)) {
             if (!errors[fieldName]) {
-              const translationLabelKey =
-                typeof field.translationKey === 'object' ? field.translationKey.label : field.translationKey;
-              const shortName = t ? getTranslation(t, `fieldNames.${fieldName.split('.').pop()}`) : undefined;
-              const resolvedLabel = translationLabelKey && t ? getTranslation(t, translationLabelKey) : undefined;
-              const displayName = shortName ?? resolvedLabel ?? toSentenceCase(fieldName);
+              const displayName = fieldDisplayName(field, fieldName);
               const defaultSpecialCharacterMsg = translations?.defaultSpecialCharacter?.replace(
                 '{fieldName}',
                 displayName
