@@ -4,6 +4,7 @@ import { Application, Request, Response } from 'express';
 import { CallbackRejectedError, HTTPError } from '../HttpError';
 import { MAKE_ORDER_ROUTE, MAKE_ORDER_SENT_FOR_REVIEW_ROUTE } from '../constants/caseRoutes';
 import { makeOrderFeatureMiddleware, oidcMiddleware } from '../middleware';
+import { featureFlagMiddleware } from '../middleware/featureFlagMiddleware';
 
 import { ccdCaseService } from '@services/ccdCaseService';
 import {
@@ -135,168 +136,180 @@ function chosen(req: Request): Chosen {
 }
 
 export default function makeOrderRoutes(app: Application): void {
-  app.get(MAKE_ORDER_ROUTE, oidcMiddleware, makeOrderFeatureMiddleware, async (req: Request, res: Response, next) => {
-    try {
-      // A new order on the case is under way, so there is no longer one to confirm.
-      delete req.session.ordersSentForReview?.[req.params.caseReference as string];
-      const started = await startOrderEvent(
-        req.session.user!.accessToken,
-        req.params.caseReference as string,
-        chosen(req)
-      );
-      res.render('make-order', pageModel(req, started));
-    } catch (error) {
-      refusedXuiEvent(res, next, error, refusalPage(req, res, ['judge']));
-    }
-  });
-
-  app.post(MAKE_ORDER_ROUTE, oidcMiddleware, makeOrderFeatureMiddleware, async (req: Request, res: Response, next) => {
-    const accessToken = req.session.user!.accessToken;
-    const caseReference = req.params.caseReference as string;
-    const {
-      _csrf,
-      action,
-      eventToken,
-      orderId,
-      taskId,
-      orderVersion,
-      // The hearing's record goes to pcs-api apart from the order, so a posted one is never the order's.
-      hearing: _hearing,
-      orderType,
-      orderDocument: encodedDocument,
-      'made-at': madeAtPosted,
-      ...formData
-    } = req.body;
-    const orderDocument = decodeOrderDocument(encodedDocument);
-
-    try {
-      if (!['SAVE_DRAFT', 'SUBMIT_FOR_REVIEW'].includes(action)) {
-        throw new HTTPError('This order action is no longer available. Reload the page and try again', 400);
-      }
-      // The case comes from a new start rather than the page, which would have to post it as JSON the WAF
-      // blocks, and could change it. The event token, order id and version stay the page's: CCD takes a
-      // repeated submission as the one already made, and pcs-api refuses the change if the order has moved on.
-      const started = await startOrderEvent(accessToken, caseReference, chosen(req));
-      const hearing = chosenHearing(started.envelope, madeAtPosted);
-      /**
-       * Shows the judge's page again as they sent it, with why it went no further and nothing saved: made where they
-       * chose, with the order's id and version those they worked from, so a change made elsewhere since is refused
-       * again rather than overwritten, and a page with no order of its own stays without one.
-       */
-      const showAgain = (
-        status: number,
-        validationIssues: MakeOrderValidationIssue[],
-        sent: FormData = formData,
-        token: string = eventToken
-      ): void => {
-        const order = { ...started.envelope.order, id: orderId, version: Number(orderVersion) };
-        const envelope = { ...(hearing === undefined ? started.envelope : madeAt(started.envelope, hearing)), order };
-        res
-          .status(status)
-          .render(
-            'make-order',
-            pageModel(
-              req,
-              { eventToken: token, envelope },
-              { orderType, formData: sent, orderDocumentJson: orderDocument, validationIssues }
-            )
-          );
-      };
-      if (hearing === undefined) {
-        // Not a hearing the order can be made at, such as one cancelled since the page opened.
-        return showAgain(400, [
-          { id: 'made-at', message: 'Select a hearing the case has, or that the order is made without one' },
-        ]);
-      }
-      const answers = withoutHearingRecords(formData);
-      const record = hearing ? hearingRecord(formData, hearing) : {};
-      const hearingChanged = !!hearing && hearingRecordChanged(hearing, record);
-      if (hearingChanged && record.version !== String(hearing.version ?? '')) {
-        // Reload stale facts rather than silently applying the judge's edits to a newer version, keeping the order
-        // as the judge left it.
-        return showAgain(
-          409,
-          [
-            {
-              id: 'make-order-form',
-              message: 'The hearing facts or notes have changed. Check the reloaded details before saving again.',
-            },
-          ],
-          answers
-        );
-      }
-      // Every save records the hearing's facts and note, so checks them; sending checks the whole order too.
-      const validationIssues = [
-        ...(hearing
-          ? validateHearingRecord(record).map(issue => ({ ...issue, id: `${recordPrefix(hearing)}${issue.id}` }))
-          : []),
-        ...(action === 'SUBMIT_FOR_REVIEW'
-          ? validateMakeOrder(
-              orderType,
-              answers,
-              hearing ? attendanceParties(started.envelope) : [],
-              !hearing,
-              applicationsToDecide(started.envelope),
-              upcomingHearings(started.envelope).map(({ id }) => id)
-            )
-          : []),
-        ...(action === 'SUBMIT_FOR_REVIEW'
-          ? validateFreeformWording(answers, applicationsToDecide(started.envelope), postedSnapshot(orderDocument))
-          : []),
-      ];
-      if (validationIssues.length) {
-        return showAgain(400, validationIssues);
-      }
-      const request = {
-        action,
-        order: {
-          id: orderId || null,
-          version: Number(orderVersion),
-          orderType,
-          formData: withoutUnchosenNoticeDates(answers),
-          applicationDecisions: applicationDecisions(answers),
-          docweaveSnapshot: postedSnapshot(orderDocument),
-        },
-        taskId: taskId || null,
-        // Only send facts and a note when they differ; pcs-api checks the version again when saving.
-        hearing: hearing
-          ? {
-              id: hearing.id,
-              version: hearing.version ?? null,
-              ...(hearingChanged && { caseFacts: caseFactsFromForm(record), note: record.notes || null }),
-            }
-          : null,
-      };
+  app.get(
+    MAKE_ORDER_ROUTE,
+    oidcMiddleware,
+    makeOrderFeatureMiddleware,
+    featureFlagMiddleware,
+    async (req: Request, res: Response, next) => {
       try {
-        await ccdCaseService.submitCaseEvent(accessToken, caseReference, MAKE_ORDER_EVENT_ID, eventToken, {
-          sdkEventPayload: JSON.stringify(request),
-        });
-      } catch (error) {
-        if (!(error instanceof CallbackRejectedError)) {
-          throw error;
-        }
-        // pcs-api refused the change, e.g. because the draft was saved or sent for review in another tab: show the
-        // judge what they sent, and why, to send again with this start's token.
-        return showAgain(
-          error.status,
-          error.reasons.map(message => ({ id: 'make-order-form', message })),
-          formData,
-          started.eventToken
+        // A new order on the case is under way, so there is no longer one to confirm.
+        delete req.session.ordersSentForReview?.[req.params.caseReference as string];
+        const started = await startOrderEvent(
+          req.session.user!.accessToken,
+          req.params.caseReference as string,
+          chosen(req)
         );
+        res.render('make-order', pageModel(req, started));
+      } catch (error) {
+        refusedXuiEvent(res, next, error, refusalPage(req, res, ['judge']));
       }
-      if (action === 'SUBMIT_FOR_REVIEW') {
-        // Kept on the session so the confirmation survives a refresh, which cannot resubmit the order.
-        req.session.ordersSentForReview = {
-          ...req.session.ordersSentForReview,
-          [caseReference]: confirmationHeader(caseReference, started.envelope.caseContext),
-        };
-        return res.redirect(MAKE_ORDER_SENT_FOR_REVIEW_ROUTE.replace(':caseReference', caseReference));
-      }
-      return res.redirect(manageCaseDetailsUrl(caseReference));
-    } catch (error) {
-      refusedXuiEvent(res, next, error);
     }
-  });
+  );
+
+  app.post(
+    MAKE_ORDER_ROUTE,
+    oidcMiddleware,
+    makeOrderFeatureMiddleware,
+    featureFlagMiddleware,
+    async (req: Request, res: Response, next) => {
+      const accessToken = req.session.user!.accessToken;
+      const caseReference = req.params.caseReference as string;
+      const {
+        _csrf,
+        action,
+        eventToken,
+        orderId,
+        taskId,
+        orderVersion,
+        // The hearing's record goes to pcs-api apart from the order, so a posted one is never the order's.
+        hearing: _hearing,
+        orderType,
+        orderDocument: encodedDocument,
+        'made-at': madeAtPosted,
+        ...formData
+      } = req.body;
+      const orderDocument = decodeOrderDocument(encodedDocument);
+
+      try {
+        if (!['SAVE_DRAFT', 'SUBMIT_FOR_REVIEW'].includes(action)) {
+          throw new HTTPError('This order action is no longer available. Reload the page and try again', 400);
+        }
+        // The case comes from a new start rather than the page, which would have to post it as JSON the WAF
+        // blocks, and could change it. The event token, order id and version stay the page's: CCD takes a
+        // repeated submission as the one already made, and pcs-api refuses the change if the order has moved on.
+        const started = await startOrderEvent(accessToken, caseReference, chosen(req));
+        const hearing = chosenHearing(started.envelope, madeAtPosted);
+        /**
+         * Shows the judge's page again as they sent it, with why it went no further and nothing saved: made where they
+         * chose, with the order's id and version those they worked from, so a change made elsewhere since is refused
+         * again rather than overwritten, and a page with no order of its own stays without one.
+         */
+        const showAgain = (
+          status: number,
+          validationIssues: MakeOrderValidationIssue[],
+          sent: FormData = formData,
+          token: string = eventToken
+        ): void => {
+          const order = { ...started.envelope.order, id: orderId, version: Number(orderVersion) };
+          const envelope = { ...(hearing === undefined ? started.envelope : madeAt(started.envelope, hearing)), order };
+          res
+            .status(status)
+            .render(
+              'make-order',
+              pageModel(
+                req,
+                { eventToken: token, envelope },
+                { orderType, formData: sent, orderDocumentJson: orderDocument, validationIssues }
+              )
+            );
+        };
+        if (hearing === undefined) {
+          // Not a hearing the order can be made at, such as one cancelled since the page opened.
+          return showAgain(400, [
+            { id: 'made-at', message: 'Select a hearing the case has, or that the order is made without one' },
+          ]);
+        }
+        const answers = withoutHearingRecords(formData);
+        const record = hearing ? hearingRecord(formData, hearing) : {};
+        const hearingChanged = !!hearing && hearingRecordChanged(hearing, record);
+        if (hearingChanged && record.version !== String(hearing.version ?? '')) {
+          // Reload stale facts rather than silently applying the judge's edits to a newer version, keeping the order
+          // as the judge left it.
+          return showAgain(
+            409,
+            [
+              {
+                id: 'make-order-form',
+                message: 'The hearing facts or notes have changed. Check the reloaded details before saving again.',
+              },
+            ],
+            answers
+          );
+        }
+        // Every save records the hearing's facts and note, so checks them; sending checks the whole order too.
+        const validationIssues = [
+          ...(hearing
+            ? validateHearingRecord(record).map(issue => ({ ...issue, id: `${recordPrefix(hearing)}${issue.id}` }))
+            : []),
+          ...(action === 'SUBMIT_FOR_REVIEW'
+            ? validateMakeOrder(
+                orderType,
+                answers,
+                hearing ? attendanceParties(started.envelope) : [],
+                !hearing,
+                applicationsToDecide(started.envelope),
+                upcomingHearings(started.envelope).map(({ id }) => id)
+              )
+            : []),
+          ...(action === 'SUBMIT_FOR_REVIEW'
+            ? validateFreeformWording(answers, applicationsToDecide(started.envelope), postedSnapshot(orderDocument))
+            : []),
+        ];
+        if (validationIssues.length) {
+          return showAgain(400, validationIssues);
+        }
+        const request = {
+          action,
+          order: {
+            id: orderId || null,
+            version: Number(orderVersion),
+            orderType,
+            formData: withoutUnchosenNoticeDates(answers),
+            applicationDecisions: applicationDecisions(answers),
+            docweaveSnapshot: postedSnapshot(orderDocument),
+          },
+          taskId: taskId || null,
+          // Only send facts and a note when they differ; pcs-api checks the version again when saving.
+          hearing: hearing
+            ? {
+                id: hearing.id,
+                version: hearing.version ?? null,
+                ...(hearingChanged && { caseFacts: caseFactsFromForm(record), note: record.notes || null }),
+              }
+            : null,
+        };
+        try {
+          await ccdCaseService.submitCaseEvent(accessToken, caseReference, MAKE_ORDER_EVENT_ID, eventToken, {
+            sdkEventPayload: JSON.stringify(request),
+          });
+        } catch (error) {
+          if (!(error instanceof CallbackRejectedError)) {
+            throw error;
+          }
+          // pcs-api refused the change, e.g. because the draft was saved or sent for review in another tab: show the
+          // judge what they sent, and why, to send again with this start's token.
+          return showAgain(
+            error.status,
+            error.reasons.map(message => ({ id: 'make-order-form', message })),
+            formData,
+            started.eventToken
+          );
+        }
+        if (action === 'SUBMIT_FOR_REVIEW') {
+          // Kept on the session so the confirmation survives a refresh, which cannot resubmit the order.
+          req.session.ordersSentForReview = {
+            ...req.session.ordersSentForReview,
+            [caseReference]: confirmationHeader(caseReference, started.envelope.caseContext),
+          };
+          return res.redirect(MAKE_ORDER_SENT_FOR_REVIEW_ROUTE.replace(':caseReference', caseReference));
+        }
+        return res.redirect(manageCaseDetailsUrl(caseReference));
+      } catch (error) {
+        refusedXuiEvent(res, next, error);
+      }
+    }
+  );
 
   app.get(
     MAKE_ORDER_SENT_FOR_REVIEW_ROUTE,
