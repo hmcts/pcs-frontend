@@ -96,6 +96,69 @@ function keepOnlyWalesGroundsOffered(
   }
 }
 
+/** For each "Have you served …?" question in Wales: its answer, its reason for not serving, and how it was served. */
+const SERVED_DOCUMENTS = [
+  ['energyPerformanceServed', 'noEnergyPerformanceServedReason', 'energyPerformanceService'],
+  ['gasSafetyReportServed', 'noGasSafetyReportServedReason', 'gasSafetyReportService'],
+  ['electricalInstallationServed', 'noElectricalInstallationServedReason', 'electricalInstallationService'],
+] as const;
+
+type Tenancy = NonNullable<CitizenPossessionClaim['tenancy']>;
+
+/** The Wales written terms, Rent Smart Wales, deposit, HMO and served-document answers a later answer hides. */
+function normaliseWalesLandlordAnswers(tenancy: Tenancy): void {
+  for (const [served, reason, service] of SERVED_DOCUMENTS) {
+    if (tenancy[served] === 'NO') {
+      delete tenancy[service];
+    }
+    if (tenancy[served] === 'YES') {
+      delete tenancy[reason];
+    }
+  }
+  if (tenancy.writtenTermsServed === 'NO') {
+    delete tenancy.writtenTermsService;
+    delete tenancy.writtenTermsAvailable;
+    delete tenancy.noWrittenTermsReason;
+    delete tenancy.writtenTermsDocuments;
+  }
+  if (tenancy.writtenTermsAvailable === 'NO') {
+    delete tenancy.writtenTermsDocuments;
+  }
+  if (tenancy.writtenTermsAvailable === 'YES') {
+    delete tenancy.noWrittenTermsReason;
+  }
+  if (tenancy.rentSmartWalesLicensed === 'YES') {
+    delete tenancy.licensedAgentAppointed;
+  }
+  if (tenancy.rentSmartWalesLicensed === 'NO') {
+    delete tenancy.landlordRegistrationNumber;
+  }
+  if (tenancy.rentSmartWalesLicensed !== 'NO' || tenancy.licensedAgentAppointed !== 'YES') {
+    delete tenancy.licensedAgentName;
+    delete tenancy.licensedAgentRegistrationNumber;
+  }
+  if (tenancy.depositReceived === 'NO') {
+    delete tenancy.depositProtected;
+  }
+  if (tenancy.depositProtected !== 'YES') {
+    delete tenancy.depositSchemeNumber;
+  }
+  if (tenancy.depositProtected !== 'NO') {
+    delete tenancy.depositNotProtectedReason;
+  }
+  if (tenancy.houseInMultipleOccupation === 'NO') {
+    delete tenancy.hmoLicenceAvailable;
+    delete tenancy.noHmoLicenceReason;
+    delete tenancy.hmoLicenceDocuments;
+  }
+  if (tenancy.hmoLicenceAvailable === 'NO') {
+    delete tenancy.hmoLicenceDocuments;
+  }
+  if (tenancy.hmoLicenceAvailable === 'YES') {
+    delete tenancy.noHmoLicenceReason;
+  }
+}
+
 /**
  * Drops answers a later change made unreachable, so the saved claim never holds details for a question the
  * claimant no longer sees.
@@ -237,6 +300,9 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
     if (tenancy?.[answer] === 'YES') {
       delete tenancy[reason];
     }
+  }
+  if (tenancy) {
+    normaliseWalesLandlordAnswers(tenancy);
   }
   if (grounds?.hasRentArrearsGrounds === 'NO') {
     delete grounds.rentArrearsGrounds;

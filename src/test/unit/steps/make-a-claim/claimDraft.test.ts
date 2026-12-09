@@ -282,6 +282,60 @@ describe('normaliseClaim', () => {
     });
   });
 
+  it('drops the Wales landlord answers that a later answer hides', () => {
+    expect(
+      normaliseClaim({
+        tenancy: {
+          writtenTermsServed: 'NO',
+          writtenTermsService: { methods: ['EMAIL'], emailedTo: 'a@b.test' },
+          writtenTermsAvailable: 'YES',
+          writtenTermsDocuments: [{ id: 'a', value: DOCUMENT }],
+          rentSmartWalesLicensed: 'YES',
+          landlordRegistrationNumber: 'RSW1',
+          licensedAgentAppointed: 'YES',
+          licensedAgentName: 'Agent',
+          licensedAgentRegistrationNumber: 'AG1',
+          depositReceived: 'NO',
+          depositProtected: 'YES',
+          depositSchemeNumber: 'DPS1',
+          houseInMultipleOccupation: 'NO',
+          hmoLicenceAvailable: 'YES',
+          hmoLicenceDocuments: [{ id: 'b', value: DOCUMENT }],
+          energyPerformanceServed: 'NO',
+          noEnergyPerformanceServedReason: 'Not yet',
+          energyPerformanceService: { methods: ['EMAIL'] },
+          gasSafetyReportServed: 'YES',
+          noGasSafetyReportServedReason: 'Stale',
+        },
+      }).tenancy
+    ).toEqual({
+      writtenTermsServed: 'NO',
+      rentSmartWalesLicensed: 'YES',
+      landlordRegistrationNumber: 'RSW1',
+      depositReceived: 'NO',
+      houseInMultipleOccupation: 'NO',
+      energyPerformanceServed: 'NO',
+      noEnergyPerformanceServedReason: 'Not yet',
+      gasSafetyReportServed: 'YES',
+    });
+  });
+
+  it('keeps the licensed agent, deposit and HMO answers that still apply', () => {
+    const tenancy = {
+      rentSmartWalesLicensed: 'NO',
+      licensedAgentAppointed: 'YES',
+      licensedAgentName: 'Agent',
+      licensedAgentRegistrationNumber: 'AG1',
+      depositReceived: 'YES',
+      depositProtected: 'NO',
+      depositNotProtectedReason: 'Returned',
+      houseInMultipleOccupation: 'YES',
+      hmoLicenceAvailable: 'NO',
+      noHmoLicenceReason: 'Lost',
+    } as const;
+    expect(normaliseClaim({ tenancy }).tenancy).toEqual(tenancy);
+  });
+
   it('keeps the text message answers of a claimant who does not want calls', () => {
     expect(
       normaliseClaim({ claimant: { contactByPhone: 'NO', contactByText: 'YES', textMessageNumber: '07700900111' } })
