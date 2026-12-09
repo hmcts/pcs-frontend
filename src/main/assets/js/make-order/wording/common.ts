@@ -196,10 +196,13 @@ export function addPreamble(order: DocBuilder, data: OrderData): void {
   if (attendance) {
     order.paragraph('attendance', attendance);
   }
-  const recitals = selected(data, 'recitals', 'yes') ? value(data, 'recitals-text') : '';
-  if (recitals) {
+  // Ticking recitals gives the opening line even before anything is typed, so the judge can write them on the order.
+  if (selected(data, 'recitals', 'yes')) {
     order.paragraph('recitals-intro', 'The Court records that:');
-    order.text('recital', recitals, { sourceId: 'recitals-text' });
+    const recitals = value(data, 'recitals-text');
+    if (recitals) {
+      order.text('recital', recitals, { sourceId: 'recitals-text' });
+    }
   }
   addApplicationRecitals(order, data, data.withoutHearing);
   order.paragraph('ordered-that', 'IT IS ORDERED THAT:');
