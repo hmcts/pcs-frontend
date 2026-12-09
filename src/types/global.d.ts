@@ -50,6 +50,8 @@ interface CustomSessionData extends SessionData {
   warrantReturnCaseDetails?: Record<string, { propertyAddressDisplay?: string; caseName?: string }>;
   warrantReturnConfirmation?: Record<string, Pick<WarrantReturn, 'returnType' | 'evictionOutcome' | 'returnName'>>;
   payment?: PaymentSessionState;
+  // The groups of the other grounds page "Others" was last ticked in, keyed by case reference.
+  otherGroundsGroups?: Record<string, string[]>;
   destroy(callback: (err?: Error) => void): void;
   clientContext?: ClientContextHeaders;
 }

@@ -5,11 +5,12 @@ describe('documentUtils', () => {
   it("finds the case bundle a judge's case data carries", () => {
     const bundle = findCaseDocumentById(
       {
-        bundleTab_Bundle: {
-          document_url: 'http://dm-store/documents/b0b0b0b0-0000-4000-8000-000000000002',
-          document_binary_url: 'http://dm-store/documents/b0b0b0b0-0000-4000-8000-000000000002/binary',
-          document_filename: 'bundle.pdf',
-        },
+        caseBundles: [
+          {
+            id: 'a1a1a1a1-0000-4000-8000-000000000001',
+            value: { document_url: 'http://dm-store/documents/b0b0b0b0-0000-4000-8000-000000000002' },
+          },
+        ],
       },
       'b0b0b0b0-0000-4000-8000-000000000002'
     );
