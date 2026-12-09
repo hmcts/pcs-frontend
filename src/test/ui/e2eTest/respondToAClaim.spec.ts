@@ -262,7 +262,8 @@ test.beforeEach(async ({ page }, testInfo) => {
   await performAction('createUser', 'citizen', ['citizen']);
   await performAction('navigateToUrl', home_url);
   await performAction('login');
-  if (process.env.RUN_E2E_IN_WELSH === 'true' && testInfo.title.includes('@WelshEnabled')) {
+  process.env.WELSH_ENABLED = String(testInfo.title.includes('@WelshEnabled'));
+  if (process.env.RUN_E2E_IN_WELSH === 'true' && process.env.WELSH_ENABLED === 'true') {
     if (await page.getByText(home.cymraegLink, { exact: true }).isVisible()) {
       await performAction('clickLink', home.cymraegLink);
     }
