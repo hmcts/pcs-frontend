@@ -4,6 +4,7 @@ import { DateTime } from 'luxon';
 import {
   MAX_MONEY,
   NOTICE_DATE_PREFIXES,
+  TIME_ESTIMATE_PARTS,
   exceedsMaxMoney,
   misplacedComma,
   parseDate,
@@ -302,8 +303,10 @@ function validateListing(
   if (hasListingOption) {
     date(`${prefix}-hearing-date-${when}`, dateMessage);
   }
+  // Court staff list the next possession list for its usual length, so only that needs no time estimate.
+  const estimateTyped = TIME_ESTIMATE_PARTS.some(part => value(formData, `${prefix}-time-estimate-${part}`));
   add(
-    Boolean(timeEstimateOf(name => value(formData, name), prefix)),
+    (when === 'next-list' && !estimateTyped) || Boolean(timeEstimateOf(name => value(formData, name), prefix)),
     `${prefix}-time-estimate-days`,
     'Enter the time estimate in whole days, hours and minutes, with minutes under 60'
   );
