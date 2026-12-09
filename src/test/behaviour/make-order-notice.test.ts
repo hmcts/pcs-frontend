@@ -251,6 +251,29 @@ describe("make an order: made on the court's own initiative or without notice", 
     expect(dateValues('without-notice-by')).toEqual(Object.values(workingDate(14)));
   });
 
+  it('lets the judge edit the statement, keeping only its date as the form gives it', async () => {
+    app = await bootApp();
+    const page = await openPage((await app.get(PAGE)).text);
+    check('order-notice', 'own-initiative');
+    const due = workingDate(10);
+    const clause = [...document.querySelectorAll('#order-editor .ProseMirror > ol > li p')].at(-1)!;
+    const wording = [...clause.childNodes].find(node => node.nodeType === Node.TEXT_NODE);
+    expect(wording?.textContent).toBe(`${OWN_INITIATIVE} `);
+
+    // As typing does, this changes the text on the page, which the editor then reads.
+    wording!.textContent = wording!.textContent!.replace('any party', 'any other party');
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(page.documentText().split('\n').at(-1)).toBe(
+      `${OWN_INITIATIVE.replace('any party', 'any other party')} ${shown(due)}.`
+    );
+
+    const later = futureDate(30);
+    typeDate('own-initiative-by', later.day, later.month, later.year);
+    expect(page.documentText().split('\n').at(-1)).toBe(
+      `${OWN_INITIATIVE.replace('any party', 'any other party')} ${shown(later)}.`
+    );
+  });
+
   it('leaves a date the judge cleared blank when it asks for one, rather than fill it in again', async () => {
     app = await bootApp();
     const page = await openPage((await app.get(PAGE)).text);

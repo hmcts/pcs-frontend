@@ -3,7 +3,7 @@ import { type DocBuilder } from '@hmcts-cft/docweave';
 import { NOTICE_DATE_PREFIXES } from '../../../../utils/makeOrderFormat';
 import { type OrderData } from '../data';
 
-import { date, selectedControlId, value } from './common';
+import { date, value } from './common';
 
 /**
  * The statements an order made on the court's own initiative, or without notice to a party, ends with, in the words
@@ -20,7 +20,8 @@ export const NOTICE_STATEMENTS: Record<string, string> = {
 
 /**
  * The order's last numbered clause, if the judge said it was made on the court's own initiative or without notice. It
- * has a list of its own, whose number runs on from the clauses before it.
+ * has a list of its own, whose number runs on from the clauses before it. Only its date is a fact, so the judge can
+ * edit the words around it.
  */
 export function addNoticeStatement(order: DocBuilder, data: OrderData): void {
   const choice = value(data, 'order-notice');
@@ -31,10 +32,7 @@ export function addNoticeStatement(order: DocBuilder, data: OrderData): void {
   const datePrefix = NOTICE_DATE_PREFIXES[choice];
   order.orderedList('notice-clauses', list =>
     list.item(`${choice}-statement`, content => {
-      content
-        .fact('statement', statement, { sourceId: selectedControlId(data, 'order-notice') })
-        .fact('date', date(data, datePrefix), { sourceId: datePrefix })
-        .text('.');
+      content.text(statement).fact('date', date(data, datePrefix), { sourceId: datePrefix }).text('.');
     })
   );
 }
