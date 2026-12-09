@@ -198,3 +198,21 @@ describe('the claim journey', () => {
     await expect(next(claim, step)).resolves.toBe(expected);
   });
 });
+
+describe('the circumstances pages', () => {
+  it.each([
+    ['circumstances', 'defendant-circumstances'],
+    ['defendant-circumstances', 'claimant-circumstances'],
+    ['claimant-circumstances', 'situation-cya'],
+  ])('goes from %s to %s', async (step, expected) => {
+    await expect(next({}, step)).resolves.toBe(expected);
+  });
+
+  it.each([
+    ['defendant-circumstances', 'circumstances'],
+    ['claimant-circumstances', 'defendant-circumstances'],
+    ['situation-cya', 'claimant-circumstances'],
+  ])('goes back from %s to %s', async (step, expected) => {
+    await expect(previous({}, step)).resolves.toBe(expected);
+  });
+});

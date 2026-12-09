@@ -4,6 +4,7 @@
  */
 const NAME = 60;
 const REASON = 500;
+const CIRCUMSTANCES = 950;
 const ADDRESS_LINE = 100;
 const POSTCODE = 14;
 
@@ -21,6 +22,8 @@ export const FIELD_LIMITS = {
   noTenancyAgreementReason: REASON,
   otherGroundsDetails: REASON,
   groundReason: REASON,
+  defendantCircumstances: CIRCUMSTANCES,
+  claimantCircumstances: CIRCUMSTANCES,
   addressLine: ADDRESS_LINE,
   postcode: POSTCODE,
   defaultText: 100,

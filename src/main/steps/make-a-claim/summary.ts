@@ -368,3 +368,13 @@ export function tenancyCard(req: Request): SummaryCard {
   }
   return { id: 'tenancy', title: t('makeAClaim:summary.cards.tenancy'), rows: builder.build() };
 }
+
+export function circumstancesCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const circumstances = readClaim(req).circumstances ?? {};
+  const rows = new CardBuilder(req, t)
+    .add('defendant-circumstances', 'defendantCircumstances', circumstances.defendantCircumstances)
+    .add('claimant-circumstances', 'claimantCircumstances', circumstances.claimantCircumstances)
+    .build();
+  return { id: 'circumstances', title: t('makeAClaim:summary.cards.circumstances'), rows };
+}

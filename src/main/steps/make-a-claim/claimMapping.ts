@@ -843,6 +843,24 @@ export const claimMappings: Record<string, StepMapping> = {
     isAnswered: claim => Boolean(claim.grounds?.otherTenancyGrounds?.length),
   },
 
+  'defendant-circumstances': {
+    toForm: claim => ({ defendantCircumstances: claim.circumstances?.defendantCircumstances }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'circumstances', circumstances => {
+        circumstances.defendantCircumstances = optionalText(body.defendantCircumstances, body);
+      }),
+    isAnswered: claim => claim.circumstances?.defendantCircumstances !== undefined,
+  },
+
+  'claimant-circumstances': {
+    toForm: claim => ({ claimantCircumstances: claim.circumstances?.claimantCircumstances }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'circumstances', circumstances => {
+        circumstances.claimantCircumstances = optionalText(body.claimantCircumstances, body);
+      }),
+    isAnswered: claim => claim.circumstances?.claimantCircumstances !== undefined,
+  },
+
   'remove-defendant': {
     fromForm: (claim, body, req) => {
       const index = itemIndexOf(req, claim.defendants);

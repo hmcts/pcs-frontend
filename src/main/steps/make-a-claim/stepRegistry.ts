@@ -6,13 +6,16 @@ import { step as additionalClaimantPhone } from './additional-claimant-phone';
 import { step as additionalClaimantTextMessage } from './additional-claimant-text-message';
 import { step as additionalClaimantType } from './additional-claimant-type';
 import { step as additionalDefendants } from './additional-defendants';
+import { step as circumstances } from './circumstances';
 import { step as claimantAddress } from './claimant-address';
+import { step as claimantCircumstances } from './claimant-circumstances';
 import { step as claimantCya } from './claimant-cya';
 import { step as claimantEmail } from './claimant-email';
 import { step as claimantName } from './claimant-name';
 import { step as claimantPhone } from './claimant-phone';
 import { step as claimantTextMessage } from './claimant-text-message';
 import { step as defendantAddress } from './defendant-address';
+import { step as defendantCircumstances } from './defendant-circumstances';
 import { step as defendantCya } from './defendant-cya';
 import { step as defendantDetails } from './defendant-details';
 import { step as defendantName } from './defendant-name';
@@ -32,6 +35,7 @@ import { step as removeClaimant } from './remove-claimant';
 import { step as removeDefendant } from './remove-defendant';
 import { step as rentArrearsClaim } from './rent-arrears-claim';
 import { step as rentArrearsGrounds } from './rent-arrears-grounds';
+import { step as situationCya } from './situation-cya';
 import { step as taskList } from './task-list';
 import { step as tenancyAgreement } from './tenancy-agreement';
 import { step as tenancyCya } from './tenancy-cya';
@@ -80,6 +84,10 @@ export const stepRegistry: Record<string, StepDefinition> = {
   'regulated-grounds': regulatedGrounds,
   'rent-arrears-claim': rentArrearsClaim,
   'rent-arrears-grounds': rentArrearsGrounds,
+  circumstances,
+  'defendant-circumstances': defendantCircumstances,
+  'claimant-circumstances': claimantCircumstances,
+  'situation-cya': situationCya,
   'other-grounds-claim': otherGroundsClaim,
   'other-grounds': otherGrounds,
   'ground-reason': groundReason,

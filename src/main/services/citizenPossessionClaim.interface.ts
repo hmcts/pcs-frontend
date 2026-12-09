@@ -223,6 +223,10 @@ export interface CitizenPossessionClaim {
   };
   /** The Proof of rent arrears task's answers, kept here only so a change of grounds can delete them. */
   rentArrears?: Record<string, unknown>;
+  circumstances?: {
+    defendantCircumstances?: string;
+    claimantCircumstances?: string;
+  };
 }
 
 /** Whether the claim is for a property in Wales, whose tenancy and grounds pages are asked differently. */

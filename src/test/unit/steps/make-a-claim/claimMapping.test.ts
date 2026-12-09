@@ -1043,3 +1043,37 @@ describe('the grounds', () => {
     });
   });
 });
+
+describe('the circumstances', () => {
+  it.each([
+    ['defendant-circumstances', 'defendantCircumstances'],
+    ['claimant-circumstances', 'claimantCircumstances'],
+  ] as const)('saves and reads back the answer to %s', (step, field) => {
+    const { saved, form, answered } = roundTrip(step, { [field]: ' The tenant has lost their job ' });
+    expect(saved.circumstances?.[field]).toBe('The tenant has lost their job');
+    expect(form).toEqual({ [field]: 'The tenant has lost their job' });
+    expect(answered).toBe(true);
+  });
+
+  it.each(['defendant-circumstances', 'claimant-circumstances'])(
+    'keeps a blank answer to %s as answered on Save and continue, and unanswered on Save for later',
+    step => {
+      const field = step === 'defendant-circumstances' ? 'defendantCircumstances' : 'claimantCircumstances';
+      const blank = roundTrip(step, { [field]: '   ' });
+      expect(blank.saved.circumstances?.[field]).toBe('');
+      expect(blank.answered).toBe(true);
+      const later = roundTrip(step, { [field]: '   ', action: 'saveForLater' });
+      expect(later.saved.circumstances?.[field]).toBeUndefined();
+      expect(later.answered).toBe(false);
+    }
+  );
+
+  it('keeps the other answer when one is saved', () => {
+    const { saved } = roundTrip(
+      'claimant-circumstances',
+      { claimantCircumstances: 'Mine' },
+      { circumstances: { defendantCircumstances: 'Theirs' } }
+    );
+    expect(saved.circumstances).toEqual({ defendantCircumstances: 'Theirs', claimantCircumstances: 'Mine' });
+  });
+});
