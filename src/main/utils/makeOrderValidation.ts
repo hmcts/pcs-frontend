@@ -303,8 +303,8 @@ function validateListing(
   if (hasListingOption) {
     date(`${prefix}-hearing-date-${when}`, dateMessage);
   }
-  // Court staff list the next possession list for its usual length, so only that needs no time estimate.
   const answer = (name: string): string => value(formData, name);
+  // Court staff list the next possession list for its usual length, so only that needs no time estimate.
   add(
     (when === 'next-list' && !timeEstimateTyped(answer, prefix)) || Boolean(timeEstimateOf(answer, prefix)),
     `${prefix}-time-estimate-days`,
