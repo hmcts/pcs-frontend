@@ -3,7 +3,7 @@ import { type OrderedListBuilder } from '@hmcts-cft/docweave';
 import { formatTime, formatTimeEstimate, parseTime, timeEstimateOf } from '../../../../utils/makeOrderFormat';
 import { type OrderData } from '../data';
 
-import { date, joinList, partyLabels, sentenceCase, value, values } from './common';
+import { date, partyLabels, sentenceCase, value, values } from './common';
 
 /** When the hearing is, after what the order says happens to its subject, as in "adjourned to" or "listed … on". */
 const WHEN: Record<string, string> = {
@@ -12,14 +12,11 @@ const WHEN: Record<string, string> = {
   specific: '',
 };
 
-/** What each direction asks the party to submit to the Court and all other parties. */
-const DIRECTIONS: Record<string, { party: 'claimant' | 'defendant'; text: string }> = {
+/** What each direction asks the party to submit to the Court, and whether a court fee may be due. */
+const DIRECTIONS: Record<string, { party: 'claimant' | 'defendant'; text: string; fees?: boolean }> = {
   defence: { party: 'defendant', text: 'a defence' },
-  counterclaim: {
-    party: 'defendant',
-    text: 'a defence and any counterclaim, having paid any court fees which are due,',
-  },
-  'claimant-reply': { party: 'claimant', text: 'a defence to the counterclaim and any reply' },
+  counterclaim: { party: 'defendant', text: 'a defence and any counterclaim', fees: true },
+  'claimant-reply': { party: 'claimant', text: 'a defence to the counterclaim and any reply to the defence' },
 };
 
 const FORMATS: Record<string, string> = {
@@ -49,7 +46,9 @@ export function addListing(
 ): void {
   const labels = partyLabels(data);
   const when = value(data, `${prefix}-when`);
-  const held = formats ? values(data, `${prefix}-format`).filter(format => FORMATS[format]) : [];
+  const held = formats ? FORMATS[value(data, `${prefix}-format`)] : undefined;
+  // Only a specific date has a time, which the judge may not know yet.
+  const time = when === 'specific' ? value(data, `${prefix}-specific-time`) : '';
   list.item(`${ids}-listing`, content => {
     if (!Object.keys(WHEN).includes(when)) {
       content.text(happens).fact(`${ids}-listing-option`, '[listing option not selected]', {
@@ -61,9 +60,9 @@ export function addListing(
     content.text(`${happens}${WHEN[when]}`).fact(`${ids}-hearing-date`, date(data, `${prefix}-hearing-date-${when}`), {
       sourceId: `${prefix}-hearing-date-${when}`,
     });
-    if (when === 'specific') {
-      const time = parseTime(value(data, `${prefix}-specific-time`));
-      content.text(' at ').fact(`${ids}-hearing-time`, time ? formatTime(time) : '[hearing time not provided]', {
+    if (time) {
+      const parsed = parseTime(time);
+      content.text(' at ').fact(`${ids}-hearing-time`, parsed ? formatTime(parsed) : '[hearing time not provided]', {
         sourceId: `${prefix}-specific-time`,
       });
     }
@@ -71,31 +70,27 @@ export function addListing(
       .text(' with a time estimate of ')
       .fact(`${ids}-time-estimate`, timeEstimate(data, prefix), { sourceId: `${prefix}-time-estimate-group` })
       .text('.');
-    if (held.length) {
-      content.text(' The hearing will be ').fact(
-        `${ids}-format`,
-        joinList(
-          held.map(format => FORMATS[format]),
-          'or'
-        ),
-        { sourceId: `${prefix}-format-group` }
-      );
-      content.text('.');
+    if (held) {
+      content
+        .text(' The hearing will be ')
+        .fact(`${ids}-format`, held, { sourceId: `${prefix}-format-group` })
+        .text('.');
     }
     if (when !== 'specific') {
       content.text(' Further details of the hearing will be provided by the Court.');
     }
   });
   const directions = values(data, `${prefix}-directions`);
-  for (const [direction, { party, text }] of Object.entries(DIRECTIONS)) {
+  for (const [direction, { party, text, fees }] of Object.entries(DIRECTIONS)) {
     if (directions.includes(direction)) {
+      const must = `${sentenceCase(labels[party])} must`;
       list.item(`${ids}-${direction}`, content => {
         content
-          .text(`${sentenceCase(labels[party])} must submit ${text} to the Court and all other parties by 4pm on `)
+          .text(`${must}, by 4pm on `)
           .fact(`${ids}-${direction}-date`, date(data, `${prefix}-${direction}-date`), {
             sourceId: `${prefix}-${direction}-date`,
           })
-          .text('.');
+          .text(`, submit to the Court ${text}.${fees ? ` ${must} pay any Court fees due.` : ''}`);
       });
     }
   }

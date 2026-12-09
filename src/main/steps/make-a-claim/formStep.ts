@@ -69,13 +69,17 @@ export function isRendering(formContent: BuiltFormContent): boolean {
   return 'allFieldsHaveOwnFieldset' in formContent;
 }
 
-/** The form builder only lets choice and date questions be the page heading; text inputs need it set here. */
+/** The form builder only lets radio and date questions be the page heading; text inputs and checkboxes need it set here. */
 function labelTextQuestionsAsPageHeading(formContent: BuiltFormContent): void {
   for (const field of formContent.fields ?? []) {
     const label = field.component?.label as Record<string, unknown> | undefined;
     if (field.isPageHeading && field.componentType === 'input' && label) {
       label.isPageHeading = true;
       label.classes = 'govuk-label--l';
+    }
+    const legend = (field.component?.fieldset as { legend?: Record<string, unknown> } | undefined)?.legend;
+    if (field.isPageHeading && legend) {
+      legend.isPageHeading = true;
     }
   }
 }
@@ -119,6 +123,12 @@ function stepIsAnswered(req: Request, stepName: string): boolean {
   return !mapping?.fromForm;
 }
 
+/** A page still to answer, at the item on it that is not yet answered when it asks about several. */
+export function unansweredStepUrl(req: Request, stepName: string): string {
+  const query = claimMappings[stepName]?.unansweredQuery?.(readClaim(req)) ?? '';
+  return `${getStepUrl(stepName, flowConfig, caseReferenceOf(req))}${query}`;
+}
+
 /**
  * Where Save and continue goes on a page opened from a summary page's Change link: back to that summary, unless
  * the change opened a question that still needs answering, which is asked first. The step's own next page, as
@@ -141,7 +151,7 @@ async function returnAfterChange(
   let next = await getNextStep(req, stepName, flowConfig, {});
   while (next && !isReturnToStep(next) && flowConfig.sections?.some(section => section.steps.includes(next!))) {
     if (!stepIsAnswered(req, next)) {
-      return withReturnTo(getStepUrl(next, flowConfig, caseReference), returnTo);
+      return withReturnTo(unansweredStepUrl(req, next), returnTo);
     }
     next = await getNextStep(req, next, flowConfig, {});
   }

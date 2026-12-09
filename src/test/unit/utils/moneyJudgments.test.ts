@@ -64,8 +64,9 @@ describe('moneyJudgments', () => {
         'suspended-arrears': '900',
         'suspended-mj-same-terms': 'yes',
         costs: 'yes',
-        'costs-choice': 'summary-same-terms',
-        'costs-summary-same-terms-amount': '200',
+        'costs-choice': 'def-pay-cl-summary',
+        'costs-def-pay-cl-summary-amount': '200',
+        'costs-same-terms': 'yes',
       },
       sides
     );
