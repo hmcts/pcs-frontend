@@ -14,7 +14,6 @@ nodejs:
   environment:
     REDIS_CONNECTION_STRING: redis://${SERVICE_NAME}-redis-master:6379
     OIDC_REDIRECT_URI: 'https://${SERVICE_FQDN}/oauth2/callback'
-    OIDC_ISSUER: 'https://hmcts-access.aat.platform.hmcts.net/o' # TEMP HDPI-10351: test hmcts-access sign-in. REMOVE BEFORE MERGE
     PCS_API_URL: '${PCS_API_URL}'
     CDAM_URL: '${CDAM_URL}'
     CCD_URL: '${DATA_STORE_URL_BASE}'
