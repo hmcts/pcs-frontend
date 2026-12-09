@@ -65,7 +65,7 @@ export class CreateCaseAPIAction implements IAction {
         });
         if (createResponse.status === 200 || createResponse.status === 201) {
           process.env.CASE_NUMBER = createResponse.data.id;
-          process.env.CASE_FID = createResponse.data.id.replace(/(.{4})(?=.)/g, '$1 ');
+          process.env.CASE_FID = createResponse.data.id.replace(/(.{4})(?=.)/g, '$1-');
           return;
         }
       } catch (error: unknown) {

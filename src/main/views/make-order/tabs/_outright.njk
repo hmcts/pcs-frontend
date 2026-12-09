@@ -3,7 +3,13 @@
 <h3 class="govuk-heading-m">Outright possession</h3>
 
 {% set byDateHtml %}
-  {{ compact.date({ id: "outright-by-date", legend: "Date possession is ordered by", legendHidden: true }) }}
+  {{ compact.date({
+    id: "outright-by-date",
+    legend: "Date possession is ordered by",
+    legendHidden: true,
+    pillsFrom: "hearing",
+    defaultPill: 14
+  }) }}
   {{ compact.text("outright-by-time", {
     label: "Time (optional)",
     hint: "For example, 16:00. Clear it to give no time.",

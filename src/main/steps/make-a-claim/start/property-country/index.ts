@@ -1,8 +1,13 @@
 import type { Request } from 'express';
 
 import { radioQuestion } from '../../fieldBuilders';
-import { PROPERTY_INELIGIBLE_URL, WALES_CLAIMANT_TYPE_URL, WHO_IS_CLAIMING_URL } from '../createClaim';
-import { offeredCountries, propertyCountry } from '../propertyCountry';
+import {
+  CHECK_YOUR_ANSWERS_URL,
+  PROPERTY_INELIGIBLE_URL,
+  WALES_CLAIMANT_TYPE_URL,
+  WHO_IS_CLAIMING_URL,
+} from '../createClaim';
+import { offeredCountries, offeredCountriesText, propertyCountry } from '../propertyCountry';
 import { propertyEligibilityRedirect } from '../propertyEligibility';
 import { createStartStep } from '../startStep';
 
@@ -35,8 +40,7 @@ export const step: StepDefinition = createStartStep({
           items.find(item => item.value === country) ?? { value: country, text: country, checked: chosen === country }
       );
     }
-    const last = countries[countries.length - 1];
-    const list = countries.length > 1 ? `${countries.slice(0, -1).join(', ')} ${t('conjunction')} ${last}` : last;
+    const list = offeredCountriesText(req, t);
     return { countries: list, pageTitle: t('pageTitle', { countries: list }) };
   },
   beforeRedirect: async req => {
@@ -56,6 +60,7 @@ export const step: StepDefinition = createStartStep({
     if (checked === 'Wales') {
       return req.res?.redirect(303, WALES_CLAIMANT_TYPE_URL);
     }
-    req.res?.redirect(303, WHO_IS_CLAIMING_URL);
+    const claimingForThemselves = getFormData(req, 'who-is-claiming').whoIsClaiming === 'MYSELF';
+    req.res?.redirect(303, claimingForThemselves ? CHECK_YOUR_ANSWERS_URL : WHO_IS_CLAIMING_URL);
   },
 });
