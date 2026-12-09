@@ -1,5 +1,10 @@
 export const accessYourCase = {
   mainHeader: `Cael myn achos`,
+  importantSubHeader: `Pwysig`,
+  checkYourClaimNumberSubHeader: `Gwiriwch eich rhif hawliad a’ch cod mynediad`,
+  youCanFindParagraph: `Gallwch ddod o hyd i’r ddau yn y pecyn a anfonwyd atoch. Peidiwch â defnyddio cyfeirnod gan eich landlord na’u cyfreithiwr.`,
+  enterYourClaimListItem: `Rhowch eich rhif hawliad yn union fel y mae’n ymddangos, er enghraifft 1234-5678-9012-3456`,
+  enterYourAccessCodeListItem: `Rhowch eich cod mynediad mewn priflythrennau, er enghraifft ABCD2345EFGH`,
   accessAndManageYourCaseParagraph: `Cael myn achos a'i reoli gan ddefnyddio rhif eich hawliad a'ch cod mynediad. Bydd y rhain yn y llythyr, yr e-bost neu'r pecyn a anfonwyd gan y llys.`,
   enterYourClaimNumberLabel: `Rhowch rif eich hawliad`,
   thisIs16DigitNumberHintText: `Rhif 16 digid yw hwn`,
