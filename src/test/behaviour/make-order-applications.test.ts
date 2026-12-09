@@ -474,8 +474,8 @@ describe('make an order: deciding applications', () => {
         'UPON the Court considering the papers without a hearing',
         "AND UPON considering the Second Defendant's application dated 9 October 2026",
         'IT IS ORDERED THAT:',
-        'Enforcement of the possession order is suspended on condition that the Defendants pay (i) the rent as it falls due plus (ii) the arrears of £850.00 by payments of £25.00 to the Claimant every week, the first instalment to be paid on or before 6 November 2026.',
-        'Payment of the above instalments made to the Claimant shall be applied first to any arrears prior to any order for costs.',
+        'Enforcement of the possession order is suspended on condition that the Defendants pay (i) the rent as it falls due plus (ii) the arrears of £850.00 by payments of £25.00 to the Claimant every week, the first payment to be made on or before 6 November 2026.',
+        'The above payments made to the Claimant shall be applied first to any arrears prior to any order for costs.',
       ]);
       expect((await app.post(WARRANT_PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
     });

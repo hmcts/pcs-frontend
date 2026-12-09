@@ -112,7 +112,7 @@ export function addOutrightClauses(list: OrderedListBuilder, data: OrderData): v
       if (plans.includes('instalments')) {
         addPaymentTerm(content, data, {
           kind: 'instalments',
-          lead: 'by instalment payments of £',
+          lead: 'by payments of £',
           fields: {
             amount: 'outright-mj-inst-amount',
             frequency: 'outright-mj-inst-freq',

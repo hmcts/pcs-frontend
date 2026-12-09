@@ -68,7 +68,7 @@
 
 {% set instalmentsHtml %}
   {% call compact.row({ groupLabel: "Instalment payments" }) %}
-    {{ compact.copy("Instalment payments of") }}
+    {{ compact.copy("Payments of") }}
     {{ compact.money({ id: "outright-mj-inst-amount", label: "Instalment amount", labelHidden: true }) }}
     {{ compact.select("outright-mj-inst-freq", {
       label: "Instalment frequency",
@@ -76,7 +76,7 @@
       items: compact.paymentFrequencies,
       default: "monthly"
     }) }}
-    {{ compact.copy("the first instalment to be paid on or before") }}
+    {{ compact.copy("the first payment to be made on or before") }}
     {{ compact.date({ id: "outright-mj-inst-date", legend: "First instalment deadline", legendHidden: true }) }}
   {% endcall %}
 {% endset %}

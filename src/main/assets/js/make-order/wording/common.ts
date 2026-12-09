@@ -216,13 +216,11 @@ export interface PaymentTerm {
   afterAmount?: string;
   /** Form field id prefix: `${prefix}-amount`, `${prefix}-date` and `${prefix}-frequency`. */
   fields: { amount: string; date: string; frequency?: string };
-  /** What regular payments call the first of them, unless "the first instalment to be paid". */
-  first?: string;
   /** Fact id prefix within the clause. */
   facts: string;
 }
 
-/** "payment of £X [to the claimant] by DATE" or "payments of £X every week, the first instalment to be paid on or before DATE". */
+/** "payment of £X [to the claimant] by DATE" or "payments of £X every week, the first payment to be made on or before DATE". */
 export function addPaymentTerm(content: InlineBuilder, data: OrderData, term: PaymentTerm): void {
   content
     .text(term.lead)
@@ -236,7 +234,7 @@ export function addPaymentTerm(content: InlineBuilder, data: OrderData, term: Pa
       .fact(`${term.facts}-frequency`, frequency(data, term.fields.frequency ?? ''), {
         sourceId: term.fields.frequency,
       })
-      .text(`, ${term.first ?? 'the first instalment to be paid'} on or before `);
+      .text(', the first payment to be made on or before ');
   }
   content.fact(`${term.facts}-date`, date(data, term.fields.date), { sourceId: term.fields.date });
 }
