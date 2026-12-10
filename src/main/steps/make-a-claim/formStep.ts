@@ -40,6 +40,11 @@ type MakeAClaimStepConfig = Omit<FormBuilderConfig, 'journeyFolder' | 'flowConfi
    * new defendant's address. By default it is.
    */
   keepsOwnRedirectOnReturn?: (req: Request) => boolean;
+  /**
+   * After a change from a summary page, the walk to the next unanswered page carries on past the Rent arrears
+   * summary, as for a change to how often rent is paid, which opens the due day, weekday or interval asked after it.
+   */
+  walksPastRentSummary?: boolean;
 };
 
 /** Labels and links every make a claim page uses, so templates need no knowledge of the journey's routes. */
@@ -138,7 +143,8 @@ async function returnAfterChange(
   req: Request,
   stepName: string,
   returnTo: ReturnToStep,
-  ownRedirect: string | undefined
+  ownRedirect: string | undefined,
+  walksPastRentSummary = false
 ): Promise<string> {
   const caseReference = caseReferenceOf(req);
   const summaryUrl = getStepUrl(returnTo, flowConfig, caseReference);
@@ -149,7 +155,9 @@ async function returnAfterChange(
     return summaryUrl;
   }
   let next = await getNextStep(req, stepName, flowConfig, {});
-  while (next && !isReturnToStep(next) && flowConfig.sections?.some(section => section.steps.includes(next!))) {
+  const stopsAt = (candidate: string) =>
+    isReturnToStep(candidate) && !(walksPastRentSummary && candidate === 'rent-summary');
+  while (next && !stopsAt(next) && flowConfig.sections?.some(section => section.steps.includes(next!))) {
     if (!stepIsAnswered(req, next)) {
       return withReturnTo(unansweredStepUrl(req, next), returnTo);
     }
@@ -158,19 +166,26 @@ async function returnAfterChange(
   return summaryUrl;
 }
 
-/** Saves the claim, sending the claimant to the draft changed page when another tab saved first. */
+/**
+ * Saves the claim, sending the claimant to the draft changed page when another tab saved first. Whether it was saved.
+ * `onRefused` runs before that redirect, because ending the response saves the session.
+ */
 export async function saveFromPage(
   req: Request,
   claim: CitizenPossessionClaim,
-  confirmedSections: readonly string[]
-): Promise<void> {
+  confirmedSections: readonly string[],
+  onRefused?: () => void
+): Promise<boolean> {
   try {
     await saveClaimDraft(req, claim, confirmedSections);
+    return true;
   } catch (error) {
     if (!isDraftChanged(error)) {
       throw error;
     }
+    onRefused?.();
     req.res?.redirect(303, draftChangedUrl(req.res.locals.validatedCase?.id ?? ''));
+    return false;
   }
 }
 
@@ -201,8 +216,14 @@ async function confirmSection(req: Request, cya: SectionCya): Promise<void> {
 
 /** Saves a page's answers, withdrawing the confirmation of the summary showing them when they changed. */
 async function saveAnswers(req: Request, stepName: string, apply: (claim: CitizenPossessionClaim) => void) {
+  // The rent statement start date lives in the session, set as the answers are applied; a refused save undoes it.
+  const remembered = req.session?.rentStatementPeriods;
   const claim = answeredClaim(req, apply);
-  await saveFromPage(req, claim, confirmationsAfterSave(readClaim(req), claim, stepName));
+  await saveFromPage(req, claim, confirmationsAfterSave(readClaim(req), claim, stepName), () => {
+    if (req.session) {
+      req.session.rentStatementPeriods = remembered;
+    }
+  });
 }
 
 /**
@@ -213,7 +234,7 @@ async function saveAnswers(req: Request, stepName: string, apply: (claim: Citize
 export function createMakeAClaimStep(config: MakeAClaimStepConfig): StepDefinition {
   const mapping = claimMappings[config.stepName];
   const sectionCya = isSectionCya(config.stepName) ? config.stepName : undefined;
-  const { redirectWhen, keepsOwnRedirectOnReturn: keepsOwnRedirect, ...stepConfig } = config;
+  const { redirectWhen, keepsOwnRedirectOnReturn: keepsOwnRedirect, walksPastRentSummary, ...stepConfig } = config;
   const keepsOwnRedirectOnReturn = keepsOwnRedirect ?? (sectionCya ? () => false : undefined);
   const ownRedirectAfterPost =
     config.resolveRedirectAfterPost ??
@@ -240,7 +261,7 @@ export function createMakeAClaimStep(config: MakeAClaimStepConfig): StepDefiniti
         return ownRedirect;
       }
       const keepOwn = ownRedirect && (keepsOwnRedirectOnReturn?.(req) ?? true);
-      return returnAfterChange(req, config.stepName, returnTo, keepOwn ? ownRedirect : undefined);
+      return returnAfterChange(req, config.stepName, returnTo, keepOwn ? ownRedirect : undefined, walksPastRentSummary);
     },
     extendGetContent: async (req: Request, formContent: BuiltFormContent) => {
       labelTextQuestionsAsPageHeading(formContent);
