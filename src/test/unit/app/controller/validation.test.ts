@@ -145,15 +145,16 @@ describe('validateForm', () => {
       expect(req.body.testField).toBe('1 bed < 2 beds');
     });
 
-    it('should still save input without its HTML on Save for later, which ignores errors', () => {
+    it('should save input without its HTML on Save for later, and still report it refused', () => {
       const req = {
         body: { testField: '<script>alert(1)</script>hello', action: 'saveForLater' },
         session: {},
       } as Partial<Request>;
 
-      validateForm(req as Request, emojiFields, {});
+      const errors = validateForm(req as Request, emojiFields, {});
 
       expect(req.body.testField).toBe('hello');
+      expect(errors.testField).toBe('Test field must not include < or >');
     });
   });
   describe('spaces and invisible characters', () => {

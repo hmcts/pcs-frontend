@@ -131,6 +131,10 @@ export function createPostHandler(
 
       const fieldErrors = getTranslationErrors(t, fields, undefined, interpolationValues);
       const errors = validateForm(req, fieldsWithLabels, { ...fieldErrors, ...stepSpecificErrors }, allFormData, t);
+      if (isSaveForLater && res.locals) {
+        // Save for later goes ahead whatever the errors; a step can read them to keep answers its page refuses
+        res.locals.saveForLaterErrors = errors;
+      }
 
       if (!isSaveForLater && Object.keys(errors).length > 0) {
         const formContent = buildFormContent(

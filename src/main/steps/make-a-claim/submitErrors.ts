@@ -18,6 +18,12 @@ export function isDraftChanged(error: unknown): boolean {
   return error instanceof CallbackRejectedError && error.reasons.includes(DRAFT_CHANGED);
 }
 
+/** Pages that remove an item from a summary, which are in no section themselves: they belong to that summary's. */
+const REMOVE_PAGE_SUMMARIES: Record<string, string> = {
+  'remove-claimant': SECTION_CYAS.aboutYou,
+  'remove-defendant': SECTION_CYAS.defendants,
+};
+
 /**
  * Where a save refused because another tab changed the claim goes: the check your answers page of the section the
  * refused page is in, reloaded with the claim as it is now and explaining it was changed elsewhere. A page in no
@@ -25,7 +31,9 @@ export function isDraftChanged(error: unknown): boolean {
  */
 export function draftChangedUrl(caseId: string, stepName?: string): string {
   const section = stepName ? flowConfig.sections?.find(candidate => candidate.steps.includes(stepName)) : undefined;
-  const sectionCya = section ? SECTION_CYAS[section.id as keyof typeof SECTION_CYAS] : undefined;
+  const sectionCya =
+    (stepName ? REMOVE_PAGE_SUMMARIES[stepName] : undefined) ??
+    (section ? SECTION_CYAS[section.id as keyof typeof SECTION_CYAS] : undefined);
   return `${getStepUrl(sectionCya ?? 'check-your-answers', flowConfig, caseId)}?submitError=${DRAFT_CHANGED}`;
 }
 

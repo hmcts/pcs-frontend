@@ -453,22 +453,21 @@ export function validateForm(
           req.body[fieldName] = tidied;
           formData[fieldName] = tidied;
         }
-        // Input that looks like HTML is refused rather than silently changed, so a claimant's answer is never
-        // saved as something other than what they typed. Save for later ignores errors, so it still saves the
-        // answer without the HTML, as before.
+        // Input that looks like HTML is refused rather than silently changed, so an answer is never saved as
+        // something other than what was typed. Save for later ignores errors: it saves the answer without the HTML
+        // for a journey that doesn't act on them, and the error tells one that does that the answer was refused.
         const sanitizedText = stripHtmlTags(tidied);
         if (sanitizedText !== tidied) {
           if (req.body?.action === 'saveForLater') {
             value = sanitizedText;
             req.body[fieldName] = sanitizedText;
             formData[fieldName] = sanitizedText;
-          } else {
-            const htmlNotAllowedMsg = translations?.defaultHtmlNotAllowed?.replace(
-              '{fieldName}',
-              fieldDisplayName(field, fieldName)
-            );
-            errors[fieldName] = htmlNotAllowedMsg || `${fieldDisplayName(field, fieldName)} must not include < or >`;
           }
+          const htmlNotAllowedMsg = translations?.defaultHtmlNotAllowed?.replace(
+            '{fieldName}',
+            fieldDisplayName(field, fieldName)
+          );
+          errors[fieldName] = htmlNotAllowedMsg || `${fieldDisplayName(field, fieldName)} must not include < or >`;
         }
       }
 

@@ -29,6 +29,8 @@ describe('draft changed elsewhere', () => {
     expect(draftChangedUrl(CASE, 'claimant-name')).toBe(page('claimant-cya'));
     expect(draftChangedUrl(CASE, 'claimant-cya')).toBe(page('claimant-cya'));
     expect(draftChangedUrl(CASE, 'defendant-name')).toBe(page('defendant-cya'));
+    expect(draftChangedUrl(CASE, 'remove-claimant')).toBe(page('claimant-cya'));
+    expect(draftChangedUrl(CASE, 'remove-defendant')).toBe(page('defendant-cya'));
     expect(draftChangedUrl(CASE, 'not-a-step')).toBe(page('check-your-answers'));
   });
 

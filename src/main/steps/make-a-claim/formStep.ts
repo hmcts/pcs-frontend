@@ -187,9 +187,31 @@ async function confirmSection(req: Request, cya: SectionCya): Promise<void> {
   );
 }
 
-/** Saves a page's answers, withdrawing the confirmation of the summary showing them when they changed. */
+/** Whether the form gives an answer for a field: its own value, or one of its parts, such as a date's day. */
+function hasAnswer(body: Record<string, unknown> | undefined, fieldName: string): boolean {
+  return Object.entries(body ?? {}).some(
+    ([key, value]) =>
+      (key === fieldName || key.startsWith(`${fieldName}-`) || key.startsWith(`${fieldName}.`)) &&
+      (Array.isArray(value) ? value.length > 0 : String(value ?? '').trim() !== '')
+  );
+}
+
+/**
+ * Whether Save for later is saving an answer the page would refuse, such as a name with an emoji or one that is too
+ * long. Unanswered questions are fine: Save for later is for leaving a page part done.
+ */
+function savesRefusedAnswer(req: Request): boolean {
+  const errors = req.res?.locals.saveForLaterErrors as Record<string, unknown> | undefined;
+  return req.body?.action === 'saveForLater' && Object.keys(errors ?? {}).some(name => hasAnswer(req.body, name));
+}
+
+/**
+ * Saves a page's answers, withdrawing the confirmation of the summary showing them when they changed. Save for later
+ * with an answer the page would refuse keeps the page's saved answers instead, so nothing the claimant could not
+ * continue with is stored, and the section can't be confirmed with it.
+ */
 async function saveAnswers(req: Request, stepName: string, apply: (claim: CitizenPossessionClaim) => void) {
-  const claim = answeredClaim(req, apply);
+  const claim = answeredClaim(req, savesRefusedAnswer(req) ? () => undefined : apply);
   await saveFromPage(req, claim, confirmationsAfterSave(readClaim(req), claim, stepName));
 }
 

@@ -42,6 +42,39 @@ describe('where a refused save sends the claimant (HDPI-10428)', () => {
   });
 });
 
+describe('Save for later with an answer the page would refuse (HDPI-10429)', () => {
+  const saved = { claimant: { individualOrOrganisation: 'INDIVIDUAL' as const, firstName: 'Jo', lastName: 'Smith' } };
+  const saveFrom = async (body: Record<string, unknown>, errors: Record<string, string>) => {
+    jest.mocked(saveClaimDraft).mockReset().mockResolvedValue(undefined);
+    createMakeAClaimStep({ stepName: 'claimant-name', fields: [] });
+    const req = {
+      body,
+      originalUrl: '/case/1/make-a-claim/claimant-name',
+      res: {
+        locals: { validatedCase: { id: '1', data: { citizenPossessionClaim: saved } }, saveForLaterErrors: errors },
+      },
+    } as unknown as Request;
+    await built!.beforeRedirect!(req);
+    return jest.mocked(saveClaimDraft).mock.calls[0][1].claimant;
+  };
+
+  it("keeps the page's saved answers instead of storing one it would refuse", async () => {
+    const claimant = await saveFrom(
+      { action: 'saveForLater', firstName: 'Jo😀', lastName: 'X'.repeat(70) },
+      { firstName: 'Must only include letters', lastName: 'Must be 60 characters or less' }
+    );
+    expect(claimant).toMatchObject({ firstName: 'Jo', lastName: 'Smith' });
+  });
+
+  it('still saves a part-answered page, where the only errors are unanswered questions', async () => {
+    const claimant = await saveFrom(
+      { action: 'saveForLater', firstName: 'Joanna', lastName: '' },
+      { lastName: 'Enter your last name' }
+    );
+    expect(claimant).toMatchObject({ firstName: 'Joanna', lastName: undefined });
+  });
+});
+
 describe('a page that redirects requests it cannot be shown for', () => {
   const step = (redirect?: string) =>
     createMakeAClaimStep({ stepName: 'remove-defendant', fields: [], redirectWhen: () => redirect });

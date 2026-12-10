@@ -34,7 +34,7 @@ export function createSectionSummaryStep({
         ...(draftChanged.length > 0
           ? {
               errorSummary: {
-                titleText: getTranslationFunction(req, ['makeAClaim'])('makeAClaim:summary.problem'),
+                titleText: getTranslationFunction(req, ['common'])('common:errors.title'),
                 errorList: draftChanged,
               },
             }

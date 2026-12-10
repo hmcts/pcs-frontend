@@ -71,7 +71,15 @@ export class Csrf {
   }
 }
 
-/** A form posted from a page by the browser, which can be sent back to that page, rather than a script's request. */
+/**
+ * A form the browser posted from a page, which can be sent back to that page, rather than a script's request such as
+ * a file upload. Browsers mark a page's own form posts as navigations; without that header, only a request asking for
+ * HTML counts.
+ */
 function isPagePost(req: Request): boolean {
-  return req.method === 'POST' && !req.xhr && req.accepts(['html', 'json']) === 'html';
+  if (req.method !== 'POST') {
+    return false;
+  }
+  const mode = req.get('sec-fetch-mode');
+  return mode ? mode === 'navigate' : /text\/html/.test(req.get('accept') ?? '');
 }

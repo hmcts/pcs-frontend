@@ -394,12 +394,8 @@ export const claimMappings: Record<string, StepMapping> = {
     toForm: claim => ({ firstName: claim.claimant?.firstName, lastName: claim.claimant?.lastName }),
     fromForm: (claim, body) =>
       setNested(claim, 'claimant', claimant => {
-        const firstName = text(body.firstName);
-        const lastName = text(body.lastName);
-        if (isAcceptedPersonName(firstName, lastName)) {
-          claimant.firstName = firstName;
-          claimant.lastName = lastName;
-        }
+        claimant.firstName = text(body.firstName);
+        claimant.lastName = text(body.lastName);
       }),
     isAnswered: claim => Boolean(claim.claimant?.firstName && claim.claimant?.lastName),
   },
@@ -408,10 +404,7 @@ export const claimMappings: Record<string, StepMapping> = {
     toForm: claim => ({ organisationName: claim.claimant?.organisationName }),
     fromForm: (claim, body) =>
       setNested(claim, 'claimant', claimant => {
-        const organisationName = text(body.organisationName);
-        if (isAcceptedName(organisationName, FIELD_LIMITS.organisationName)) {
-          claimant.organisationName = organisationName;
-        }
+        claimant.organisationName = text(body.organisationName);
       }),
     isAnswered: claim => Boolean(claim.claimant?.organisationName),
   },
@@ -529,12 +522,8 @@ export const claimMappings: Record<string, StepMapping> = {
     },
     fromForm: (claim, body, req) =>
       updateAdditionalClaimant(claim, req, claimant => {
-        const firstName = text(body.firstName);
-        const lastName = text(body.lastName);
-        if (isAcceptedPersonName(firstName, lastName)) {
-          claimant.firstName = firstName;
-          claimant.lastName = lastName;
-        }
+        claimant.firstName = text(body.firstName);
+        claimant.lastName = text(body.lastName);
       }),
   },
 
@@ -544,10 +533,7 @@ export const claimMappings: Record<string, StepMapping> = {
     }),
     fromForm: (claim, body, req) =>
       updateAdditionalClaimant(claim, req, claimant => {
-        const organisationName = text(body.organisationName);
-        if (isAcceptedName(organisationName, FIELD_LIMITS.organisationName)) {
-          claimant.organisationName = organisationName;
-        }
+        claimant.organisationName = text(body.organisationName);
       }),
   },
 
@@ -875,26 +861,6 @@ export const claimMappings: Record<string, StepMapping> = {
     },
   },
 };
-
-const EMOJI = /[\p{Emoji_Presentation}\p{Extended_Pictographic}]/u;
-
-/**
- * Whether a name is one its page accepts: no emoji and no longer than its limit. Save for later skips the page's
- * checks, so the name mappings keep the saved name rather than store one Save and continue would refuse, and which
- * the section could then be confirmed with.
- */
-function isAcceptedName(name: string | undefined, limit: number): boolean {
-  return name === undefined || (name.length <= limit && !EMOJI.test(name));
-}
-
-/** Whether a first and last name are ones the name page accepts, each and together. */
-function isAcceptedPersonName(firstName: string | undefined, lastName: string | undefined): boolean {
-  return (
-    isAcceptedName(firstName, FIELD_LIMITS.claimantFirstName) &&
-    isAcceptedName(lastName, FIELD_LIMITS.claimantLastName) &&
-    [firstName, lastName].filter(Boolean).join(' ').length <= FIELD_LIMITS.claimantName
-  );
-}
 
 /** The ground a reason page is about: ?ground=, or the first that needs a reason. */
 export function groundForReasonOf(req: Request, claim: CitizenPossessionClaim): string | undefined {
