@@ -342,9 +342,8 @@ export async function saveClaimDraft(
       [...(stored?.confirmedSections ?? [])].sort(),
       [...(normalised.confirmedSections ?? [])].sort()
     );
-    // Nor is a save whose own answers the stored claim no longer has room for, as for a name typed in a tab still
-    // showing "an individual" after another tab chose "a registered company": normalising against the stored
-    // answers drops it, so what is left matches what is stored, but the claimant's answer was never saved.
+    // Nor is a save that normalising drops answers from, such as a name from a page still showing "an individual"
+    // once the claim is "a registered company": what is left can match what is stored without the name being saved.
     if (
       !sameConfirmations ||
       dropsAnswers(answersOf(claim), answersOf(normalised)) ||
