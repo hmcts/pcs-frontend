@@ -765,6 +765,17 @@ describe('grounds for possession on a secure or standard contract in Wales', () 
     expect(body).not.toContain('paragraph 25B(2) of Schedule 12');
   });
 
+  it('refuses a mandatory ground a secure contract does not offer, from a page left open before the contract changed', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(SECURE);
+    const refused = await app.post(claimPath('wales-grounds'), {
+      walesMandatoryGrounds: ['SERIOUS_ARREARS_PERIODIC_S181'],
+    });
+    expect(refused.location).toBeUndefined();
+    expect(text(refused.text)).toContain('Select at least one ground for possession');
+    expect(storedClaim().grounds?.walesMandatoryGrounds).toBeUndefined();
+  });
+
   it.each([
     ['a standard contract', WALES],
     ['a secure contract', SECURE],
