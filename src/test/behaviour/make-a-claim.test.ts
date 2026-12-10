@@ -1681,9 +1681,12 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
       'Notice given under a landlord’s break clause (section 199)',
       'Notice given in relation to end of converted fixed term standard contract (paragraph 25B(2) of Schedule 12)',
     ]);
-    expect(text(grounds.body.innerHTML)).toContain(
-      'On the notice you served, you should have already selected your possession grounds.'
+    const shown = text(grounds.body.innerHTML);
+    expect(shown).toContain(
+      'You may have already given the defendants notice of your intention to begin possession proceedings.'
     );
+    expect(shown).toContain('More information about possession grounds (opens in new tab).');
+    expect(shown).toContain('Discretionary grounds Select all that apply');
   });
 
   it('asks a property in Wales for its grounds on one page, not the England questions', async () => {
