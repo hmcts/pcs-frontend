@@ -132,3 +132,4 @@ export * from './genApps-page-data/viewAllApplications.page.data';
 export * from './genApps-page-data/payForYourApplication.page.data';
 // export * from './genApps-page-data/paymentDetails.page.data';
 export * from './genApps-page-data/confirmYourPayment.page.data';
+export * from './idamSignIn.page.data';
