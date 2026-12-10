@@ -19,6 +19,7 @@ jest.mock('@modules/logger', () => ({
   Logger: {
     getLogger: jest.fn().mockReturnValue({
       info: jest.fn(),
+      warn: jest.fn(),
       error: jest.fn(),
     }),
   },
@@ -119,6 +120,12 @@ describe('Csrf', () => {
 
       expect(res.redirect).toHaveBeenCalledWith(303, '/p?index=1');
       expect(next).not.toHaveBeenCalled();
+    });
+
+    it('only sends the user back to a page on this site', () => {
+      const { res } = run({ session: {} as Request['session'], originalUrl: '//evil.example/x' }, 'invalid');
+
+      expect(res.redirect).toHaveBeenCalledWith(303, '/');
     });
 
     it('still refuses a signed-in user whose token does not match', () => {

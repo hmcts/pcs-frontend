@@ -2,6 +2,7 @@ import { csrfSync } from 'csrf-sync';
 import { Express, NextFunction, Request, RequestHandler, Response } from 'express';
 
 import { Logger } from '@modules/logger';
+import { safeRedirect303 } from '@utils/safeRedirect';
 
 export class Csrf {
   logger = Logger.getLogger('csrf');
@@ -39,7 +40,8 @@ export class Csrf {
       csrfSynchronisedProtection(req, res, (error?: unknown) => {
         if (error === invalidCsrfTokenError && !req.session?.user && isPagePost(req)) {
           this.logger.info('Form posted after the session ended; opening the page again', { path: req.path });
-          return res.redirect(303, req.originalUrl);
+          // Only ever back to a page on this site: a crafted URL such as //evil.example goes to the home page.
+          return safeRedirect303(res, req.originalUrl);
         }
         next(error);
       });
