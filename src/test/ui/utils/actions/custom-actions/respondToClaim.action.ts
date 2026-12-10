@@ -1547,7 +1547,10 @@ export class RespondToClaimAction implements IAction {
       this.recordAnswer(checkYourAnswersRTC.rtcUploadedDocumentsQuestion, uploadedFiles);
       await performAction('uploadFile', uploadDocs.files);
     } else {
-      this.recordAnswer(checkYourAnswersRTC.rtcUploadedDocumentsQuestion, checkYourAnswersRTC.rtcNoDocumentsUploadedValue);
+      this.recordAnswer(
+        checkYourAnswersRTC.rtcUploadedDocumentsQuestion,
+        checkYourAnswersRTC.rtcNoDocumentsUploadedValue
+      );
     }
     await performAction('clickButton', uploadFiles.saveAndContinueButton);
   }
@@ -1608,9 +1611,14 @@ export class RespondToClaimAction implements IAction {
     rtcCyaMap.clear();
     const rowsLocator = page.locator('.govuk-summary-list__row:visible');
     await rowsLocator.first().waitFor({ state: 'visible', timeout: 15000 });
-    if (FieldsStore.getAll().has(checkYourAnswersRTC.rtcUploadedDocumentsQuestion) && (!isSectionCya || sectionName === 'uploadFiles')) {
+    if (
+      FieldsStore.getAll().has(checkYourAnswersRTC.rtcUploadedDocumentsQuestion) &&
+      (!isSectionCya || sectionName === 'uploadFiles')
+    ) {
       const uploadedFilesLabel =
-        isSectionCya || isLRJourney ? checkYourAnswersRTC.rtcUploadedDocumentsQuestion : checkYourAnswersRTC.rtcFinalCyaUploadedDocumentsQuestion;
+        isSectionCya || isLRJourney
+          ? checkYourAnswersRTC.rtcUploadedDocumentsQuestion
+          : checkYourAnswersRTC.rtcFinalCyaUploadedDocumentsQuestion;
       await page
         .locator('.govuk-summary-list__row:visible')
         .filter({ has: page.locator('.govuk-summary-list__key', { hasText: uploadedFilesLabel }) })
@@ -1641,7 +1649,8 @@ export class RespondToClaimAction implements IAction {
       const displayedKeyText = (await row.locator('.govuk-summary-list__key').first().innerText()).trim();
       const keyText =
         isFinalCya &&
-        (displayedKeyText === checkYourAnswersRTC.rtcFinalCyaUploadedDocumentsQuestion || displayedKeyText === checkYourAnswersRTC.rtcUploadedDocumentsQuestion)
+        (displayedKeyText === checkYourAnswersRTC.rtcFinalCyaUploadedDocumentsQuestion ||
+          displayedKeyText === checkYourAnswersRTC.rtcUploadedDocumentsQuestion)
           ? checkYourAnswersRTC.rtcUploadedDocumentsQuestion
           : displayedKeyText;
       const valueCell = row.locator('.govuk-summary-list__value').first();
@@ -1676,7 +1685,9 @@ export class RespondToClaimAction implements IAction {
       }
 
       const expectedLabel =
-        isLRJourney && expectedKey === checkYourAnswersRTC.rtcUploadedDocumentsQuestion ? 'Uploaded files' : expectedKey;
+        isLRJourney && expectedKey === checkYourAnswersRTC.rtcUploadedDocumentsQuestion
+          ? 'Uploaded files'
+          : expectedKey;
       mismatches.push(
         `key: "${expectedLabel}" -> Expected value containing "${expectedValue}" but the CYA row key was not found`
       );
