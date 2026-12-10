@@ -39,7 +39,9 @@ describe('initClientErrorReporting', () => {
 
     throwUncaught(new Error('broken'));
 
-    expect(JSON.parse(mockFetch.mock.calls[0][1].body).journey).toBe('confirm-order-review');
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual(
+      expect.objectContaining({ journey: 'confirm-order-review', page: 'record' })
+    );
   });
 
   it('does nothing on other pages', () => {

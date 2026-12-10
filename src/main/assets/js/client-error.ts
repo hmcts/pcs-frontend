@@ -1,6 +1,6 @@
 export const CLIENT_ERROR_PATH = '/client-error';
 // The judge's make order journey and the caseworker's order review journey.
-const REPORTED_JOURNEY = /^\/case\/[^/]+\/(make-order|confirm-order-review)(?:\/|$)/;
+const REPORTED_JOURNEY = /^\/case\/[^/]+\/(make-order|confirm-order-review)(?:\/([a-z-]+))?\/?$/;
 const MAX_REPORTS_PER_PAGE = 5;
 
 /**
@@ -8,7 +8,7 @@ const MAX_REPORTS_PER_PAGE = 5;
  * The server keeps only our bundles' file:line:col frames, so nothing the user typed reaches the logs.
  */
 export function initClientErrorReporting(): () => void {
-  const journey = REPORTED_JOURNEY.exec(window.location.pathname)?.[1];
+  const [, journey, page] = REPORTED_JOURNEY.exec(window.location.pathname) ?? [];
   const csrfToken = document.querySelector<HTMLInputElement>('input[name="_csrf"]')?.value;
   if (!journey || !csrfToken) {
     return () => undefined;
@@ -24,7 +24,7 @@ export function initClientErrorReporting(): () => void {
       method: 'POST',
       keepalive: true,
       headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
-      body: JSON.stringify({ journey, name: error.name, stack: error.stack }),
+      body: JSON.stringify({ journey, page, name: error.name, stack: error.stack }),
     }).catch(() => undefined);
   };
 
