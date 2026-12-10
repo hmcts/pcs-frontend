@@ -142,7 +142,8 @@ export async function getPinUserAt(index: number, timeoutMs = SHORT_TIMEOUT * ac
   return pinUsers[index] as PinUser;
 }
 
-async function waitUntilCaseIssued(): Promise<void> {
+// Resolves with the number of defendants on the issued case: pcs-api generates one PIN per defendant.
+async function waitUntilCaseIssued(): Promise<number> {
   const getCaseApi = Axios.create(createCaseEventTokenApiData.createCaseApiInstance());
   const maxRetries = actionRetries;
   const delayMs = SHORT_TIMEOUT;
@@ -153,15 +154,15 @@ async function waitUntilCaseIssued(): Promise<void> {
     caseStatus = String(response?.data?.state).trim().toUpperCase();
 
     if (caseStatus === 'CASE_ISSUED') {
-      return;
+      const allDefendants = response?.data?.data?.allDefendants;
+      return Array.isArray(allDefendants) && allDefendants.length > 0 ? allDefendants.length : 1;
     }
 
-    if (attempt === maxRetries) {
-      throw new Error(`Case is not ISSUED. Last observed status: ${caseStatus || 'UNKNOWN'}`);
+    if (attempt < maxRetries) {
+      await new Promise(res => setTimeout(res, delayMs));
     }
-
-    await new Promise(res => setTimeout(res, delayMs));
   }
+  throw new Error(`Case is not ISSUED. Last observed status: ${caseStatus || 'UNKNOWN'}`);
 }
 
 export class FetchPINsAndValidateAccessCodeAPIAction implements IAction {
@@ -179,19 +180,25 @@ export class FetchPINsAndValidateAccessCodeAPIAction implements IAction {
 
   private async fetchPINsAPI(): Promise<void> {
     const fetchPinsApi = Axios.create(fetchPINsApiData.fetchPINSApiInstance());
-    await waitUntilCaseIssued();
+    const expectedPins = await waitUntilCaseIssued();
 
+    // pcs-api generates PINs in one background task per defendant, so they appear one at a time.
+    // Wait for every defendant's PIN, not just the first, or later name lookups miss a defendant.
     const maxRetries = actionRetries * 2 + 4;
     const delayMs = SHORT_TIMEOUT;
+    let pinCount = 0;
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       const response = await fetchPinsApi.get(fetchPINsApiData.fetchPINsApiEndPoint());
-      if (Object.keys(response.data).length > 0) {
+      pinCount = Object.keys(response.data).length;
+      if (pinCount >= expectedPins) {
         updatePinUsers(response.data);
         return;
       }
       await new Promise(res => setTimeout(res, delayMs));
     }
-    throw new Error('PINs were not generated after multiple retries once case reached CASE_ISSUED');
+    throw new Error(
+      `Expected ${expectedPins} PINs (one per defendant) once case reached CASE_ISSUED but found ${pinCount}`
+    );
   }
 
   private async validateAccessCodeAPI(): Promise<void> {
