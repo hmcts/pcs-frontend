@@ -4,15 +4,16 @@
   "hint": "cyA licensed agent is an agent licensed by Rent Smart Wales to carry out letting and management work for you. CONTENT TBC",
   "labels": {
     "licensedAgentName": "cyAgent’s name",
-    "licensedAgentRegistrationNumber": "cyAgent’s registration number"
+    "licensedAgentRegistrationNumber": "cyAgent’s licence number"
   },
   "errors": {
     "licensedAgentAppointed": "cySelect whether you have appointed a licensed agent",
     "licensedAgentName": "cyEnter the agent’s name",
-    "licensedAgentRegistrationNumber": "cyEnter the agent’s registration number"
+    "licensedAgentRegistrationNumber": "cyEnter the agent’s licence number",
+    "licensedAgentRegistrationNumberFormat": "cyEnter an agent’s licence number that starts with LR"
   },
   "fieldNames": {
     "licensedAgentName": "cyThe agent’s name",
-    "licensedAgentRegistrationNumber": "cyThe agent’s registration number"
+    "licensedAgentRegistrationNumber": "cyThe agent’s licence number"
   }
 }

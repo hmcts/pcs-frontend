@@ -405,6 +405,7 @@
   "submitErrors": {
     "required": "cyAnswer the question on ‘{{page}}’",
     "tooLong": "cyYour answer on ‘{{page}}’ is too long. Make it shorter",
+    "invalidFormat": "cyYour answer on ‘{{page}}’ is not in the correct format. Check it and try again",
     "checkAnswers": "cySome of your answers are missing. Check each section of your claim",
     "draftNotFound": "cyWe could not find your saved answers. Start your claim again",
     "draftChanged": "cyYour claim was changed in another tab or window. Check your answers below, then submit your claim again",

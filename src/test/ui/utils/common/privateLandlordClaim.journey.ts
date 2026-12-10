@@ -266,7 +266,7 @@ async function completeWrittenTermsAndLicence(page: Page): Promise<void> {
     page.getByRole('heading', { level: 1, name: 'Are you registered and licensed with Rent Smart Wales?' })
   ).toBeVisible();
   await page.getByRole('radio', { name: 'Yes', exact: true }).check();
-  await page.getByLabel('Landlord registration number').fill('RSW-0001');
+  await page.getByLabel('Landlord registration number').fill('RN0001');
   await saveAndContinue(page);
 }
 

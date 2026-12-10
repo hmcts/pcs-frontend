@@ -869,7 +869,7 @@ describe('grounds for possession on an Other tenancy or occupation contract', ()
     givenClaim(WALES_OTHER);
     const answered = await app.post(claimPath('rent-smart-wales'), {
       rentSmartWalesLicensed: 'yes',
-      'rentSmartWalesLicensed.landlordRegistrationNumber': 'RSW-1',
+      'rentSmartWalesLicensed.landlordRegistrationNumber': 'RN1',
     });
     expect(answered.location).toMatch(new RegExp(`^${claimPath('other-tenancy-grounds')}`));
   });

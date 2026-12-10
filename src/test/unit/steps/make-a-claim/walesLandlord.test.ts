@@ -3,6 +3,7 @@ import type { Request } from 'express';
 import { CallbackRejectedError } from '../../../../main/HttpError';
 import type { CitizenPossessionClaim } from '../../../../main/services/citizenPossessionClaim.interface';
 import { claimMappings } from '../../../../main/steps/make-a-claim/claimMapping';
+import { prefixValidator } from '../../../../main/steps/make-a-claim/formValues';
 import { submitRefusalOutcome } from '../../../../main/steps/make-a-claim/submitErrors';
 import {
   cannotContinueUrl,
@@ -219,5 +220,32 @@ describe('Wales landlord mappings', () => {
       roundTrip('uploaded-documents', { uploadedDocumentChecklist: ['NOTICE_SERVED', 'NOT_A_DOCUMENT'] }).saved
         .otherInformation?.uploadedDocumentChecklist
     ).toEqual(['NOTICE_SERVED']);
+  });
+});
+
+describe('prefixValidator', () => {
+  const landlord = prefixValidator('RN', 'errors.format');
+  const agent = prefixValidator('LR', 'errors.format');
+
+  it.each(['RN12345', 'rn12345', '  Rn12345  ', 'RN'])('accepts %j as a landlord registration number', value => {
+    expect(landlord(value)).toBe(true);
+  });
+
+  it.each(['LR12345', 'R N1', '12345RN', 'RSW-1'])('refuses %j as a landlord registration number', value => {
+    expect(landlord(value)).toBe('errors.format');
+  });
+
+  it.each(['LR12345', 'lr12345', ' lR12345 '])('accepts %j as an agent licence number', value => {
+    expect(agent(value)).toBe(true);
+  });
+
+  it.each(['RN12345', 'L R1', 'AG1'])('refuses %j as an agent licence number', value => {
+    expect(agent(value)).toBe('errors.format');
+  });
+
+  it('passes a blank or missing value on to the required check', () => {
+    expect(landlord('')).toBe(true);
+    expect(landlord('   ')).toBe(true);
+    expect(landlord(undefined)).toBe(true);
   });
 });

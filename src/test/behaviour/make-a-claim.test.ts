@@ -89,7 +89,7 @@ const WALES_LANDLORD_ANSWERS = {
   writtenTermsAvailable: 'NO',
   noWrittenTermsReason: 'Lost',
   rentSmartWalesLicensed: 'YES',
-  landlordRegistrationNumber: 'RSW-1',
+  landlordRegistrationNumber: 'RN1',
   depositReceived: 'NO',
   houseInMultipleOccupation: 'NO',
   energyPerformanceServed: 'NO',
@@ -1448,7 +1448,7 @@ describe('the Wales private landlord questions and where a claim cannot continue
         await app.post(claimPath('licensed-agent'), {
           licensedAgentAppointed: 'yes',
           'licensedAgentAppointed.licensedAgentName': 'Lettings Ltd',
-          'licensedAgentAppointed.licensedAgentRegistrationNumber': 'LA-1',
+          'licensedAgentAppointed.licensedAgentRegistrationNumber': 'LR1',
         })
       ).location
     ).toMatch(toStep('wales-grounds'));
@@ -3206,7 +3206,7 @@ describe('submitting the claim', () => {
     const body = text(document.body.innerHTML);
     expect(body).toContain('What is their name? Jo Smith');
     expect(body).toContain('Type of notice served Form RHW20');
-    expect(body).toMatch(/Registered and licensed with Rent Smart Wales Yes\s*RSW-1/);
+    expect(body).toMatch(/Registered and licensed with Rent Smart Wales Yes\s*RN1/);
     expect(body).toMatch(/Can you upload a copy of the energy performance certificate\? No\s*Not issued/);
     expect(body).toContain('Can you upload a copy of the current gas safety report? No');
     expect(body).not.toContain('Do you have grounds for possession?');

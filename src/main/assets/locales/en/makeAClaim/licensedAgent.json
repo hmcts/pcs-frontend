@@ -4,15 +4,16 @@
   "hint": "A licensed agent is an agent licensed by Rent Smart Wales to carry out letting and management work for you. CONTENT TBC",
   "labels": {
     "licensedAgentName": "Agent’s name",
-    "licensedAgentRegistrationNumber": "Agent’s registration number"
+    "licensedAgentRegistrationNumber": "Agent’s licence number"
   },
   "errors": {
     "licensedAgentAppointed": "Select whether you have appointed a licensed agent",
     "licensedAgentName": "Enter the agent’s name",
-    "licensedAgentRegistrationNumber": "Enter the agent’s registration number"
+    "licensedAgentRegistrationNumber": "Enter the agent’s licence number",
+    "licensedAgentRegistrationNumberFormat": "Enter an agent’s licence number that starts with LR"
   },
   "fieldNames": {
     "licensedAgentName": "The agent’s name",
-    "licensedAgentRegistrationNumber": "The agent’s registration number"
+    "licensedAgentRegistrationNumber": "The agent’s licence number"
   }
 }

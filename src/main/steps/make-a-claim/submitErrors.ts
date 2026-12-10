@@ -131,7 +131,13 @@ const INELIGIBLE_REDIRECTS: Record<string, string> = {
   WHO_IS_CLAIMING_NOT_ELIGIBLE: `${MAKE_A_CLAIM_START_ROUTE}/who-is-claiming`,
 };
 
-const ANSWER_REFUSAL = /^(REQUIRED|TOO_LONG):([A-Za-z]+(?:\[\d+\])?(?:\.[A-Za-z0-9_]+(?:\[\d+\])?)*)$/;
+const SUBMIT_ERROR_KEYS: Record<string, string> = {
+  REQUIRED: 'required',
+  TOO_LONG: 'tooLong',
+  INVALID_FORMAT: 'invalidFormat',
+};
+
+const ANSWER_REFUSAL = /^(REQUIRED|TOO_LONG|INVALID_FORMAT):([A-Za-z]+(?:\[\d+\])?(?:\.[A-Za-z0-9_]+(?:\[\d+\])?)*)$/;
 
 export const DRAFT_CHANGED = 'DRAFT_CHANGED';
 
@@ -238,7 +244,7 @@ export function submitErrorItems(req: Request, codes: string[]): ErrorSummaryIte
       if (target) {
         const page = t(`makeAClaim:submitErrors.pages.${target.step}`);
         return {
-          text: t(`makeAClaim:submitErrors.${answer[1] === 'REQUIRED' ? 'required' : 'tooLong'}`, { page }),
+          text: t(`makeAClaim:submitErrors.${SUBMIT_ERROR_KEYS[answer[1]]}`, { page }),
           href: target.href,
         };
       }

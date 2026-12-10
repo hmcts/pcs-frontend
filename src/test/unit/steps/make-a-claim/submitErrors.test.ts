@@ -151,6 +151,8 @@ describe('submitErrorItems', () => {
     ['REQUIRED:claimant.emailAddress', claimPage('claimant-email')],
     ['TOO_LONG:notice.noNoticeReason', claimPage('notice-served')],
     ['TOO_LONG:claimant.name', claimPage('claimant-name')],
+    ['INVALID_FORMAT:tenancy.landlordRegistrationNumber', claimPage('rent-smart-wales')],
+    ['INVALID_FORMAT:tenancy.licensedAgentRegistrationNumber', claimPage('licensed-agent')],
     ['REQUIRED:defendants[1].nameKnown', `${claimPage('defendant-name')}?index=1`],
     ['REQUIRED:defendants[0].addressKnown', claimPage('defendant-address')],
     ['REQUIRED:defendants[2].addressSameAsProperty', `${claimPage('defendant-address')}?index=2`],

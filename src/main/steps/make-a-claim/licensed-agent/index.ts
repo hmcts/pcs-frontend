@@ -1,6 +1,7 @@
 import { textField, yesNoQuestion } from '../fieldBuilders';
 import { FIELD_LIMITS } from '../fieldLimits';
 import { createMakeAClaimStep } from '../formStep';
+import { prefixValidator } from '../formValues';
 import { redirectWhenBlocked } from '../walesBlocks';
 
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
@@ -24,6 +25,7 @@ export const step: StepDefinition = createMakeAClaimStep({
           licensedAgentRegistrationNumber: textField('licensedAgentRegistrationNumber', {
             maxLength: FIELD_LIMITS.rentSmartWalesNumber,
             errorMessage: 'errors.licensedAgentRegistrationNumber',
+            validator: prefixValidator('LR', 'errors.licensedAgentRegistrationNumberFormat'),
           }),
         },
       },

@@ -1,6 +1,7 @@
 import { textField, yesNoQuestion } from '../fieldBuilders';
 import { FIELD_LIMITS } from '../fieldLimits';
 import { createMakeAClaimStep } from '../formStep';
+import { prefixValidator } from '../formValues';
 
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 
@@ -14,6 +15,7 @@ export const step: StepDefinition = createMakeAClaimStep({
           landlordRegistrationNumber: textField('landlordRegistrationNumber', {
             maxLength: FIELD_LIMITS.rentSmartWalesNumber,
             errorMessage: 'errors.landlordRegistrationNumber',
+            validator: prefixValidator('RN', 'errors.landlordRegistrationNumberFormat'),
           }),
         },
       },
