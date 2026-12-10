@@ -4412,14 +4412,14 @@ describe('confirming each section on its check your answers page', () => {
     expect(await taskList()).toContain('Circumstances Done');
   });
 
-  it('shows a blank answered circumstances page as No answer provided, and one never answered as Not answered', async () => {
+  it('shows a blank answered circumstances page, and one never answered, as Not answered, with the blank one still answered', async () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...COMPLETE_CLAIM,
       circumstances: { defendantCircumstances: '', defendantCircumstancesAnswered: 'YES' },
     });
     const summary = text((await app.get(claimPath('situation-cya'))).text);
-    expect(summary).toMatch(/defendants’ circumstances \(optional\) No answer provided/);
+    expect(summary).toMatch(/defendants’ circumstances \(optional\) Not answered/);
     expect(summary).toMatch(/your circumstances \(optional\) Not answered/);
   });
 
