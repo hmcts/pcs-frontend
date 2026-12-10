@@ -79,6 +79,7 @@ import {
   wouldYouHaveSomewhereElseToLiveIfYouHadToLeaveYourHome,
   yourCircumstances,
   yourHouseholdAndCircumstances,
+  setPageDataLanguage,
 } from '../data/index.selector';
 import { overview } from '../data/page-data/overview.page.data';
 import { supportNeedsChanged } from '../data/page-data/supportNeedsChanged.page.data';
@@ -263,6 +264,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   await performAction('navigateToUrl', home_url);
   await performAction('login');
   process.env.WELSH_ENABLED = String(testInfo.title.includes('@WelshEnabled'));
+  setPageDataLanguage();
   if (process.env.RUN_E2E_IN_WELSH === 'true' && process.env.WELSH_ENABLED === 'true') {
     if (await page.getByText(home.cymraegLink, { exact: true }).isVisible()) {
       await performAction('clickLink', home.cymraegLink);
@@ -317,7 +319,7 @@ test.describe('Respond to a claim - e2e Journey @nightly', async () => {
       mobileNumber: contactPreferencesTextMessage.ukMobileNumberTextInput,
     });
     await performAction('retrieveCYATableDataRTC', 'personalDetails');
-    // await performAction('validateRTCSectionCYA', 'personalDetails');
+    await performAction('validateRTCSectionCYA', 'personalDetails');
     await performAction('clickButton', checkYourAnswersRTC.saveAndContinueButton);
     await performAction('taskList', { subSection: taskList.respondToSpecificPartsOfClaimantsClaimLink });
     await performAction(
@@ -366,7 +368,7 @@ test.describe('Respond to a claim - e2e Journey @nightly', async () => {
     });
     await performAction('uploadFilesToSupportCounterclaim', { files: ['rentArrears.pdf'] });
     await performAction('retrieveCYATableDataRTC', 'disputeAndTenancy');
-    // await performAction('validateRTCSectionCYA', 'disputeAndTenancy');
+    await performAction('validateRTCSectionCYA', 'disputeAndTenancy');
     await performAction('clickButton', checkYourAnswersRTC.saveAndContinueButton);
     await performAction('taskList', { subSection: taskList.householdAndCircumstancesLink });
     await performValidation('mainHeader', yourHouseholdAndCircumstances.mainHeader);
@@ -395,7 +397,7 @@ test.describe('Respond to a claim - e2e Journey @nightly', async () => {
       exceptionalHardshipOption: exceptionalHardship.yesRadioOption,
     });
     await performAction('retrieveCYATableDataRTC', 'situationAndCircumstances');
-    // await performAction('validateRTCSectionCYA', 'situationAndCircumstances');
+    await performAction('validateRTCSectionCYA', 'situationAndCircumstances');
     await performAction('clickButton', checkYourAnswersRTC.saveAndContinueButton);
     await performAction('taskList', { subSection: taskList.incomeAndExpensesLink });
     await performValidation('mainHeader', incomeAndExpenses.mainHeader);
@@ -440,12 +442,12 @@ test.describe('Respond to a claim - e2e Journey @nightly', async () => {
       courtInfo: otherConsiderations.detailsTextInput,
     });
     await performAction('retrieveCYATableDataRTC', 'incomeAndExpenditure');
-    // await performAction('validateRTCSectionCYA', 'incomeAndExpenditure');
+    await performAction('validateRTCSectionCYA', 'incomeAndExpenditure');
     await performAction('clickButton', checkYourAnswersRTC.saveAndContinueButton);
     await performAction('taskList', { subSection: taskList.uploadDocumentsLink });
     await performAction('uploadFiles');
-    // await performAction('retrieveCYATableDataRTC', 'uploadFiles');
-    // await performAction('validateRTCSectionCYA', 'uploadFiles');
+    await performAction('retrieveCYATableDataRTC', 'uploadFiles');
+    await performAction('validateRTCSectionCYA', 'uploadFiles');
     await performAction('clickButton', checkYourAnswersRTC.saveAndContinueButton);
     await performAction('taskListStatus', {
       subSecArray: [
