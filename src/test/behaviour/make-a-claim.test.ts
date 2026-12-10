@@ -1327,7 +1327,7 @@ describe('saving the claim’s answers', () => {
       ['Save and continue', 'continue'],
       ['Save for later', 'saveForLater'],
     ])(
-      'refuses a %s from a page shown before another tab saved, and explains on check your answers',
+      "refuses a %s from a page shown before another tab saved, and explains on the section's check your answers",
       async (_button, action) => {
         app = await bootMakeAClaim();
         givenClaim(NAMED);
@@ -1338,7 +1338,7 @@ describe('saving the claim’s answers', () => {
           draftVersion: '1',
           action,
         });
-        expect(stale.location).toBe(`${claimPath('check-your-answers')}?submitError=DRAFT_CHANGED`);
+        expect(stale.location).toBe(`${claimPath('claimant-cya')}?submitError=DRAFT_CHANGED`);
         expect(storedClaim().claimant.firstName).toBe('Bill');
       }
     );
@@ -1348,8 +1348,13 @@ describe('saving the claim’s answers', () => {
       givenClaim(NAMED);
       await app.post(claimPath('claimant-name'), { firstName: 'Bill', lastName: 'Wright', draftVersion: '1' });
       const stale = await app.post(claimPath('claimant-cya'), { draftVersion: '1', action: 'continue' });
-      expect(stale.location).toBe(`${claimPath('check-your-answers')}?submitError=DRAFT_CHANGED`);
+      expect(stale.location).toBe(`${claimPath('claimant-cya')}?submitError=DRAFT_CHANGED`);
       expect(storedClaim().confirmedSections ?? []).not.toContain('claimant-cya');
+      const shown = (await app.get(stale.location as string)).text;
+      expect(shown).toContain(
+        'Your claim was changed in another tab or window. Check your answers below, then continue'
+      );
+      expect(shown).not.toContain('submit your claim again');
     });
 
     it('refuses a save when the claim was changed elsewhere while the page was being saved', async () => {
@@ -1361,7 +1366,7 @@ describe('saving the claim’s answers', () => {
         lastName: 'Wright',
         draftVersion: '1',
       });
-      expect(saved.location).toBe(`${claimPath('check-your-answers')}?submitError=DRAFT_CHANGED`);
+      expect(saved.location).toBe(`${claimPath('claimant-cya')}?submitError=DRAFT_CHANGED`);
       expect(storedClaim().claimant).toMatchObject({ firstName: 'Billy', lastName: 'Changed in another tab' });
     });
 

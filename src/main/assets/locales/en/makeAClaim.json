@@ -144,6 +144,7 @@
     "theDefendant": "the defendant",
     "addressNotAnswered": "Not answered",
     "notProvided": "Not provided",
+    "problem": "There is a problem",
     "labels": {
       "individualOrOrganisation": "Are you claiming as an individual or a registered company?",
       "claimantName": "What is your name?",
@@ -199,6 +200,9 @@
         "OTHER": "Other grounds"
       }
     }
+  },
+  "submitErrors": {
+    "sectionDraftChanged": "Your claim was changed in another tab or window. Check your answers below, then continue"
   },
   "startCheckYourAnswers": {
     "pageTitle": "Check your answers before you start your claim",

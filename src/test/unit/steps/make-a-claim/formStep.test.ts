@@ -1,6 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
 
-import { createMakeAClaimStep } from '../../../../main/steps/make-a-claim/formStep';
+import { CallbackRejectedError } from '../../../../main/HttpError';
+import { saveClaimDraft } from '../../../../main/steps/make-a-claim/claimDraft';
+import { createMakeAClaimStep, saveFromPage } from '../../../../main/steps/make-a-claim/formStep';
 
 import type { FormBuilderConfig } from '@modules/steps/formBuilder/formFieldConfig.interface';
 
@@ -16,6 +18,30 @@ jest.mock('@modules/steps', () => ({
   getTranslationFunction: () => (key: string) => key,
   getStepTranslations: () => ({}),
 }));
+jest.mock('../../../../main/steps/make-a-claim/claimDraft', () => ({
+  ...jest.requireActual('../../../../main/steps/make-a-claim/claimDraft'),
+  saveClaimDraft: jest.fn(),
+}));
+
+describe('where a refused save sends the claimant (HDPI-10428)', () => {
+  const refusedFrom = async (url: string) => {
+    jest.mocked(saveClaimDraft).mockRejectedValueOnce(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
+    const redirect = jest.fn();
+    const req = { originalUrl: url, res: { locals: { validatedCase: { id: '1' } }, redirect } } as unknown as Request;
+    await saveFromPage(req, {}, []);
+    return redirect.mock.calls[0][1];
+  };
+
+  it('is the check your answers page of the section the page is in', async () => {
+    expect(await refusedFrom('/case/1/make-a-claim/claimant-cya')).toBe(
+      '/case/1/make-a-claim/claimant-cya?submitError=DRAFT_CHANGED'
+    );
+    expect(await refusedFrom('/case/1/make-a-claim/defendant-name?index=1')).toBe(
+      '/case/1/make-a-claim/defendant-cya?submitError=DRAFT_CHANGED'
+    );
+  });
+});
+
 describe('a page that redirects requests it cannot be shown for', () => {
   const step = (redirect?: string) =>
     createMakeAClaimStep({ stepName: 'remove-defendant', fields: [], redirectWhen: () => redirect });

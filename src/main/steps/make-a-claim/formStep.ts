@@ -170,7 +170,7 @@ export async function saveFromPage(
     if (!isDraftChanged(error)) {
       throw error;
     }
-    req.res?.redirect(303, draftChangedUrl(req.res.locals.validatedCase?.id ?? ''));
+    req.res?.redirect(303, draftChangedUrl(caseReferenceOf(req), stepNameOfUrl(req.originalUrl ?? req.path ?? '')));
   }
 }
 
