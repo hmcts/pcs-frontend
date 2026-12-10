@@ -12,8 +12,7 @@ import { escapeForRegex, exactTextWithOptionalWhitespaceRegex } from '../../comm
 import { performAction } from '../../controller';
 import { IValidation } from '../../interfaces';
 
-const isWelsh = (): boolean =>
-  process.env.RUN_E2E_IN_WELSH === 'true' && process.env.WELSH_ENABLED === 'true';
+const isWelsh = (): boolean => process.env.RUN_E2E_IN_WELSH === 'true' && process.env.WELSH_ENABLED === 'true';
 
 const ELEMENT_TYPES = [
   'Button',
