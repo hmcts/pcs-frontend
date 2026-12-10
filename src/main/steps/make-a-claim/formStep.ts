@@ -174,10 +174,21 @@ export async function saveFromPage(
   }
 }
 
-/** Continuing from a section's check your answers page confirms it; Save for later does not. */
+/**
+ * Continuing from a section's check your answers page confirms it. Save for later does not, but still saves the
+ * claim as it is, since that save is what emails the claimant that their claim is saved.
+ */
 async function confirmSection(req: Request, cya: SectionCya): Promise<void> {
   const saved = readClaim(req);
-  if (req.body?.action === 'saveForLater' || confirmedCyas(saved).includes(cya)) {
+  if (req.body?.action === 'saveForLater') {
+    await saveFromPage(
+      req,
+      answeredClaim(req, () => undefined),
+      saved.confirmedSections ?? []
+    );
+    return;
+  }
+  if (confirmedCyas(saved).includes(cya)) {
     return;
   }
   await saveFromPage(
