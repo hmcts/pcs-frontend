@@ -1097,3 +1097,21 @@ describe('the notice', () => {
     expect(isAnswered({ notice: { noticeServed: 'YES' } }, request())).toBe(true);
   });
 });
+
+describe('a notice page saved for later without the detail its choice needs', () => {
+  it.each([
+    ['notice-method', { notice: { noticeMethods: ['EMAIL'] } }, false],
+    ['notice-method', { notice: { noticeMethods: ['EMAIL'], emailedDate: '2026-06-10' } }, false],
+    [
+      'notice-method',
+      { notice: { noticeMethods: ['EMAIL'], emailedTo: 't@example.test', emailedDate: '2026-06-10' } },
+      true,
+    ],
+    ['notice-method', { notice: { noticeMethods: ['FIRST_CLASS_POST'], postedDate: '2026-06-10' } }, true],
+    ['notice-type', { notice: { noticeType: 'OTHER' } }, false],
+    ['notice-type', { notice: { noticeType: 'OTHER', noticeTypeOther: 'Section 21' } }, true],
+    ['notice-type', { notice: { noticeType: 'NOTICE_TO_QUIT' } }, true],
+  ] as const)('%s with %j counts as answered: %s', (step, claim, answered) => {
+    expect(claimMappings[step].isAnswered!(claim as CitizenPossessionClaim, request())).toBe(answered);
+  });
+});

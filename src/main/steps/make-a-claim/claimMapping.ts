@@ -436,6 +436,19 @@ function serviceFromBody(
 }
 
 /** Whether Others, when chosen on a grounds page, has its details. */
+/** Each way the notice was served has its date, and its details where it asks for them. */
+function serviceDetailed(notice: CitizenPossessionClaim['notice']): boolean {
+  const methods = notice?.noticeMethods ?? [];
+  const fields = (notice ?? {}) as ServiceFields;
+  return (
+    methods.length > 0 &&
+    methods.every(method => {
+      const { date, details } = NOTICE_METHOD_DETAILS[method];
+      return Boolean(fields[date]) && (!details || Boolean(fields[details]));
+    })
+  );
+}
+
 function othersDetailed(claim: CitizenPossessionClaim): boolean {
   return !claim.grounds?.otherGrounds?.includes(OTHER_GROUND) || Boolean(claim.grounds.otherGroundsDetails);
 }
@@ -1033,7 +1046,9 @@ export const claimMappings: Record<string, StepMapping> = {
         notice.noticeType = oneOf(body.noticeType, NOTICE_TYPES);
         notice.noticeTypeOther = notice.noticeType === 'OTHER' ? text(body['noticeType.noticeTypeOther']) : undefined;
       }),
-    isAnswered: claim => claim.notice?.noticeType !== undefined,
+    isAnswered: claim =>
+      claim.notice?.noticeType !== undefined &&
+      (claim.notice.noticeType !== 'OTHER' || Boolean(claim.notice.noticeTypeOther)),
   },
 
   'notice-method': {
@@ -1044,7 +1059,7 @@ export const claimMappings: Record<string, StepMapping> = {
         Object.assign(notice, details);
         notice.noticeMethods = methods;
       }),
-    isAnswered: claim => Boolean(claim.notice?.noticeMethods?.length),
+    isAnswered: claim => serviceDetailed(claim.notice),
   },
 
   'wales-notice-type': {
