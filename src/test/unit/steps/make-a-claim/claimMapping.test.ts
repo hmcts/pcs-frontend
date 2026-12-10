@@ -1746,10 +1746,30 @@ describe('claim mappings', () => {
     });
   });
 
-  it('keeps an optional answer the claimant left blank as answered', () => {
-    const { saved, answered } = roundTrip('defendant-circumstances', { defendantCircumstances: '   ' });
-    expect(saved.circumstances?.defendantCircumstances).toBe('');
+  it.each([
+    ['defendant-circumstances', 'defendantCircumstances', 'defendantCircumstancesAnswered'],
+    ['claimant-circumstances', 'claimantCircumstances', 'claimantCircumstancesAnswered'],
+  ] as const)('answers %s on Save and continue even when it is blank', (step, field, marker) => {
+    const { saved, answered } = roundTrip(step, { [field]: '   ' });
+    expect(saved.circumstances?.[field]).toBe('');
+    expect(saved.circumstances?.[marker]).toBe('YES');
     expect(answered).toBe(true);
+  });
+
+  it.each([
+    ['defendant-circumstances', 'defendantCircumstances', 'defendantCircumstancesAnswered'],
+    ['claimant-circumstances', 'claimantCircumstances', 'claimantCircumstancesAnswered'],
+  ] as const)('does not answer %s on Save for later, and keeps it answered when it was', (step, field, marker) => {
+    const later = roundTrip(step, { [field]: 'Half written', action: 'saveForLater' });
+    expect(later.saved.circumstances?.[field]).toBe('Half written');
+    expect(later.answered).toBe(false);
+    const kept = roundTrip(
+      step,
+      { [field]: '', action: 'saveForLater' },
+      { circumstances: { [field]: '', [marker]: 'YES' } }
+    );
+    expect(kept.saved.circumstances?.[marker]).toBe('YES');
+    expect(kept.answered).toBe(true);
   });
 
   it('leaves the steps taken to recover the arrears unanswered when blank', () => {

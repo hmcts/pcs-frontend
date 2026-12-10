@@ -70,7 +70,12 @@ const ANSWERED_CLAIM = {
     moneyJudgmentWanted: 'NO',
     recoverySteps: 'Sent two letters',
   },
-  circumstances: { defendantCircumstances: '', claimantCircumstances: '' },
+  circumstances: {
+    defendantCircumstances: '',
+    claimantCircumstances: '',
+    defendantCircumstancesAnswered: 'YES',
+    claimantCircumstancesAnswered: 'YES',
+  },
   otherInformation: {
     otherDocuments: [],
     hasOtherReasons: 'NO',
@@ -3951,13 +3956,16 @@ describe('build observation fixes', () => {
     expect(document.querySelector<HTMLInputElement>('input[name="statementOfTruthPosition"]')?.value).toBe('Director');
   });
 
-  it('keeps a blank optional answer unanswered on Save for later, and answered on Save and continue', async () => {
+  it('answers a blank optional answer on Save and continue, and leaves it as it was on Save for later', async () => {
     app = await bootMakeAClaim();
-    givenClaim(ANSWERED_CLAIM);
+    givenClaim({ ...ANSWERED_CLAIM, circumstances: {} });
     await app.post(claimPath('defendant-circumstances'), { defendantCircumstances: '', action: 'saveForLater' });
-    expect(storedClaim().circumstances.defendantCircumstances).toBeUndefined();
+    expect(storedClaim().circumstances.defendantCircumstancesAnswered).toBeUndefined();
     await app.post(claimPath('defendant-circumstances'), { defendantCircumstances: '' });
     expect(storedClaim().circumstances.defendantCircumstances).toBe('');
+    expect(storedClaim().circumstances.defendantCircumstancesAnswered).toBe('YES');
+    await app.post(claimPath('defendant-circumstances'), { defendantCircumstances: '', action: 'saveForLater' });
+    expect(storedClaim().circumstances.defendantCircumstancesAnswered).toBe('YES');
 
     await app.post(claimPath('upload-other-documents'), { action: 'saveForLater' });
     expect(storedClaim().otherInformation.otherDocuments).toEqual([]);
@@ -4394,6 +4402,25 @@ describe('confirming each section on its check your answers page', () => {
     expect(await taskList()).toContain('About the notice you served In progress');
     await app.post(claimPath('notice-cya'), {});
     expect(await taskList()).toContain('About the notice you served Done');
+  });
+
+  it('keeps the Circumstances task Done when Save for later is pressed on a blank answered page', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(COMPLETE_CLAIM);
+    expect(await taskList()).toContain('Circumstances Done');
+    await app.post(claimPath('claimant-circumstances'), { claimantCircumstances: '', action: 'saveForLater' });
+    expect(await taskList()).toContain('Circumstances Done');
+  });
+
+  it('shows a blank answered circumstances page as No answer provided, and one never answered as Not answered', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...COMPLETE_CLAIM,
+      circumstances: { defendantCircumstances: '', defendantCircumstancesAnswered: 'YES' },
+    });
+    const summary = text((await app.get(claimPath('situation-cya'))).text);
+    expect(summary).toMatch(/defendants’ circumstances \(optional\) No answer provided/);
+    expect(summary).toMatch(/your circumstances \(optional\) Not answered/);
   });
 
   it('does not confirm a summary on Save for later', async () => {

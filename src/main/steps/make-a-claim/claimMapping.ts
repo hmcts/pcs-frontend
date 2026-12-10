@@ -333,6 +333,28 @@ function isSaveForLater(body: FormBody): boolean {
   return body.action === 'saveForLater';
 }
 
+/**
+ * One of the circumstances pages: an optional answer, answered by Save and continue even when blank. The page carries
+ * its own marker for that, so a blank answer is still answered and Save for later neither answers a page nor
+ * un-answers one. A cleared answer is kept as an empty string, not dropped, so it replaces the saved one.
+ */
+function circumstancesStep(
+  field: 'defendantCircumstances' | 'claimantCircumstances',
+  answeredField: 'defendantCircumstancesAnswered' | 'claimantCircumstancesAnswered'
+): StepMapping {
+  return {
+    toForm: claim => ({ [field]: claim.circumstances?.[field] }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'circumstances', circumstances => {
+        circumstances[field] = text(body[field]) ?? '';
+        if (!isSaveForLater(body)) {
+          circumstances[answeredField] = 'YES';
+        }
+      }),
+    isAnswered: claim => claim.circumstances?.[answeredField] === 'YES',
+  };
+}
+
 function yesNoStep<K extends keyof CitizenPossessionClaim>(
   key: K,
   field: string,
@@ -1480,23 +1502,9 @@ export const claimMappings: Record<string, StepMapping> = {
     isAnswered: claim => Boolean(claim.rentArrears?.recoverySteps),
   },
 
-  'defendant-circumstances': {
-    toForm: claim => ({ defendantCircumstances: claim.circumstances?.defendantCircumstances }),
-    fromForm: (claim, body) =>
-      setNested(claim, 'circumstances', circumstances => {
-        circumstances.defendantCircumstances = optionalText(body.defendantCircumstances, body);
-      }),
-    isAnswered: claim => claim.circumstances?.defendantCircumstances !== undefined,
-  },
+  'defendant-circumstances': circumstancesStep('defendantCircumstances', 'defendantCircumstancesAnswered'),
 
-  'claimant-circumstances': {
-    toForm: claim => ({ claimantCircumstances: claim.circumstances?.claimantCircumstances }),
-    fromForm: (claim, body) =>
-      setNested(claim, 'circumstances', circumstances => {
-        circumstances.claimantCircumstances = optionalText(body.claimantCircumstances, body);
-      }),
-    isAnswered: claim => claim.circumstances?.claimantCircumstances !== undefined,
-  },
+  'claimant-circumstances': circumstancesStep('claimantCircumstances', 'claimantCircumstancesAnswered'),
 
   'upload-other-documents': {
     fromForm: (claim, body) => {

@@ -551,6 +551,9 @@ export interface CitizenPossessionClaim {
   circumstances?: {
     defendantCircumstances?: string;
     claimantCircumstances?: string;
+    /** Draft only: that Save and continue was pressed on each page, so a blank answer still counts as answered. */
+    defendantCircumstancesAnswered?: YesNo;
+    claimantCircumstancesAnswered?: YesNo;
   };
   otherInformation?: {
     otherDocuments?: ClaimDocuments;
