@@ -62,6 +62,14 @@ export const asksEnglandOtherGrounds = (req: Request): boolean => isEnglandClaim
 
 export const noticeServed = (req: Request): boolean => readClaim(req).notice?.noticeServed === 'YES';
 
+/** England chooses the type of notice served; Wales types it in, for example Form RHW20. */
+export const asksEnglandNoticeType = (req: Request): boolean => isEnglandClaim(req) && noticeServed(req);
+
+export const asksWalesNoticeType = (req: Request): boolean => isWalesClaim(req) && noticeServed(req);
+
+export const hasNoticeCopy = (req: Request): boolean =>
+  noticeServed(req) && readClaim(req).notice?.noticeAvailable === 'YES';
+
 const rentArrearsOf = (req: Request) => readClaim(req).rentArrears;
 
 const proofTypeOf = (req: Request) => rentArrearsOf(req)?.proofType;

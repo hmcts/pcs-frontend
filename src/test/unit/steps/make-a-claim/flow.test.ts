@@ -198,3 +198,29 @@ describe('the claim journey', () => {
     await expect(next(claim, step)).resolves.toBe(expected);
   });
 });
+
+describe('the notice questions', () => {
+  const wales = { eligibility: { legislativeCountry: 'Wales' as const } };
+
+  it('asks England for the type of notice and Wales to type it in, then how it was served', async () => {
+    await expect(next({ notice: { noticeServed: 'YES' } }, 'notice-served')).resolves.toBe('notice-type');
+    await expect(next({ ...wales, notice: { noticeServed: 'YES' } }, 'notice-served')).resolves.toBe(
+      'wales-notice-type'
+    );
+    await expect(next({ notice: { noticeServed: 'YES' } }, 'notice-type')).resolves.toBe('notice-method');
+    await expect(next({ ...wales, notice: { noticeServed: 'YES' } }, 'wales-notice-type')).resolves.toBe(
+      'notice-method'
+    );
+  });
+
+  it('asks for the copy only when there is one, and skips the rest when notice was not served', async () => {
+    const served = { noticeServed: 'YES' as const };
+    await expect(next({ notice: { ...served, noticeAvailable: 'YES' } }, 'notice-available')).resolves.toBe(
+      'upload-notice'
+    );
+    await expect(next({ notice: { ...served, noticeAvailable: 'NO' } }, 'notice-available')).resolves.toBe(
+      'notice-cya'
+    );
+    await expect(next({ notice: { noticeServed: 'NO' } }, 'notice-served')).resolves.toBe('notice-cya');
+  });
+});

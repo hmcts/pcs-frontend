@@ -6,6 +6,7 @@ const NAME = 60;
 const REASON = 500;
 const ADDRESS_LINE = 100;
 const POSTCODE = 14;
+const SHORT_TEXT = 250;
 
 export const FIELD_LIMITS = {
   claimantFirstName: NAME,
@@ -22,6 +23,14 @@ export const FIELD_LIMITS = {
   otherGroundsDetails: REASON,
   groundReason: REASON,
   recoverySteps: REASON,
+  walesNoticeType: 60,
+  noNoticeReason: REASON,
+  noticeTypeOther: 60,
+  noticeUnavailableReason: REASON,
+  handedToName: SHORT_TEXT,
+  emailedTo: SHORT_TEXT,
+  otherElectronicDetails: SHORT_TEXT,
+  otherMethodDetails: SHORT_TEXT,
   addressLine: ADDRESS_LINE,
   postcode: POSTCODE,
   defaultText: 100,

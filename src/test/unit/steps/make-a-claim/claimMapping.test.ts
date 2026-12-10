@@ -1043,3 +1043,57 @@ describe('the grounds', () => {
     });
   });
 });
+
+describe('the notice', () => {
+  it('saves the date and details of each way notice was served, and clears the others', () => {
+    const { saved, form } = roundTrip(
+      'notice-method',
+      {
+        noticeMethods: ['PERSONALLY_HANDED', 'EMAIL'],
+        'noticeMethods.handedToName': 'Brad Dolan',
+        'noticeMethods.handedDate-day': '9',
+        'noticeMethods.handedDate-month': '6',
+        'noticeMethods.handedDate-year': '2026',
+        'noticeMethods.emailedTo': 'tenant@example.test',
+        'noticeMethods.emailedDate-day': '10',
+        'noticeMethods.emailedDate-month': '6',
+        'noticeMethods.emailedDate-year': '2026',
+      },
+      { notice: { noticeServed: 'YES', postedDate: '2026-01-01' } }
+    );
+    expect(saved.notice).toEqual(
+      expect.objectContaining({
+        noticeServed: 'YES',
+        noticeMethods: ['PERSONALLY_HANDED', 'EMAIL'],
+        handedToName: 'Brad Dolan',
+        handedDate: '2026-06-09',
+        emailedTo: 'tenant@example.test',
+        emailedDate: '2026-06-10',
+        postedDate: undefined,
+      })
+    );
+    expect(form).toMatchObject({
+      noticeMethods: ['PERSONALLY_HANDED', 'EMAIL'],
+      'noticeMethods.handedToName': 'Brad Dolan',
+      'noticeMethods.handedDate': { day: '9', month: '6', year: '2026' },
+    });
+  });
+
+  it('keeps the other notice type only when Other is chosen', () => {
+    const other = roundTrip('notice-type', { noticeType: 'OTHER', 'noticeType.noticeTypeOther': 'Section 21' });
+    expect(other.saved.notice).toEqual(expect.objectContaining({ noticeType: 'OTHER', noticeTypeOther: 'Section 21' }));
+    const quit = roundTrip(
+      'notice-type',
+      { noticeType: 'NOTICE_TO_QUIT', 'noticeType.noticeTypeOther': 'Section 21' },
+      other.saved
+    );
+    expect(quit.saved.notice?.noticeTypeOther).toBeUndefined();
+  });
+
+  it('counts notice not served as answered only once the reason is given', () => {
+    const isAnswered = claimMappings['notice-served'].isAnswered!;
+    expect(isAnswered({ notice: { noticeServed: 'NO' } }, request())).toBe(false);
+    expect(isAnswered({ notice: { noticeServed: 'NO', noNoticeReason: 'Not needed' } }, request())).toBe(true);
+    expect(isAnswered({ notice: { noticeServed: 'YES' } }, request())).toBe(true);
+  });
+});
