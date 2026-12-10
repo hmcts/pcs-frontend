@@ -66,6 +66,31 @@ describe('Save for later with an answer the page would refuse (HDPI-10429)', () 
     expect(claimant).toMatchObject({ firstName: 'Jo', lastName: 'Smith' });
   });
 
+  it("still saves the page's other answers", async () => {
+    const claimant = await saveFrom(
+      { action: 'saveForLater', firstName: 'Joanna', lastName: 'X'.repeat(70) },
+      { lastName: 'Must be 60 characters or less' }
+    );
+    expect(claimant).toMatchObject({ firstName: 'Joanna', lastName: 'Smith' });
+  });
+
+  it('counts a blank date as unanswered, so the rest of the page is saved', async () => {
+    jest.mocked(saveClaimDraft).mockReset().mockResolvedValue(undefined);
+    createMakeAClaimStep({ stepName: 'tenancy-start-date', fields: [] });
+    const req = {
+      body: { action: 'saveForLater', tenancyStartDate: { day: '', month: '', year: '' } },
+      originalUrl: '/case/1/make-a-claim/tenancy-start-date',
+      res: {
+        locals: {
+          validatedCase: { id: '1', data: { citizenPossessionClaim: { tenancy: { tenancyStartDate: '2024-01-01' } } } },
+          saveForLaterErrors: { tenancyStartDate: 'Enter the date' },
+        },
+      },
+    } as unknown as Request;
+    await built!.beforeRedirect!(req);
+    expect(jest.mocked(saveClaimDraft).mock.calls[0][1].tenancy?.tenancyStartDate).toBeUndefined();
+  });
+
   it('still saves a part-answered page, where the only errors are unanswered questions', async () => {
     const claimant = await saveFrom(
       { action: 'saveForLater', firstName: 'Joanna', lastName: '' },

@@ -188,13 +188,22 @@ describe('validateForm', () => {
       }
     );
 
-    it('should remove invisible characters inside an answer', () => {
-      const req = { body: { lastName: 'Jo\u200D' }, session: {} } as Partial<Request>;
+    it('should remove zero-width spaces inside an answer', () => {
+      const req = { body: { lastName: 'Jo\u200B' }, session: {} } as Partial<Request>;
 
       const errors = validateForm(req as Request, nameFields, {});
 
       expect(errors.lastName).toBeUndefined();
       expect(req.body.lastName).toBe('Jo');
+    });
+
+    it('should keep joiners that are part of how a name is spelled', () => {
+      const req = { body: { lastName: 'می\u200Cخواهم' }, session: {} } as Partial<Request>;
+
+      const errors = validateForm(req as Request, nameFields, {});
+
+      expect(errors.lastName).toBeUndefined();
+      expect(req.body.lastName).toBe('می\u200Cخواهم');
     });
   });
 });

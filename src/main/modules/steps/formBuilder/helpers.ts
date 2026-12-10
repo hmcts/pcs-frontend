@@ -2,7 +2,11 @@ import type { Request } from 'express';
 import type { TFunction } from 'i18next';
 import _ from 'lodash';
 
-import { stripHtmlTags, withoutInvisibleCharacters } from '../../../steps/utils/fieldValidators';
+import {
+  stripHtmlTags,
+  withoutInvisibleCharacters,
+  withoutMeaninglessCharacters,
+} from '../../../steps/utils/fieldValidators';
 
 import { getNestedFieldName, isOptionSelected } from './conditionalFields';
 import { getDateTranslationKey, validateDateField } from './dateValidation';
@@ -445,9 +449,10 @@ export function validateForm(
         typeof value === 'string' &&
         (field.type === 'character-count' || field.type === 'text' || field.type === 'textarea')
       ) {
-        // Invisible characters and surrounding spaces are not part of an answer: they are removed before the
-        // checks, so they neither count towards the length limit nor make a blank answer look given.
-        const tidied = withoutInvisibleCharacters(value).trim();
+        // Surrounding spaces and characters that never change how text reads are not part of an answer, so they
+        // don't count towards the length limit. An answer of only invisible characters is blank.
+        const trimmed = withoutMeaninglessCharacters(value).trim();
+        const tidied = withoutInvisibleCharacters(trimmed).trim() === '' ? '' : trimmed;
         if (tidied !== value) {
           value = tidied;
           req.body[fieldName] = tidied;
