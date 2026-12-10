@@ -68,6 +68,7 @@ import {
   responseSubmitted,
   responseSubmittedCounterclaimFeePaymentNeeded,
   reviewSupport,
+  setPageDataLanguage,
   startNow,
   supportRequest,
   supportRequestNotSent,
@@ -79,7 +80,6 @@ import {
   wouldYouHaveSomewhereElseToLiveIfYouHadToLeaveYourHome,
   yourCircumstances,
   yourHouseholdAndCircumstances,
-  setPageDataLanguage,
 } from '../data/index.selector';
 import { overview } from '../data/page-data/overview.page.data';
 import { supportNeedsChanged } from '../data/page-data/supportNeedsChanged.page.data';
