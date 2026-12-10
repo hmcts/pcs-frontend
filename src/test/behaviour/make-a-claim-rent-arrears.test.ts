@@ -1624,6 +1624,67 @@ describe('the rent statement', () => {
     expect(storedClaim().rentArrears.rentHistoryTable).toEqual(laidOut);
   });
 
+  it('refuses a rent amount that gives the statement more than 260 periods', async () => {
+    app = await bootMakeAClaim({ email: 'pl-0008@example.test' });
+    givenClaim({ ...TABLE_CLAIM, rentArrears: { ...TABLE_CLAIM.rentArrears, rentDueDay: 15 } });
+    fixToday();
+    await app.post(claimPath('statement-period'), {
+      'statementStart-day': '20',
+      'statementStart-month': '12',
+      'statementStart-year': '2004',
+    });
+    const laidOut = storedClaim().rentArrears.rentHistoryTable;
+    fixToday('2026-10-31');
+    const refused = await app.post(claimPath('rent-amount'), { rentAmount: '1200' });
+    expect(refused.status).toBe(400);
+    expect(text(refused.text)).toContain('The rent statement would then cover more than 260 rent periods');
+    expect(storedClaim().rentArrears.rentAmount).toBe('100000');
+    expect(storedClaim().rentArrears.rentHistoryTable).toEqual(laidOut);
+  });
+
+  it('asks again, on a change from the check your answers page, when a payment or lower rent leaves nothing owed', async () => {
+    app = await bootMakeAClaim({ email: 'pl-0016@example.test' });
+    givenClaim({
+      ...ANSWERED_CLAIM,
+      rentArrears: {
+        ...ANSWERED_CLAIM.rentArrears,
+        rentDueDay: 1,
+        proofType: 'TABLE',
+        rentHistoryTable: [
+          {
+            value: {
+              periodStart: '2026-07-01',
+              dateDue: '2026-07-01',
+              amountDue: '100000',
+              datePaid: '2026-07-06',
+              amountPaid: '5000',
+            },
+          },
+        ],
+      },
+    });
+    fixToday();
+    const nothingOwed = `${claimPath('rent-statement')}?problem=nothingOwed&returnTo=arrears-cya`;
+    const paid = (amountPaid: string) => ({
+      amountPaid,
+      'datePaid-day': '7',
+      'datePaid-month': '7',
+      'datePaid-year': '2026',
+    });
+    const paymentPath = `${claimPath('rent-statement-payment')}?row=0&returnTo=arrears-cya`;
+    expect((await app.post(paymentPath, paid('1000'))).location).toBe(nothingOwed);
+    expect((await app.post(paymentPath, paid('60'))).location).toBe(claimPath('arrears-cya'));
+    const lowerRent = {
+      amountDue: '40',
+      'dateDue-day': '1',
+      'dateDue-month': '7',
+      'dateDue-year': '2026',
+    };
+    expect(
+      (await app.post(`${claimPath('rent-statement-due')}?period=2026-07-01&returnTo=arrears-cya`, lowerRent)).location
+    ).toBe(nothingOwed);
+  });
+
   it('takes a payment made before the first rent was due on the first period', async () => {
     app = await bootMakeAClaim({ email: 'pl-0009@example.test' });
     givenClaim(TABLE_CLAIM);

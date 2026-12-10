@@ -4,6 +4,7 @@
   "hint": "cyThis is the amount that was agreed to be paid to you by the defendant",
   "errors": {
     "rentAmount": "cyEnter how much the rent is",
-    "rentAmountInvalid": "cyEnter the rent as an amount of money, like 1000 or 1000.50"
+    "rentAmountInvalid": "cyEnter the rent as an amount of money, like 1000 or 1000.50",
+    "tooManyPeriods": "cyThe rent statement would then cover more than {{limit}} rent periods. Change the start date to a later one first"
   }
 }

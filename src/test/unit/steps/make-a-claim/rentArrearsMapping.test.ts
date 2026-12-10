@@ -79,6 +79,18 @@ describe('the rent arrears mappings', () => {
     });
   });
 
+  it('dates the current arrears only when a new amount is stored', () => {
+    const saved: CitizenPossessionClaim = {
+      rentArrears: { currentArrears: '100000', currentArrearsDate: '2026-08-01' },
+    };
+    expect(roundTrip('current-arrears', { currentArrears: 'abc' }, saved).saved.rentArrears?.currentArrearsDate).toBe(
+      '2026-08-01'
+    );
+    expect(roundTrip('current-arrears', { currentArrears: '' }, saved).saved.rentArrears?.currentArrearsDate).toBe(
+      '2026-08-01'
+    );
+  });
+
   it('takes upload, or create for rent paid weekly, fortnightly or monthly', () => {
     expect(roundTrip('arrears-proof', { proofType: 'UPLOAD_STATEMENT' }).saved.rentArrears?.proofType).toBe(
       'UPLOAD_STATEMENT'
@@ -203,6 +215,16 @@ describe('the rent arrears mappings', () => {
       ).toBeUndefined();
     });
 
+    it.each(['0', '1000', '9999'])(
+      'marks the count %s, outside 1 to 999, so a save for later keeps the saved one',
+      count => {
+        expect(
+          roundTrip('rent-interval', { rentIntervalCount: count, rentIntervalUnit: 'DAYS' }, fixed).saved.rentArrears
+            ?.rentIntervalCount
+        ).toBe(UNREADABLE);
+      }
+    );
+
     it('marks a count that cannot be read, so a save for later keeps the saved one', () => {
       expect(
         roundTrip('rent-interval', { rentIntervalCount: 'abc', rentIntervalUnit: 'DAYS' }, fixed).saved.rentArrears
@@ -275,6 +297,33 @@ describe('the rent arrears mappings', () => {
     const period = { statementStart: { day: '1', month: '6', year: '2026' } };
     const dueDates = (claim: CitizenPossessionClaim) =>
       claim.rentArrears?.rentHistoryTable?.filter(row => row.value.amountDue).map(row => row.value.dateDue);
+
+    it.each(['0', '32', '99'])(
+      'marks the day %s, which is not a day of the month, so a save for later keeps the saved one',
+      day => {
+        expect(roundTrip('rent-due-day', { rentDueDay: day }, monthly).saved.rentArrears?.rentDueDay).toBe(UNREADABLE);
+        expect(roundTrip('rent-due-day', { rentDueDay: '31' }, monthly).saved.rentArrears?.rentDueDay).toBe(31);
+      }
+    );
+
+    it('keeps a period’s changed amount and date due when the schedule is saved again unchanged', () => {
+      const req = request();
+      const { saved } = roundTrip('statement-period', period, monthly, req);
+      const changed = roundTrip(
+        'rent-statement-due',
+        { dateDue: { day: '3', month: '7', year: '2026' }, amountDue: '1500' },
+        saved,
+        request({ period: '2026-07-01' })
+      ).saved;
+      const rows = (claim: CitizenPossessionClaim) => claim.rentArrears?.rentHistoryTable?.map(row => row.value);
+      expect(rows(roundTrip('rent-due-day', { rentDueDay: '1' }, changed, req).saved)).toEqual(rows(changed));
+      expect(rows(roundTrip('rent-amount', { rentAmount: '1000' }, changed, req).saved)).toEqual(rows(changed));
+      expect(rows(roundTrip('rent-frequency', { rentFrequency: 'MONTHLY' }, changed, req).saved)).toEqual(
+        rows(changed)
+      );
+      const moved = roundTrip('rent-due-day', { rentDueDay: '15' }, changed, req).saved;
+      expect(dueDates(moved)).toEqual(['2026-06-15', '2026-07-15', '2026-08-15']);
+    });
 
     it('lays the periods out again from the same start date to today', () => {
       const req = request();
@@ -395,6 +444,24 @@ describe('the rent arrears mappings', () => {
         ],
       },
     };
+
+    it('ends a period the day before the next rent is due, wherever that was moved to', () => {
+      const moved: CitizenPossessionClaim = {
+        rentArrears: {
+          ...claim.rentArrears,
+          rentHistoryTable: [
+            { value: { periodStart: '2026-01-01', dateDue: '2026-01-01', amountDue: '100000' } },
+            { value: { periodStart: '2026-02-01', dateDue: '2026-02-10', amountDue: '100000' } },
+            { value: { periodStart: '2026-03-01', dateDue: '2026-03-01', amountDue: '100000' } },
+          ],
+        },
+      };
+      expect(paymentDateLimitsOf(request({ period: '2026-01-01' }), moved)).toEqual({ latest: '2026-02-09' });
+      expect(paymentDateLimitsOf(request({ period: '2026-02-01' }), moved)).toEqual({
+        earliest: '2026-02-10',
+        latest: '2026-02-28',
+      });
+    });
 
     it('takes a payment made in the period, or before the first or after the last', () => {
       expect(paymentDateLimitsOf(request({ period: '2026-06-01' }), claim)).toEqual({ latest: '2026-06-30' });

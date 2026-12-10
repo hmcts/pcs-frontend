@@ -9,6 +9,8 @@ import { flowConfig } from '../flow.config';
 import { createMakeAClaimStep } from '../formStep';
 import { dateFromBody } from '../formValues';
 import { rentPeriodEnd } from '../rentHistory';
+import { nothingOwedUrl } from '../rentTables';
+import { returnToOf } from '../returnTo';
 
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
@@ -64,6 +66,6 @@ export const step: StepDefinition = createMakeAClaimStep({
     const heading = t('heading', { periodStart: formatClaimDate(start, req), periodEnd: formatClaimDate(end, req) });
     return { pageTitle: heading, heading, backUrl: rentStatementUrl(req) };
   },
-  resolveRedirectAfterPost: async req => rentStatementUrl(req),
-  keepsOwnRedirectOnReturn: () => false,
+  resolveRedirectAfterPost: async req => (returnToOf(req) ? nothingOwedUrl(req) : undefined) ?? rentStatementUrl(req),
+  keepsOwnRedirectOnReturn: req => nothingOwedUrl(req) !== undefined,
 });

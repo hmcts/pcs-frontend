@@ -14,6 +14,8 @@ import { flowConfig } from '../flow.config';
 import { createMakeAClaimStep } from '../formStep';
 import { dateFromBody } from '../formValues';
 import { rentPeriodEnd } from '../rentHistory';
+import { nothingOwedUrl } from '../rentTables';
+import { returnToOf } from '../returnTo';
 
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
@@ -37,6 +39,10 @@ function periodDates(req: Request): { periodStart: string; periodEnd: string } {
 }
 
 const addsAnother = (req: Request): boolean => !isChange(req) && req.body?.[ADD_ANOTHER] === 'yes';
+
+/** Coming back from a summary page's Change link, the rent statement checks what is owed before going on. */
+const checksNothingOwed = (req: Request): boolean =>
+  !addsAnother(req) && returnToOf(req) !== undefined && nothingOwedUrl(req) !== undefined;
 
 export const step: StepDefinition = createMakeAClaimStep({
   stepName: 'rent-statement-payment',
@@ -69,7 +75,7 @@ export const step: StepDefinition = createMakeAClaimStep({
   ],
   redirectWhen: req =>
     rentPaymentPeriodOf(req, readClaim(req)) ? undefined : `${rentStatementUrl(req)}?problem=${PERIOD_NOT_FOUND}`,
-  keepsOwnRedirectOnReturn: addsAnother,
+  keepsOwnRedirectOnReturn: req => addsAnother(req) || checksNothingOwed(req),
   extendGetContent: (req, formContent) => {
     const t = getTranslationFunction(req);
     const dates = periodDates(req);
@@ -86,6 +92,9 @@ export const step: StepDefinition = createMakeAClaimStep({
   },
   resolveRedirectAfterPost: async req => {
     const periodStart = rentStatementPeriodOf(req, readClaim(req));
-    return addsAnother(req) && periodStart ? `${paymentUrl(req)}?period=${periodStart}` : rentStatementUrl(req);
+    if (addsAnother(req) && periodStart) {
+      return `${paymentUrl(req)}?period=${periodStart}`;
+    }
+    return (checksNothingOwed(req) ? nothingOwedUrl(req) : undefined) ?? rentStatementUrl(req);
   },
 });

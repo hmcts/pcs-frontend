@@ -25,12 +25,14 @@ import {
   toYesNo,
 } from './formValues';
 import {
+  MAX_RENT_INTERVAL_COUNT,
   type RentPeriodsInput,
   type StatementRange,
   addRentTablePayment,
   changeRentTableDue,
   exceedsRentPeriodLimit,
   mergeRentPeriods,
+  paymentWindowOf,
   removeRentTablePayment,
   rentPeriodEnd,
   rentPeriodsWithinLimit,
@@ -468,7 +470,11 @@ function regenerationInput(
  * Lays the rent statement out again over the same period after the rent, how often or the due day changed.
  * False, leaving the statement as it was, when the period would then hold more rent periods than it can show.
  */
-function regenerateRentTable(claim: CitizenPossessionClaim, range: StatementRange | undefined): boolean {
+function regenerateRentTable(
+  claim: CitizenPossessionClaim,
+  range: StatementRange | undefined,
+  previous: RentPeriodsInput | undefined
+): boolean {
   const rentArrears = claim.rentArrears;
   const input = regenerationInput(rentArrears, range);
   if (!rentArrears || !input) {
@@ -478,7 +484,9 @@ function regenerateRentTable(claim: CitizenPossessionClaim, range: StatementRang
   if (!generated) {
     return false;
   }
-  rentArrears.rentHistoryTable = mergeRentPeriods(generated, rentArrears.rentHistoryTable);
+  // Saving the schedule it already has keeps the claimant's changes to a period's amount or date due.
+  const unchanged = previous !== undefined && JSON.stringify(previous) === JSON.stringify(input);
+  rentArrears.rentHistoryTable = mergeRentPeriods(generated, rentArrears.rentHistoryTable, unchanged);
   return true;
 }
 
@@ -489,8 +497,9 @@ function regenerateRentTable(claim: CitizenPossessionClaim, range: StatementRang
 function changeRent(claim: CitizenPossessionClaim, req: Request, change: () => void): void {
   const range = rentStatementRange(claim, req);
   const before = claim.rentArrears;
+  const previous = regenerationInput(before, range);
   change();
-  if (!regenerateRentTable(claim, range)) {
+  if (!regenerateRentTable(claim, range, previous)) {
     claim.rentArrears = before;
   }
 }
@@ -500,7 +509,10 @@ export function rentChangeExceedsLimit(
   claim: CitizenPossessionClaim,
   req: Request,
   change: Partial<
-    Pick<RentArrears, 'rentFrequency' | 'rentDueDay' | 'rentDueWeekday' | 'rentIntervalCount' | 'rentIntervalUnit'>
+    Pick<
+      RentArrears,
+      'rentAmount' | 'rentFrequency' | 'rentDueDay' | 'rentDueWeekday' | 'rentIntervalCount' | 'rentIntervalUnit'
+    >
   >
 ): boolean {
   const input = regenerationInput({ ...claim.rentArrears, ...change }, rentStatementRange(claim, req));
@@ -1019,7 +1031,7 @@ export const claimMappings: Record<string, StepMapping> = {
         setNested(claim, 'rentArrears', rentArrears => {
           const day = text(body.rentDueDay);
           rentArrears.rentDueDay =
-            day === undefined ? undefined : /^\d{1,2}$/.test(day) ? Number(day) : (UNREADABLE as unknown as number);
+            day === undefined ? undefined : isRentDueDay(day) ? Number(day) : (UNREADABLE as unknown as number);
         })
       ),
     isAnswered: claim => claim.rentArrears?.rentDueDay !== undefined,
@@ -1048,7 +1060,7 @@ export const claimMappings: Record<string, StepMapping> = {
           rentArrears.rentIntervalCount =
             count === undefined
               ? undefined
-              : /^\d{1,4}$/.test(count)
+              : isRentIntervalCount(count)
                 ? Number(count)
                 : (UNREADABLE as unknown as number);
           rentArrears.rentIntervalUnit = oneOf(body.rentIntervalUnit, RENT_INTERVAL_UNITS);
@@ -1064,8 +1076,11 @@ export const claimMappings: Record<string, StepMapping> = {
     ...moneyStep('currentArrears'),
     fromForm: (claim, body) =>
       setNested(claim, 'rentArrears', rentArrears => {
-        rentArrears.currentArrears = readPence(body.currentArrears);
-        rentArrears.currentArrearsDate = todayInLondon();
+        const amount = readPence(body.currentArrears);
+        rentArrears.currentArrears = amount;
+        if (isReadable(amount)) {
+          rentArrears.currentArrearsDate = todayInLondon();
+        }
       }),
   },
 
@@ -1240,6 +1255,16 @@ export const claimMappings: Record<string, StepMapping> = {
   },
 };
 
+/** Whether a rent due day is a day of the month, as the rent due day page accepts. */
+function isRentDueDay(day: string): boolean {
+  return /^\d{1,2}$/.test(day) && Number(day) >= 1 && Number(day) <= 31;
+}
+
+/** Whether an interval count is a whole number the rent interval page accepts. */
+function isRentIntervalCount(count: string): boolean {
+  return /^\d{1,4}$/.test(count) && Number(count) >= 1 && Number(count) <= MAX_RENT_INTERVAL_COUNT;
+}
+
 /**
  * Whether a rent statement date is one its pages accept: from 1900 to today. Save for later skips the pages' checks,
  * so the statement's mappings store no date outside this, or outside its period, rather than one counted in the
@@ -1312,8 +1337,9 @@ export const PERIOD_NOT_FOUND = 'periodNotFound';
 export const NOTHING_OWED = 'nothingOwed';
 
 /**
- * The dates a payment in a period must fall between: from when its rent was due to the period's last day. The first
- * period has no earliest date and the last no latest, since mergeRentPeriods lays out under them the payments made
+ * The dates a payment in a period must fall between: from when its rent was due to the day before the next period's
+ * rent is due, so a rent due date moved later leaves no gap. The first period has no earliest date and the last no
+ * latest, since mergeRentPeriods lays out under them the payments made
  * before the statement's rent was first due and after its last rent period.
  */
 export function paymentDateLimitsOf(
@@ -1321,19 +1347,7 @@ export function paymentDateLimitsOf(
   claim: CitizenPossessionClaim
 ): { earliest?: string; latest?: string } {
   const period = rentPaymentPeriodOf(req, claim);
-  if (!period) {
-    return {};
-  }
-  const periodStarts = (claim.rentArrears?.rentHistoryTable ?? [])
-    .filter(row => row.value.amountDue)
-    .map(row => row.value.periodStart ?? '')
-    .sort();
-  const isFirst = period.periodStart === periodStarts[0];
-  const isLast = period.periodStart === periodStarts[periodStarts.length - 1];
-  return {
-    ...(isFirst ? {} : { earliest: period.dateDue }),
-    ...(isLast ? {} : { latest: rentPeriodEnd(period.periodStart, claim.rentArrears ?? {}) }),
-  };
+  return period?.periodStart ? paymentWindowOf(claim.rentArrears?.rentHistoryTable, period.periodStart) : {};
 }
 
 /** The ground a reason page is about: ?ground=, or the first that needs a reason. */

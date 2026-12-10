@@ -247,6 +247,19 @@ describe('mergeRentPeriods', () => {
     expect(merged.reduce((total, item) => total + Number(item.value.amountPaid ?? 0), 0)).toBe(950);
   });
 
+  it('puts a payment in the period before the next rent, however late that was moved', () => {
+    const january = { periodStart: '2026-01-01', dateDue: '2026-01-01', amountDue: '100000' };
+    const february = { periodStart: '2026-02-01', dateDue: '2026-02-10', amountDue: '100000' };
+    const merged = mergeRentPeriods(
+      [january, february],
+      [row('2026-01-01', '2026-02-05', '200', '100000'), row('2026-02-01', '2026-02-10', '300', '100000')]
+    );
+    expect(merged.map(item => [item.value.periodStart, item.value.datePaid])).toEqual([
+      ['2026-01-01', '2026-02-05'],
+      ['2026-02-01', '2026-02-10'],
+    ]);
+  });
+
   it('keeps the rows of the period that keeps its due date', () => {
     const merged = mergeRentPeriods([july], [{ id: 'keep', value: { ...july, amountDue: '100000' } }]);
     expect(merged).toEqual([{ id: 'keep', value: july }]);

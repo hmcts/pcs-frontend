@@ -2,7 +2,7 @@ import escapeHtml from 'escape-html';
 import type { Request } from 'express';
 
 import { readClaim } from './claimDraft';
-import { rentStatementRange } from './claimMapping';
+import { NOTHING_OWED, rentStatementRange } from './claimMapping';
 import { formatClaimDate } from './dates';
 import { flowConfig } from './flow.config';
 import {
@@ -16,6 +16,17 @@ import type { SummaryRow } from './summary';
 
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
+
+/**
+ * The rent statement page, asking again, when what the statement shows is owed has come to nothing: a payment
+ * added or the rent due lowered from a summary page's Change link would otherwise go on to confirm the section.
+ */
+export function nothingOwedUrl(req: Request): string | undefined {
+  const rows = readClaim(req).rentArrears?.rentHistoryTable;
+  return rows?.length && rentStatementTotal(rows) <= 0
+    ? `${getStepUrl('rent-statement', flowConfig, req.res?.locals.validatedCase?.id)}?problem=${NOTHING_OWED}`
+    : undefined;
+}
 
 interface ActionItem {
   href: string;

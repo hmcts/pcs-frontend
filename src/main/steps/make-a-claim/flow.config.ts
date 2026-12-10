@@ -75,7 +75,7 @@ export const flowConfig: JourneyFlowConfig = {
     'wales-grounds': { showCondition: isWalesClaim },
     'ground-reason': { showCondition: needsGroundReasons },
     'rent-payment-pattern': { showCondition: asksRentPaymentPattern },
-    // Asked only when notice was served, which the notice section records. Until it is on master this is never shown.
+    // Asked only when notice was served, which the notice section records.
     'arrears-at-notice': { showCondition: noticeServed },
     'arrears-proof': { showCondition: asksProofType },
     'upload-rent-statement': { showCondition: uploadsRentStatement },
