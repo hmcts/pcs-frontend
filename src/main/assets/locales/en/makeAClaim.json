@@ -176,13 +176,16 @@
       "excludedGrounds": "What are your grounds for possession?",
       "excludedReason": "Why are you making a possession claim?",
       "regulatedGrounds": "What are your grounds for possession?",
+      "defendantCircumstances": "Provide information about the defendants’ circumstances (optional)",
+      "claimantCircumstances": "Provide information about your circumstances (optional)",
       "otherTenancyGrounds": "What are your grounds for possession?"
     },
     "cards": {
       "aboutYou": "About you and your contact preferences",
       "defendants": "About the defendants",
       "additionalClaimant": "Additional claimant {{number}}",
-      "tenancy": "About the tenancy and your grounds for possession"
+      "tenancy": "About the tenancy and your grounds for possession",
+      "circumstances": "Circumstances"
     },
     "values": {
       "excludedGround": {

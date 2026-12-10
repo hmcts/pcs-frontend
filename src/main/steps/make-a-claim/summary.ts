@@ -368,3 +368,23 @@ export function tenancyCard(req: Request): SummaryCard {
   }
   return { id: 'tenancy', title: t('makeAClaim:summary.cards.tenancy'), rows: builder.build() };
 }
+
+export function circumstancesCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const circumstances = readClaim(req).circumstances ?? {};
+  // A blank answer says "Not answered", as on every other summary, though the page still counts as answered.
+  const answerOf = (answer: string | undefined) => answer || undefined;
+  const rows = new CardBuilder(req, t)
+    .add(
+      'defendant-circumstances',
+      'defendantCircumstances',
+      answerOf(circumstances.defendantCircumstances)
+    )
+    .add(
+      'claimant-circumstances',
+      'claimantCircumstances',
+      answerOf(circumstances.claimantCircumstances)
+    )
+    .build();
+  return { id: 'circumstances', title: t('makeAClaim:summary.cards.circumstances'), rows };
+}
