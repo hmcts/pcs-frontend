@@ -1,5 +1,5 @@
 import { createCaseApiData, submitCaseApiData } from '../data/api-data';
-import { freeLegalAdvice, home, startNow } from '../data/index.selector';
+import { freeLegalAdvice, home, setPageDataLanguage, startNow } from '../data/index.selector';
 import { DASHBOARD_BEFORE_EACH_ENV_KEYS, logTestEnvAfterBeforeEach } from '../utils/common/log-test-env';
 import { test } from '../utils/common/test-with-case-role-cleanup';
 import { initializeExecutor, performAction } from '../utils/controller';
@@ -22,6 +22,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   await performAction('navigateToUrl', home_url);
   await performAction('login');
   process.env.WELSH_ENABLED = String(testInfo.title.includes('@WelshEnabled'));
+  setPageDataLanguage();
   if (process.env.RUN_E2E_IN_WELSH === 'true' && process.env.WELSH_ENABLED === 'true') {
     if (await page.getByText(home.cymraegLink, { exact: true }).isVisible()) {
       await performAction('clickLink', home.cymraegLink);

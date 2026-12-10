@@ -12,7 +12,8 @@ import { escapeForRegex, exactTextWithOptionalWhitespaceRegex } from '../../comm
 import { performAction } from '../../controller';
 import { IValidation } from '../../interfaces';
 
-const isWelsh = process.env.RUN_E2E_IN_WELSH === 'true' && process.env.WELSH_ENABLED === 'true';
+const isWelsh = (): boolean =>
+  process.env.RUN_E2E_IN_WELSH === 'true' && process.env.WELSH_ENABLED === 'true';
 
 const ELEMENT_TYPES = [
   'Button',
@@ -149,7 +150,7 @@ export class PageContentValidation implements IValidation {
   async validate(_page: Page, _validation: string, _fieldName?: string, _data?: never): Promise<void> {}
 
   async validateCurrentPage(page: Page, pageName: string): Promise<void> {
-    if (isWelsh) {
+    if (isWelsh()) {
       if (await page.getByText(home.cymraegLink, { exact: true }).isVisible()) {
         await performAction('clickLink', home.cymraegLink);
       }
@@ -218,7 +219,7 @@ export class PageContentValidation implements IValidation {
       if (contactUsData) {
         await performAction(
           'clickSummary',
-          isWelsh ? contactUsCy.contactUsForHelpParagraph : contactUs.contactUsForHelpParagraph
+          isWelsh() ? contactUsCy.contactUsForHelpParagraph : contactUs.contactUsForHelpParagraph
         );
         return { ...pageData, ...contactUsData };
       }
@@ -227,13 +228,13 @@ export class PageContentValidation implements IValidation {
   }
 
   private loadPageDataFile(fileName: string): object | null {
-    const isLR = !isWelsh && (test.info().title.includes('@LR') || false);
-    const baseDir = isWelsh
+    const isLR = !isWelsh() && (test.info().title.includes('@LR') || false);
+    const baseDir = isWelsh()
       ? PageContentValidation.PAGE_DATA_CY_DIR
       : isLR
         ? PageContentValidation.PAGE_DATA_LR_DIR
         : PageContentValidation.PAGE_DATA_DIR;
-    const suffix = isWelsh ? '.page.data.cy.ts' : isLR ? '.page.data.lr.ts' : '.page.data.ts';
+    const suffix = isWelsh() ? '.page.data.cy.ts' : isLR ? '.page.data.lr.ts' : '.page.data.ts';
     const filePath = this.resolveDataFilePath(baseDir, `${fileName}${suffix}`);
 
     if (!filePath || !fs.existsSync(filePath)) {
@@ -256,7 +257,7 @@ export class PageContentValidation implements IValidation {
     const filePath = path.join(
       __dirname,
       '../../../data/section-data',
-      `${fileName}.section.data${isWelsh ? '.cy' : ''}.ts`
+      `${fileName}.section.data${isWelsh() ? '.cy' : ''}.ts`
     );
     if (!fs.existsSync(filePath)) {
       return null;

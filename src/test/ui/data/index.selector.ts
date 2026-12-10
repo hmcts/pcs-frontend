@@ -1,10 +1,21 @@
 import * as englishData from './page-data';
 import * as welshData from './page-data-cy';
 
-const selectedData =
-  process.env.RUN_E2E_IN_WELSH === 'true' && process.env.WELSH_ENABLED === 'true' ? welshData : englishData;
+type PageData = typeof englishData;
+type PageKey = keyof PageData;
 
-const data = selectedData as typeof englishData;
+const english: PageData = { ...englishData };
+const welsh: Record<string, object | undefined> = { ...welshData };
+
+const data = Object.fromEntries(Object.entries(english).map(([key, page]) => [key, { ...page }])) as PageData;
+
+export function setPageDataLanguage(): void {
+  const isWelsh = process.env.RUN_E2E_IN_WELSH === 'true' && process.env.WELSH_ENABLED === 'true';
+
+  for (const key of Object.keys(english) as PageKey[]) {
+    Object.assign(data[key], english[key], isWelsh ? welsh[key] : {});
+  }
+}
 
 export const {
   accessYourCase,
