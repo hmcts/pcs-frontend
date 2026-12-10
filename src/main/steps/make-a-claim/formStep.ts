@@ -41,6 +41,11 @@ type MakeAClaimStepConfig = Omit<FormBuilderConfig, 'journeyFolder' | 'flowConfi
    */
   keepsOwnRedirectOnReturn?: (req: Request) => boolean;
   /**
+   * The page sets its own Back link even when reached from a summary page, as "cannot continue" does: Back goes to
+   * the answer that stopped the claim, not to the summary.
+   */
+  ownBackUrl?: boolean;
+  /**
    * After a change from a summary page, the walk to the next unanswered page carries on past the Rent arrears
    * summary, as for a change to how often rent is paid, which opens the due day, weekday or interval asked after it.
    */
@@ -234,7 +239,13 @@ async function saveAnswers(req: Request, stepName: string, apply: (claim: Citize
 export function createMakeAClaimStep(config: MakeAClaimStepConfig): StepDefinition {
   const mapping = claimMappings[config.stepName];
   const sectionCya = isSectionCya(config.stepName) ? config.stepName : undefined;
-  const { redirectWhen, keepsOwnRedirectOnReturn: keepsOwnRedirect, walksPastRentSummary, ...stepConfig } = config;
+  const {
+    redirectWhen,
+    keepsOwnRedirectOnReturn: keepsOwnRedirect,
+    ownBackUrl,
+    walksPastRentSummary,
+    ...stepConfig
+  } = config;
   const keepsOwnRedirectOnReturn = keepsOwnRedirect ?? (sectionCya ? () => false : undefined);
   const ownRedirectAfterPost =
     config.resolveRedirectAfterPost ??
@@ -271,7 +282,7 @@ export function createMakeAClaimStep(config: MakeAClaimStepConfig): StepDefiniti
         ...(config.extendGetContent ? await config.extendGetContent(req, formContent) : {}),
       };
       const returnTo = returnToOf(req);
-      if (returnTo && returnTo !== config.stepName) {
+      if (returnTo && returnTo !== config.stepName && !ownBackUrl) {
         content.backUrl = getStepUrl(returnTo, flowConfig, caseReferenceOf(req));
       }
       if (isReturnToStep(config.stepName) && Array.isArray(content.cards)) {
