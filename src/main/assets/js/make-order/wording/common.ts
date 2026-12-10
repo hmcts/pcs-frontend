@@ -54,12 +54,12 @@ export function possessive(text: string): string {
   return text.endsWith('s') ? `${text}'` : `${text}'s`;
 }
 
-/** "a, b and c", or with another conjunction, as in "in person or by video". */
-export function joinList(items: readonly string[], conjunction = 'and'): string {
+/** "a, b and c". */
+export function joinList(items: readonly string[]): string {
   if (items.length < 2) {
     return items[0] ?? '';
   }
-  return `${items.slice(0, -1).join(', ')} ${conjunction} ${items[items.length - 1]}`;
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
 export type PartyKind = 'claimant' | 'defendant';
@@ -182,12 +182,11 @@ export function addPreamble(order: DocBuilder, data: OrderData): void {
   const { judge, court, date: madeOn } = data.before;
   order.paragraph('before', content =>
     content
-      .text('This order is made by ')
-      .fact('before-judge', judge)
+      // The judge's name is text, so a wrong or missing name can be corrected on the order.
+      .text(`This order is made by ${judge} sitting at the `)
+      .fact('before-court', court)
       .text(' on ')
       .fact('before-date', madeOn)
-      .text(' at the ')
-      .fact('before-court', court)
       .text('.')
   );
   if (data.withoutHearing) {
@@ -197,10 +196,13 @@ export function addPreamble(order: DocBuilder, data: OrderData): void {
   if (attendance) {
     order.paragraph('attendance', attendance);
   }
-  const recitals = selected(data, 'recitals', 'yes') ? value(data, 'recitals-text') : '';
-  if (recitals) {
+  // Ticking recitals gives the opening line even before anything is typed, so the judge can write them on the order.
+  if (selected(data, 'recitals', 'yes')) {
     order.paragraph('recitals-intro', 'The Court records that:');
-    order.text('recital', recitals, { sourceId: 'recitals-text' });
+    const recitals = value(data, 'recitals-text');
+    if (recitals) {
+      order.text('recital', recitals, { sourceId: 'recitals-text' });
+    }
   }
   addApplicationRecitals(order, data, data.withoutHearing);
   order.paragraph('ordered-that', 'IT IS ORDERED THAT:');
@@ -218,7 +220,7 @@ export interface PaymentTerm {
   facts: string;
 }
 
-/** "payment of £X [to the claimant] by DATE" or "payments of £X every week, the first instalment to be paid on or before DATE". */
+/** "payment of £X [to the claimant] by DATE" or "payments of £X every week, the first payment to be made on or before DATE". */
 export function addPaymentTerm(content: InlineBuilder, data: OrderData, term: PaymentTerm): void {
   content
     .text(term.lead)
@@ -232,12 +234,18 @@ export function addPaymentTerm(content: InlineBuilder, data: OrderData, term: Pa
       .fact(`${term.facts}-frequency`, frequency(data, term.fields.frequency ?? ''), {
         sourceId: term.fields.frequency,
       })
-      .text(', the first instalment to be paid on or before ');
+      .text(', the first payment to be made on or before ');
   }
   content.fact(`${term.facts}-date`, date(data, term.fields.date), { sourceId: term.fields.date });
 }
 
-export const SAME_TERMS_COSTS = new Set(['same-terms', 'fixed-same-terms', 'summary-same-terms']);
+/** The costs a suspended possession order can suspend with possession. */
+export const SUSPENDABLE_COSTS = ['def-pay-cl-fixed', 'def-pay-cl-summary'];
+
+/** Whether the order suspends its costs with possession. The form disables the question where it does not apply. */
+export function costsSuspended(data: OrderData): boolean {
+  return selected(data, 'costs', 'yes') && selected(data, 'costs-same-terms', 'yes');
+}
 
 export interface CostsWording {
   /** Choices followed by an amount: the text before "£". */
@@ -255,23 +263,19 @@ export interface CostsWording {
 export function caseManCosts(claimant: string, defendant: string, of: 'claim' | 'application' = 'claim'): CostsWording {
   const pays = (payer: string, payee: string) => `${sentenceCase(payer)} shall pay ${possessive(payee)}`;
   const ofApplication = of === 'application' ? 'of the application ' : '';
-  const fixed = `${pays(defendant, claimant)} fixed costs ${ofApplication}of £`;
   const summary = (payer: string, payee: string) =>
     `${pays(payer, payee)} costs ${ofApplication}summarily assessed in the sum of £`;
   return {
     amounts: {
-      'def-pay-cl-fixed': fixed,
+      'def-pay-cl-fixed': `${pays(defendant, claimant)} fixed costs ${ofApplication}of £`,
       'def-pay-cl-summary': summary(defendant, claimant),
       'cl-pay-def-summary': summary(claimant, defendant),
-      'fixed-same-terms': fixed,
-      'summary-same-terms': summary(defendant, claimant),
     },
     fixed: {
       'in-case': 'Costs in the case.',
       reserved: 'Costs reserved.',
       'no-order': 'No order for costs.',
       'public-funding': `There shall be a detailed assessment of ${possessive(defendant)} publicly funded costs.`,
-      'same-terms': `${pays(defendant, claimant)} costs.`,
     },
   };
 }
@@ -294,18 +298,23 @@ export function addCosts(content: InlineBuilder, data: OrderData, wording: Costs
   const choice = value(data, 'costs-choice');
   const sourceId = selectedControlId(data, 'costs-choice');
   const amountId = `costs-${choice}-amount`;
+  // Only what the judge gave on the form is a fact, so they can edit the words around it.
   if (choice in wording.amounts) {
     content
-      .fact('choice', wording.amounts[choice], { sourceId })
+      .text(wording.amounts[choice])
       .fact('amount', money(value(data, amountId)), { sourceId: amountId })
       .text('.');
   } else if (choice === 'other') {
     content.fact('other', value(data, 'costs-other-text') || wording.missing || '', { sourceId: 'costs-other-text' });
+  } else if (choice in wording.fixed) {
+    content.text(wording.fixed[choice]);
   } else {
-    content.fact('choice', wording.fixed[choice] || wording.missing || '', { sourceId });
+    content.fact('choice', wording.missing ?? '', { sourceId });
   }
-  if (SAME_TERMS_COSTS.has(choice)) {
-    content.text(' Enforcement of this costs order is suspended on the same terms as the possession order.');
+  if (costsSuspended(data)) {
+    content.text(
+      ' Enforcement of this costs order is suspended on the same terms as enforcement of the possession order.'
+    );
   }
 }
 
