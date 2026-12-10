@@ -82,7 +82,7 @@
     "express-session": "1.19.0",
     "glob": "14.0.9",
     "govuk-frontend": "6.6.0",
-    "helmet": "8.3.0",
+    "helmet": "8.3.1",
     "http-terminator": "3.2.0",
     "i18next": "26.7.2",
     "i18next-fs-backend": "2.7.3",
