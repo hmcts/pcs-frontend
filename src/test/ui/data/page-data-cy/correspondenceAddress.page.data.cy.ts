@@ -26,6 +26,10 @@ export const correspondenceAddress = {
     const postalAddress = process.env.CORRESPONDENCE_ADDRESS === 'UNKNOWN' ? getDefaultPostalAddress() : address;
     return `Ai dyma yw eich cyfeiriad ar gyfer anfon gohebiaeth ${postalAddress}?`;
   },
+  get correspondenceAddressCyaHiddenQuestion(): string {
+    const postalAddress = process.env.CORRESPONDENCE_ADDRESS === 'UNKNOWN' ? getDefaultPostalAddress() : address;
+    return `Ai eich cyfeiriad post yw ${postalAddress}?`;
+  },
   correspondenceAddressUnKnownMainHeader: `Beth yw eich cyfeiriad gohebiaeth?`,
   correspondenceAddressUnKnownParagraph: `Eich cyfeiriad post yw eich cyfeiriad gohebiaeth.`,
   respondToClaimParagraph: `Respond to a property possession claim`,

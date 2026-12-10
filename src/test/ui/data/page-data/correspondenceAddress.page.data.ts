@@ -26,6 +26,9 @@ export const correspondenceAddress = {
     const postalAddress = process.env.CORRESPONDENCE_ADDRESS === 'UNKNOWN' ? getDefaultPostalAddress() : address;
     return `Is your postal address ${postalAddress}?`;
   },
+  get correspondenceAddressCyaHiddenQuestion(): string {
+    return this.correspondenceAddressPostalMainHeader;
+  },
   correspondenceAddressUnKnownMainHeader: `What’s your correspondence address?`,
   correspondenceAddressUnKnownParagraph: `Your correspondence address is your postal address.`,
   respondToClaimParagraph: `Respond to a property possession claim`,

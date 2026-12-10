@@ -18,5 +18,18 @@ export const checkYourAnswersRTC = {
   rtcFinalCyaUploadedDocumentsQuestion: `Upload any files that you think are relevant to your response`,
   rtcNoDocumentsUploadedValue: `No files uploaded`,
   rtcNoAnswerProvidedValue: `No answer provided`,
+  rtcContactDetailsHiddenLabel: `Contact details`,
+  rtcUkPhoneNumberHiddenLabel: `UK phone number`,
+  rtcYesHiddenValue: `Yes`,
+  rtcNoHiddenValue: `No`,
+  rtcNoticeReceivedDateHiddenQuestion: (claimantName: string) => `When did you receive notice from ${claimantName}?`,
+  rtcFrequencyHiddenValues: {
+    'every week': `every week`,
+    'every month': `every month`,
+    'received every week': `received every week`,
+    'received every month': `received every month`,
+    'paid every week': `paid every week`,
+    'paid every month': `paid every month`,
+  } as Record<string, string>,
   rtcCyaFailurePreviewLimit: 10,
 };

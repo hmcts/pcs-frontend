@@ -150,8 +150,13 @@ export class PageContentValidation implements IValidation {
 
   async validateCurrentPage(page: Page, pageName: string): Promise<void> {
     if (isWelsh()) {
-      if (await page.getByText(home.cymraegLink, { exact: true }).isVisible()) {
+      const cymraegLink = page.getByText(home.cymraegLink, { exact: true });
+      if (await cymraegLink.isVisible()) {
         await performAction('clickLink', home.cymraegLink);
+        // Wait for the Welsh reload (Cymraeg link goes away), otherwise the checks below run against the old English page
+        await cymraegLink
+          .waitFor({ state: 'hidden', timeout: PageContentValidation.PAGE_READY_TIMEOUT_MS })
+          .catch(() => undefined);
       }
     }
     await page.waitForLoadState('load');

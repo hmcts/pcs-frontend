@@ -98,15 +98,16 @@ import { FieldsStore } from './recordAnsweredFields.action';
 const rtcCyaMap = new Map<string, string>();
 const rtcSectionAnswers = new Map<string, Map<string, string>>();
 let activeRtcSection = '';
-const rtcUploadedDocumentsQuestion = checkYourAnswersRTC.rtcUploadedDocumentsQuestion;
-const rtcFinalCyaUploadedDocumentsQuestion = checkYourAnswersRTC.rtcFinalCyaUploadedDocumentsQuestion;
-const rtcNoDocumentsUploadedValue = checkYourAnswersRTC.rtcNoDocumentsUploadedValue;
-const rtcNoAnswerProvidedValue = checkYourAnswersRTC.rtcNoAnswerProvidedValue;
 const rtcCyaFailurePreviewLimit = checkYourAnswersRTC.rtcCyaFailurePreviewLimit;
 
 const rtcCyaLabels = {
-  contactDetails: 'Contact details',
-  textMessagePhoneNumber: 'UK phone number',
+  // Getters so the label follows the language selected for the current test
+  get contactDetails(): string {
+    return checkYourAnswersRTC.rtcContactDetailsHiddenLabel;
+  },
+  get textMessagePhoneNumber(): string {
+    return checkYourAnswersRTC.rtcUkPhoneNumberHiddenLabel;
+  },
   counterClaimHelpWithFeesReference: 'Enter your Help with Fees reference number',
   universalCreditApplicationDate: 'When did you apply for Universal Credit?',
 } as const;
@@ -289,15 +290,19 @@ export class RespondToClaimAction implements IAction {
     frequency: actionData,
     descriptor: string = 'every'
   ): string {
-    const unit = extractFrequencyUnit(String(frequency));
-    return `${formatPoundsValue(String(amount))} ${descriptor} ${normalizeLowercaseText(unit)}`;
+    const unit = normalizeLowercaseText(extractFrequencyUnit(String(frequency)));
+    // Welsh radio labels are placeholders (e.g. "cyPaid every month"), so map to the CYA wording by week/month
+    const period = unit.includes('week') ? 'week' : unit.includes('month') ? 'month' : unit;
+    const frequencyText =
+      checkYourAnswersRTC.rtcFrequencyHiddenValues[`${descriptor} ${period}`] ?? `${descriptor} ${unit}`;
+    return `${formatPoundsValue(String(amount))} ${frequencyText}`;
   }
 
   private buildRtcCyaDateValue(
     day?: actionData,
     month?: actionData,
     year?: actionData,
-    emptyValue: string = rtcNoAnswerProvidedValue
+    emptyValue: string = checkYourAnswersRTC.rtcNoAnswerProvidedValue
   ): string {
     const formattedDate = formatDateFromParts(day, month, year);
     return formattedDate ?? emptyValue;
@@ -333,14 +338,14 @@ export class RespondToClaimAction implements IAction {
   }
 
   protected recordRtcCyaSummaryRow(label: string, values: string[]): void {
-    this.recordAnswer(label, values.length > 0 ? values.join(', ') : rtcNoAnswerProvidedValue);
+    this.recordAnswer(label, values.length > 0 ? values.join(', ') : checkYourAnswersRTC.rtcNoAnswerProvidedValue);
   }
 
   protected recordRtcCyaHeadingWithItems(headingLabel: string, itemEntries: [string, string][]): void {
     this.deleteAnswer(headingLabel);
 
     if (itemEntries.length === 0) {
-      this.recordAnswer(headingLabel, rtcNoAnswerProvidedValue);
+      this.recordAnswer(headingLabel, checkYourAnswersRTC.rtcNoAnswerProvidedValue);
       return;
     }
 
@@ -392,7 +397,7 @@ export class RespondToClaimAction implements IAction {
     const normalizedValue = normalizeValueData(value);
     const existingValue = FieldsStore.get(key);
     const valueToStore =
-      key === rtcUploadedDocumentsQuestion &&
+      key === checkYourAnswersRTC.rtcUploadedDocumentsQuestion &&
       existingValue &&
       !this.areRtcCyaValuesEquivalent(normalizedValue, existingValue)
         ? `${existingValue}, ${normalizedValue}`
@@ -499,7 +504,7 @@ export class RespondToClaimAction implements IAction {
     });
 
     if (addressData.radioOption === correspondenceAddress.noRadioOption) {
-      this.deleteAnswer(correspondenceAddress.correspondenceAddressPostalMainHeader);
+      this.deleteAnswer(correspondenceAddress.correspondenceAddressCyaHiddenQuestion);
       if (addressData.addressIndex) {
         await performActions(
           'Find Address based on postcode',
@@ -521,7 +526,7 @@ export class RespondToClaimAction implements IAction {
         );
       }
     } else {
-      this.recordAnswer(correspondenceAddress.correspondenceAddressPostalMainHeader, addressData.radioOption);
+      this.recordAnswer(correspondenceAddress.correspondenceAddressCyaHiddenQuestion, addressData.radioOption);
     }
 
     await performAction('clickButton', correspondenceAddress.saveAndContinueButton);
@@ -585,7 +590,13 @@ export class RespondToClaimAction implements IAction {
 
   private async selectContactByTelephone(contactByPhoneData: actionRecord): Promise<void> {
     const existingContactDetails = FieldsStore.get(rtcCyaLabels.contactDetails);
-    this.recordAnswer(contactPreferencesTelephone.areYouHappyToContactQuestion, contactByPhoneData.radioOption);
+    // CYA shows the generic yes/no here, which differs from the page radio label in Welsh (Ydw -> Ydy)
+    this.recordAnswer(
+      contactPreferencesTelephone.areYouHappyToContactQuestion,
+      contactByPhoneData.radioOption === contactPreferencesTelephone.yesRadioOption
+        ? checkYourAnswersRTC.rtcYesHiddenValue
+        : checkYourAnswersRTC.rtcNoHiddenValue
+    );
     await performAction('clickRadioButton', {
       question: contactPreferencesTelephone.areYouHappyToContactQuestion,
       option: contactByPhoneData.radioOption,
@@ -760,7 +771,7 @@ export class RespondToClaimAction implements IAction {
     const regularIncomeQuestionLabel = this.getRtcCyaQuestionLabel(whatRegularIncomeDoYouReceive.mainHeader);
 
     if (!Array.isArray(regularIncome?.regularIncomeOptions)) {
-      this.recordAnswer(regularIncomeQuestionLabel, rtcNoAnswerProvidedValue);
+      this.recordAnswer(regularIncomeQuestionLabel, checkYourAnswersRTC.rtcNoAnswerProvidedValue);
       await performAction('clickButton', whatRegularIncomeDoYouReceive.saveAndContinueButton);
       return;
     }
@@ -864,7 +875,7 @@ export class RespondToClaimAction implements IAction {
       });
     }
     this.recordRtcCyaDateFromParts(
-      `When did you receive notice from ${claimantsName}?`,
+      checkYourAnswersRTC.rtcNoticeReceivedDateHiddenQuestion(claimantsName),
       noticeData?.day,
       noticeData?.month,
       noticeData?.year
@@ -882,7 +893,7 @@ export class RespondToClaimAction implements IAction {
 
   private async enterNoticeDateUnknown(noticeData: actionRecord): Promise<void> {
     this.recordRtcCyaDateFromParts(
-      `When did you receive notice from ${claimantsName}?`,
+      checkYourAnswersRTC.rtcNoticeReceivedDateHiddenQuestion(claimantsName),
       noticeData?.day,
       noticeData?.month,
       noticeData?.year
@@ -1533,10 +1544,10 @@ export class RespondToClaimAction implements IAction {
   private async uploadFiles(uploadDocs: actionRecord): Promise<void> {
     if (uploadDocs?.files) {
       const uploadedFiles = Array.isArray(uploadDocs.files) ? uploadDocs.files.join(', ') : String(uploadDocs.files);
-      this.recordAnswer(rtcUploadedDocumentsQuestion, uploadedFiles);
+      this.recordAnswer(checkYourAnswersRTC.rtcUploadedDocumentsQuestion, uploadedFiles);
       await performAction('uploadFile', uploadDocs.files);
     } else {
-      this.recordAnswer(rtcUploadedDocumentsQuestion, rtcNoDocumentsUploadedValue);
+      this.recordAnswer(checkYourAnswersRTC.rtcUploadedDocumentsQuestion, checkYourAnswersRTC.rtcNoDocumentsUploadedValue);
     }
     await performAction('clickButton', uploadFiles.saveAndContinueButton);
   }
@@ -1597,9 +1608,9 @@ export class RespondToClaimAction implements IAction {
     rtcCyaMap.clear();
     const rowsLocator = page.locator('.govuk-summary-list__row:visible');
     await rowsLocator.first().waitFor({ state: 'visible', timeout: 15000 });
-    if (FieldsStore.getAll().has(rtcUploadedDocumentsQuestion) && (!isSectionCya || sectionName === 'uploadFiles')) {
+    if (FieldsStore.getAll().has(checkYourAnswersRTC.rtcUploadedDocumentsQuestion) && (!isSectionCya || sectionName === 'uploadFiles')) {
       const uploadedFilesLabel =
-        isSectionCya || isLRJourney ? rtcUploadedDocumentsQuestion : rtcFinalCyaUploadedDocumentsQuestion;
+        isSectionCya || isLRJourney ? checkYourAnswersRTC.rtcUploadedDocumentsQuestion : checkYourAnswersRTC.rtcFinalCyaUploadedDocumentsQuestion;
       await page
         .locator('.govuk-summary-list__row:visible')
         .filter({ has: page.locator('.govuk-summary-list__key', { hasText: uploadedFilesLabel }) })
@@ -1630,8 +1641,8 @@ export class RespondToClaimAction implements IAction {
       const displayedKeyText = (await row.locator('.govuk-summary-list__key').first().innerText()).trim();
       const keyText =
         isFinalCya &&
-        (displayedKeyText === rtcFinalCyaUploadedDocumentsQuestion || displayedKeyText === rtcUploadedDocumentsQuestion)
-          ? rtcUploadedDocumentsQuestion
+        (displayedKeyText === checkYourAnswersRTC.rtcFinalCyaUploadedDocumentsQuestion || displayedKeyText === checkYourAnswersRTC.rtcUploadedDocumentsQuestion)
+          ? checkYourAnswersRTC.rtcUploadedDocumentsQuestion
           : displayedKeyText;
       const valueCell = row.locator('.govuk-summary-list__value').first();
       const innerText = (await valueCell.innerText()).trim();
@@ -1665,7 +1676,7 @@ export class RespondToClaimAction implements IAction {
       }
 
       const expectedLabel =
-        isLRJourney && expectedKey === rtcUploadedDocumentsQuestion ? 'Uploaded files' : expectedKey;
+        isLRJourney && expectedKey === checkYourAnswersRTC.rtcUploadedDocumentsQuestion ? 'Uploaded files' : expectedKey;
       mismatches.push(
         `key: "${expectedLabel}" -> Expected value containing "${expectedValue}" but the CYA row key was not found`
       );
