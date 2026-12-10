@@ -174,10 +174,22 @@ export async function saveFromPage(
   }
 }
 
-/** Continuing from a section's check your answers page confirms it; Save for later does not. */
+/**
+ * Saves the claim as it is, keeping the sections confirmed. A page with no answers of its own does this on Save for
+ * later, since that save is what emails the claimant that their claim is saved.
+ */
+async function saveUnchanged(req: Request): Promise<void> {
+  await saveFromPage(
+    req,
+    answeredClaim(req, () => undefined),
+    readClaim(req).confirmedSections ?? []
+  );
+}
+
+/** Continuing from a section's check your answers page confirms it. */
 async function confirmSection(req: Request, cya: SectionCya): Promise<void> {
   const saved = readClaim(req);
-  if (req.body?.action === 'saveForLater' || confirmedCyas(saved).includes(cya)) {
+  if (confirmedCyas(saved).includes(cya)) {
     return;
   }
   await saveFromPage(
@@ -213,9 +225,12 @@ export function createMakeAClaimStep(config: MakeAClaimStepConfig): StepDefiniti
     getInitialFormData: mapping?.toForm ? req => mapping.toForm!(readClaim(req), req) : undefined,
     beforeRedirect: mapping?.fromForm
       ? req => saveAnswers(req, config.stepName, claim => mapping.fromForm!(claim, req.body ?? {}, req))
-      : sectionCya
-        ? req => confirmSection(req, sectionCya)
-        : undefined,
+      : req =>
+          req.body?.action === 'saveForLater'
+            ? saveUnchanged(req)
+            : sectionCya
+              ? confirmSection(req, sectionCya)
+              : undefined,
     isAnswered: mapping?.isAnswered ? req => mapping.isAnswered!(readClaim(req), req) : undefined,
     ...stepConfig,
     resolveRedirectAfterPost: async (req: Request) => {
