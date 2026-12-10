@@ -1130,7 +1130,7 @@ describe('recordWarrantReturnRoutes', () => {
           { key: { text: 'Return name' }, value: { text: 'Eviction successful' }, actions: change('return name') },
           {
             key: { text: 'Eviction date and time' },
-            value: { text: '1 Jul 2026, 8:05:00 AM' },
+            value: { text: '1 Jul 2026, 8:05 AM' },
             actions: change('eviction date and time'),
           },
           {
@@ -1154,7 +1154,7 @@ describe('recordWarrantReturnRoutes', () => {
           { key: { text: 'Return name' }, value: { text: 'Warrant withdrawn' }, actions: change('return name') },
           {
             key: { text: 'Return date and time' },
-            value: { text: '15 Jan 2026, 1:05:00 PM' },
+            value: { text: '15 Jan 2026, 1:05 PM' },
             actions: change('return date and time'),
           },
         ],
@@ -1172,7 +1172,7 @@ describe('recordWarrantReturnRoutes', () => {
           { key: { text: 'Return name' }, value: { text: 'Crowds or protests' }, actions: change('return name') },
           {
             key: { text: 'Return date and time' },
-            value: { text: '1 Mar 2026, 12:00:00 AM' },
+            value: { text: '1 Mar 2026, 12:00 AM' },
             actions: change('return date and time'),
           },
           {

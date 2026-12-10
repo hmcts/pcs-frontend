@@ -70,7 +70,7 @@ export function manageCaseDetailsUrl(caseReference: string): string {
  */
 export function formatDateTime(dateTime: string | undefined): string {
   const parsed = dateTime ? DateTime.fromISO(dateTime, { zone: 'Europe/London' }) : undefined;
-  return parsed?.isValid ? parsed.setLocale('en-US').toFormat('d MMM yyyy, h:mm:ss a') : '';
+  return parsed?.isValid ? parsed.setLocale('en-US').toFormat('d MMM yyyy, h:mm a') : '';
 }
 
 /**
