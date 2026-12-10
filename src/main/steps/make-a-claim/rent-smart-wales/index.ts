@@ -12,7 +12,7 @@ export const step: StepDefinition = createMakeAClaimStep({
       subFields: {
         yes: {
           landlordRegistrationNumber: textField('landlordRegistrationNumber', {
-            maxLength: FIELD_LIMITS.registrationNumber,
+            maxLength: FIELD_LIMITS.rentSmartWalesNumber,
             errorMessage: 'errors.landlordRegistrationNumber',
           }),
         },

@@ -22,7 +22,7 @@ export const step: StepDefinition = createMakeAClaimStep({
             errorMessage: 'errors.licensedAgentName',
           }),
           licensedAgentRegistrationNumber: textField('licensedAgentRegistrationNumber', {
-            maxLength: FIELD_LIMITS.registrationNumber,
+            maxLength: FIELD_LIMITS.rentSmartWalesNumber,
             errorMessage: 'errors.licensedAgentRegistrationNumber',
           }),
         },

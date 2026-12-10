@@ -10,6 +10,7 @@ const OTHER_REASONS = 6400;
 const STATEMENT_OF_TRUTH = 100;
 const ADDRESS_LINE = 100;
 const POSTCODE = 14;
+const RENT_SMART_WALES_NUMBER = 40;
 
 export const FIELD_LIMITS = {
   claimantFirstName: NAME,
@@ -29,6 +30,7 @@ export const FIELD_LIMITS = {
   noHmoLicenceReason: REASON,
   depositNotProtectedReason: REASON,
   registrationNumber: NAME,
+  rentSmartWalesNumber: RENT_SMART_WALES_NUMBER,
   licensedAgentName: NAME,
   walesNoticeType: 60,
   otherGroundsDetails: REASON,
