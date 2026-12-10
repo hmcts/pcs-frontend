@@ -38,13 +38,27 @@ export function draftClaim(req: Request): CitizenPossessionClaim {
   return cloneDeep(readClaim(req));
 }
 
+/** The rent history each way of proving the arrears keeps; the evidence of the others is dropped. */
+const PROOF_EVIDENCE = {
+  UPLOAD_STATEMENT: 'rentStatementDocuments',
+  TABLE: 'rentHistoryTable',
+} as const;
+
+function keepOnlyProof(rentArrears: NonNullable<CitizenPossessionClaim['rentArrears']>): void {
+  for (const [proofType, evidence] of Object.entries(PROOF_EVIDENCE)) {
+    if (proofType !== rentArrears.proofType) {
+      delete rentArrears[evidence];
+    }
+  }
+}
+
 /**
  * Drops answers a later change made unreachable, so the saved claim never holds details for a question the
  * claimant no longer sees.
  */
 export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossessionClaim {
   const normalised = cloneDeep(claim);
-  const { claimant, tenancy, grounds } = normalised;
+  const { claimant, tenancy, grounds, notice } = normalised;
 
   if (claimant?.individualOrOrganisation === 'INDIVIDUAL') {
     delete claimant.organisationName;
@@ -171,6 +185,7 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
       delete normalised.rentArrears;
     }
   }
+  const { rentArrears } = normalised;
   if (grounds?.otherGrounds && !grounds.otherGrounds.includes(OTHER_GROUND)) {
     delete grounds.otherGroundsDetails;
   }
@@ -178,6 +193,37 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
     delete grounds.otherGrounds;
     delete grounds.otherGroundsDetails;
     delete grounds.groundReasons;
+  }
+  if (notice?.noticeServed === 'NO') {
+    delete rentArrears?.arrearsAtNoticeDate;
+  }
+  if (rentArrears) {
+    delete rentArrears.otherFrequencyDetails;
+  }
+  if (rentArrears?.rentFrequency && rentArrears.rentFrequency !== 'OTHER') {
+    delete rentArrears.rentPaymentPattern;
+  }
+  if (rentArrears?.rentFrequency && rentArrears.rentFrequency !== 'MONTHLY') {
+    delete rentArrears.rentDueDay;
+  }
+  if (rentArrears?.rentFrequency && rentArrears.rentFrequency !== 'WEEKLY') {
+    delete rentArrears.rentDueWeekday;
+  }
+  // Only an informal arrangement is proved by upload alone. Until "How do they pay their rent?" is answered, a
+  // statement created for weekly or monthly rent, and its payments, are kept for rent paid at fixed intervals.
+  if (rentArrears?.rentFrequency === 'OTHER' && rentArrears.rentPaymentPattern === 'INFORMAL') {
+    rentArrears.proofType = 'UPLOAD_STATEMENT';
+  }
+  if (rentArrears && rentArrears.proofType !== 'TABLE') {
+    delete rentArrears.rentDueDay;
+    delete rentArrears.rentDueWeekday;
+  }
+  if (rentArrears && (rentArrears.proofType !== 'TABLE' || rentArrears.rentFrequency !== 'OTHER')) {
+    delete rentArrears.rentIntervalCount;
+    delete rentArrears.rentIntervalUnit;
+  }
+  if (rentArrears?.proofType) {
+    keepOnlyProof(rentArrears);
   }
   return normalised;
 }
@@ -238,9 +284,19 @@ export function answeredClaim(req: Request, apply: (claim: CitizenPossessionClai
   };
 }
 
-function sendDraft(accessToken: string, caseId: string, normalised: CitizenPossessionClaim): Promise<CcdCase> {
+function withoutSaveForLater(claim: CitizenPossessionClaim): CitizenPossessionClaim {
+  const { saveForLater: _saveForLater, ...answers } = claim;
+  return answers;
+}
+
+function sendDraft(
+  accessToken: string,
+  caseId: string,
+  normalised: CitizenPossessionClaim,
+  savedForLater: boolean
+): Promise<CcdCase> {
   return ccdCaseService.updateDraft(MAKE_A_CLAIM_DRAFT_EVENT, accessToken, caseId, {
-    citizenPossessionClaim: normalised,
+    citizenPossessionClaim: { ...withoutSaveForLater(normalised), ...(savedForLater ? { saveForLater: 'YES' } : {}) },
   });
 }
 
@@ -250,7 +306,7 @@ export async function saveClaimDraftForCase(
   caseId: string,
   claim: CitizenPossessionClaim
 ): Promise<CcdCase> {
-  return sendDraft(accessToken, caseId, normaliseClaim(claim));
+  return sendDraft(accessToken, caseId, normaliseClaim(claim), false);
 }
 
 /**
@@ -259,7 +315,13 @@ export async function saveClaimDraftForCase(
  * sets and returns them in any order.
  */
 function answersOf(claim: CitizenPossessionClaim | undefined): unknown {
-  const { draftVersion: _version, propertyAddress: _address, confirmedSections: _confirmed, ...answers } = claim ?? {};
+  const {
+    draftVersion: _version,
+    propertyAddress: _address,
+    confirmedSections: _confirmed,
+    saveForLater: _later,
+    ...answers
+  } = claim ?? {};
   const withoutIds = (value: unknown): unknown => {
     if (Array.isArray(value)) {
       const items = value.map(withoutIds);
@@ -286,7 +348,8 @@ export function answersChanged(saved: CitizenPossessionClaim, updated: CitizenPo
  * Saves the claim as the version the page was showing, and keeps the request's case in step with it. A save
  * refused because another tab saved first stays refused, but a repeat of a save that already went through (a
  * double click) is taken as done. The summaries the claimant has confirmed are kept as saved unless
- * `confirmedSections` gives them, never as `claim` holds them.
+ * `confirmedSections` gives them, never as `claim` holds them. A save made with Save for later tells pcs-api so,
+ * which emails the claimant that their claim is saved.
  */
 export async function saveClaimDraft(
   req: Request,
@@ -304,7 +367,8 @@ export async function saveClaimDraft(
   });
   let saved: CitizenPossessionClaim | undefined;
   try {
-    saved = (await sendDraft(accessToken, validatedCase.id, normalised)).data?.citizenPossessionClaim;
+    const savedForLater = req.body?.action === 'saveForLater';
+    saved = (await sendDraft(accessToken, validatedCase.id, normalised, savedForLater)).data?.citizenPossessionClaim;
   } catch (error) {
     if (!(error instanceof CallbackRejectedError && error.reasons.includes('DRAFT_CHANGED'))) {
       throw error;

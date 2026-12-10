@@ -6,12 +6,16 @@ import { step as additionalClaimantPhone } from './additional-claimant-phone';
 import { step as additionalClaimantTextMessage } from './additional-claimant-text-message';
 import { step as additionalClaimantType } from './additional-claimant-type';
 import { step as additionalDefendants } from './additional-defendants';
+import { step as arrearsAtNotice } from './arrears-at-notice';
+import { step as arrearsCya } from './arrears-cya';
+import { step as arrearsProof } from './arrears-proof';
 import { step as claimantAddress } from './claimant-address';
 import { step as claimantCya } from './claimant-cya';
 import { step as claimantEmail } from './claimant-email';
 import { step as claimantName } from './claimant-name';
 import { step as claimantPhone } from './claimant-phone';
 import { step as claimantTextMessage } from './claimant-text-message';
+import { step as currentArrears } from './current-arrears';
 import { step as defendantAddress } from './defendant-address';
 import { step as defendantCya } from './defendant-cya';
 import { step as defendantDetails } from './defendant-details';
@@ -22,22 +26,38 @@ import { step as excludedGroundsClaim } from './excluded-grounds-claim';
 import { step as excludedReason } from './excluded-reason';
 import { step as groundReason } from './ground-reason';
 import { step as individualOrOrganisation } from './individual-or-organisation';
+import { step as moneyJudgment } from './money-judgment';
 import { step as multipleClaimants } from './multiple-claimants';
 import { step as organisationName } from './organisation-name';
 import { step as otherGrounds } from './other-grounds';
 import { step as otherGroundsClaim } from './other-grounds-claim';
 import { step as otherTenancyGrounds } from './other-tenancy-grounds';
+import { step as recoverySteps } from './recovery-steps';
 import { step as regulatedGrounds } from './regulated-grounds';
 import { step as removeClaimant } from './remove-claimant';
 import { step as removeDefendant } from './remove-defendant';
+import { step as rentAmount } from './rent-amount';
+import { step as rentArrears } from './rent-arrears';
 import { step as rentArrearsClaim } from './rent-arrears-claim';
 import { step as rentArrearsGrounds } from './rent-arrears-grounds';
+import { step as rentDueDay } from './rent-due-day';
+import { step as rentDueWeekday } from './rent-due-weekday';
+import { step as rentFrequency } from './rent-frequency';
+import { step as rentInterval } from './rent-interval';
+import { step as rentPaymentPattern } from './rent-payment-pattern';
+import { step as rentStatement } from './rent-statement';
+import { step as rentStatementDue } from './rent-statement-due';
+import { step as rentStatementPayment } from './rent-statement-payment';
+import { step as rentStatementRemovePayment } from './rent-statement-remove-payment';
+import { step as rentSummary } from './rent-summary';
+import { step as statementPeriod } from './statement-period';
 import { step as taskList } from './task-list';
 import { step as tenancyAgreement } from './tenancy-agreement';
 import { step as tenancyCya } from './tenancy-cya';
 import { step as tenancyDetails } from './tenancy-details';
 import { step as tenancyStartDate } from './tenancy-start-date';
 import { step as tenancyType } from './tenancy-type';
+import { step as uploadRentStatement } from './upload-rent-statement';
 import { step as uploadTenancyAgreement } from './upload-tenancy-agreement';
 import { step as yourDetails } from './your-details';
 
@@ -84,6 +104,26 @@ export const stepRegistry: Record<string, StepDefinition> = {
   'other-grounds': otherGrounds,
   'ground-reason': groundReason,
   'tenancy-cya': tenancyCya,
+  'rent-arrears': rentArrears,
+  'rent-amount': rentAmount,
+  'rent-frequency': rentFrequency,
+  'rent-payment-pattern': rentPaymentPattern,
+  'rent-due-day': rentDueDay,
+  'rent-due-weekday': rentDueWeekday,
+  'rent-interval': rentInterval,
+  'rent-summary': rentSummary,
+  'arrears-at-notice': arrearsAtNotice,
+  'current-arrears': currentArrears,
+  'arrears-proof': arrearsProof,
+  'upload-rent-statement': uploadRentStatement,
+  'statement-period': statementPeriod,
+  'rent-statement': rentStatement,
+  'rent-statement-payment': rentStatementPayment,
+  'rent-statement-due': rentStatementDue,
+  'rent-statement-remove-payment': rentStatementRemovePayment,
+  'money-judgment': moneyJudgment,
+  'recovery-steps': recoverySteps,
+  'arrears-cya': arrearsCya,
   'remove-defendant': removeDefendant,
   'remove-claimant': removeClaimant,
 };

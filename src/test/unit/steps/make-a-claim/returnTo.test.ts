@@ -14,7 +14,7 @@ describe('returnToOf', () => {
     ['claimant-cya', 'claimant-cya'],
     ['defendant-cya', 'defendant-cya'],
     ['check-your-answers', undefined],
-    ['rent-summary', undefined],
+    ['rent-summary', 'rent-summary'],
     ['https://example.com', undefined],
     ['/case/1/make-a-claim/claimant-cya', undefined],
     [['arrears-cya', 'x'], 'arrears-cya'],

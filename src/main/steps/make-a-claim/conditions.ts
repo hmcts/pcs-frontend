@@ -1,8 +1,10 @@
 import type { Request } from 'express';
 
 import { readClaim } from './claimDraft';
+import { TABLE_FREQUENCIES } from './rentHistory';
 
 import {
+  type ProofType,
   groundsNeedingReasons,
   hasRegulatedRentArrearsGround,
   isExcludedClaim,
@@ -57,6 +59,56 @@ export const asksEnglandRentArrearsGrounds = (req: Request): boolean =>
   isEnglandClaim(req) && hasRentArrearsGrounds(req);
 
 export const asksEnglandOtherGrounds = (req: Request): boolean => isEnglandClaim(req) && asksOtherGrounds(req);
+
+export const noticeServed = (req: Request): boolean => readClaim(req).notice?.noticeServed === 'YES';
+
+const rentArrearsOf = (req: Request) => readClaim(req).rentArrears;
+
+const proofTypeOf = (req: Request) => rentArrearsOf(req)?.proofType;
+
+/** Rent paid at some other frequency is asked whether it falls at fixed intervals, which a created statement can follow. */
+export const asksRentPaymentPattern = (req: Request): boolean => rentArrearsOf(req)?.rentFrequency === 'OTHER';
+
+/** Whether a rent statement can be created in rent periods: not for an informal arrangement, which is upload only. */
+const canUseTable = (req: Request): boolean => {
+  const { rentFrequency, rentPaymentPattern } = rentArrearsOf(req) ?? {};
+  return (
+    rentFrequency !== undefined &&
+    (TABLE_FREQUENCIES.includes(rentFrequency) ||
+      (rentFrequency === 'OTHER' && rentPaymentPattern === 'FIXED_INTERVALS'))
+  );
+};
+
+/** Rent paid at some other frequency without fixed intervals, whose statement can only be uploaded. */
+const isUploadOnly = (req: Request): boolean => asksRentPaymentPattern(req) && !canUseTable(req);
+
+/** The upload or create page is only asked when the claimant has a choice. */
+export const asksProofType = canUseTable;
+
+export const uploadsRentStatement = (req: Request): boolean =>
+  isUploadOnly(req) || (proofTypeOf(req) === 'UPLOAD_STATEMENT' && canUseTable(req));
+
+/** Whether the upload page has to give the guidelines itself, as the upload or create page that does is skipped. */
+export const uploadShowsGuidelines = isUploadOnly;
+
+export const usesTable = (req: Request): boolean => proofTypeOf(req) === 'TABLE' && canUseTable(req);
+
+/** Upload a rent statement, or create one when rent is paid weekly, monthly or at fixed intervals. */
+export function offeredProofTypes(req: Request): ProofType[] {
+  return canUseTable(req) ? ['UPLOAD_STATEMENT', 'TABLE'] : ['UPLOAD_STATEMENT'];
+}
+
+/** The rent due day is asked only to lay a created rent statement out in months. */
+export const asksRentDueDay = (req: Request): boolean =>
+  usesTable(req) && rentArrearsOf(req)?.rentFrequency === 'MONTHLY';
+
+/** The rent due weekday is asked only to lay a created rent statement out in weeks. */
+export const asksRentDueWeekday = (req: Request): boolean =>
+  usesTable(req) && rentArrearsOf(req)?.rentFrequency === 'WEEKLY';
+
+/** The interval rent is due every is asked only to lay a created rent statement out for rent paid at fixed intervals. */
+export const asksRentInterval = (req: Request): boolean =>
+  usesTable(req) && rentArrearsOf(req)?.rentFrequency === 'OTHER';
 
 export const needsGroundReasons = (req: Request): boolean =>
   (asksOtherGrounds(req) || isRegulatedTenancy(req) || isOtherTenancy(req)) &&
