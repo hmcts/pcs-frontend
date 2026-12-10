@@ -95,13 +95,14 @@ describe('the defendants’ circumstances', () => {
     const saved = await app.post(claimPath('defendant-circumstances'), { defendantCircumstances: '' });
     expect(saved.location).toBe(`${claimPath('claimant-circumstances')}?nav=1`);
     expect(storedClaim().circumstances.defendantCircumstances).toBe('');
+    expect(storedClaim().circumstances.defendantCircumstancesAnswered).toBe('YES');
   });
 
-  it('leaves an empty answer unanswered on Save for later', async () => {
+  it('does not answer the page on Save for later', async () => {
     app = await bootMakeAClaim();
     givenClaim(STARTED);
     await app.post(claimPath('defendant-circumstances'), { defendantCircumstances: '', action: 'saveForLater' });
-    expect(storedClaim().circumstances?.defendantCircumstances).toBeUndefined();
+    expect(storedClaim().circumstances?.defendantCircumstancesAnswered).toBeUndefined();
   });
 
   it('refuses more than 950 characters and emoji', async () => {
@@ -151,6 +152,7 @@ describe('your circumstances', () => {
     const saved = await app.post(claimPath('claimant-circumstances'), { claimantCircumstances: '' });
     expect(saved.location).toBe(`${claimPath('situation-cya')}?nav=1`);
     expect(storedClaim().circumstances.claimantCircumstances).toBe('');
+    expect(storedClaim().circumstances.claimantCircumstancesAnswered).toBe('YES');
   });
 
   it('refuses more than 950 characters', async () => {
@@ -162,9 +164,15 @@ describe('your circumstances', () => {
 });
 
 describe('the circumstances check your answers page', () => {
+  const BOTH_BLANK = { defendantCircumstances: '', claimantCircumstances: '' } as const;
+  const BOTH_ANSWERED = { defendantCircumstancesAnswered: 'YES', claimantCircumstancesAnswered: 'YES' } as const;
   const ANSWERED = {
     ...STARTED,
-    circumstances: { defendantCircumstances: 'The tenant has lost their job', claimantCircumstances: '' },
+    circumstances: {
+      defendantCircumstances: 'The tenant has lost their job',
+      claimantCircumstances: '',
+      ...BOTH_ANSWERED,
+    },
   };
 
   it('shows a Circumstances card with each answer and a Change link to its page', async () => {
@@ -181,9 +189,32 @@ describe('the circumstances check your answers page', () => {
         'The tenant has lost their job',
         claimPath('defendant-circumstances'),
       ],
-      ['Provide information about your circumstances (optional)', 'Not answered', claimPath('claimant-circumstances')],
+      [
+        'Provide information about your circumstances (optional)',
+        'No answer provided',
+        claimPath('claimant-circumstances'),
+      ],
     ]);
     expect(backHref(document)).toContain(claimPath('claimant-circumstances'));
+  });
+
+  it('says Not answered for a page that was never continued from', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...STARTED, circumstances: { defendantCircumstances: 'Half written' } });
+    const rows = await rowsOf(claimPath('situation-cya'));
+    expect(rows.map(row => row.value)).toEqual(['Half written', 'Not answered']);
+  });
+
+  it('keeps the section Done when Save for later is pressed on a blank answered page', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...STARTED,
+      circumstances: { ...BOTH_BLANK, ...BOTH_ANSWERED },
+      confirmedSections: ['situation-cya'],
+    });
+    expect(await circumstancesStatus()).toBe('Done');
+    await app.post(claimPath('defendant-circumstances'), { defendantCircumstances: '', action: 'saveForLater' });
+    expect(await circumstancesStatus()).toBe('Done');
   });
 
   it('returns to the task list on Save and continue, and marks the section Done', async () => {
@@ -198,13 +229,17 @@ describe('the circumstances check your answers page', () => {
 
   it('is not done until both questions are answered and the summary is continued from', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...STARTED, circumstances: { defendantCircumstances: '', claimantCircumstances: '' } });
-    expect(await circumstancesStatus()).toBe('In progress');
-    givenClaim({ ...STARTED, circumstances: { defendantCircumstances: '' }, confirmedSections: ['situation-cya'] });
+    givenClaim({ ...STARTED, circumstances: { ...BOTH_BLANK, ...BOTH_ANSWERED } });
     expect(await circumstancesStatus()).toBe('In progress');
     givenClaim({
       ...STARTED,
-      circumstances: { defendantCircumstances: '', claimantCircumstances: '' },
+      circumstances: { defendantCircumstances: '', defendantCircumstancesAnswered: 'YES' },
+      confirmedSections: ['situation-cya'],
+    });
+    expect(await circumstancesStatus()).toBe('In progress');
+    givenClaim({
+      ...STARTED,
+      circumstances: { ...BOTH_BLANK, ...BOTH_ANSWERED },
       confirmedSections: ['situation-cya'],
     });
     expect(await circumstancesStatus()).toBe('Done');

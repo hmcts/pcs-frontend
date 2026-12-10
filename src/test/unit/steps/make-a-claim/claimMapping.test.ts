@@ -1055,18 +1055,35 @@ describe('the circumstances', () => {
     expect(answered).toBe(true);
   });
 
-  it.each(['defendant-circumstances', 'claimant-circumstances'])(
-    'keeps a blank answer to %s as answered on Save and continue, and unanswered on Save for later',
-    step => {
-      const field = step === 'defendant-circumstances' ? 'defendantCircumstances' : 'claimantCircumstances';
-      const blank = roundTrip(step, { [field]: '   ' });
-      expect(blank.saved.circumstances?.[field]).toBe('');
-      expect(blank.answered).toBe(true);
-      const later = roundTrip(step, { [field]: '   ', action: 'saveForLater' });
-      expect(later.saved.circumstances?.[field]).toBeUndefined();
-      expect(later.answered).toBe(false);
-    }
-  );
+  it.each([
+    ['defendant-circumstances', 'defendantCircumstances', 'defendantCircumstancesAnswered'],
+    ['claimant-circumstances', 'claimantCircumstances', 'claimantCircumstancesAnswered'],
+  ] as const)('answers %s on Save and continue even when it is blank', (step, field, marker) => {
+    const blank = roundTrip(step, { [field]: '   ' });
+    expect(blank.saved.circumstances?.[field]).toBe('');
+    expect(blank.saved.circumstances?.[marker]).toBe('YES');
+    expect(blank.answered).toBe(true);
+  });
+
+  it.each([
+    ['defendant-circumstances', 'defendantCircumstances', 'defendantCircumstancesAnswered'],
+    ['claimant-circumstances', 'claimantCircumstances', 'claimantCircumstancesAnswered'],
+  ] as const)('does not answer %s on Save for later', (step, field, marker) => {
+    const later = roundTrip(step, { [field]: 'Half written', action: 'saveForLater' });
+    expect(later.saved.circumstances?.[field]).toBe('Half written');
+    expect(later.saved.circumstances?.[marker]).toBeUndefined();
+    expect(later.answered).toBe(false);
+  });
+
+  it.each([
+    ['defendant-circumstances', 'defendantCircumstances', 'defendantCircumstancesAnswered'],
+    ['claimant-circumstances', 'claimantCircumstances', 'claimantCircumstancesAnswered'],
+  ] as const)('keeps %s answered when Save for later is pressed on it, blank or not', (step, field, marker) => {
+    const claim = { circumstances: { [field]: '', [marker]: 'YES' } } as const;
+    const later = roundTrip(step, { [field]: '', action: 'saveForLater' }, structuredClone(claim));
+    expect(later.saved.circumstances?.[marker]).toBe('YES');
+    expect(later.answered).toBe(true);
+  });
 
   it('keeps the other answer when one is saved', () => {
     const { saved } = roundTrip(
@@ -1074,6 +1091,10 @@ describe('the circumstances', () => {
       { claimantCircumstances: 'Mine' },
       { circumstances: { defendantCircumstances: 'Theirs' } }
     );
-    expect(saved.circumstances).toEqual({ defendantCircumstances: 'Theirs', claimantCircumstances: 'Mine' });
+    expect(saved.circumstances).toEqual({
+      defendantCircumstances: 'Theirs',
+      claimantCircumstances: 'Mine',
+      claimantCircumstancesAnswered: 'YES',
+    });
   });
 });

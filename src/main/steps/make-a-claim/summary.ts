@@ -372,9 +372,20 @@ export function tenancyCard(req: Request): SummaryCard {
 export function circumstancesCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const circumstances = readClaim(req).circumstances ?? {};
+  // A page continued from with nothing written says so; a page never continued from is not answered.
+  const answerOf = (answer: string | undefined, answered: YesNo | undefined) =>
+    answer || (answered === 'YES' ? t('common:noAnswerProvided') : undefined);
   const rows = new CardBuilder(req, t)
-    .add('defendant-circumstances', 'defendantCircumstances', circumstances.defendantCircumstances)
-    .add('claimant-circumstances', 'claimantCircumstances', circumstances.claimantCircumstances)
+    .add(
+      'defendant-circumstances',
+      'defendantCircumstances',
+      answerOf(circumstances.defendantCircumstances, circumstances.defendantCircumstancesAnswered)
+    )
+    .add(
+      'claimant-circumstances',
+      'claimantCircumstances',
+      answerOf(circumstances.claimantCircumstances, circumstances.claimantCircumstancesAnswered)
+    )
     .build();
   return { id: 'circumstances', title: t('makeAClaim:summary.cards.circumstances'), rows };
 }
