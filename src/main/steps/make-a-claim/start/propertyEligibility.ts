@@ -3,12 +3,7 @@ import type { Request } from 'express';
 import { getUserToken } from '../../utils/userRole';
 import { addressFromBody } from '../formValues';
 
-import {
-  PROPERTY_COUNTRY_URL,
-  PROPERTY_INELIGIBLE_URL,
-  PROPERTY_NO_COURT_URL,
-  WALES_CLAIMANT_TYPE_URL,
-} from './createClaim';
+import { PROPERTY_COUNTRY_URL, PROPERTY_INELIGIBLE_URL, PROPERTY_NO_COURT_URL } from './createClaim';
 import { PROPERTY_CHECK } from './propertyCountry';
 
 import { getAllFormData, getFormData, setFormData } from '@modules/steps';
@@ -23,7 +18,7 @@ const STATUS_REDIRECTS: Partial<Record<PropertyEligibilityStatus, string>> = {
 /**
  * Checks the property with pcs-api as soon as the claimant gives it, rather than when the claim is created, and
  * keeps the country it is in, or the countries to choose between. Gives where to send a claimant whose property cannot be claimed for or needs its
- * country choosing, and the Wales questions for a property in Wales. Undefined for a property in England.
+ * country choosing. Undefined for a property in England or Wales, which both go on to who is claiming.
  */
 export async function propertyEligibilityRedirect(
   req: Request,
@@ -45,8 +40,5 @@ export async function propertyEligibilityRedirect(
       ...(legislativeCountries ? { legislativeCountries } : {}),
     });
   }
-  return (
-    STATUS_REDIRECTS[eligibility.status] ??
-    (eligibility.legislativeCountry === 'Wales' ? WALES_CLAIMANT_TYPE_URL : undefined)
-  );
+  return STATUS_REDIRECTS[eligibility.status];
 }

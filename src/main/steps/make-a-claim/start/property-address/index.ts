@@ -8,7 +8,7 @@ export const step: StepDefinition = createStartStep({
   stepName: 'property-address',
   stepDir: __dirname,
   customTemplate: ADDRESS_TEMPLATE,
-  invalidates: ['property-country', 'wales-claimant-type'],
+  invalidates: ['property-country'],
   fields: addressFields('property'),
   beforeRedirect: async req => {
     const redirect = await propertyEligibilityRedirect(req);
