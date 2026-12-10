@@ -191,7 +191,7 @@ describe('the circumstances check your answers page', () => {
       ],
       [
         'Provide information about your circumstances (optional)',
-        'No answer provided',
+        'Not answered',
         claimPath('claimant-circumstances'),
       ],
     ]);
