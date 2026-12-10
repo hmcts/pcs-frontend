@@ -1,6 +1,12 @@
 import { type OrderedListBuilder } from '@hmcts-cft/docweave';
 
-import { formatTime, formatTimeEstimate, parseTime, timeEstimateOf } from '../../../../utils/makeOrderFormat';
+import {
+  formatTime,
+  formatTimeEstimate,
+  parseTime,
+  timeEstimateOf,
+  timeEstimateTyped,
+} from '../../../../utils/makeOrderFormat';
 import { type OrderData } from '../data';
 
 import { date, partyLabels, sentenceCase, value, values } from './common';
@@ -66,10 +72,13 @@ export function addListing(
         sourceId: `${prefix}-specific-time`,
       });
     }
-    content
-      .text(' with a time estimate of ')
-      .fact(`${ids}-time-estimate`, timeEstimate(data, prefix), { sourceId: `${prefix}-time-estimate-group` })
-      .text('.');
+    // The next possession list needs no time estimate, so says none unless one is typed; any other listing says one.
+    if (when !== 'next-list' || timeEstimateTyped(name => value(data, name), prefix)) {
+      content
+        .text(' with a time estimate of ')
+        .fact(`${ids}-time-estimate`, timeEstimate(data, prefix), { sourceId: `${prefix}-time-estimate-group` });
+    }
+    content.text('.');
     if (held) {
       content
         .text(' The hearing will be ')

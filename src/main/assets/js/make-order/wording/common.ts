@@ -183,10 +183,10 @@ export function addPreamble(order: DocBuilder, data: OrderData): void {
   order.paragraph('before', content =>
     content
       // The judge's name is text, so a wrong or missing name can be corrected on the order.
-      .text(`This order is made by ${judge} on `)
-      .fact('before-date', madeOn)
-      .text(' at the ')
+      .text(`This order is made by ${judge} sitting at the `)
       .fact('before-court', court)
+      .text(' on ')
+      .fact('before-date', madeOn)
       .text('.')
   );
   if (data.withoutHearing) {

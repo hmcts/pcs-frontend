@@ -105,6 +105,30 @@ describe('make an order: adjournment', () => {
     expect(control('[name="adj-directions"][value="counterclaim"]').checked).toBe(true);
   });
 
+  it('needs a time estimate for any adjournment but to the next possession list', async () => {
+    const page = await openPage((await app.get(PAGE)).text);
+    recordAttendance();
+    selectTab('tab-adjournment');
+    check('adj-type', 'further-hearing');
+    typeDate('adj-hearing-date-next-list', '1', '10', '2026');
+    expect(page.orderText()).toContain(
+      'The hearing is adjourned to the next available possession list after 1 October 2026. The hearing will be in person.'
+    );
+    expect((await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
+
+    // One typed, though, must be a time estimate.
+    type('adj-time-estimate-minutes', '75');
+    expect(page.orderText()).toContain('with a time estimate of [time not provided]');
+    expect((await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(400);
+    type('adj-time-estimate-minutes', '');
+
+    typeDate('adj-hearing-date-next-date', '1', '10', '2026');
+    expect(page.orderText()).toContain('with a time estimate of [time not provided]');
+    const rejected = await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'));
+    expect(rejected.status).toBe(400);
+    expect(rejected.text).toContain('Enter the time estimate');
+  });
+
   it('writes the time of hearing the same way however the judge types it', async () => {
     const page = await openPage((await app.get(PAGE)).text);
     selectTab('tab-adjournment');
