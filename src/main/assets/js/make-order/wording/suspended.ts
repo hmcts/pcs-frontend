@@ -123,7 +123,9 @@ export function addSuspendedClauses(list: OrderedListBuilder, data: OrderData): 
         })
         .text('.');
       if (judgmentSuspended) {
-        content.text(' Enforcement of the money judgment is suspended on the same terms as the possession order.');
+        content.text(
+          ` The judgment may not be enforced while ${defendant} ${defendantVerb('makes', 'make')} the required payments set out above.`
+        );
       }
     });
   }
