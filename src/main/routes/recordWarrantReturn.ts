@@ -362,6 +362,7 @@ export default function recordWarrantReturnRoutes(app: Application): void {
         : res.render('record-warrant-return/confirmation', {
             ...pageModel(req),
             caseReferenceDisplay: caseNumber,
+            hideCaseTitle: true,
             ...caseDetails,
             title: `Outcome recorded as ${returnNameLabel(confirmation)}`,
             bodyLines: [`Case number: ${caseNumber}`],
