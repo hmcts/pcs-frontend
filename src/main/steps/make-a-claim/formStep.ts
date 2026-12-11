@@ -105,8 +105,17 @@ function redirectGuard(redirectWhen: NonNullable<MakeAClaimStepConfig['redirectW
   };
 }
 
-/** Whether a page counts as answered for a return from a change: pages with nothing to answer always do. */
+/** Pages with nothing to answer that a change must still show when it leads to them. */
+const SHOWN_AFTER_CHANGE = new Set(['notice-warning']);
+
+/**
+ * Whether a page counts as answered for a return from a change: pages with nothing to answer always do, except a
+ * warning the change leads to.
+ */
 function stepIsAnswered(req: Request, stepName: string): boolean {
+  if (SHOWN_AFTER_CHANGE.has(stepName)) {
+    return false;
+  }
   const mapping = claimMappings[stepName];
   if (mapping?.isAnswered) {
     return mapping.isAnswered(readClaim(req), req);

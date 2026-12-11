@@ -2367,6 +2367,16 @@ describe('proof of rent arrears', () => {
     expect((await app.post(claimPath('notice-warning'), {})).location).toBe(`${claimPath('notice-cya')}?nav=1`);
   });
 
+  it('warns after a Change from check your answers turns notice served to No', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(ANSWERED_CLAIM);
+    const changed = await app.post(`${claimPath('notice-served')}?returnTo=notice-cya`, {
+      noticeServed: 'no',
+      'noticeServed.noNoticeReason': 'Changed my mind',
+    });
+    expect(changed.location).toBe(`${claimPath('notice-warning')}?returnTo=notice-cya`);
+  });
+
   it('does not warn a claim for a property in Wales, which says why it is not under an occupation contract instead', async () => {
     app = await bootMakeAClaim();
     givenClaim({
