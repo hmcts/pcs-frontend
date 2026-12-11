@@ -202,6 +202,7 @@ export async function performAction(
       ? ` with value '${typeof displayValue === 'object' ? readValuesFromInputObjects(displayValue) : displayValue}'`
       : ''
   }`;
+  await validatePageIfNavigated(action);
 
   await test.step(stepText, async () => {
     const actionResult = await actionInstance.execute(executor.page, action, fieldName, value);
