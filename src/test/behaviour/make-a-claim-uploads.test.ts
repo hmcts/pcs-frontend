@@ -3,14 +3,19 @@
  */
 import { JSDOM } from 'jsdom';
 
+import { ALLOWED_EXTENSIONS } from '../../main/utils/fileExtensionValidation';
+
 import { type TestApp, bootMakeAClaim, ccd, claimPath, givenClaim } from './makeAClaimHarness';
 
 const MB = 1024 * 1024;
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const WRONG_TYPE = 'The selected file must be a PDF, DOCX or XLSX';
+const WRONG_TYPE =
+  'The selected file must be a DOC/DOT/DOCX/DOTX, XLS/XLT/XLA/XLSX/XLTX, PPT/POT/PPS/PPA/PPTX/POTX/PPSX, PDF, TXT/RTF/CSV, JPG/JPEG, PNG, BMP, TIF/TIFF';
 const TOO_LARGE = 'The selected file must be smaller than 20MB';
-const HINT = 'You can upload a PDF, Word (DOCX) or Excel (XLSX) file. Each file must be smaller than 20MB.';
+const HINT =
+  'You can upload the following file types: DOC/DOCX (Word), XLS/XLSX (Excel), PPT/PPTX (PowerPoint), PDF, RTF, TXT, CSV, JPG/JPEG, PNG, BMP, TIF/TIFF. Each file must be smaller than 20MB.';
+const ACCEPTED_EXTENSIONS = [...ALLOWED_EXTENSIONS].filter(extension => extension !== '.xlsb').join(',');
 const UPLOAD_STEPS = ['upload-tenancy-agreement'];
 
 const small = (name: string, type: string) => ({ name, type, content: Buffer.from('content') });
@@ -24,15 +29,15 @@ async function bootWithClaim(): Promise<void> {
 }
 
 describe('every make a claim upload page', () => {
-  it.each(UPLOAD_STEPS)('%s offers only PDF, DOCX and XLSX, with the hint', async step => {
+  it.each(UPLOAD_STEPS)('%s offers every allowed file type, with the hint', async step => {
     await bootWithClaim();
     const response = await app.get(claimPath(step));
     expect(response.status).toBe(200);
     const document = new JSDOM(response.text).window.document;
-    expect(document.querySelector('input[type="file"]')?.getAttribute('accept')).toBe('.pdf,.docx,.xlsx');
+    expect(document.querySelector('input[type="file"]')?.getAttribute('accept')).toBe(ACCEPTED_EXTENSIONS);
     expect(
       document.querySelector('[data-module="moj-multi-file-upload"]')?.getAttribute('data-allowed-extensions')
-    ).toBe('.pdf,.docx,.xlsx');
+    ).toBe(ACCEPTED_EXTENSIONS);
     expect(document.querySelector('[data-module="moj-multi-file-upload"]')?.getAttribute('data-max-file-size-mb')).toBe(
       '20'
     );
@@ -45,9 +50,12 @@ describe('every make a claim upload page', () => {
     expect(document.querySelector('.govuk-hint')?.textContent?.trim()).toBe(HINT);
   });
 
-  it.each(UPLOAD_STEPS)('%s refuses a .doc', async step => {
+  it.each(UPLOAD_STEPS)('%s refuses a macro-enabled .docm', async step => {
     await bootWithClaim();
-    const response = await app.upload(`${claimPath(step)}/upload`, small('statement.doc', 'application/msword'));
+    const response = await app.upload(
+      `${claimPath(step)}/upload`,
+      small('statement.docm', 'application/vnd.ms-word.document.macroEnabled.12')
+    );
     expect(response.status).toBe(400);
     expect(JSON.parse(response.text).error.message).toBe(WRONG_TYPE);
     expect(ccd.cdamUploads).toBe(0);
@@ -69,12 +77,11 @@ describe('uploading a tenancy agreement', () => {
     app.upload(`${claimPath('upload-tenancy-agreement')}/upload`, file);
 
   it.each([
-    ['statement.doc', 'application/msword'],
-    ['statement.xls', 'application/vnd.ms-excel'],
     ['statement.xlsm', 'application/vnd.ms-excel'],
     ['statement.docm', 'application/vnd.ms-word.document.macroEnabled.12'],
-    ['statement.csv', 'text/csv'],
-    ['statement.jpg', 'image/jpeg'],
+    ['statement.xlsb', 'application/vnd.ms-excel.sheet.binary.macroEnabled.12'],
+    ['statement.exe', 'application/octet-stream'],
+    ['statement.mp4', 'video/mp4'],
     ['statement.pdf', DOCX],
     ['statement.docx', 'application/pdf'],
   ])('refuses %s sent as %s', async (name, type) => {
@@ -97,10 +104,30 @@ describe('uploading a tenancy agreement', () => {
     ['statement.pdf', 'application/pdf'],
     ['statement.docx', DOCX],
     ['statement.xlsx', XLSX],
-  ])('accepts %s', async (name, type) => {
+    ['statement.doc', 'application/msword'],
+    ['statement.xls', 'application/vnd.ms-excel'],
+    ['statement.csv', 'text/csv'],
+    ['statement.csv', 'application/vnd.ms-excel'],
+    ['statement.rtf', 'text/rtf'],
+    ['statement.rtf', 'application/msword'],
+    ['statement.txt', 'text/plain'],
+    ['statement.ppt', 'application/vnd.ms-powerpoint'],
+    ['statement.jpg', 'image/jpeg'],
+    ['statement.png', 'image/png'],
+    ['statement.tif', 'image/tiff'],
+    ['statement.tiff', 'image/x-tiff'],
+    ['statement.bmp', 'image/bmp'],
+    ['statement.pdf', 'application/octet-stream'],
+  ])('accepts %s sent as %s', async (name, type) => {
     await bootWithClaim();
     const response = await upload(small(name, type));
     expect(response.status).toBe(200);
     expect(ccd.cdamUploads).toBe(1);
+  });
+
+  it('accepts a PDF of exactly 20MB', async () => {
+    await bootWithClaim();
+    const response = await upload({ name: 'statement.pdf', type: 'application/pdf', content: Buffer.alloc(20 * MB) });
+    expect(response.status).toBe(200);
   });
 });

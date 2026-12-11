@@ -3,6 +3,7 @@ import config from 'config';
 import {
   ALLOWED_EXTENSIONS,
   BLOCKED_EXTENSIONS,
+  EXTENSION_MIME_TYPES,
   getFileExtensionLower,
   isMediaExtension,
 } from './fileExtensionValidation';
@@ -10,6 +11,7 @@ import {
 export {
   ALLOWED_EXTENSIONS,
   BLOCKED_EXTENSIONS,
+  EXTENSION_MIME_TYPES,
   MEDIA_EXTENSIONS,
   getFileExtensionLower,
   isAllowedExtension,
@@ -29,29 +31,12 @@ export const UPLOAD_MAX_FILENAME_LENGTH: number = config.get('documentUpload.max
 
 const BLOCKED_MEDIA_PREFIXES = ['audio/', 'video/'] as const;
 
-const ALLOWED_MIME_TYPES = new Set([
-  'application/pdf',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.template',
-  'application/vnd.ms-excel',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.template',
-  'application/vnd.ms-excel.sheet.binary.macroEnabled.12',
-  'application/vnd.ms-powerpoint',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  'application/vnd.openxmlformats-officedocument.presentationml.template',
-  'application/vnd.openxmlformats-officedocument.presentationml.slideshow',
-  'text/plain',
-  'text/csv',
-  'application/rtf',
-  'text/rtf',
-  'image/jpeg',
-  'image/png',
-  'image/bmp',
-  'image/tiff',
-  'image/x-tiff',
-]);
+// MIME types are compared lower-cased (see validateFileType), and .xlsb's is mixed case.
+const ALLOWED_MIME_TYPES = new Set(
+  Object.values(EXTENSION_MIME_TYPES)
+    .flat()
+    .map(mime => mime.toLowerCase())
+);
 
 export const ACCEPT_ATTRIBUTE_EXTENSIONS = Array.from(ALLOWED_EXTENSIONS)
   .sort((a, b) => a.localeCompare(b))
@@ -80,7 +65,8 @@ function isUnknownMimeType(mime: string): boolean {
 
 export type FileValidationResult = 'ok' | 'blocked_media' | 'invalid_type' | 'filename_too_long';
 
-export type AllowedUploadType = { extension: string; mimeType: string };
+/** An extension a restricted upload takes, with the MIME type, or any of several, a browser may send for it. */
+export type AllowedUploadType = { extension: string; mimeType: string | readonly string[] };
 
 /**
  * Narrows an upload to listed types and a smaller size. The error keys name the messages shown in place of the
@@ -95,7 +81,11 @@ export type UploadRestriction = {
 
 function matchesRestriction(restriction: UploadRestriction, mime: string, ext: string): boolean {
   const allowed = restriction.types.find(type => type.extension === ext);
-  return allowed !== undefined && (isUnknownMimeType(mime) || mime === allowed.mimeType);
+  if (allowed === undefined) {
+    return false;
+  }
+  const mimeTypes = typeof allowed.mimeType === 'string' ? [allowed.mimeType] : allowed.mimeType;
+  return isUnknownMimeType(mime) || mimeTypes.some(allowedMime => allowedMime.toLowerCase() === mime);
 }
 
 export function validateFileType(

@@ -1,5 +1,7 @@
 import {
   ACCEPT_ATTRIBUTE_EXTENSIONS,
+  ALLOWED_EXTENSIONS,
+  EXTENSION_MIME_TYPES,
   MEDIA_EXTENSIONS,
   UPLOAD_MAX_FILENAME_LENGTH,
   UPLOAD_MAX_FILE_SIZE_BYTES,
@@ -451,6 +453,16 @@ describe('documentUploadValidation', () => {
       });
     });
 
+    it('allows any of several MIME types listed for one extension, and no other', () => {
+      const multi: UploadRestriction = {
+        ...restriction,
+        types: [{ extension: '.csv', mimeType: ['text/csv', 'application/vnd.ms-excel'] }],
+      };
+      expect(validateFileType('text/csv', 'a.csv', multi)).toBe('ok');
+      expect(validateFileType('application/vnd.ms-excel', 'a.csv', multi)).toBe('ok');
+      expect(validateFileType('application/pdf', 'a.csv', multi)).toBe('invalid_type');
+    });
+
     it('refuses an extension whose MIME type belongs to another allowed type', () => {
       expect(validateFileType(XLSX, 'statement.pdf', restriction)).toBe('invalid_type');
     });
@@ -501,5 +513,21 @@ describe('documentUploadValidation', () => {
         validateUploadedFile(file({ originalname: 'letter.doc', mimetype: 'application/msword', size: 21 * MB }), {})
       ).toBeNull();
     });
+  });
+});
+
+describe('EXTENSION_MIME_TYPES', () => {
+  it('is the source of ALLOWED_EXTENSIONS', () => {
+    expect([...ALLOWED_EXTENSIONS]).toEqual(Object.keys(EXTENSION_MIME_TYPES));
+    expect(ALLOWED_EXTENSIONS.size).toBe(27);
+  });
+
+  it('gives every extension at least one MIME type the general check accepts', () => {
+    for (const [extension, mimeTypes] of Object.entries(EXTENSION_MIME_TYPES)) {
+      expect(mimeTypes.length).toBeGreaterThan(0);
+      for (const mime of mimeTypes) {
+        expect([extension, mime, validateFileType(mime, `file${extension}`)]).toEqual([extension, mime, 'ok']);
+      }
+    }
   });
 });
