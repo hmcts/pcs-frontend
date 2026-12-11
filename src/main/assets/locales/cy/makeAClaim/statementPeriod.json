@@ -1,0 +1,29 @@
+{
+  "pageTitle": "cyWhat date should your rent statement start?",
+  "heading": "cyWhat date should your rent statement start?",
+  "paragraphs": [
+    "cyThe start date should be the first date the defendant failed to pay their rent in full and on time.",
+    "cyIf the arrears started more than 2 years ago, enter today’s date 2 years ago."
+  ],
+  "labels": {
+    "statementStart": "cyStart date"
+  },
+  "hints": {
+    "statementStart": "cyFor example, 27 9 2022"
+  },
+  "errors": {
+    "date": {
+      "required": "cyEnter the date",
+      "notRealDate": "cyThe date must be a real date",
+      "invalidValue": "cyThe date must be a real date",
+      "futureDate": "cyThe date must be today or in the past",
+      "missingOne": "cyThe date must include a {{missingField}}",
+      "missingTwo": "cyThe date must include a {{first}} and {{second}}",
+      "day": "cyDay",
+      "month": "cyMonth",
+      "year": "cyYear"
+    },
+    "tooManyPeriods": "cyThe statement would cover more than {{limit}} rent periods. Choose a later start date",
+    "noPeriods": "cyThe statement must include at least one date the rent was due. Choose an earlier start date"
+  }
+}

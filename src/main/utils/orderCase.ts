@@ -38,7 +38,7 @@ export interface OrderCaseContext {
   caseBundle?: OrderCaseBundle | null;
   /** The case's hearings that have not been cancelled, earliest first, which a judge can make the order at. */
   hearings: { id: number; date: string }[];
-  /** The court managing the case, as an order names where the judge sits, or a placeholder for them to fill in. */
+  /** The court managing the case, as an order names where the judge sits. */
   court: string;
 }
 

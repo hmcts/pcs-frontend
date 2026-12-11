@@ -1,7 +1,16 @@
+import { strictPoundsToPence } from '../utils/currencyConversion';
+import { formatDatePartsToISODate, parseISOToDateParts } from '../utils/dateUtils';
+
 import type { CcdCaseAddress } from '@services/ccdCase.interface';
 import type { YesNo } from '@services/citizenPossessionClaim.interface';
 
 export type FormBody = Record<string, unknown>;
+
+export interface DateParts {
+  day: string;
+  month: string;
+  year: string;
+}
 
 export function text(value: unknown): string | undefined {
   if (typeof value !== 'string') {
@@ -31,12 +40,44 @@ export function fromYesNo(value: YesNo | undefined): 'yes' | 'no' | undefined {
   return undefined;
 }
 
+export function amountValidator(errorKey: string) {
+  return (value: unknown): boolean | string => {
+    if (text(value) === undefined) {
+      return true;
+    }
+    return strictPoundsToPence(value) === undefined ? errorKey : true;
+  };
+}
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Checks an email address's format, when one is given. */
 export function emailValidator(errorKey: string) {
   return (value: unknown): boolean | string =>
     typeof value === 'string' && value.trim() && !EMAIL.test(value.trim()) ? errorKey : true;
+}
+
+/** A date field from the submitted body: top level fields arrive as {day, month, year}, nested ones as parts. */
+export function dateFromBody(body: FormBody, name: string): string | undefined {
+  const consolidated = body[name];
+  if (consolidated && typeof consolidated === 'object' && !Array.isArray(consolidated)) {
+    const { day = '', month = '', year = '' } = consolidated as Partial<DateParts>;
+    return formatDatePartsToISODate(day, month, year);
+  }
+  return formatDatePartsToISODate(
+    String(body[`${name}-day`] ?? ''),
+    String(body[`${name}-month`] ?? ''),
+    String(body[`${name}-year`] ?? '')
+  );
+}
+
+export function toDateParts(isoDate: string | undefined): DateParts | undefined {
+  return isoDate ? parseISOToDateParts(isoDate) : undefined;
+}
+
+export function checkedValues<T extends string>(value: unknown, allowed: readonly T[]): T[] {
+  const values = Array.isArray(value) ? value : value === undefined ? [] : [value];
+  return values.filter((item): item is T => allowed.includes(item as T));
 }
 
 export function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | undefined {
@@ -96,3 +137,28 @@ export function indexFromQuery(value: unknown): number | undefined {
  * validation) never wipes out a good answer. An empty answer is a cleared one and is not marked.
  */
 export const UNREADABLE = '\u0000unreadable';
+
+export function isReadable<T>(value: T | typeof UNREADABLE | undefined): value is T {
+  return value !== undefined && value !== UNREADABLE;
+}
+
+/** An amount in pence, undefined when left empty, or {@link UNREADABLE}. */
+export function readPence(value: unknown): string | undefined {
+  if (text(value) === undefined) {
+    return undefined;
+  }
+  return strictPoundsToPence(value) ?? UNREADABLE;
+}
+
+/** A yyyy-MM-dd date, undefined when every part was left empty, or {@link UNREADABLE}. */
+export function readDate(body: FormBody, name: string): string | undefined {
+  const consolidated = body[name];
+  const parts =
+    consolidated && typeof consolidated === 'object' && !Array.isArray(consolidated)
+      ? Object.values(consolidated as Record<string, unknown>)
+      : [body[`${name}-day`], body[`${name}-month`], body[`${name}-year`]];
+  if (parts.every(part => text(part) === undefined)) {
+    return undefined;
+  }
+  return dateFromBody(body, name) ?? UNREADABLE;
+}

@@ -28,6 +28,69 @@
       "selectAddressError": "cySelect an address"
     }
   },
+  "groundsOnList": {
+    "GROUND_8": "cyRent arrears (Ground 8)",
+    "GROUND_10": "cyAny rent arrears (Ground 10)",
+    "GROUND_11": "cyPersistent arrears (Ground 11)",
+    "OTHER": "cyOthers"
+  },
+  "grounds": {
+    "GROUND_1": "cyOccupation by landlord or family (Ground 1)",
+    "GROUND_1A": "cySale of dwelling house (Ground 1A)",
+    "GROUND_1B": "cySale of dwelling house that is part of Rent to Buy (Ground 1B)",
+    "GROUND_2": "cySale by mortgagee (Ground 2)",
+    "GROUND_2ZA": "cyPossession when superior lease ends (Ground 2ZA)",
+    "GROUND_2ZB": "cyPossession when fixed term superior lease ends (Ground 2ZB)",
+    "GROUND_2ZC": "cyPossession by superior landlord (Ground 2ZC)",
+    "GROUND_2ZD": "cyPossession by superior landlord (fixed term) (Ground 2ZD)",
+    "GROUND_4": "cyStudent accommodation (Ground 4)",
+    "GROUND_4A": "cyProperties rented to students for occupation by new students (Ground 4A)",
+    "GROUND_5": "cyMinisters of religion (Ground 5)",
+    "GROUND_5A": "cyOccupation by agricultural worker (Ground 5A)",
+    "GROUND_5B": "cyOccupation by person who meets employment requirements (Ground 5B)",
+    "GROUND_5C": "cyEnd of employment by the landlord (Ground 5C)",
+    "GROUND_5D": "cyEnd of employment requirements (Ground 5D)",
+    "GROUND_5E": "cyOccupation as supported accommodation (Ground 5E)",
+    "GROUND_5F": "cyDwelling-house occupied as supported accommodation (Ground 5F)",
+    "GROUND_5G": "cyTenancy granted for homelessness duty (Ground 5G)",
+    "GROUND_5H": "cyOccupation as ‘stepping stone accommodation’ (Ground 5H)",
+    "GROUND_6": "cyRedevelopment (Ground 6)",
+    "GROUND_6A": "cyDecant accommodation (Ground 6A)",
+    "GROUND_6B": "cyCompliance with enforcement action (Ground 6B)",
+    "GROUND_7": "cyDeath of tenant (Ground 7)",
+    "GROUND_7A": "cySevere antisocial or criminal behaviour (Ground 7A)",
+    "GROUND_7B": "cyNo right to rent (Ground 7B)",
+    "OTHER": "cyOther grounds not listed here",
+    "GROUND_8": "cyThe defendant had rent arrears of more than 13 weeks or 3 months at the date of service of notice and on the date of the hearing (depending on whether the tenancy is weekly, fortnightly or monthly) (Ground 8)",
+    "GROUND_9": "cySuitable alternative accommodation (Ground 9)",
+    "GROUND_10": "cyThe defendant has some unpaid rent (Ground 10)",
+    "GROUND_11": "cyThe defendant is persistently late paying rent (Ground 11)",
+    "GROUND_12": "cyBreach of tenancy (Ground 12)",
+    "GROUND_13": "cyDeterioration of property (Ground 13)",
+    "GROUND_14": "cyAntisocial behaviour (Ground 14)",
+    "GROUND_14A": "cyDomestic abuse (Ground 14A)",
+    "GROUND_14ZA": "cyRioting (Ground 14ZA)",
+    "GROUND_15": "cyDeterioration of furniture (Ground 15)",
+    "GROUND_17": "cyFalse statement (Ground 17)",
+    "GROUND_18": "cySupported accommodation (Ground 18)",
+    "REGULATED_GROUND_11": "cyReturning owner occupier (Ground 11)",
+    "REGULATED_GROUND_12": "cyLandlord’s retirement home (Ground 12)",
+    "REGULATED_GROUND_13": "cyHoliday let (Ground 13)",
+    "REGULATED_GROUND_14": "cyStudent let (Ground 14)",
+    "REGULATED_GROUND_15": "cyMinister of religion (Ground 15)",
+    "REGULATED_GROUND_16": "cyAgricultural employee (Ground 16)",
+    "REGULATED_GROUND_20": "cyLetting by armed forces personnel (Ground 20)",
+    "REGULATED_GROUND_1": "cyRent arrears or breach of the tenancy (Ground 1)",
+    "REGULATED_GROUND_2": "cyNuisance, annoyance, illegal or immoral use of the property (Ground 2)",
+    "REGULATED_GROUND_3": "cyDeterioration in the condition of the property (Ground 3)",
+    "REGULATED_GROUND_4": "cyDeterioration of furniture (Ground 4)",
+    "REGULATED_GROUND_5": "cyTenant’s notice to quit (Ground 5)",
+    "REGULATED_GROUND_6": "cyAssignment or sublet without consent (Ground 6)",
+    "REGULATED_GROUND_8": "cyFormer employee of the landlord (Ground 8)",
+    "REGULATED_GROUND_9": "cyOccupation by landlord or family member (Ground 9)",
+    "REGULATED_GROUND_10": "cyTenant has overcharged subtenant (Ground 10)",
+    "REGULATED_GROUND_10A": "cyNo right to rent (Ground 10A)"
+  },
   "taskList": {
     "groups": {
       "yourClaim": "cyYour claim",
@@ -64,13 +127,55 @@
     "individualOrOrganisation": {
       "INDIVIDUAL": "cyAn individual",
       "ORGANISATION": "cyA registered company"
+    },
+    "tenancyType": {
+      "ASSURED": "cyAssured or assured periodic tenancy",
+      "EXCLUDED": "cyExcluded tenancy or licence",
+      "REGULATED": "cyRegulated tenancy",
+      "OTHER": "cyOther"
+    },
+    "rentFrequency": {
+      "WEEKLY": "cyWeekly",
+      "FORTNIGHTLY": "cyFortnightly",
+      "MONTHLY": "cyMonthly",
+      "OTHER": "cyOther"
+    },
+    "proofType": {
+      "UPLOAD_STATEMENT": "cyUpload",
+      "TABLE": "cyCreate"
+    },
+    "rentPaymentPattern": {
+      "FIXED_INTERVALS": "cyThey pay rent at fixed intervals",
+      "INFORMAL": "cyWe have an informal arrangement where they pay at different intervals"
+    },
+    "rentDueWeekday": {
+      "MONDAY": "cyMonday",
+      "TUESDAY": "cyTuesday",
+      "WEDNESDAY": "cyWednesday",
+      "THURSDAY": "cyThursday",
+      "FRIDAY": "cyFriday",
+      "SATURDAY": "cySaturday",
+      "SUNDAY": "cySunday"
+    },
+    "rentInterval": "cyRent is due every {{number}} {{unit}}",
+    "rentIntervalUnit": {
+      "DAYS": "cydays",
+      "WEEKS": "cyweeks",
+      "MONTHS": "cymonths",
+      "YEARS": "cyyears"
+    },
+    "rentIntervalUnitSingular": {
+      "DAYS": "cyday",
+      "WEEKS": "cyweek",
+      "MONTHS": "cymonth",
+      "YEARS": "cyyear"
     }
   },
   "summary": {
     "change": "cyChange",
     "remove": "cyRemove",
     "removeDefendantHidden": "cyDefendant {{number}} name {{name}}",
-    "notAnswered": "cyNo answer provided",
+    "notAnswered": "cyNot answered",
     "personsUnknown": "cyPersons unknown",
     "theDefendant": "cythe defendant",
     "addressNotAnswered": "cyNot answered",
@@ -94,13 +199,59 @@
       "additionalClaimantAddress": "cyWhat is their postal address?",
       "additionalClaimantEmail": "cyWhat is their email address?",
       "additionalClaimantPhone": "cyDo they want to be contacted by telephone?",
-      "additionalClaimantTextMessage": "cyAre they happy to be contacted by text message?"
+      "additionalClaimantTextMessage": "cyAre they happy to be contacted by text message?",
+      "tenancyType": "cyWhat type of tenancy or licence is in place, or was in place?",
+      "tenancyStartDate": "cyWhen did the tenancy or licence begin?",
+      "tenancyAgreementAvailable": "cyCan you upload a copy of the tenancy or licence agreement?",
+      "hasRentArrearsGrounds": "cyAre you claiming possession because you’re owed rent?",
+      "rentArrearsGrounds": "cyWhat are your rent arrears grounds for possession?",
+      "hasOtherGrounds": "cyDo you have any other grounds for possession?",
+      "otherGrounds": "cyWhat are your grounds for possession?",
+      "groundReason": "cyWhy are you making a claim for possession under {{ground}}?",
+      "hasExcludedGrounds": "cyDo you have grounds for possession?",
+      "excludedGrounds": "cyWhat are your grounds for possession?",
+      "excludedReason": "cyWhy are you making a possession claim?",
+      "regulatedGrounds": "cyWhat are your grounds for possession?",
+      "otherTenancyGrounds": "cyWhat are your grounds for possession?",
+      "rentAmount": "cyHow much is the current rent?",
+      "rentFrequency": "cyHow often should rent be paid?",
+      "rentDueDay": "cyWhich date of the month is rent due?",
+      "arrearsAtNoticeDate": "cyHow much were the rent arrears on the date you served notice?",
+      "currentArrears": "cyHow much are the rent arrears on today’s date?",
+      "proofType": "cyUpload or create a rent statement",
+      "rentStatementDocuments": "cyUpload files",
+      "moneyJudgmentWanted": "cyDo you want the court to make a money judgment for the outstanding rent arrears?",
+      "recoverySteps": "cyWhat steps have you already taken to recover any arrears?",
+      "rentPaymentPattern": "cyHow do they pay their rent?",
+      "rentDueWeekday": "cyWhich day of the week is rent due?",
+      "rentInterval": "cyHow often should the defendant pay rent?",
+      "statementStart": "cyWhat date should your rent statement start?"
     },
     "cards": {
       "aboutYou": "cyAbout you and your contact preferences",
       "defendants": "cyAbout the defendants",
-      "additionalClaimant": "cyAdditional claimant {{number}}"
-    }
+      "additionalClaimant": "cyAdditional claimant {{number}}",
+      "tenancy": "cyAbout the tenancy and your grounds for possession",
+      "rentSummary": "cyRent arrears summary",
+      "rentStatement": "cyRent statement",
+      "proofOfRentArrears": "cyProof of rent arrears"
+    },
+    "values": {
+      "excludedGround": {
+        "RENT_ARREARS": "cyRent arrears",
+        "ANTI_SOCIAL": "cyAntisocial behaviour",
+        "BREACH_OF_THE_TENANCY": "cyBreach of the tenancy",
+        "ABSOLUTE_GROUNDS": "cyAbsolute grounds",
+        "OTHER": "cyOther"
+      },
+      "otherTenancyReasonGround": {
+        "ANTI_SOCIAL": "cyAntisocial behaviour",
+        "BREACH_OF_THE_TENANCY": "cyBreach of the tenancy",
+        "ABSOLUTE_GROUNDS": "cyAbsolute grounds",
+        "OTHER": "cyOther grounds"
+      }
+    },
+    "changeStatement": "cyChange the rent statement"
   },
   "startCheckYourAnswers": {
     "pageTitle": "cyCheck your answers before you start your claim",
@@ -108,5 +259,18 @@
     "propertyAddress": "cyProperty address",
     "warning": "cyYou cannot change these answers after you continue.",
     "warningFallback": "cyWarning"
+  },
+  "rentTable": {
+    "period": "cyPeriod {{number}}",
+    "dueThisPeriod": "cyDue this period",
+    "dueRow": "cyDue period {{number}}",
+    "payment": "cyPayment {{number}}",
+    "arrearsThisPeriod": "cyArrears this period",
+    "totalArrears": "cyTotal arrears on statement",
+    "addPayment": "cyAdd payment",
+    "change": "cyChange",
+    "remove": "cyRemove",
+    "calculatedHeading": "cyWhat has been calculated",
+    "calculated": "cyThe defendant owes {{amount}} in rent arrears for {{start}} to {{end}}."
   }
 }

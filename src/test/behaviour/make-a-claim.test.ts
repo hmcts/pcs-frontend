@@ -915,11 +915,20 @@ describe('the task list', () => {
 
   it('shows a new claim’s sections as Available, in blue, and check your answers as Not available yet, in grey', async () => {
     app = await bootMakeAClaim();
-    givenClaim(RENT_ARREARS_CLAIM);
+    givenClaim({});
     expect(rows(await taskList()).map(({ status, colour }) => [status, colour])).toEqual([
-      ...Array(7).fill(['Available', 'govuk-tag--blue']),
+      ...Array(6).fill(['Available', 'govuk-tag--blue']),
       ['Not available yet', 'govuk-tag--grey'],
     ]);
+  });
+
+  it('shows a section with some of its questions answered as In progress, in yellow', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(RENT_ARREARS_CLAIM);
+    const tenancy = rows(await taskList()).find(
+      row => row.section === 'About the tenancy and your grounds for possession'
+    );
+    expect([tenancy?.status, tenancy?.colour]).toEqual(['In progress', 'govuk-tag--yellow']);
   });
 
   it('shows a section as Done, in green, once its check your answers page is continued from', async () => {
@@ -939,7 +948,16 @@ describe('the task list', () => {
 
   it('confirms the tenancy and the notice sections separately', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ confirmedSections: ['tenancy-cya'] });
+    givenClaim({
+      tenancy: {
+        tenancyType: 'ASSURED',
+        tenancyStartDate: '2022-09-27',
+        tenancyAgreementAvailable: 'NO',
+        noTenancyAgreementReason: 'Lost in a flood',
+      },
+      grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['OTHER'], otherGroundsDetails: 'Subletting' },
+      confirmedSections: ['tenancy-cya'],
+    });
     const page = await taskList();
     expect(statusOf(page, 'About the tenancy and your grounds for possession')).toBe('Done');
     expect(statusOf(page, 'About the notice you served')).toBe('Available');
@@ -1430,20 +1448,20 @@ describe('saving the claim’s answers', () => {
           'Acme Lettings Ltd',
           `${claimPath('organisation-name')}?returnTo=claimant-cya`,
         ],
-        ['Your postal address', 'No answer provided', `${claimPath('claimant-address')}?returnTo=claimant-cya`],
+        ['Your postal address', 'Not answered', `${claimPath('claimant-address')}?returnTo=claimant-cya`],
         [
           'Do you want to receive email updates to pl-0001@example.test?',
-          'No answer provided',
+          'Not answered',
           `${claimPath('claimant-email')}?returnTo=claimant-cya`,
         ],
         [
           'Do you want to be contacted by telephone?',
-          'No answer provided',
+          'Not answered',
           `${claimPath('claimant-phone')}?returnTo=claimant-cya`,
         ],
         [
           'Are you happy to be contacted by text message?',
-          'No answer provided',
+          'Not answered',
           `${claimPath('claimant-text-message')}?returnTo=claimant-cya`,
         ],
       ]);
@@ -1499,6 +1517,37 @@ describe('saving the claim’s answers', () => {
       expect(storedClaim().confirmedSections).toBeUndefined();
       await app.post(claimPath('claimant-cya'), { confirmedSections: ['tenancy-cya'] });
       expect(storedClaim().confirmedSections).toEqual(['claimant-cya']);
+    });
+  });
+
+  describe('telling pcs-api a save was a Save for later', () => {
+    it('tells pcs-api the save was a Save for later, so it emails the claimant', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      await app.post(claimPath('claimant-name'), { firstName: 'Billy', lastName: 'Wright', action: 'saveForLater' });
+      expect(lastSave().event_data.citizenPossessionClaim.saveForLater).toBe('YES');
+      expect(storedClaim().saveForLater).toBeUndefined();
+    });
+
+    it('does not tell pcs-api a Save and continue was a Save for later', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(STARTED);
+      await app.post(claimPath('claimant-name'), { firstName: 'Billy', lastName: 'Wright' });
+      expect(ccd.draftSaves).toHaveLength(1);
+      expect(lastSave().event_data.citizenPossessionClaim).not.toHaveProperty('saveForLater');
+    });
+
+    it('saves the claim as it is from a section check your answers page, keeping what was confirmed', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...NAMED, confirmedSections: ['tenancy-cya'] });
+      const saved = await app.post(claimPath('claimant-cya'), { action: 'saveForLater' });
+      expect(saved.location).toBe(claimPath('task-list'));
+      expect(lastSave().event_data.citizenPossessionClaim).toMatchObject({
+        claimant: NAMED.claimant,
+        confirmedSections: ['tenancy-cya'],
+        saveForLater: 'YES',
+      });
+      expect(storedClaim().confirmedSections).toEqual(['tenancy-cya']);
     });
   });
 
@@ -2048,7 +2097,7 @@ describe('other claimants and the About you summary', () => {
         'Do you want to be contacted by telephone?',
         'Are you happy to be contacted by text message?',
       ]);
-      expect((await rowsOf(claimPath('claimant-cya'))).every(([, value]) => value === 'No answer provided')).toBe(true);
+      expect((await rowsOf(claimPath('claimant-cya'))).every(([, value]) => value === 'Not answered')).toBe(true);
     });
   });
 });
@@ -2447,10 +2496,10 @@ describe('additional claimants', () => {
       expect(rowsOf(document, 'additionalClaimant2')).toEqual([
         ['Is the next claimant an individual or a registered company?', 'A registered company'],
         ['What is their company or organisation’s name?', 'Acme Ltd'],
-        ['What is their postal address?', 'No answer provided'],
+        ['What is their postal address?', 'Not answered'],
         ['What is their email address?', 'Not provided'],
-        ['Do they want to be contacted by telephone?', 'No answer provided'],
-        ['Are they happy to be contacted by text message?', 'No answer provided'],
+        ['Do they want to be contacted by telephone?', 'Not answered'],
+        ['Are they happy to be contacted by text message?', 'Not answered'],
       ]);
       expect(links(document)).toEqual(
         expect.arrayContaining([

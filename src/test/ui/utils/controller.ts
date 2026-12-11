@@ -184,7 +184,8 @@ export async function performAction(
   let displayFieldName = fieldName;
   let displayValue = value ?? fieldName;
 
-  if (typeof fieldName === 'string' && fieldName.toLowerCase() === 'password' && typeof value === 'string') {
+  // Matches "Password" and hmcts-access's "Enter your password".
+  if (typeof fieldName === 'string' && fieldName.toLowerCase().includes('password') && typeof value === 'string') {
     displayValue = '*'.repeat(value.length);
   } else if (typeof fieldName === 'object' && fieldName !== null && 'password' in fieldName) {
     const obj = fieldName as Record<string, never>;
