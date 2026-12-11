@@ -18,6 +18,10 @@ export const step: StepDefinition = createInterstitialStep('equality-and-diversi
     if (choice !== 'continue' && choice !== 'skip') {
       throw new HTTPError('Invalid equality and diversity choice', 400);
     }
+    // Once PCQ has been reserved its answers stay linked to the case, so a later skip must not undo CONTINUE.
+    if (choice === 'skip' && readClaim(req).otherInformation?.pcqId) {
+      return;
+    }
     const handOff = choice === 'continue' ? await startClaimantPcq(req) : null;
     if (choice === 'continue' && !handOff) {
       return;

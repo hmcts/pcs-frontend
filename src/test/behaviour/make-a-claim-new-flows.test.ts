@@ -1431,6 +1431,14 @@ describe('the hand-off to the PCQ equality questions', () => {
     expect(storedClaim().otherInformation).toEqual({ equalityQuestionsChoice: 'SKIP' });
   });
 
+  it('keeps the PCQ choice when the claimant skips after already going to PCQ', async () => {
+    app = await bootMakeAClaim({ flags: FLAGS });
+    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
+    const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'skip' });
+    expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
+    expect(storedClaim().otherInformation).toEqual({ equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
+  });
+
   it('carries on without recording an answer when PCQ is unavailable', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
     givenClaim(CLAIM);
