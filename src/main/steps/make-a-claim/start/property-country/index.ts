@@ -1,12 +1,8 @@
 import type { Request } from 'express';
 
 import { radioQuestion } from '../../fieldBuilders';
-import {
-  CHECK_YOUR_ANSWERS_URL,
-  PROPERTY_INELIGIBLE_URL,
-  WALES_CLAIMANT_TYPE_URL,
-  WHO_IS_CLAIMING_URL,
-} from '../createClaim';
+import { forgetUnofferedClaimantType } from '../claimant-type';
+import { CHECK_YOUR_ANSWERS_URL, CLAIMANT_TYPE_URL, PROPERTY_INELIGIBLE_URL } from '../createClaim';
 import { offeredCountries, offeredCountriesText, propertyCountry } from '../propertyCountry';
 import { propertyEligibilityRedirect } from '../propertyEligibility';
 import { createStartStep } from '../startStep';
@@ -26,7 +22,6 @@ export const step: StepDefinition = createStartStep({
         (req !== undefined && offeredCountries(req).includes(String(value))) || 'errors.legislativeCountry',
     }),
   ],
-  invalidates: ['wales-claimant-type'],
   extendGetContent: (req: Request, formContent: BuiltFormContent) => {
     const countries = offeredCountries(req);
     const t = getTranslationFunction(req);
@@ -49,7 +44,7 @@ export const step: StepDefinition = createStartStep({
       return;
     }
     const redirect = await propertyEligibilityRedirect(req, country);
-    if (redirect && redirect !== WALES_CLAIMANT_TYPE_URL) {
+    if (redirect) {
       return req.res?.redirect(303, redirect);
     }
     // The journey follows the country pcs-api found, which is the claimant's choice only for a cross-border postcode
@@ -57,10 +52,11 @@ export const step: StepDefinition = createStartStep({
     if (checked !== 'England' && checked !== 'Wales') {
       return req.res?.redirect(303, PROPERTY_INELIGIBLE_URL);
     }
-    if (checked === 'Wales') {
-      return req.res?.redirect(303, WALES_CLAIMANT_TYPE_URL);
-    }
-    const claimingForThemselves = getFormData(req, 'who-is-claiming').whoIsClaiming === 'MYSELF';
-    req.res?.redirect(303, claimingForThemselves ? CHECK_YOUR_ANSWERS_URL : WHO_IS_CLAIMING_URL);
+    forgetUnofferedClaimantType(req);
+    // The claimant type is asked after the country, since a property in Wales is offered other types
+    const answeredAfter =
+      getFormData(req, 'claimant-type').claimantType === 'PRIVATE_LANDLORD' &&
+      getFormData(req, 'who-is-claiming').whoIsClaiming === 'MYSELF';
+    req.res?.redirect(303, answeredAfter ? CHECK_YOUR_ANSWERS_URL : CLAIMANT_TYPE_URL);
   },
 });
