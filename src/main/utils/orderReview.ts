@@ -46,7 +46,7 @@ export interface OrderReviewAnswers {
   /** What a free-form order does, as court staff record it. */
   orderDetails: OrderDetailsAnswers;
   /**
-   * The order's costs and money judgments: for an order its form generated, as the judge's answers make them until
+   * The order's money judgments: for an order its form generated, as the judge's answers make them until
    * court staff save the page they are checked on; for a free-form order, as court staff record them.
    */
   moneyJudgments?: MoneyJudgmentsAnswers;
@@ -131,7 +131,7 @@ export function startAnswers(order: OrderStart['order']): OrderReviewAnswers {
       {
         ...restore,
         reason: 'UNLESS_ORDER',
-        description: 'Struck out unless an application to restore is made by this date. Check if one has been made.',
+        description: 'Check if an application to restore was made',
       },
     ];
     answers.hasReviewDates = 'yes';
@@ -365,7 +365,7 @@ export function reviewRequest(
 }
 
 /**
- * The costs and money judgments as the order to issue makes them, until court staff save their own: a generated
+ * The money judgments as the order to issue makes them, until court staff save their own: a generated
  * order's from the judge's answers; a free-form order's to record from nothing.
  */
 export function startMoneyJudgments(review: OrderReviewSession): void {

@@ -156,11 +156,12 @@ $pcs-order-panel-collapsed-height: calc(24px + #{govuk-spacing(2) * 2 + 2px});
   }
 }
 
-// Related fields on one wrapping row, each at its own width.
+// Related fields on one wrapping row, each at its own width, their boxes level whatever their labels: a date's boxes
+// sit under its legend and its day, month and year labels.
 .pcs-field-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: 0 govuk-spacing(6);
 
   > .govuk-form-group {
@@ -210,8 +211,8 @@ $pcs-order-panel-collapsed-height: calc(24px + #{govuk-spacing(2) * 2 + 2px});
   padding-top: govuk-spacing(2);
 }
 
-// A review date, a row each: its date, reason and description side by side, each with its own label and error, and
-// its remove button level with the fields.
+// A review date, a row each: its date and reason side by side, its remove button level with them, and its
+// description under them at full width.
 .pcs-review-date {
   padding-top: govuk-spacing(2);
   border-bottom: 1px solid $govuk-border-colour;
@@ -230,11 +231,7 @@ $pcs-order-panel-collapsed-height: calc(24px + #{govuk-spacing(2) * 2 + 2px});
 }
 
 .pcs-review-date__description {
-  flex: 1 1 15em;
-
-  .govuk-input {
-    width: 100%;
-  }
+  flex: 1 1 100%;
 }
 
 // A button for a row of a list, such as removing it, or adding one: the size of its text, not a page's main action.

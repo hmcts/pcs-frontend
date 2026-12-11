@@ -170,7 +170,6 @@ async function issueFromReview(app: TestApp): Promise<void> {
 const recordAnswers = (answers: Record<string, string | string[]> = {}) => {
   const body = form({});
   const all: Record<string, string | string[]> = {
-    costs: 'NONE',
     'has-money-judgments': 'no',
     'has-review-dates': 'no',
     'next-steps': 'complete',
@@ -654,11 +653,10 @@ describe('confirm order review', () => {
           'outright-grounds': 'mandatory',
           'outright-grounds-details': ' Ground 8 ',
           'outright-transfer': 'no',
-          costs: 'DEFENDANT_PAYS_FIXED',
           'judgment-1-debtors': 'defendant-id',
           'judgment-1-creditors': 'claimant-id',
           'judgment-1-arrears': '2,450',
-          'judgment-1-costs': '355',
+          'judgment-1-other-amount': '355',
           'judgment-1-instalment-amount': '50',
           'judgment-1-instalment-frequency': 'MONTHLY',
           ...dateFields('judgment-1-first-instalment-date', '1/1/2027'),
@@ -690,16 +688,16 @@ describe('confirm order review', () => {
       const [review] = submittedReviews() as {
         issue: {
           claimOutcome: unknown;
-          costs: string;
+          costs?: unknown;
           moneyJudgments: unknown[];
           order: { orderType: string; html: string };
         };
       }[];
-      expect(review.issue.costs).toBe('DEFENDANT_PAYS_FIXED');
+      expect(review.issue.costs).toBeUndefined();
       expect(review.issue.moneyJudgments).toEqual([
         {
           arrears: 2450,
-          costs: 355,
+          otherAmount: 355,
           instalmentAmount: 50,
           instalmentFrequency: 'MONTHLY',
           firstInstalmentDate: '2027-01-01',
@@ -807,9 +805,8 @@ describe('confirm order review', () => {
     // Leaving the page for the review does not make them court staff's, so a change to the judge's answers changes them.
     expect((await app.post(RECORD, form({ action: 'previous' }))).location).toBe(REVIEW);
 
-    // Court staff split it: the arrears stay with the defendant, and the claimant pays the defendant's costs.
+    // Court staff split it: the arrears stay with the defendant, and the claimant owes the other sum.
     const first = {
-      costs: 'CLAIMANT_PAYS_SUMMARY',
       'judgment-1-debtors': 'defendant-id',
       'judgment-1-creditors': 'claimant-id',
       'judgment-1-arrears': '400',
@@ -823,7 +820,7 @@ describe('confirm order review', () => {
         ...first,
         'judgment-2-debtors': 'claimant-id',
         'judgment-2-creditors': 'defendant-id',
-        'judgment-2-costs': '120',
+        'judgment-2-other-amount': '120',
       })
     );
     expect(saved.location).toBe(CHECK_YOUR_ANSWERS);
@@ -834,17 +831,16 @@ describe('confirm order review', () => {
         value.textContent?.trim()
       )
     ).toEqual([
-      "Claimant pays the defendant's summarily assessed costs",
       'Yes',
       'Paid by: Defendant 1: Alex ExamplePaid to: Claimant 1: Example HousingArrears: £400.00Interest or other sum: £45.00',
-      'Paid by: Claimant 1: Example HousingPaid to: Defendant 1: Alex ExampleCosts: £120.00',
+      'Paid by: Claimant 1: Example HousingPaid to: Defendant 1: Alex ExampleInterest or other sum: £120.00',
     ]);
     await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }));
-    const [review] = submittedReviews() as { issue: { costs: string; moneyJudgments: unknown[] } }[];
-    expect(review.issue.costs).toBe('CLAIMANT_PAYS_SUMMARY');
+    const [review] = submittedReviews() as { issue: { costs?: unknown; moneyJudgments: unknown[] } }[];
+    expect(review.issue.costs).toBeUndefined();
     expect(review.issue.moneyJudgments).toEqual([
       { arrears: 400, otherAmount: 45, suspended: false, debtors: ['defendant-id'], creditors: ['claimant-id'] },
-      { costs: 120, suspended: false, debtors: ['claimant-id'], creditors: ['defendant-id'] },
+      { otherAmount: 120, suspended: false, debtors: ['claimant-id'], creditors: ['defendant-id'] },
     ]);
   });
 
@@ -973,7 +969,7 @@ describe('confirm order review', () => {
     it('asks every question, and who to serve when not all parties are served', async () => {
       const unanswered = await app.post(
         RECORD,
-        form({ costs: 'NONE', 'has-money-judgments': 'no', 'has-review-dates': 'no', 'serve-all-parties': 'no' })
+        form({ 'has-money-judgments': 'no', 'has-review-dates': 'no', 'serve-all-parties': 'no' })
       );
 
       expect(errors(unanswered.text)).toEqual([
@@ -1154,6 +1150,20 @@ describe('confirm order review', () => {
       expect(finalOrder(page)).toBe('yes');
     });
 
+    it('makes no money judgment of the costs the Judge orders, and does not ask about costs', async () => {
+      const page = await started(() => {
+        selectTab('tab-adjournment');
+        check('adj-type', 'generally');
+        check('costs', 'yes');
+        check('costs-choice', 'def-pay-cl-fixed');
+        type('costs-def-pay-cl-fixed-amount', '355');
+      });
+
+      expect(page.querySelector('[name="costs"]')).toBeNull();
+      expect(page.querySelector('#judgment-1')).toBeNull();
+      expect(page.querySelector<HTMLInputElement>('input[name="has-money-judgments"]')?.checked).toBe(true);
+    });
+
     it('starts at No for an adjournment, with no review date unless one is to restore by', async () => {
       const page = await started(() => {
         selectTab('tab-adjournment');
@@ -1178,7 +1188,7 @@ describe('confirm order review', () => {
       ).toEqual(['1', '3', '2027']);
       expect(page.querySelector<HTMLSelectElement>('#review-date-1-reason')?.value).toBe('UNLESS_ORDER');
       expect(page.querySelector<HTMLTextAreaElement>('#review-date-1-description')?.value).toBe(
-        'Struck out unless an application to restore is made by this date. Check if one has been made.'
+        'Check if an application to restore was made'
       );
 
       await app.post(
@@ -1218,7 +1228,6 @@ describe('confirm order review', () => {
         row.querySelector('.govuk-summary-list__value')?.textContent?.trim(),
       ]);
       expect(rows).toEqual([
-        ['What does the order say about costs?', 'The order says nothing about costs'],
         ['Does the order make a money judgment?', 'No'],
         ['Review dates', 'None'],
         ['Next steps for court staff completed', 'Yes'],

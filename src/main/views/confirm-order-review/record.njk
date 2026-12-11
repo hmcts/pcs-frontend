@@ -7,6 +7,7 @@
 {% from "govuk/components/input/macro.njk" import govukInput %}
 {% from "govuk/components/radios/macro.njk" import govukRadios %}
 {% from "govuk/components/select/macro.njk" import govukSelect %}
+{% from "govuk/components/textarea/macro.njk" import govukTextarea %}
 {% from "macros/csrf.njk" import csrfProtection %}
 {% import "confirm-order-review/_buttons.njk" as buttons with context %}
 {% import "confirm-order-review/_order-panel.njk" as orderPanel %}
@@ -15,7 +16,7 @@
 
 {#
   What court staff record from the order to issue it, read off the order beside the questions: what a free-form order
-  does, its costs and money judgments, its review dates, and who it is served on under which seal. Nothing here changes
+  does, its money judgments, its review dates, and who it is served on under which seal. Nothing here changes
   the order. Court staff are experts using it all day, so the controls are the small ones, with related fields on a
   row, and every set of radios is on one line, as on the Judge's form; money judgments are summed up a row each,
   opening to change them, and review dates are a row each.
@@ -154,22 +155,8 @@
       {% endif %}
 
       <section class="pcs-record__section" id="{{ sections.moneyJudgments }}" aria-labelledby="money-judgments-heading">
-        <h2 class="govuk-heading-m" id="money-judgments-heading">Money judgments and costs</h2>
+        <h2 class="govuk-heading-m" id="money-judgments-heading">Money judgments</h2>
 
-        {% set costsItems = [{ value: "", text: "Select what the order says" }] %}
-        {% for option in costsOptions %}
-          {% set costsItems = (costsItems.push({ value: option.value, text: option.text, selected: moneyAnswers.costs == option.value }), costsItems) %}
-        {% endfor %}
-        {{ govukSelect({
-          id: "costs",
-          name: "costs",
-          label: { text: "What does the order say about costs?", classes: "govuk-label--s" },
-          hint: { text: "Record any sum of costs to be paid as a money judgment." },
-          errorMessage: validationErrors["costs"],
-          items: costsItems
-        }) }}
-
-        <h3 class="govuk-heading-s govuk-!-margin-bottom-1">Money judgments</h3>
         <p class="govuk-hint">Different sums or terms for different parties are separate judgments.</p>
         {% for judgment in judgments %}
           {% set n = loop.index %}
@@ -201,7 +188,6 @@
                   <div class="pcs-field-row">
                     {{ money(prefix + "-arrears", "Arrears", judgment.arrears) }}
                     {{ money(prefix + "-other-amount", "Interest or other", judgment.otherAmount) }}
-                    {{ money(prefix + "-costs", "Costs", judgment.costs) }}
                   </div>
                 </fieldset>
               </div>
@@ -275,22 +261,22 @@
                 errorMessage: validationErrors[prefix + "-reason"],
                 items: reasonItems
               }) }}
-              {{ govukInput({
-                id: prefix + "-description",
-                name: prefix + "-description",
-                label: { text: "Description", classes: "govuk-label--s" },
-                value: reviewDate.description,
-                classes: "govuk-input--width-20",
-                attributes: { maxlength: maxDescriptionLength },
-                formGroup: { classes: "pcs-review-date__description" },
-                errorMessage: validationErrors[prefix + "-description"]
-              }) }}
               {{ govukButton({
                 text: "Remove",
                 classes: "govuk-button--warning pcs-small-button pcs-review-date__remove",
                 name: "action",
                 value: "remove-" + prefix,
                 attributes: { "aria-label": "Remove review date " + n }
+              }) }}
+              {{ govukTextarea({
+                id: prefix + "-description",
+                name: prefix + "-description",
+                label: { text: "Description", classes: "govuk-label--s" },
+                value: reviewDate.description,
+                rows: 2,
+                attributes: { maxlength: maxDescriptionLength },
+                formGroup: { classes: "pcs-review-date__description" },
+                errorMessage: validationErrors[prefix + "-description"]
               }) }}
             </div>
           {% endfor %}

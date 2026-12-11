@@ -11,7 +11,6 @@ import { ccdCaseService } from '@services/ccdCaseService';
 import { applicationsToDecide, caseBundleModel, upcomingHearings } from '@utils/makeOrderForm';
 import { validateFreeformWording, validateStillCurrent } from '@utils/makeOrderValidation';
 import {
-  COSTS,
   FREQUENCIES,
   MAX_MONEY_JUDGMENTS,
   type MoneyJudgmentAnswer,
@@ -294,7 +293,7 @@ function checkYourAnswersContent(req: Request, review: OrderReviewSession): Reco
           ]
         : []),
       {
-        heading: 'Money judgments and costs',
+        heading: 'Money judgments',
         id: 'money-judgments-answers',
         href: change(SECTIONS.moneyJudgments),
         rows: moneyJudgmentRows(answers.moneyJudgments, partyName).map(([key, lines]) => row(key, key, ...lines)),
@@ -368,7 +367,7 @@ function judgmentModel(
   issues: ValidationIssue[]
 ) {
   const prefix = `judgment-${n}`;
-  const blank = !judgment.arrears && !judgment.otherAmount && !judgment.costs;
+  const blank = !judgment.arrears && !judgment.otherAmount;
   return {
     ...judgment,
     summary: judgmentSummary(judgment, partyNamesOf(review)),
@@ -412,7 +411,6 @@ const VIEWS = {
       maxGroundsDetailsLength: MAX_GROUNDS_DETAILS_LENGTH,
       moneyAnswers: answers.moneyJudgments ?? { judgments: [] },
       judgments: judgments.map((judgment, index) => judgmentModel(review, judgment, index + 1, issues)),
-      costsOptions: COSTS,
       frequencies: FREQUENCIES,
       canAddJudgment: judgments.length < MAX_MONEY_JUDGMENTS,
       maxJudgments: MAX_MONEY_JUDGMENTS,
@@ -536,7 +534,6 @@ function takeRecordAnswers(review: OrderReviewSession, body: Record<string, unkn
   const judgments = answers.moneyJudgments!;
   const before = JSON.stringify(judgments);
   const parties = new Set(partyChoices(review).map(party => party.value));
-  judgments.costs = text(body.costs) || undefined;
   judgments.judgments = postedJudgments(body, judgments.judgments.length, parties);
   judgments.hasMoneyJudgments = judgments.judgments.length
     ? 'yes'
