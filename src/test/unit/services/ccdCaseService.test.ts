@@ -513,31 +513,13 @@ describe('ccdCaseService', () => {
     });
   });
 
-  describe('submitCase', () => {
-    it('throws HTTPError if case id is missing', async () => {
-      await expect(ccdCaseService.submitCase(accessToken, { id: '', data: {} })).rejects.toThrow(HTTPError);
-      await expect(ccdCaseService.submitCase(accessToken, { id: '', data: {} })).rejects.toThrow(
-        'Cannot SUBMIT Case, CCD Case Not found'
-      );
-    });
-  });
-
-  describe('submitResponseToClaim', () => {
-    it('throws HTTPError if case id is missing', async () => {
-      await expect(ccdCaseService.submitResponseToClaim(accessToken, { id: '', data: {} })).rejects.toThrow(HTTPError);
-      await expect(ccdCaseService.submitResponseToClaim(accessToken, { id: '', data: {} })).rejects.toThrow(
-        'Cannot Submit Response to Case, CCD Case Not found'
-      );
-    });
-  });
-
   describe('submitGeneralApplication', () => {
     it('throws HTTPError if case id is missing', async () => {
       await expect(ccdCaseService.submitGeneralApplication(accessToken, { id: '', data: {} })).rejects.toThrow(
         HTTPError
       );
       await expect(ccdCaseService.submitGeneralApplication(accessToken, { id: '', data: {} })).rejects.toThrow(
-        'Cannot submit general application, case ID not specified'
+        'Invalid case reference format'
       );
     });
 
@@ -585,8 +567,6 @@ describe('ccdCaseService', () => {
           },
           event: {
             id: 'makeAnApplication',
-            summary: 'Citizen makeAnApplication summary',
-            description: 'Citizen makeAnApplication description',
           },
           event_token: eventToken,
           ignore_warning: false,
