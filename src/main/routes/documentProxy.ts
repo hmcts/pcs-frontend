@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 
+import { type AxiosError, isAxiosError } from 'axios';
 import { Application, Request, Response } from 'express';
 import multer from 'multer';
 
@@ -112,6 +113,7 @@ function getErrorTranslations(req: Request) {
     }),
     noFile: t('errors.documentUpload.noFileSelected'),
     uploadFailed: t('errors.documentUpload.uploadFailed'),
+    fileEmptyOrDamaged: t('errors.documentUpload.fileEmptyOrDamaged'),
     deleteFailed: t('errors.documentUpload.fileDeleteFailed'),
     documentNotFound: t('errors.documentUpload.documentUrlRequired'),
     downloadFailed: t('errors.documentUpload.downloadFailed'),
@@ -312,6 +314,27 @@ function validateDocumentIndex(indexParam: string, docs: CcdCollectionItem<CcdUp
   return docIndex;
 }
 
+/**
+ * Whether CDAM failed because the document store refused the file itself: empty, unreadable, or content that does
+ * not match an allowed type. dm-store answers 422, and CDAM's controller advice turns that into a 500 whose body
+ * names it ("422 UNPROCESSABLE_ENTITY: ..." from an HttpClientExceptionWrapper). A plain 422 is accepted too.
+ */
+function isFileRefusedByDocumentStore(error: unknown): error is AxiosError<{ error?: unknown; exception?: unknown }> {
+  if (!isAxiosError(error)) {
+    return false;
+  }
+  const status = error.response?.status;
+  if (status === 422) {
+    return true;
+  }
+  const body = error.response?.data as { error?: unknown; exception?: unknown } | undefined;
+  return (
+    status === 500 &&
+    (String(body?.exception ?? '').endsWith('HttpClientExceptionWrapper') ||
+      String(body?.error ?? '').startsWith('422 UNPROCESSABLE_ENTITY'))
+  );
+}
+
 export default function documentProxyRoutes(app: Application): void {
   // Document download proxy - browser requests by CCD field index, Express streams from CDAM
   app.get(
@@ -391,6 +414,17 @@ export default function documentProxyRoutes(app: Application): void {
 
         uploadCtx(req);
 
+        // The "empty or damaged" message is only on make a claim (restricted) uploads until it has a Welsh
+        // translation; other journeys keep the translated generic message.
+        const emptyOrDamaged = (req as RequestWithUploadValidation).uploadValidation?.restriction
+          ? errors.fileEmptyOrDamaged
+          : errors.uploadFailed;
+
+        // An empty file can never be stored: say so now rather than let the document store refuse it.
+        if (req.file.size === 0) {
+          return res.status(400).json({ error: { message: emptyOrDamaged } });
+        }
+
         // Post-upload validation: catches size checks that fileFilter can't do (size unknown there).
         // Filename + type were already caught in fileFilter; this is a defence-in-depth re-check plus
         // the per-bucket size routing.
@@ -407,7 +441,18 @@ export default function documentProxyRoutes(app: Application): void {
           }
         }
 
-        const cdamDoc = await uploadDocument(req.file, getUserToken(req));
+        let cdamDoc: Awaited<ReturnType<typeof uploadDocument>>;
+        try {
+          cdamDoc = await uploadDocument(req.file, getUserToken(req));
+        } catch (error) {
+          // Retrying the same file cannot help when the document store refused the file itself, unlike a 5xx or a
+          // network failure, which stay the generic "try again" below.
+          if (isFileRefusedByDocumentStore(error)) {
+            logger.warn('The document store refused the uploaded file', { status: error.response?.status });
+            return res.status(422).json({ error: { message: emptyOrDamaged } });
+          }
+          throw error;
+        }
         const entry = cdamToCcdDocument(cdamDoc);
         const index = await saveDraftWithNewDocument(req, entry);
         return res.json(buildUploadResponse(errors, cdamDoc, entry.id as string, index));

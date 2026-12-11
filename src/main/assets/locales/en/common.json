@@ -78,6 +78,7 @@
       "wrongFileTypeDocStore": "The selected file must be a DOC/DOT/DOCX/DOTX, XLS/XLT/XLA/XLSX/XLTX/XLSB, PPT/POT/PPS/PPA/PPTX/POTX/PPSX, PDF, TXT/RTF/CSV, JPG/JPEG, PNG, BMP, TIF/TIFF",
       "fileTooLargeDocStore": "File you have uploaded is too big. Document files must be less than {{maxSize}}.",
       "restrictedFileType": "The selected file must be a DOC/DOT/DOCX/DOTX, XLS/XLT/XLA/XLSX/XLTX, PPT/POT/PPS/PPA/PPTX/POTX/PPSX, PDF, TXT/RTF/CSV, JPG/JPEG, PNG, BMP, TIF/TIFF",
+      "fileEmptyOrDamaged": "The selected file is empty or damaged. Check the file and upload it again.",
       "restrictedFileTooLarge": "The selected file must be smaller than {{maxSize}}",
       "fileTooLargeMedia": "File you have uploaded is too big. Image files must be smaller than {{maxSize}}.",
       "fileTotalTooLargeDocStore": "The selected files must be smaller than {{maxSize}}. Delete one or more files or reduce the file sizes.",

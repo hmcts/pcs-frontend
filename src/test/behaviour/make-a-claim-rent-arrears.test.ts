@@ -1130,6 +1130,8 @@ const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.doc
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const WRONG_TYPE =
   'The selected file must be a DOC/DOT/DOCX/DOTX, XLS/XLT/XLA/XLSX/XLTX, PPT/POT/PPS/PPA/PPTX/POTX/PPSX, PDF, TXT/RTF/CSV, JPG/JPEG, PNG, BMP, TIF/TIFF';
+const EMPTY_OR_DAMAGED = 'The selected file is empty or damaged. Check the file and upload it again.';
+const UPLOAD_FAILED = 'The selected file could not be uploaded – try again';
 const TOO_LARGE = 'The selected file must be smaller than 20MB';
 
 const small = (name: string, type: string) => ({ name, type, content: Buffer.from('content') });
@@ -1196,6 +1198,38 @@ describe('uploading a rent statement', () => {
     await bootWithClaim();
     const response = await upload({ name: 'statement.pdf', type: 'application/pdf', content: Buffer.alloc(20 * MB) });
     expect(response.status).toBe(200);
+  });
+
+  it('tells the user an empty file is empty or damaged, without sending it on', async () => {
+    await bootWithClaim();
+    const response = await upload({ name: 'statement.pdf', type: 'application/pdf', content: Buffer.alloc(0) });
+    expect(response.status).toBe(400);
+    expect(JSON.parse(response.text).error.message).toBe(EMPTY_OR_DAMAGED);
+    expect(ccd.cdamUploads).toBe(0);
+  });
+
+  it('tells the user a file the document store refuses is empty or damaged', async () => {
+    await bootWithClaim();
+    ccd.cdamUploadFails = 'refused';
+    const response = await upload(small('statement.pdf', 'application/pdf'));
+    expect(response.status).toBe(422);
+    expect(JSON.parse(response.text).error.message).toBe(EMPTY_OR_DAMAGED);
+  });
+
+  it('keeps the generic try-again message when CDAM fails with a 500 of its own', async () => {
+    await bootWithClaim();
+    ccd.cdamUploadFails = 500;
+    const response = await upload(small('statement.pdf', 'application/pdf'));
+    expect(response.status).toBe(502);
+    expect(JSON.parse(response.text).error.message).toBe(UPLOAD_FAILED);
+  });
+
+  it('keeps the generic try-again message when CDAM fails for another reason', async () => {
+    await bootWithClaim();
+    ccd.cdamUploadFails = 503;
+    const response = await upload(small('statement.pdf', 'application/pdf'));
+    expect(response.status).toBe(502);
+    expect(JSON.parse(response.text).error.message).toBe(UPLOAD_FAILED);
   });
 });
 
