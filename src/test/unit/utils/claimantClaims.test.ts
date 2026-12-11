@@ -158,9 +158,9 @@ describe('claimantClaims', () => {
       await expect(getClaimantClaims('token', 'user-1')).rejects.toThrow('search down');
     });
 
-    it('lists nothing when every created case fails to read', async () => {
+    it('fails when no created case can be read, rather than saying there are no claims', async () => {
       (ccdCaseService.getCaseById as jest.Mock).mockRejectedValue(new Error('read down'));
-      expect(await getClaimantClaims('token', 'user-1')).toEqual([]);
+      await expect(getClaimantClaims('token', 'user-1')).rejects.toThrow('read down');
     });
   });
 

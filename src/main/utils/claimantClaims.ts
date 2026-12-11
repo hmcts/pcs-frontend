@@ -78,6 +78,11 @@ export async function getClaimantClaims(accessToken: string, userId: string): Pr
   const ownCases = await ccdCaseService.searchOwnCases(accessToken);
   const created = await ccdCaseService.filterCasesCreatedBy(accessToken, userId, ownCases);
   const results = await Promise.allSettled(created.map(caseId => ccdCaseService.getCaseById(accessToken, caseId)));
+  const firstFailure = results.find(result => result.status === 'rejected');
+  // None readable is an outage, not "no claims": fail so the page says the claims cannot be shown.
+  if (firstFailure && results.every(result => result.status === 'rejected')) {
+    throw firstFailure.reason;
+  }
   return results.flatMap((result, index) => {
     if (result.status === 'fulfilled') {
       return [toClaimantClaim(result.value)];
