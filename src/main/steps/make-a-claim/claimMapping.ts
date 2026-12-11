@@ -435,7 +435,6 @@ function serviceFromBody(
   return { methods, details };
 }
 
-/** Whether Others, when chosen on a grounds page, has its details. */
 /** Each way the notice was served has its date, and its details where it asks for them. */
 function serviceDetailed(notice: CitizenPossessionClaim['notice']): boolean {
   const methods = notice?.noticeMethods ?? [];
@@ -449,6 +448,7 @@ function serviceDetailed(notice: CitizenPossessionClaim['notice']): boolean {
   );
 }
 
+/** Whether Others, when chosen on a grounds page, has its details. */
 function othersDetailed(claim: CitizenPossessionClaim): boolean {
   return !claim.grounds?.otherGrounds?.includes(OTHER_GROUND) || Boolean(claim.grounds.otherGroundsDetails);
 }
