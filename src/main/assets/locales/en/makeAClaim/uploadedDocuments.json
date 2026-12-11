@@ -1,7 +1,7 @@
 {
   "pageTitle": "Which documents have you uploaded?",
   "question": "Which documents have you uploaded?",
-  "hint": "Select all that apply.",
+  "hint": "Select all that apply. CONTENT TBC",
   "options": {
     "OCCUPATION_LICENCE": "Occupation contract or licence",
     "WRITTEN_TERMS_OF_OCCUPATION_CONTRACT": "Written terms of the occupation contract",

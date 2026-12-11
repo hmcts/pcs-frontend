@@ -1,7 +1,7 @@
 {
   "pageTitle": "cyWhich documents have you uploaded?",
   "question": "cyWhich documents have you uploaded?",
-  "hint": "cySelect all that apply.",
+  "hint": "cySelect all that apply. CONTENT TBC",
   "options": {
     "OCCUPATION_LICENCE": "cyOccupation contract or licence",
     "WRITTEN_TERMS_OF_OCCUPATION_CONTRACT": "cyWritten terms of the occupation contract",
