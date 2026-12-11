@@ -7,6 +7,7 @@
 {% from "govuk/components/input/macro.njk" import govukInput %}
 {% from "govuk/components/radios/macro.njk" import govukRadios %}
 {% from "govuk/components/select/macro.njk" import govukSelect %}
+{% from "govuk/components/textarea/macro.njk" import govukTextarea %}
 {% from "macros/csrf.njk" import csrfProtection %}
 {% import "confirm-order-review/_buttons.njk" as buttons with context %}
 {% import "confirm-order-review/_order-panel.njk" as orderPanel %}
@@ -15,7 +16,7 @@
 
 {#
   What court staff record from the order to issue it, read off the order beside the questions: what a free-form order
-  does, its costs and money judgments, its review dates, and who it is served on under which seal. Nothing here changes
+  does, its money judgments, its review dates, and who it is served on under which seal. Nothing here changes
   the order. Court staff are experts using it all day, so the controls are the small ones, with related fields on a
   row, and every set of radios is on one line, as on the Judge's form; money judgments are summed up a row each,
   opening to change them, and review dates are a row each.
@@ -137,6 +138,9 @@
           {% set suspendedHtml %}
             {{ detailsDate("suspended-date", "Date possession is ordered by") }}
             {{ detailsTime("suspended-time") }}
+            {{ radios("suspended-warrant-on-notice", "Must any application for a warrant be made on notice?", yesNo, orderDetails["suspended-warrant-on-notice"], {
+              hint: "Select Yes if the order says an application for a warrant of eviction must be made and heard on notice to all parties."
+            }) }}
           {% endset %}
           {{ radios("order-does", "What does the order do?", orderDoes, orderDetails["order-does"], {
             hint: "The Judge wrote this order. Record what it does. This does not change the order.",
@@ -151,22 +155,8 @@
       {% endif %}
 
       <section class="pcs-record__section" id="{{ sections.moneyJudgments }}" aria-labelledby="money-judgments-heading">
-        <h2 class="govuk-heading-m" id="money-judgments-heading">Money judgments and costs</h2>
+        <h2 class="govuk-heading-m" id="money-judgments-heading">Money judgments</h2>
 
-        {% set costsItems = [{ value: "", text: "Select what the order says" }] %}
-        {% for option in costsOptions %}
-          {% set costsItems = (costsItems.push({ value: option.value, text: option.text, selected: moneyAnswers.costs == option.value }), costsItems) %}
-        {% endfor %}
-        {{ govukSelect({
-          id: "costs",
-          name: "costs",
-          label: { text: "What does the order say about costs?", classes: "govuk-label--s" },
-          hint: { text: "Record any sum of costs to be paid as a money judgment." },
-          errorMessage: validationErrors["costs"],
-          items: costsItems
-        }) }}
-
-        <h3 class="govuk-heading-s govuk-!-margin-bottom-1">Money judgments</h3>
         <p class="govuk-hint">Different sums or terms for different parties are separate judgments.</p>
         {% for judgment in judgments %}
           {% set n = loop.index %}
@@ -198,7 +188,6 @@
                   <div class="pcs-field-row">
                     {{ money(prefix + "-arrears", "Arrears", judgment.arrears) }}
                     {{ money(prefix + "-other-amount", "Interest or other", judgment.otherAmount) }}
-                    {{ money(prefix + "-costs", "Costs", judgment.costs) }}
                   </div>
                 </fieldset>
               </div>
@@ -272,22 +261,22 @@
                 errorMessage: validationErrors[prefix + "-reason"],
                 items: reasonItems
               }) }}
-              {{ govukInput({
-                id: prefix + "-description",
-                name: prefix + "-description",
-                label: { text: "Description", classes: "govuk-label--s" },
-                value: reviewDate.description,
-                classes: "govuk-input--width-20",
-                attributes: { maxlength: maxDescriptionLength },
-                formGroup: { classes: "pcs-review-date__description" },
-                errorMessage: validationErrors[prefix + "-description"]
-              }) }}
               {{ govukButton({
                 text: "Remove",
                 classes: "govuk-button--warning pcs-small-button pcs-review-date__remove",
                 name: "action",
                 value: "remove-" + prefix,
                 attributes: { "aria-label": "Remove review date " + n }
+              }) }}
+              {{ govukTextarea({
+                id: prefix + "-description",
+                name: prefix + "-description",
+                label: { text: "Description", classes: "govuk-label--s" },
+                value: reviewDate.description,
+                rows: 2,
+                attributes: { maxlength: maxDescriptionLength },
+                formGroup: { classes: "pcs-review-date__description" },
+                errorMessage: validationErrors[prefix + "-description"]
               }) }}
             </div>
           {% endfor %}
@@ -330,8 +319,21 @@
           hint: "If you select No, only the parties you select, court staff and judges will see this order on the case. If you are not sure, go back to the review and send a query to the Judge.",
           conditionals: { no: partiesHtml }
         }) }}
+        {% set applicationsHtml %}
+          {% if applications.length %}
+            {{ govukCheckboxes({
+              name: "resolved-applications",
+              idPrefix: "resolved-applications",
+              classes: "govuk-checkboxes--small",
+              fieldset: { legend: { text: "Which applications does this order finally resolve?", classes: "govuk-fieldset__legend--s" } },
+              hint: { text: "The applications selected will close when you issue the order." },
+              items: applications
+            }) }}
+          {% endif %}
+        {% endset %}
         {{ radios("final-order", "Does this order finally resolve any part of the case?", yesNo, answers.finalOrder, {
-          hint: "Select Yes if this order brings the main claim, a general application, counterclaim or enforcement action to an end. The whole case does not need to be concluded."
+          hint: "Select Yes if this order brings the main claim, a general application, counterclaim or enforcement action to an end. The whole case does not need to be concluded.",
+          conditionals: { yes: applicationsHtml if applications.length }
         }) }}
         {{ radios("restitution-permission", "Has permission been given to issue a warrant/writ of restitution?", yesNo, answers.restitutionPermission) }}
         {{ radios("seal", "Which seal should this order have?", seals, answers.seal) }}

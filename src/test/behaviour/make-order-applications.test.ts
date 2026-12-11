@@ -364,7 +364,7 @@ describe('make an order: deciding applications', () => {
       ]);
       expect((await app.post(TASK_PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
       const [submitted] = submittedOrders() as { order: Record<string, unknown> }[];
-      expect(submitted.order.applicationDecisions).toEqual([{ genAppId: 'gen-app-1', decision: 'DISPOSED' }]);
+      expect(submitted.order.applicationDecisions).toEqual([{ genAppId: 'gen-app-1', decision: 'HEARING_ADJOURNED' }]);
     });
 
     it('offers adjourning only on an application to adjourn, and refuses it on another', async () => {

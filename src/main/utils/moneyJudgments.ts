@@ -3,28 +3,16 @@ import type { FormData } from '@utils/orderCase';
 import { all, first } from '@utils/orderOutcome';
 
 /*
- * The money judgments an order makes and what it says about costs, as court staff record them when they issue it:
- * who owes each sum and who is owed it, the sums, and how they are paid. For an order its form generated they start
- * from the judge's answers; for one the judge wrote, from nothing.
+ * The money judgments an order makes, as court staff record them when they issue it: who owes each sum and who is
+ * owed it, the sums, and how they are paid. For an order its form generated they start from the judge's money
+ * judgment; for one the judge wrote, from nothing. Costs are not a money judgment: what an order says about them is
+ * only in its form.
  */
 
 export interface Option {
   value: string;
   text: string;
 }
-
-export const COSTS: readonly Option[] = [
-  { value: 'DEFENDANT_PAYS_FIXED', text: "Defendant pays the claimant's fixed costs" },
-  { value: 'DEFENDANT_PAYS_SUMMARY', text: "Defendant pays the claimant's summarily assessed costs" },
-  { value: 'DEFENDANT_PAYS', text: "Defendant pays the claimant's costs" },
-  { value: 'CLAIMANT_PAYS_SUMMARY', text: "Claimant pays the defendant's summarily assessed costs" },
-  { value: 'PUBLIC_FUNDING', text: "Detailed assessment of the defendant's publicly funded costs" },
-  { value: 'COSTS_IN_CASE', text: 'Costs in the case' },
-  { value: 'RESERVED', text: 'Costs reserved' },
-  { value: 'NO_ORDER', text: 'No order as to costs' },
-  { value: 'OTHER', text: 'Another costs order' },
-  { value: 'NONE', text: 'The order says nothing about costs' },
-];
 
 export const FREQUENCIES: readonly Option[] = [
   { value: 'WEEKLY', text: 'Weekly' },
@@ -46,7 +34,6 @@ export interface MoneyJudgmentAnswer {
   creditors: string[];
   arrears: string;
   otherAmount: string;
-  costs: string;
   oneOffAmount: string;
   oneOffDate: DateAnswer;
   payBy: DateAnswer;
@@ -57,7 +44,6 @@ export interface MoneyJudgmentAnswer {
 }
 
 export interface MoneyJudgmentsAnswers {
-  costs?: string;
   /** Yes once there is a judgment; no once court staff confirm the order makes none. */
   hasMoneyJudgments?: 'yes' | 'no';
   judgments: MoneyJudgmentAnswer[];
@@ -83,7 +69,6 @@ export function blankJudgment(sides: Sides): MoneyJudgmentAnswer {
     creditors: [...sides.claimants],
     arrears: '',
     otherAmount: '',
-    costs: '',
     oneOffAmount: '',
     oneOffDate: { ...BLANK_DATE },
     payBy: { ...BLANK_DATE },
@@ -101,20 +86,9 @@ function dateOf(formData: FormData, prefix: string): DateAnswer {
   return { day, month, year };
 }
 
-const COSTS_CHOICES: Record<string, string> = {
-  'def-pay-cl-fixed': 'DEFENDANT_PAYS_FIXED',
-  'def-pay-cl-summary': 'DEFENDANT_PAYS_SUMMARY',
-  'cl-pay-def-summary': 'CLAIMANT_PAYS_SUMMARY',
-  'public-funding': 'PUBLIC_FUNDING',
-  'in-case': 'COSTS_IN_CASE',
-  reserved: 'RESERVED',
-  'no-order': 'NO_ORDER',
-  other: 'OTHER',
-};
-
 /**
- * The money judgments and costs an order its form generated makes, from the judge's answers for its type, for court
- * staff to check: the arrears judgment its type makes, and any costs the judge put a sum on as one of their own.
+ * The money judgments an order its form generated makes, from the judge's answers for its type, for court staff to
+ * check: the money judgment the judge chose to make, if any. The order's costs are not a money judgment.
  */
 export function judgmentsFromOrder(orderType: string, formData: FormData, sides: Sides): MoneyJudgmentsAnswers {
   const judgments: MoneyJudgmentAnswer[] = [];
@@ -145,24 +119,7 @@ export function judgmentsFromOrder(orderType: string, formData: FormData, sides:
       suspended: all(formData['suspended-mj-same-terms']).includes('yes'),
     });
   }
-  const costsChoice = all(formData.costs).includes('yes') ? first(formData['costs-choice']) : '';
-  const costsAmount = first(formData[`costs-${costsChoice}-amount`]);
-  const claimantPays = costsChoice === 'cl-pay-def-summary';
-  // An outright order's payment terms are for "the above sums", the defendant's costs among them.
-  const outrightJudgment = orderType === 'OUTRIGHT_POSSESSION' && !claimantPays ? judgments[0] : undefined;
-  if (costsAmount && outrightJudgment) {
-    outrightJudgment.costs = costsAmount;
-  } else if (costsAmount) {
-    judgments.push({
-      ...blankJudgment(sides),
-      debtors: [...(claimantPays ? sides.claimants : sides.defendants)],
-      creditors: [...(claimantPays ? sides.defendants : sides.claimants)],
-      costs: costsAmount,
-      suspended: orderType === 'SUSPENDED_POSSESSION' && all(formData['costs-same-terms']).includes('yes'),
-    });
-  }
   return {
-    costs: COSTS_CHOICES[costsChoice] ?? 'NONE',
     hasMoneyJudgments: judgments.length ? 'yes' : 'no',
     judgments,
   };
@@ -189,7 +146,6 @@ export function postedJudgments(
       creditors: all(body[`${prefix}-creditors`]).filter(id => parties.has(id)),
       arrears: field('arrears'),
       otherAmount: field('other-amount'),
-      costs: field('costs'),
       oneOffAmount: field('one-off-amount'),
       oneOffDate: postedDate(body, `${prefix}-one-off-date`),
       payBy: postedDate(body, `${prefix}-pay-by`),
@@ -207,9 +163,6 @@ const isoDate = (date: DateAnswer) =>
 
 export function validateMoneyJudgments(answers: MoneyJudgmentsAnswers | undefined): Issue[] {
   const issues: Issue[] = [];
-  if (!COSTS.some(option => option.value === answers?.costs)) {
-    issues.push({ id: 'costs', message: 'Select what the order says about costs' });
-  }
   if (!answers?.hasMoneyJudgments) {
     issues.push({
       id: 'has-money-judgments',
@@ -241,12 +194,11 @@ export function validateMoneyJudgments(answers: MoneyJudgmentsAnswers | undefine
     } else if (judgment.creditors.some(id => judgment.debtors.includes(id))) {
       add('creditors', `A party cannot both pay and be paid money judgment ${n}`);
     }
-    if (!judgment.arrears && !judgment.otherAmount && !judgment.costs) {
+    if (!judgment.arrears && !judgment.otherAmount) {
       add('amounts', `Enter at least one amount for money judgment ${n}`);
     }
     amount('arrears', judgment.arrears, 'arrears');
     amount('other-amount', judgment.otherAmount, 'interest or other sum');
-    amount('costs', judgment.costs, 'costs');
     if (judgment.oneOffAmount || given(judgment.oneOffDate)) {
       if (!parseMoney(judgment.oneOffAmount)) {
         add('one-off-amount', `Enter a valid one-off payment for money judgment ${n}`);
@@ -271,16 +223,14 @@ export function validateMoneyJudgments(answers: MoneyJudgmentsAnswers | undefine
 
 const money = (value: string) => (value ? parseMoney(value) : undefined);
 
-/** The costs and money judgments as pcs-api records them when the order is issued. */
+/** The money judgments as pcs-api records them when the order is issued. */
 export function moneyJudgmentsRequest(answers: MoneyJudgmentsAnswers | undefined): Record<string, unknown> {
   const judgments = answers?.hasMoneyJudgments === 'yes' ? answers.judgments : [];
   const instalments = (judgment: MoneyJudgmentAnswer) => Boolean(judgment.instalmentAmount);
   return {
-    costs: answers?.costs && answers.costs !== 'NONE' ? answers.costs : undefined,
     moneyJudgments: judgments.map(judgment => ({
       arrears: money(judgment.arrears),
       otherAmount: money(judgment.otherAmount),
-      costs: money(judgment.costs),
       oneOffAmount: money(judgment.oneOffAmount),
       oneOffDate: judgment.oneOffAmount ? isoDate(judgment.oneOffDate) : undefined,
       payBy: isoDate(judgment.payBy),
@@ -310,7 +260,6 @@ export function moneyJudgmentRows(
   partyName: (id: string) => string
 ): [string, string[]][] {
   const rows: [string, string[]][] = [
-    ['What does the order say about costs?', [label(COSTS, answers?.costs)]],
     ['Does the order make a money judgment?', [answers?.hasMoneyJudgments === 'yes' ? 'Yes' : 'No']],
   ];
   if (answers?.hasMoneyJudgments !== 'yes') {
@@ -329,7 +278,6 @@ export function judgmentLines(judgment: MoneyJudgmentAnswer, partyName: (id: str
     `Paid to: ${judgment.creditors.map(partyName).join(', ')}`,
     ...(judgment.arrears ? [`Arrears: ${pounds(judgment.arrears)}`] : []),
     ...(judgment.otherAmount ? [`Interest or other sum: ${pounds(judgment.otherAmount)}`] : []),
-    ...(judgment.costs ? [`Costs: ${pounds(judgment.costs)}`] : []),
     ...(judgment.oneOffAmount
       ? [`One-off payment: ${pounds(judgment.oneOffAmount)} by ${displayDate(judgment.oneOffDate)}`]
       : []),
@@ -348,10 +296,7 @@ export function judgmentLines(judgment: MoneyJudgmentAnswer, partyName: (id: str
 
 /** A judgment in a line, as its row of the page sums it up: who pays whom, and the total. */
 export function judgmentSummary(judgment: MoneyJudgmentAnswer, partyName: (id: string) => string): string {
-  const total = [judgment.arrears, judgment.otherAmount, judgment.costs].reduce(
-    (sum, value) => sum + (parseMoney(value) ?? 0),
-    0
-  );
+  const total = [judgment.arrears, judgment.otherAmount].reduce((sum, value) => sum + (parseMoney(value) ?? 0), 0);
   const names = (ids: string[]) => ids.map(partyName).join(', ') || 'No one chosen';
   return `${names(judgment.debtors)} to pay ${names(judgment.creditors)} £${formatMoney(total)}`;
 }

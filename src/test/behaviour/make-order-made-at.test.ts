@@ -129,7 +129,7 @@ describe('make an order: choosing when it is made', () => {
     expect(sent.hearing.id).toBe(2);
     expect(sent.order.applicationDecisions).toEqual([
       { genAppId: 'gen-app-1', decision: 'DISPOSED' },
-      { genAppId: 'gen-app-2', decision: 'DISPOSED' },
+      { genAppId: 'gen-app-2', decision: 'DISMISSED' },
     ]);
   });
 

@@ -6,8 +6,27 @@ import type { FormData } from '@utils/orderCase';
  * This is the only place that reads the make order form's field names to say so; pcs-api never reads them.
  */
 
-/** Whether an order disposes of an application, which closes it, or lists it for a hearing, which leaves it open. */
-export type GenAppDecision = 'DISPOSED' | 'LISTED';
+/**
+ * What an order decides about an application: dismissed, struck out, granted by adjourning the hearing or suspending
+ * enforcement, disposed of in the order's own wording, which alone says how, or listed for a hearing. Every decision
+ * but listing it disposes of the application, which closes it.
+ */
+export type GenAppDecision =
+  'DISPOSED' | 'DISMISSED' | 'STRUCK_OUT' | 'HEARING_ADJOURNED' | 'ENFORCEMENT_SUSPENDED' | 'LISTED';
+
+// The make order form's decisions that say what was decided; a freeform one, or the applicant's wording, does not.
+const DECISIONS: Record<string, GenAppDecision> = {
+  list: 'LISTED',
+  dismiss: 'DISMISSED',
+  'strike-out': 'STRUCK_OUT',
+  adjourn: 'HEARING_ADJOURNED',
+  suspend: 'ENFORCEMENT_SUSPENDED',
+};
+
+/** Whether a decision disposes of its application, which closes it. */
+export function disposes(decision: GenAppDecision): boolean {
+  return decision !== 'LISTED';
+}
 
 export interface ApplicationDecision {
   genAppId: string;
@@ -15,7 +34,14 @@ export interface ApplicationDecision {
 }
 
 export type ClaimOutcomeKind =
-  'OUTRIGHT_POSSESSION' | 'SUSPENDED_POSSESSION' | 'STRUCK_OUT' | 'DISMISSED' | 'NO_ORDER' | 'OTHER';
+  | 'OUTRIGHT_POSSESSION'
+  | 'SUSPENDED_POSSESSION'
+  | 'STRUCK_OUT'
+  | 'DISMISSED'
+  | 'ADJOURNED_TO_HEARING'
+  | 'ADJOURNED_GENERALLY'
+  | 'NO_ORDER'
+  | 'OTHER';
 
 export interface ClaimOutcome {
   kind: ClaimOutcomeKind;
@@ -46,8 +72,8 @@ function isoDate(formData: FormData, prefix: string): string | undefined {
 }
 
 /**
- * The applications the order disposes of or lists for a hearing. "Not dealt with" leaves one as it is; anything else
- * but listing disposes of it, whatever the order's wording says was decided.
+ * What the order decides about each application it deals with, as the judge's answers say. "Not dealt with" leaves one
+ * as it is; anything else but listing disposes of it.
  */
 export function applicationDecisions(formData: FormData = {}): ApplicationDecision[] {
   return Object.entries(formData).flatMap(([field, value]) => {
@@ -56,7 +82,7 @@ export function applicationDecisions(formData: FormData = {}): ApplicationDecisi
     if (!genAppId || !answer || answer === 'none') {
       return [];
     }
-    return [{ genAppId, decision: answer === 'list' ? 'LISTED' : 'DISPOSED' }];
+    return [{ genAppId, decision: DECISIONS[answer] ?? 'DISPOSED' }];
   });
 }
 
@@ -88,11 +114,30 @@ export function claimOutcome(orderType: string, formData: FormData = {}): ClaimO
       const outcome = all(formData['strike-subjects']).includes('claim') ? first(formData['strike-claim-outcome']) : '';
       return { kind: outcome === 'struck-out' ? 'STRUCK_OUT' : outcome === 'dismissed' ? 'DISMISSED' : 'NO_ORDER' };
     }
-    // An adjournment manages the case without deciding the claim.
-    case 'ADJOURNMENT':
+    // An adjournment of the claim manages the case without deciding it; one of the counterclaim alone leaves the claim.
+    case 'ADJOURNMENT': {
+      const subjects = all(formData['adj-subjects']);
+      const type = first(formData['adj-type']);
+      if (subjects.length && !subjects.includes('claim')) {
+        return { kind: 'NO_ORDER' };
+      }
+      return {
+        kind:
+          type === 'generally'
+            ? 'ADJOURNED_GENERALLY'
+            : type === 'further-hearing'
+              ? 'ADJOURNED_TO_HEARING'
+              : 'NO_ORDER',
+      };
+    }
     case 'NO_ORDER_ON_CLAIM':
       return { kind: 'NO_ORDER' };
     default:
       return { kind: 'OTHER' };
   }
+}
+
+/** Whether the judge's answers transfer enforcement of the possession order to the High Court, as any order can. */
+export function transfersEnforcement(formData: FormData = {}): boolean {
+  return all(formData['transfer-enforcement']).includes('yes');
 }
