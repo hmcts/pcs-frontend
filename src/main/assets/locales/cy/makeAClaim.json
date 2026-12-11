@@ -253,6 +253,9 @@
     },
     "changeStatement": "cyChange the rent statement"
   },
+  "submitErrors": {
+    "sectionDraftChanged": "cyYour claim was changed in another tab or window. Check your answers below, then continue"
+  },
   "startCheckYourAnswers": {
     "pageTitle": "cyCheck your answers before you start your claim",
     "heading": "cyCheck your answers before you start your claim",

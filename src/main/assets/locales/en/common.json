@@ -53,6 +53,7 @@
     "defaultInvalid": "Invalid format",
     "defaultMaxLength": "Must be {max} characters or less",
     "defaultSpecialCharacter": "{fieldName} must only include letters a to z, and special characters such as hyphens, spaces and apostrophes",
+    "defaultHtmlNotAllowed": "{fieldName} must not include < or >",
     "chooseOption": "Choose an option",
     "email": {
       "required": "Enter an email address",

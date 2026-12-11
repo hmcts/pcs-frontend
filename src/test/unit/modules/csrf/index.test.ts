@@ -5,9 +5,11 @@ import { Csrf } from '@modules/csrf';
 
 jest.mock('csrf-sync', () => {
   const csrfSynchronisedProtection = jest.fn();
+  const invalidCsrfTokenError = Object.assign(new Error('invalid csrf token'), { status: 403 });
   return {
     csrfSync: jest.fn((options: { getTokenFromRequest: (req: Request) => string | undefined }) => ({
       csrfSynchronisedProtection,
+      invalidCsrfTokenError,
       getTokenFromRequest: options?.getTokenFromRequest,
     })),
   };
@@ -17,6 +19,7 @@ jest.mock('@modules/logger', () => ({
   Logger: {
     getLogger: jest.fn().mockReturnValue({
       info: jest.fn(),
+      warn: jest.fn(),
       error: jest.fn(),
     }),
   },
@@ -73,11 +76,16 @@ describe('Csrf', () => {
       expect(options.getTokenFromRequest(reqNoToken)).toBeUndefined();
     });
 
-    it('should register csrfSynchronisedProtection middleware via app.use', () => {
+    it('should register middleware via app.use that runs csrfSynchronisedProtection', () => {
       csrf.enableFor(mockApp);
 
       const protectionMiddleware = (csrfSync as jest.Mock).mock.results[0].value.csrfSynchronisedProtection;
-      expect(mockUse).toHaveBeenCalledWith(protectionMiddleware);
+      protectionMiddleware.mockImplementation((_req: Request, _res: Response, next: NextFunction) => next());
+      const next = jest.fn();
+      mockUse.mock.calls[0][0]({}, {}, next);
+
+      expect(protectionMiddleware).toHaveBeenCalled();
+      expect(next).toHaveBeenCalledWith(undefined);
     });
 
     it('should register a second middleware that exposes csrfToken to res.locals', () => {
@@ -86,6 +94,75 @@ describe('Csrf', () => {
       expect(mockUse).toHaveBeenCalledTimes(2);
       const localsMiddleware = mockUse.mock.calls[1][0];
       expect(localsMiddleware).toEqual(expect.any(Function));
+    });
+  });
+
+  describe('a form posted after the session ended (HDPI-10427)', () => {
+    const run = (
+      req: Partial<Request>,
+      failWith?: 'invalid' | Error,
+      headers: Record<string, string> = { 'sec-fetch-mode': 'navigate' }
+    ) => {
+      csrf.enableFor(mockApp);
+      const sync = (csrfSync as jest.Mock).mock.results[0].value;
+      const error = failWith === 'invalid' ? sync.invalidCsrfTokenError : failWith;
+      sync.csrfSynchronisedProtection.mockImplementation((_req: Request, _res: Response, next: NextFunction) =>
+        next(error)
+      );
+      const res = { redirect: jest.fn() } as unknown as Response;
+      const next = jest.fn();
+      mockUse.mock.calls[0][0](
+        { method: 'POST', get: (name: string) => headers[name], path: '/p', originalUrl: '/p?index=1', ...req },
+        res,
+        next
+      );
+      return { res, next, error };
+    };
+
+    it('opens the page again when there is no signed-in user, so they are asked to sign in', () => {
+      const { res, next } = run({ session: {} as Request['session'] }, 'invalid');
+
+      expect(res.redirect).toHaveBeenCalledWith(303, '/p?index=1');
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it('only sends the user back to a page on this site', () => {
+      const { res } = run({ session: {} as Request['session'], originalUrl: '//evil.example/x' }, 'invalid');
+
+      expect(res.redirect).toHaveBeenCalledWith(303, '/');
+    });
+
+    it('still refuses a signed-in user whose token does not match', () => {
+      const { res, next, error } = run({ session: { user: {} } as unknown as Request['session'] }, 'invalid');
+
+      expect(res.redirect).not.toHaveBeenCalled();
+      expect(next).toHaveBeenCalledWith(error);
+    });
+
+    it("still refuses a script's request, such as a file upload", () => {
+      const { res, next, error } = run({ session: {} as Request['session'] }, 'invalid', { 'sec-fetch-mode': 'cors' });
+
+      expect(res.redirect).not.toHaveBeenCalled();
+      expect(next).toHaveBeenCalledWith(error);
+    });
+
+    it('refuses a request without fetch metadata unless it asks for HTML', () => {
+      const session = {} as Request['session'];
+      expect(run({ session }, 'invalid', { accept: '*/*' }).res.redirect).not.toHaveBeenCalled();
+      jest.clearAllMocks();
+      mockUse.mockClear();
+      expect(run({ session }, 'invalid', { accept: 'text/html,*/*' }).res.redirect).toHaveBeenCalledWith(
+        303,
+        '/p?index=1'
+      );
+    });
+
+    it('passes on any other error', () => {
+      const other = new Error('other');
+      const { res, next } = run({ session: {} as Request['session'] }, other);
+
+      expect(res.redirect).not.toHaveBeenCalled();
+      expect(next).toHaveBeenCalledWith(other);
     });
   });
 

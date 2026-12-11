@@ -1,8 +1,10 @@
 import type { Request } from 'express';
 
 import { createMakeAClaimStep, isRendering } from './formStep';
+import { sectionDraftChangedItems } from './submitErrors';
 import type { SummaryCard } from './summary';
 
+import { getTranslationFunction } from '@modules/steps';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 
 interface SectionSummaryConfig {
@@ -25,9 +27,20 @@ export function createSectionSummaryStep({
     stepDir,
     customTemplate: 'make-a-claim/templates/summary.njk',
     fields: [],
-    extendGetContent: (req, formContent) => ({
-      ...(isRendering(formContent) ? { cards: cards(req) } : {}),
-      ...extendGetContent?.(req),
-    }),
+    extendGetContent: (req, formContent) => {
+      const draftChanged = isRendering(formContent) && !formContent.errorSummary ? sectionDraftChangedItems(req) : [];
+      return {
+        ...(isRendering(formContent) ? { cards: cards(req) } : {}),
+        ...(draftChanged.length > 0
+          ? {
+              errorSummary: {
+                titleText: getTranslationFunction(req, ['common'])('common:errors.title'),
+                errorList: draftChanged,
+              },
+            }
+          : {}),
+        ...extendGetContent?.(req),
+      };
+    },
   });
 }

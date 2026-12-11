@@ -1568,7 +1568,7 @@ describe('formBuilder helpers', () => {
         expect(req.body['tenancyTypeConfirm.correctType']).toBe('" onfocus="alert(1)');
       });
 
-      it('should strip HTML tags silently in nested radio subField and write back to req.body', () => {
+      it('should refuse HTML in a nested radio subField, keeping what was typed', () => {
         const req = createMockRequest({
           tenancyTypeConfirm: 'no',
           'tenancyTypeConfirm.correctType': '<script>alert(1)</script>hello',
@@ -1597,11 +1597,11 @@ describe('formBuilder helpers', () => {
 
         const errors = validateForm(req, fields, {});
 
-        expect(errors['tenancyTypeConfirm.correctType']).toBeUndefined();
-        expect(req.body['tenancyTypeConfirm.correctType']).toBe('hello');
+        expect(errors['tenancyTypeConfirm.correctType']).toBe('Correct type must not include < or >');
+        expect(req.body['tenancyTypeConfirm.correctType']).toBe('<script>alert(1)</script>hello');
       });
 
-      it('should fail validation if required field becomes empty after stripping HTML tags', () => {
+      it('should fail validation of a required field made only of HTML tags', () => {
         const req = createMockRequest({
           tenancyTypeConfirm: 'no',
           'tenancyTypeConfirm.correctType': '<script>alert(1)</script>',
@@ -1631,7 +1631,7 @@ describe('formBuilder helpers', () => {
         const errors = validateForm(req, fields, {});
 
         expect(errors['tenancyTypeConfirm.correctType']).toBeDefined();
-        expect(req.body['tenancyTypeConfirm.correctType']).toBe('');
+        expect(req.body['tenancyTypeConfirm.correctType']).toBe('<script>alert(1)</script>');
       });
     });
 

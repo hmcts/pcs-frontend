@@ -530,6 +530,21 @@ describe('saveClaimDraft', () => {
     expect(service.getCaseByIdForEvent).not.toHaveBeenCalled();
   });
 
+  it('refuses a save whose answers the claim saved by another tab drops, though what is left matches (HDPI-10424)', async () => {
+    service.updateDraft.mockRejectedValue(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
+    const companyClaim = { claimant: { individualOrOrganisation: 'ORGANISATION', organisationName: 'Acme' } } as const;
+    service.getCaseByIdForEvent.mockResolvedValue({
+      id: CASE,
+      data: { citizenPossessionClaim: { draftVersion: 5, ...companyClaim } },
+    });
+    await expect(
+      saveClaimDraft(request(), {
+        draftVersion: 4,
+        claimant: { ...companyClaim.claimant, firstName: 'Joanna', lastName: 'Smith' },
+      })
+    ).rejects.toMatchObject({ reasons: ['DRAFT_CHANGED'] });
+  });
+
   it('normalises the claim once', async () => {
     service.updateDraft.mockResolvedValue({ id: CASE, data: {} });
     await saveClaimDraft(request(), { claimant: { individualOrOrganisation: 'ORGANISATION', firstName: 'A' } });

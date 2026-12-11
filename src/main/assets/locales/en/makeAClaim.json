@@ -253,6 +253,9 @@
     },
     "changeStatement": "Change the rent statement"
   },
+  "submitErrors": {
+    "sectionDraftChanged": "Your claim was changed in another tab or window. Check your answers below, then continue"
+  },
   "startCheckYourAnswers": {
     "pageTitle": "Check your answers before you start your claim",
     "heading": "Check your answers before you start your claim",

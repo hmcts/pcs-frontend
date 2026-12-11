@@ -192,6 +192,12 @@ interface StepMapping {
   toForm?: (claim: CitizenPossessionClaim, req: Request) => FormBody;
   fromForm?: (claim: CitizenPossessionClaim, body: FormBody, req: Request) => void;
   isAnswered?: (claim: CitizenPossessionClaim, req: Request) => boolean;
+  /**
+   * The page's `fromForm` decides what Save for later keeps of answers the page would refuse, for a page whose
+   * answers only make sense together, such as a rent statement row's amount and date. Otherwise the saved answer of
+   * each refused field is kept and the page's other answers are saved.
+   */
+  refusesItself?: boolean;
   /** For a page asked once for each of several items, the query naming the first item not yet answered. */
   unansweredQuery?: (claim: CitizenPossessionClaim) => string | undefined;
 }
@@ -1101,6 +1107,7 @@ export const claimMappings: Record<string, StepMapping> = {
   },
 
   'statement-period': {
+    refusesItself: true,
     toForm: (claim, req) => ({ statementStart: toDateParts(rentStatementRange(claim, req)?.statementStart) }),
     fromForm: (claim, body, req) => {
       const statementStart = dateFromBody(body, 'statementStart');
@@ -1148,6 +1155,7 @@ export const claimMappings: Record<string, StepMapping> = {
   },
 
   'rent-statement-payment': {
+    refusesItself: true,
     toForm: (claim, req) => {
       const row = claim.rentArrears?.rentHistoryTable?.[rentStatementRowOf(req, claim) ?? -1]?.value;
       return row ? { datePaid: toDateParts(row.datePaid), amountPaid: penceToPounds(row.amountPaid) } : {};
@@ -1183,6 +1191,7 @@ export const claimMappings: Record<string, StepMapping> = {
   },
 
   'rent-statement-due': {
+    refusesItself: true,
     toForm: (claim, req) => {
       const period = rentPaymentPeriodOf(req, claim);
       return period ? { amountDue: penceToPounds(period.amountDue), dateDue: toDateParts(period.dateDue) } : {};

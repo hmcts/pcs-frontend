@@ -28,6 +28,83 @@ jest.mock('../../../../main/steps/make-a-claim/claimDraft', () => ({
   saveClaimDraft: jest.fn(),
 }));
 
+describe('where a refused save sends the claimant (HDPI-10428)', () => {
+  const refusedFrom = async (url: string) => {
+    jest.mocked(saveClaimDraft).mockRejectedValueOnce(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
+    const redirect = jest.fn();
+    const req = { originalUrl: url, res: { locals: { validatedCase: { id: '1' } }, redirect } } as unknown as Request;
+    await saveFromPage(req, {}, []);
+    return redirect.mock.calls[0][1];
+  };
+
+  it('is the check your answers page of the section the page is in', async () => {
+    expect(await refusedFrom('/case/1/make-a-claim/claimant-cya')).toBe(
+      '/case/1/make-a-claim/claimant-cya?submitError=DRAFT_CHANGED'
+    );
+    expect(await refusedFrom('/case/1/make-a-claim/defendant-name?index=1')).toBe(
+      '/case/1/make-a-claim/defendant-cya?submitError=DRAFT_CHANGED'
+    );
+  });
+});
+
+describe('Save for later with an answer the page would refuse (HDPI-10429)', () => {
+  const saved = { claimant: { individualOrOrganisation: 'INDIVIDUAL' as const, firstName: 'Jo', lastName: 'Smith' } };
+  const saveFrom = async (body: Record<string, unknown>, errors: Record<string, string>) => {
+    jest.mocked(saveClaimDraft).mockReset().mockResolvedValue(undefined);
+    createMakeAClaimStep({ stepName: 'claimant-name', fields: [] });
+    const req = {
+      body,
+      originalUrl: '/case/1/make-a-claim/claimant-name',
+      res: {
+        locals: { validatedCase: { id: '1', data: { citizenPossessionClaim: saved } }, saveForLaterErrors: errors },
+      },
+    } as unknown as Request;
+    await built!.beforeRedirect!(req);
+    return jest.mocked(saveClaimDraft).mock.calls[0][1].claimant;
+  };
+
+  it("keeps the page's saved answers instead of storing one it would refuse", async () => {
+    const claimant = await saveFrom(
+      { action: 'saveForLater', firstName: 'Jo😀', lastName: 'X'.repeat(70) },
+      { firstName: 'Must only include letters', lastName: 'Must be 60 characters or less' }
+    );
+    expect(claimant).toMatchObject({ firstName: 'Jo', lastName: 'Smith' });
+  });
+
+  it("still saves the page's other answers", async () => {
+    const claimant = await saveFrom(
+      { action: 'saveForLater', firstName: 'Joanna', lastName: 'X'.repeat(70) },
+      { lastName: 'Must be 60 characters or less' }
+    );
+    expect(claimant).toMatchObject({ firstName: 'Joanna', lastName: 'Smith' });
+  });
+
+  it('counts a blank date as unanswered, so the rest of the page is saved', async () => {
+    jest.mocked(saveClaimDraft).mockReset().mockResolvedValue(undefined);
+    createMakeAClaimStep({ stepName: 'tenancy-start-date', fields: [] });
+    const req = {
+      body: { action: 'saveForLater', tenancyStartDate: { day: '', month: '', year: '' } },
+      originalUrl: '/case/1/make-a-claim/tenancy-start-date',
+      res: {
+        locals: {
+          validatedCase: { id: '1', data: { citizenPossessionClaim: { tenancy: { tenancyStartDate: '2024-01-01' } } } },
+          saveForLaterErrors: { tenancyStartDate: 'Enter the date' },
+        },
+      },
+    } as unknown as Request;
+    await built!.beforeRedirect!(req);
+    expect(jest.mocked(saveClaimDraft).mock.calls[0][1].tenancy?.tenancyStartDate).toBeUndefined();
+  });
+
+  it('still saves a part-answered page, where the only errors are unanswered questions', async () => {
+    const claimant = await saveFrom(
+      { action: 'saveForLater', firstName: 'Joanna', lastName: '' },
+      { lastName: 'Enter your last name' }
+    );
+    expect(claimant).toMatchObject({ firstName: 'Joanna', lastName: undefined });
+  });
+});
+
 describe('a save refused because another tab saved first', () => {
   it('undoes what the page changed in the session before redirecting, because ending the response saves the session', async () => {
     jest.mocked(saveClaimDraft).mockRejectedValueOnce(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
