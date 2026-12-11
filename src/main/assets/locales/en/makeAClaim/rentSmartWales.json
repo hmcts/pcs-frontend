@@ -1,7 +1,7 @@
 {
   "pageTitle": "Are you registered and licensed with Rent Smart Wales?",
   "question": "Are you registered and licensed with Rent Smart Wales?",
-  "hint": "CONTENT TBC",
+  "hint": "Landlords who let a property in Wales must be registered with Rent Smart Wales, and licensed if they let or manage the property themselves.",
   "labels": {
     "landlordRegistrationNumber": "Landlord registration number"
   },

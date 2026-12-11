@@ -18,6 +18,7 @@
   },
   "errors": {
     "walesDiscretionaryGrounds": "cySelect at least one ground for possession",
+    "walesMandatoryGroundNotOffered": "cySelect only mandatory grounds that your occupation contract allows",
     "otherGroundsDetails": "cyGive details of your other grounds for possession",
     "walesEstateManagementGrounds": "cySelect at least one estate management ground"
   },

@@ -68,7 +68,7 @@ export const step: StepDefinition = createMakeAClaimStep({
       validator: (value, _formData, _allData, req) => {
         const chosen = value === undefined ? [] : ([] as unknown[]).concat(value).map(String);
         const offered: readonly string[] = req ? walesMandatoryGroundsOffered(readClaim(req)) : WALES_MANDATORY_GROUNDS;
-        return chosen.every(ground => offered.includes(ground)) || 'errors.walesDiscretionaryGrounds';
+        return chosen.every(ground => offered.includes(ground)) || 'errors.walesMandatoryGroundNotOffered';
       },
       options: groundOptions(WALES_MANDATORY_GROUNDS),
     },

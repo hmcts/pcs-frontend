@@ -1,7 +1,7 @@
 {
   "pageTitle": "Have you appointed a licensed agent?",
   "question": "Have you appointed a licensed agent?",
-  "hint": "A licensed agent is an agent licensed by Rent Smart Wales to carry out letting and management work for you. CONTENT TBC",
+  "hint": "A licensed agent is an agent licensed by Rent Smart Wales to carry out letting and management work for you.",
   "labels": {
     "licensedAgentName": "Agent’s name",
     "licensedAgentRegistrationNumber": "Agent’s licence number"
