@@ -137,6 +137,9 @@
           {% set suspendedHtml %}
             {{ detailsDate("suspended-date", "Date possession is ordered by") }}
             {{ detailsTime("suspended-time") }}
+            {{ radios("suspended-warrant-on-notice", "Must any application for a warrant be made on notice?", yesNo, orderDetails["suspended-warrant-on-notice"], {
+              hint: "Select Yes if the order says an application for a warrant of eviction must be made and heard on notice to all parties."
+            }) }}
           {% endset %}
           {{ radios("order-does", "What does the order do?", orderDoes, orderDetails["order-does"], {
             hint: "The Judge wrote this order. Record what it does. This does not change the order.",

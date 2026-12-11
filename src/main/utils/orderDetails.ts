@@ -56,6 +56,7 @@ export const ORDER_DETAILS_FIELDS = [
   'outright-transfer',
   ...DATE_PARTS.map(part => `suspended-date-${part}`),
   'suspended-time',
+  'suspended-warrant-on-notice',
   'adjournment',
   'strike-out',
 ];
@@ -113,6 +114,11 @@ export function validateOrderDetails(answers: OrderDetailsAnswers): Issue[] {
     case 'suspended':
       date('suspended-date', 'Enter a real date possession is ordered by');
       time('suspended-time');
+      chosen(
+        'suspended-warrant-on-notice',
+        YES_NO,
+        'Select if the order says an application for a warrant must be made on notice'
+      );
       break;
     case 'adjournment':
       chosen('adjournment', ADJOURNMENT, 'Select how the claim is adjourned');
@@ -156,7 +162,10 @@ export function orderDetailsRows(answers: OrderDetailsAnswers): [string, string]
       );
       break;
     case 'suspended':
-      rows.push(['Possession on or before', displayDeadline(answers, 'suspended-date', 'suspended-time')]);
+      rows.push(
+        ['Possession on or before', displayDeadline(answers, 'suspended-date', 'suspended-time')],
+        ['Application for a warrant must be made on notice', label(YES_NO, answers['suspended-warrant-on-notice'])]
+      );
       break;
     case 'adjournment':
       rows.push(['Adjournment', label(ADJOURNMENT, answers.adjournment)]);
@@ -187,6 +196,7 @@ export function orderDetailsRequest(answers: OrderDetailsAnswers): ClaimOutcome 
         kind: 'SUSPENDED_POSSESSION',
         possessionDate: isoDate(answers, 'suspended-date'),
         possessionTime: isoTime(answers['suspended-time'] ?? ''),
+        warrantOnNotice: answers['suspended-warrant-on-notice'] === 'yes',
       };
     case 'adjournment':
       return { kind: answers.adjournment === 'generally' ? 'ADJOURNED_GENERALLY' : 'ADJOURNED_TO_HEARING' };

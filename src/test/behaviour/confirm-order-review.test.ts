@@ -586,15 +586,23 @@ describe('confirm order review', () => {
       );
       expect(errors(noDate.text)).toContain('Enter a real date possession is ordered by');
       expect(parse(noDate.text).querySelector<HTMLInputElement>('#suspended-date-month')?.value).toBe('2');
-      // Suspended possession asks only for the date, with no condition or warrant question.
-      expect(
-        parse(noDate.text).querySelector('[name="suspended-condition"], [name="suspended-warrant-on-notice"]')
-      ).toBeNull();
+      // Suspended possession asks for the date and if a warrant needs notice, with no condition question.
+      expect(errors(noDate.text)).toContain(
+        'Select if the order says an application for a warrant must be made on notice'
+      );
+      expect(parse(noDate.text).querySelector('[name="suspended-condition"]')).toBeNull();
       const suspended = await app.post(
         RECORD,
-        recordAnswers({ 'order-does': 'suspended', ...dateFields('suspended-date', '1/2/2099') })
+        recordAnswers({
+          'order-does': 'suspended',
+          ...dateFields('suspended-date', '1/2/2099'),
+          'suspended-warrant-on-notice': 'yes',
+        })
       );
-      expect(errors(suspended.text)).not.toContain('Select if the condition is money or non-money');
+      expect(suspended.location).toBe(CHECK_YOUR_ANSWERS);
+      expect(
+        parse((await app.get(CHECK_YOUR_ANSWERS)).text).querySelector('#order-details-answers')?.textContent
+      ).toContain('Application for a warrant must be made on notice');
 
       const generally = await app.post(
         RECORD,
@@ -723,6 +731,20 @@ describe('confirm order review', () => {
 
       expect(issue.claimOutcome).toEqual({ kind: 'ADJOURNED_GENERALLY' });
       expect(issue.highCourtEnforcement).toBe(false);
+    });
+
+    it('records that a suspended order says an application for a warrant must be made on notice', async () => {
+      const issue = await issued({
+        'order-does': 'suspended',
+        ...dateFields('suspended-date', '1/2/2099'),
+        'suspended-warrant-on-notice': 'yes',
+      });
+
+      expect(issue.claimOutcome).toEqual({
+        kind: 'SUSPENDED_POSSESSION',
+        possessionDate: '2099-02-01',
+        warrantOnNotice: true,
+      });
     });
 
     it('records that an outright order transfers enforcement to the High Court', async () => {
