@@ -915,6 +915,29 @@ describe('before a claim exists', () => {
       expect(exit).not.toContain('social housing');
     });
 
+    it('forgets a claimant type the new property’s country does not offer, and keeps one it does', async () => {
+      app = await bootMakeAClaim();
+      await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
+      await app.post('/make-a-claim/property-address', PROPERTY);
+      await app.post('/make-a-claim/claimant-type', { claimantType: 'SOCIAL_LANDLORD' });
+      await giveWelshProperty();
+      ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'England' };
+      await app.post('/make-a-claim/property-address', PROPERTY);
+      expect(
+        (await page('/make-a-claim/claimant-type')).querySelector('input[name="claimantType"]:checked')
+      ).toBeNull();
+
+      await giveWelshProperty();
+      await app.post('/make-a-claim/claimant-type', { claimantType: 'MORTGAGE_LENDER' });
+      ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'England' };
+      await app.post('/make-a-claim/property-address', PROPERTY);
+      expect(
+        (await page('/make-a-claim/claimant-type'))
+          .querySelector('input[name="claimantType"]:checked')
+          ?.getAttribute('value')
+      ).toBe('MORTGAGE_LENDER');
+    });
+
     it('asks a private landlord who is claiming after the claimant type, then creates the claim', async () => {
       app = await bootMakeAClaim();
       await giveWelshProperty();

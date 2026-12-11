@@ -4,6 +4,7 @@ import { radioQuestion } from '../../fieldBuilders';
 import { isWelshProperty } from '../propertyCountry';
 import { createStartStep } from '../startStep';
 
+import { getAllFormData } from '@modules/steps';
 import type { BuiltFormContent } from '@modules/steps/formBuilder/formFieldConfig.interface';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 
@@ -20,6 +21,15 @@ const CLAIMANT_TYPES = {
 
 export const offeredClaimantTypes = (req: Request): string[] =>
   isWelshProperty(req) ? CLAIMANT_TYPES.Wales : CLAIMANT_TYPES.England;
+
+/** Forgets a claimant type the property's country does not offer, after the property or its country changes. */
+export function forgetUnofferedClaimantType(req: Request): void {
+  const answers = getAllFormData(req);
+  const chosen = answers['claimant-type']?.claimantType;
+  if (chosen !== undefined && !offeredClaimantTypes(req).includes(String(chosen))) {
+    delete answers['claimant-type'];
+  }
+}
 
 export const step: StepDefinition = createStartStep({
   stepName: 'claimant-type',

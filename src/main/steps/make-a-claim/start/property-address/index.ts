@@ -1,4 +1,5 @@
 import { ADDRESS_TEMPLATE, addressContent, addressFields } from '../../addressFields';
+import { forgetUnofferedClaimantType } from '../claimant-type';
 import { propertyEligibilityRedirect } from '../propertyEligibility';
 import { createStartStep } from '../startStep';
 
@@ -12,6 +13,7 @@ export const step: StepDefinition = createStartStep({
   fields: addressFields('property'),
   beforeRedirect: async req => {
     const redirect = await propertyEligibilityRedirect(req);
+    forgetUnofferedClaimantType(req);
     if (redirect) {
       req.res?.redirect(303, redirect);
     }
