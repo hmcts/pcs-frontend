@@ -1166,7 +1166,7 @@ describe('every page renders', () => {
     const failures: string[] = [];
     for (const name of Object.keys(stepRegistry)) {
       const response = await app.get(
-        `${claimPath(name)}?period=2026-06-01&row=0&datePaid=2026-06-02&amountPaid=50000&index=0`
+        `${claimPath(name)}?period=2026-06-01&row=0&datePaid=2026-06-02&amountPaid=50000&index=0&from=arrears-proof`
       );
       if (redirected[name] ? response.location !== redirected[name] : response.status !== 200) {
         failures.push(`${name}: ${response.status} ${text(response.text).slice(0, 200)}`);
