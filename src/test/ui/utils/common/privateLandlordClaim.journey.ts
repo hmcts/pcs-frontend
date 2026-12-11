@@ -239,7 +239,7 @@ export async function completeOccupationContractAndGrounds(page: Page): Promise<
 
 /** "How did you serve …?": by first class post, on a date. */
 async function servedByPost(page: Page, question: string): Promise<void> {
-  await expect(page.getByText(question)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: question })).toBeVisible();
   await page
     .getByRole('checkbox', {
       name: 'By first class post or a different service which provides for delivery on the next business day',
