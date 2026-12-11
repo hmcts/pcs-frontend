@@ -1,5 +1,6 @@
 import {
   HOUSING_ACT_LABELS,
+  NOTICE_METHOD_DETAIL_LABELS,
   NOTICE_SERVICE_METHOD_LABELS,
   RENT_FREQUENCY_LABELS,
   STATEMENT_OF_TRUTH_COMPLETED_BY_LABELS,
@@ -14,7 +15,7 @@ import {
   claimantAddressHtml,
   claimantName,
   codeFor,
-  collectionRecords,
+  collectionItems,
   documentLinksHtml,
   firstDefendantParty,
   firstUnderlesseeParty,
@@ -50,9 +51,9 @@ import type {
   ViewTheClaimCopy,
   ViewTheClaimDownloadSection,
   ViewTheClaimSection,
-  ViewTheClaimSummaryRow,
 } from './viewTheClaimUtils';
 
+import type { CcdCaseData } from '@services/ccdCase.interface';
 import type { CaseDocumentLookupItem } from '@utils/documentUtils';
 
 export function buildClaimPdfSection(
@@ -297,10 +298,10 @@ export function buildNoticeDetailsSection(
   copy: ViewTheClaimCopy
 ): ViewTheClaimSection | undefined {
   const notice = 'detailsTab_NoticeDetails';
-  const serviceMethodRows = noticeServiceMethodRows(data, `${notice}.noticeServiceMethods`, copy);
-  const singleMethodRows =
-    serviceMethodRows.length > 0
-      ? serviceMethodRows
+  const serviceMethodBlocks = noticeServiceMethodBlocks(data, copy);
+  const methodRows =
+    serviceMethodBlocks.length > 0
+      ? [htmlRow(copy.label('noticeServiceMethod'), serviceMethodBlocks.join(''))]
       : [
           textRow(
             copy.label('noticeServiceMethod'),
@@ -322,7 +323,7 @@ export function buildNoticeDetailsSection(
     textRow(copy.label('noticeServed'), yesNoText(getValue(data, `${notice}.noticeServed`), copy, 'past')),
     textRow(copy.label('noticeNotServedReason'), getString(data, `${notice}.statement`)),
     textRow(copy.label('noticeType'), getString(data, `${notice}.typeOfNoticeServed`)),
-    ...singleMethodRows,
+    ...methodRows,
     textRow(copy.label('canUploadNotice'), yesNoText(getValue(data, `${notice}.noticeUploaded`), copy, 'isAre')),
     textRow(copy.label('cannotUploadNoticeReason'), getString(data, `${notice}.reasonsForNoNoticeDocument`)),
     htmlRow(
@@ -337,36 +338,29 @@ export function buildNoticeDetailsSection(
   return section(copy.section('noticeDetails'), rows);
 }
 
-const NOTICE_METHOD_DETAIL_LABELS: Record<string, string> = {
-  EMAIL: 'noticeEmailAddress',
-  OTHER: 'noticeOtherMeans',
-  OTHER_ELECTRONIC: 'noticeOtherElectronic',
-  PERSONALLY_HANDED: 'noticePersonName',
-};
-
-/** One row per method in the private landlord `noticeServiceMethods` collection: the method, then its date and details. */
-function noticeServiceMethodRows(
-  data: UnknownRecord,
-  path: string,
-  copy: ViewTheClaimCopy
-): (ViewTheClaimSummaryRow | undefined)[] {
-  return collectionRecords(getValue(data, path)).map(item => {
-    const method = getStringFromValue(item.method);
+/** The private landlord `noticeServiceMethods` collection as one block per method: the method, then its date and details. */
+function noticeServiceMethodBlocks(data: UnknownRecord, copy: ViewTheClaimCopy): string[] {
+  const methods = (data as CcdCaseData).detailsTab_NoticeDetails?.noticeServiceMethods;
+  return collectionItems(methods).flatMap(item => {
+    const method = getStringFromValue(item.value.method);
     if (!method) {
-      return undefined;
+      return [];
     }
-    const code = codeFor(NOTICE_SERVICE_METHOD_LABELS, [method]);
+    const code = [item.id, codeFor(NOTICE_SERVICE_METHOD_LABELS, [method])].find(
+      (candidate): candidate is string => !!candidate && candidate in NOTICE_SERVICE_METHOD_LABELS
+    );
+    const methodText = code ? copy.value(`noticeMethods.${code}`, NOTICE_SERVICE_METHOD_LABELS[code]) : method;
     const detailLabel = code ? NOTICE_METHOD_DETAIL_LABELS[code] : undefined;
-    const details = getStringFromValue(item.details);
-    const dateServed = formatDate(item.dateServed, copy.locale);
+    const details = getStringFromValue(item.value.details);
+    const dateServed = formatDate(item.value.dateServed, copy.locale);
 
     const lines = [
-      localisedValue(copy, 'noticeMethods', NOTICE_SERVICE_METHOD_LABELS, method) ?? method,
+      methodText,
       dateServed ? `${copy.label('noticeDate')}: ${dateServed}` : undefined,
       details ? (detailLabel ? `${copy.label(detailLabel)}: ${details}` : details) : undefined,
     ].filter((line): line is string => !!line);
 
-    return htmlRow(copy.label('noticeServiceMethod'), listHtml(lines));
+    return [`<p class="govuk-body">${listHtml(lines)}</p>`];
   });
 }
 
