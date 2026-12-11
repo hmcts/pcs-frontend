@@ -342,14 +342,14 @@ function noticeServiceMethodBlocks(data: UnknownRecord, copy: ViewTheClaimCopy):
   const methods = getValue(data, 'detailsTab_NoticeDetails.noticeServiceMethods');
   return collectionItems(methods).flatMap(item => {
     const method = getStringFromValue(item.value.method);
-    if (!method) {
-      return [];
-    }
     const code = codeFor(
       NOTICE_SERVICE_METHOD_LABELS,
-      [item.id, method].filter((value): value is string => !!value)
+      [item.id, method].flatMap(value => (value ? [value] : []))
     );
-    const methodText = code ? copy.value(`noticeMethods.${code}`, NOTICE_SERVICE_METHOD_LABELS[code]) : method;
+    const methodText = localisedValue(copy, 'noticeMethods', NOTICE_SERVICE_METHOD_LABELS, code ?? method);
+    if (!methodText) {
+      return [];
+    }
     const detailLabel = code ? NOTICE_METHOD_DETAIL_LABELS[code] : undefined;
     const details = getStringFromValue(item.value.details);
     const dateServed = formatDate(item.value.dateServed, copy.locale);

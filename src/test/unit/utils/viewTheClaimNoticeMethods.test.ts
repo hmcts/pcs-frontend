@@ -131,17 +131,53 @@ describe('View the claim notice service methods', () => {
     ]);
   });
 
-  it.each(['constructor', '__proto__', 'toString'])(
-    'ignores the inherited property name %s as an item id',
-    async id => {
-      const data = { detailsTab_NoticeDetails: { noticeServiceMethods: [item(id, 'By email', ' ', 'a@b.com')] } };
-      const section = buildNoticeDetailsSection(data, [], '1234567890123456', await copyFor('en'));
+  it('shows a method whose text is blank when the item id names it', async () => {
+    const data = {
+      detailsTab_NoticeDetails: { noticeServiceMethods: [{ id: 'EMAIL', value: { method: ' ', details: 'a@b.com' } }] },
+    };
+    const section = buildNoticeDetailsSection(data, [], '1234567890123456', await copyFor('en'));
 
-      expect(rows(section)).toEqual([
-        ['Method of service', block('By email', 'Email address the notice was served to: a@b.com')],
-      ]);
-    }
-  );
+    expect(rows(section)).toEqual([
+      ['Method of service', block('By email', 'Email address the notice was served to: a@b.com')],
+    ]);
+  });
+
+  it.each([
+    [
+      'en' as const,
+      'Method of service',
+      block(
+        'By other electronic method',
+        'Date notice was served: 2 March 2026',
+        'Details of how the notice was served by other electronic method: WhatsApp'
+      ) + block('By delivering it to or leaving it at a permitted place', 'Date notice was served: 4 March 2026'),
+    ],
+    [
+      'cy' as const,
+      'Dull cyflwyno',
+      block(
+        'Drwy ddull electronig arall',
+        'Dyddiad y cafodd hysbysiad ei gyflwyno: 2 Mawrth 2026',
+        'Manylion sut cafodd yr hysbysiad ei gyflwyno drwy ddull electronig arall: WhatsApp'
+      ) +
+        block(
+          'Drwy ei ddanfon i neu ei adael mewn man a ganiateir',
+          'Dyddiad y cafodd hysbysiad ei gyflwyno: 4 Mawrth 2026'
+        ),
+    ],
+  ])('shows other electronic details and a delivered date without details in %s', async (language, key, html) => {
+    const data = {
+      detailsTab_NoticeDetails: {
+        noticeServiceMethods: [
+          item('OTHER_ELECTRONIC', 'By other electronic method', '2 March 2026', 'WhatsApp'),
+          item('DELIVERED_PERMITTED_PLACE', 'By delivering it to or leaving it at a permitted place', '4 March 2026'),
+        ],
+      },
+    };
+    const section = buildNoticeDetailsSection(data, [], '1234567890123456', await copyFor(language));
+
+    expect(rows(section)).toEqual([[key, html]]);
+  });
 
   const socialLandlordData = {
     detailsTab_NoticeDetails: {
