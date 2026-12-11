@@ -193,9 +193,14 @@ function registerSubmittedClaimRoutes(app: Application): void {
   });
 
   app.get(PAY_CLAIM_FEE_START_ROUTE, oidcMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+    // Outside the payment's try, so a non-claimant is not found rather than offered to try the payment again.
+    try {
+      await requireClaimant(req, caseReferenceOf(req));
+    } catch (error) {
+      return next(error);
+    }
     try {
       const caseReference = caseReferenceOf(req);
-      await requireClaimant(req, caseReference);
       const fee = await claimFeeFor(req, caseReference);
       if (!fee || fee.paid || (await cardPaymentSucceeded(req, caseReference))) {
         return res.redirect(303, makeAClaimPath(CLAIM_SUBMITTED_ROUTE, caseReference));
@@ -221,9 +226,6 @@ function registerSubmittedClaimRoutes(app: Application): void {
       });
       return res.redirect(303, payment.nextUrl);
     } catch (error) {
-      if (error instanceof HTTPError) {
-        return next(error);
-      }
       logger.error('Failed to start the claim fee card payment', error);
       const caseReference = sanitiseCaseReference(String(req.params.caseReference ?? ''));
       return caseReference
