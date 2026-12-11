@@ -757,6 +757,32 @@ describe('confirm order review', () => {
     });
   });
 
+  it("takes court staff's answer over the Judge's on whether an outright order they wrote transfers enforcement", async () => {
+    app = await caseworkerReviewing(
+      await judgesOrder({
+        tab: 'tab-free-form',
+        edit: () => {
+          writeInPreview('Possession forthwith.');
+          check('transfer-enforcement', 'yes');
+        },
+      })
+    );
+    await issueFromReview(app);
+    await app.post(
+      RECORD,
+      recordAnswers({
+        'order-does': 'outright',
+        'outright-possession': 'forthwith',
+        'outright-grounds': 'discretionary',
+        'outright-transfer': 'no',
+      })
+    );
+    await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }));
+
+    const [review] = submittedReviews() as { issue: { highCourtEnforcement: boolean } }[];
+    expect(review.issue.highCourtEnforcement).toBe(false);
+  });
+
   it("records a transfer of enforcement to the High Court from the Judge's answers", async () => {
     app = await caseworkerReviewing(await judgesOrder({ edit: () => check('transfer-enforcement', 'yes') }));
     await issueFromReview(app);

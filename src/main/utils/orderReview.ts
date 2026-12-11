@@ -356,9 +356,12 @@ export function reviewRequest(
       partiesToServe: serveAllParties ? [] : answers.partiesToServe,
       seal: answers.seal,
       restitutionPermitted: answers.restitutionPermission === 'yes',
-      // Any order's form can transfer enforcement; court staff also record it of an outright order the judge wrote.
+      // Any order's form can transfer enforcement; of an outright order the judge wrote, court staff record whether
+      // it does, which their answer then decides.
       highCourtEnforcement:
-        transfersEnforcement(formData) || (issuesFreeForm(review) && recordsEnforcementTransfer(answers.orderDetails)),
+        issuesFreeForm(review) && answers.orderDetails['order-does'] === 'outright'
+          ? recordsEnforcementTransfer(answers.orderDetails)
+          : transfersEnforcement(formData),
       ...moneyJudgmentsRequest(answers.moneyJudgments),
     },
   };
