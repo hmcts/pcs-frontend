@@ -8,7 +8,7 @@ import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 /**
  * In Wales, No asks the claimant to say why they are a landlord under a tenancy or licence that is not an occupation
  * contract: the "_wales" text and error, chosen through i18next's context. CONTENT TBC: the Wales error is ours, not the
- * agreed design wording.
+ * designer's.
  */
 export const step: StepDefinition = createMakeAClaimStep({
   stepName: 'notice-served',

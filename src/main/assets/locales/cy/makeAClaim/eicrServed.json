@@ -1,0 +1,14 @@
+{
+  "pageTitle": "cyHave you served a copy of the Electrical Installation Condition Report (EICR)?",
+  "question": "cyHave you served a copy of the Electrical Installation Condition Report (EICR)?",
+  "labels": {
+    "noElectricalInstallationServedReason": "cyExplain why you have not served a copy of the Electrical Installation Condition Report (EICR)."
+  },
+  "errors": {
+    "electricalInstallationServed": "cySelect whether you have served a copy of the Electrical Installation Condition Report (EICR)",
+    "noElectricalInstallationServedReason": "cyExplain why you have not served a copy of the Electrical Installation Condition Report (EICR)"
+  },
+  "fieldNames": {
+    "noElectricalInstallationServedReason": "cyYour reason for not serving the Electrical Installation Condition Report (EICR)"
+  }
+}

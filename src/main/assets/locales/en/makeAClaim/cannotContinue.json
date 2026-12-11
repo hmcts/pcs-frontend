@@ -1,0 +1,22 @@
+{
+  "pageTitle": "You cannot continue with this claim",
+  "heading": "You cannot continue with this claim",
+  "reasons": {
+    "WRITTEN_TERMS_NOT_SERVED": [
+      "CONTENT TBC",
+      "You must have served the written terms of the occupation contract on the contract holder before you can make a possession claim.",
+      "If you have served them, go back and change your answer."
+    ],
+    "NOT_LICENSED_BY_RENT_SMART_WALES": [
+      "CONTENT TBC",
+      "You must be registered and licensed with Rent Smart Wales, or have appointed a licensed agent, before you can make a possession claim.",
+      "If you are, go back and change your answer."
+    ],
+    "MANDATORY_DOCUMENT_MISSING": [
+      "CONTENT TBC",
+      "To claim possession under section 173/178, you must have provided and served the energy performance certificate, a current gas safety report and a current Electrical Installation Condition Report (EICR).",
+      "If you have, go back and change your answer."
+    ]
+  },
+  "exitText": "Return to your claim"
+}
