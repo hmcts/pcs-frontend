@@ -1330,6 +1330,54 @@ describe('the hand-off to Your Support', () => {
     expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(claimPath('language-used'));
   });
 
+  describe('Back on the language used', () => {
+    const FLAGS = { 'release-1.3-enabled': true, 'cui-pcq-enabled': true };
+    const backHref = (html: string) =>
+      new JSDOM(html).window.document.querySelector('.govuk-back-link')?.getAttribute('href');
+    const backOnPage = async () => backHref((await app.get(claimPath('language-used'))).text);
+    const backOnError = async () => {
+      const res = await app.post(claimPath('language-used'), {});
+      expect(res.status).toBe(400);
+      return backHref(res.text);
+    };
+
+    it('goes back to Your Support when PCQ is off, as the equality questions were never shown', async () => {
+      app = await bootMakeAClaim({ flags: { 'cui-your-support-enabled': true } });
+      givenClaim(CLAIM);
+      expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('your-support')}`));
+    });
+
+    it('goes back to the equality questions when PCQ is on and up and nothing is answered', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim(CLAIM);
+      expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
+    });
+
+    it('goes back to the equality questions once answered or declined, even with PCQ down', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      ccd.pcqStatus = 'DOWN';
+      for (const choice of ['SKIP', 'CONTINUE']) {
+        givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: choice } });
+        expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
+      }
+    });
+
+    it('goes back to Your Support when PCQ is down and nothing was answered', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim(CLAIM);
+      ccd.pcqStatus = 'DOWN';
+      expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('your-support')}`));
+    });
+
+    it('keeps the same Back link when the page is shown again with an error', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim(CLAIM);
+      expect(await backOnError()).toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
+      ccd.pcqStatus = 'DOWN';
+      expect(await backOnError()).toMatch(new RegExp(`^${claimPath('your-support')}`));
+    });
+  });
+
   describe('on return from Your Support', () => {
     const callback = (id = 'payload-1') => `/case/${CASE_REFERENCE}/make-a-claim/reasonable-adjustments/callback/${id}`;
     const flags = {

@@ -117,6 +117,22 @@ export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null>
   return { pcqId, url: pcqUrlFor(params) };
 }
 
+/** Whether the claimant is to be offered the equality questions next: not answered or declined yet, and PCQ is up. */
+async function equalityQuestionsDue(req: Request, claim: CitizenPossessionClaim): Promise<boolean> {
+  if (claim.otherInformation?.equalityQuestionsChoice) {
+    return false;
+  }
+  return isPcqAvailable(req);
+}
+
+/**
+ * Whether the claimant has been through the equality questions page: they answered or declined it, or it is what
+ * Your Support leads to now. The language used page's Back link goes there only then, else to Your Support.
+ */
+export async function equalityPageSeen(req: Request, claim: CitizenPossessionClaim): Promise<boolean> {
+  return Boolean(claim.otherInformation?.equalityQuestionsChoice) || equalityQuestionsDue(req, claim);
+}
+
 /**
  * The page after Your Support: the equality questions, unless they cannot be offered or were answered or declined
  * already, then the language used.
@@ -126,6 +142,6 @@ export async function pageAfterSupport(
   claim: CitizenPossessionClaim,
   caseReference: string
 ): Promise<string> {
-  const offered = !claim.otherInformation?.equalityQuestionsChoice && (await isPcqAvailable(req));
+  const offered = await equalityQuestionsDue(req, claim);
   return getStepUrl(offered ? 'equality-and-diversity' : 'language-used', flowConfig, caseReference);
 }
