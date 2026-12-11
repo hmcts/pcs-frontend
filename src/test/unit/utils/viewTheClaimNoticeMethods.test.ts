@@ -5,7 +5,7 @@ import enViewTheClaim from '../../../main/assets/locales/en/viewTheClaim.json';
 
 import { toDateLocale } from '@utils/formatLocalisedDate';
 import { buildNoticeDetailsSection } from '@utils/viewTheClaim/viewTheClaimSections';
-import type { ViewTheClaimCopy } from '@utils/viewTheClaim/viewTheClaimUtils';
+import { type ViewTheClaimCopy, createViewTheClaimCopy } from '@utils/viewTheClaim/viewTheClaimUtils';
 
 async function copyFor(language: 'en' | 'cy'): Promise<ViewTheClaimCopy> {
   const i18n = i18next.createInstance();
@@ -14,17 +14,7 @@ async function copyFor(language: 'en' | 'cy'): Promise<ViewTheClaimCopy> {
     fallbackLng: 'en',
     resources: { en: { viewTheClaim: enViewTheClaim }, cy: { viewTheClaim: cyViewTheClaim } },
   });
-  const t = i18n.getFixedT(language);
-  return {
-    section: key => t(`viewTheClaim:sections.${key}`),
-    label: key => t(`viewTheClaim:labels.${key}`),
-    text: key => t(`viewTheClaim:${key}`),
-    value: (key, english) => (language === 'cy' ? t(`viewTheClaim:values.${key}`, { defaultValue: english }) : english),
-    personsUnknown: '',
-    addressUnknown: '',
-    locale: toDateLocale(language),
-    rankedDefendantNumbering: false,
-  };
+  return createViewTheClaimCopy(i18n.getFixedT(language), toDateLocale(language), false);
 }
 
 const item = (id: string, method: string, dateServed: string, details = '') => ({
@@ -120,6 +110,38 @@ describe('View the claim notice service methods', () => {
       ],
     ]);
   });
+
+  it('falls back to the label when the item id is a UUID, in Welsh', async () => {
+    const data = {
+      detailsTab_NoticeDetails: {
+        noticeServiceMethods: [item('3f2b8c1e-6d4a-4e9b-9a57-1c2d3e4f5a6b', 'By email', '3 March 2026', 'a@b.com')],
+      },
+    };
+    const section = buildNoticeDetailsSection(data, [], '1234567890123456', await copyFor('cy'));
+
+    expect(rows(section)).toEqual([
+      [
+        'Dull cyflwyno',
+        block(
+          'Drwy e-bost',
+          'Dyddiad y cafodd hysbysiad ei gyflwyno: 3 Mawrth 2026',
+          'Cyfeiriad e-bost y cyflwynwyd yr hysbysiad iddo: a@b.com'
+        ),
+      ],
+    ]);
+  });
+
+  it.each(['constructor', '__proto__', 'toString'])(
+    'ignores the inherited property name %s as an item id',
+    async id => {
+      const data = { detailsTab_NoticeDetails: { noticeServiceMethods: [item(id, 'By email', ' ', 'a@b.com')] } };
+      const section = buildNoticeDetailsSection(data, [], '1234567890123456', await copyFor('en'));
+
+      expect(rows(section)).toEqual([
+        ['Method of service', block('By email', 'Email address the notice was served to: a@b.com')],
+      ]);
+    }
+  );
 
   const socialLandlordData = {
     detailsTab_NoticeDetails: {

@@ -363,7 +363,6 @@ export interface CcdCaseData {
   detailsTab_OccupationContractLicenceDetails?: DetailsTab_OccupationContractLicenceDetails;
   detailsTab_NoticeDetails?: {
     noticeDocuments?: CcdCollectionItem<Document>[];
-    noticeServiceMethods?: CcdCollectionItem<{ method?: string; dateServed?: string; details?: string }>[];
   };
 }
 

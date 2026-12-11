@@ -53,7 +53,6 @@ import type {
   ViewTheClaimSection,
 } from './viewTheClaimUtils';
 
-import type { CcdCaseData } from '@services/ccdCase.interface';
 import type { CaseDocumentLookupItem } from '@utils/documentUtils';
 
 export function buildClaimPdfSection(
@@ -340,14 +339,15 @@ export function buildNoticeDetailsSection(
 
 /** The private landlord `noticeServiceMethods` collection as one block per method: the method, then its date and details. */
 function noticeServiceMethodBlocks(data: UnknownRecord, copy: ViewTheClaimCopy): string[] {
-  const methods = (data as CcdCaseData).detailsTab_NoticeDetails?.noticeServiceMethods;
+  const methods = getValue(data, 'detailsTab_NoticeDetails.noticeServiceMethods');
   return collectionItems(methods).flatMap(item => {
     const method = getStringFromValue(item.value.method);
     if (!method) {
       return [];
     }
-    const code = [item.id, codeFor(NOTICE_SERVICE_METHOD_LABELS, [method])].find(
-      (candidate): candidate is string => !!candidate && candidate in NOTICE_SERVICE_METHOD_LABELS
+    const code = codeFor(
+      NOTICE_SERVICE_METHOD_LABELS,
+      [item.id, method].filter((value): value is string => !!value)
     );
     const methodText = code ? copy.value(`noticeMethods.${code}`, NOTICE_SERVICE_METHOD_LABELS[code]) : method;
     const detailLabel = code ? NOTICE_METHOD_DETAIL_LABELS[code] : undefined;
