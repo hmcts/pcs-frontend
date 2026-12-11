@@ -1659,6 +1659,13 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
     );
   });
 
+  it('returns to the task list from the last upload documents page, for a Wales claim as for an England one', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WALES_CLAIM);
+    const saved = await app.post(claimPath('uploaded-documents'), { uploadedDocumentChecklist: ['EPC'] });
+    expect(saved.location).toBe(claimPath('task-list'));
+  });
+
   it('lists the Wales grounds, discretionary first, in place of the England ones', async () => {
     app = await bootMakeAClaim();
     givenClaim({ ...WALES_CLAIM, tenancy: { occupationContractType: 'STANDARD_CONTRACT' } });
