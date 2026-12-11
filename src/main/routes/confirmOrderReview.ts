@@ -61,15 +61,14 @@ import {
   issueSummary,
   issuedDecisions,
   issuesFreeForm,
-  judgeDisposesOfApplication,
   list,
-  newAnswers,
+  resolvableApplications,
   reviewRequest,
   staffMessage,
+  startAnswers,
   startMoneyJudgments,
   text,
   ticked,
-  undecidedApplications,
   validateProceedToIssue,
   validateQuery,
   validateReviewDates,
@@ -212,32 +211,33 @@ function partyChoices(review: OrderReviewSession) {
 }
 
 /**
- * The applications the order resolves or could, as court staff record them: those the judge disposed of, which they
- * cannot change, and those the judge's answers left, which the wording may resolve. One the judge listed for a
- * hearing stays open, so is not offered.
+ * The applications the order may resolve, for court staff to select: those the judge disposed of start selected, and
+ * those the judge's answers left are for the wording to resolve. One the judge listed for a hearing stays open, so is
+ * not offered.
  */
 function applicationChoices(review: OrderReviewSession) {
   const partyName = partyNamesOf(review);
-  const undecided = new Set(undecidedApplications(review).map(({ id }) => id));
+  const disposed = new Set(
+    applicationDecisions(review.order.formData).flatMap(({ genAppId, decision }) =>
+      decision === 'DISPOSED' ? [genAppId] : []
+    )
+  );
   const resolved = new Set(
     issuedDecisions(review).flatMap(({ genAppId, decision }) => (decision === 'DISPOSED' ? [genAppId] : []))
   );
-  return review.caseContext.applications
-    .filter(({ id }) => undecided.has(id) || resolved.has(id))
-    .map(({ id, reference, applicant, applicantPartyId }) => {
-      const party = partyName(applicantPartyId);
-      return {
-        value: id,
-        text: `General application ${reference} - ${party === applicantPartyId ? applicant : party}`,
-        checked: resolved.has(id),
-        disabled: !undecided.has(id),
-        hint: {
-          text: undecided.has(id)
-            ? "The Judge's answers do not decide this application. Only select it if the order's wording does."
-            : 'Decided by the Judge. If this is wrong, return the order to the Judge with a query.',
-        },
-      };
-    });
+  return resolvableApplications(review).map(({ id, reference, applicant, applicantPartyId }) => {
+    const party = partyName(applicantPartyId);
+    return {
+      value: id,
+      text: `General application ${reference} - ${party === applicantPartyId ? applicant : party}`,
+      checked: resolved.has(id),
+      hint: {
+        text: disposed.has(id)
+          ? "The Judge's answers decide this application. Clear it if the order does not resolve it."
+          : "The Judge's answers do not decide this application. Only select it if the order's wording does.",
+      },
+    };
+  });
 }
 
 function partyNamesOf(review: OrderReviewSession): (id: string) => string {
@@ -557,11 +557,11 @@ function takeRecordAnswers(review: OrderReviewSession, body: Record<string, unkn
       : undefined;
 
   answers.nextSteps = list(body['next-steps']).includes('complete') ? 'complete' : undefined;
-  const undecided = new Set(undecidedApplications(review).map(({ id }) => id));
+  const resolvable = new Set(resolvableApplications(review).map(({ id }) => id));
   answers.finalOrder = choice(body['final-order'], ['yes', 'no'] as const);
   // A browser still posts the applications selected under Yes after the answer changes to No.
   answers.resolvedApplications =
-    answers.finalOrder === 'yes' ? list(body['resolved-applications']).filter(id => undecided.has(id)) : [];
+    answers.finalOrder === 'yes' ? list(body['resolved-applications']).filter(id => resolvable.has(id)) : [];
   answers.restitutionPermission = choice(body['restitution-permission'], ['yes', 'no'] as const);
   answers.serveAllParties = choice(body['serve-all-parties'], ['yes', 'no'] as const);
   answers.partiesToServe = list(body['parties-to-serve']).filter(id => parties.has(id));
@@ -626,10 +626,12 @@ export default function confirmOrderReviewRoutes(app: Application): void {
         throw new HTTPError('Not permitted to review an order on this case', 403);
       }
       const start = JSON.parse(payload as string) as OrderStart;
-      const review: OrderReviewSession = { ...start, eventToken: started.eventToken, answers: newAnswers(), taskId };
-      if (judgeDisposesOfApplication(review)) {
-        review.answers.finalOrder = 'yes';
-      }
+      const review: OrderReviewSession = {
+        ...start,
+        eventToken: started.eventToken,
+        answers: startAnswers(start.order),
+        taskId,
+      };
       req.session.orderReviews = { ...req.session.orderReviews, [caseReference]: review };
       // The review page, which a refresh shows again rather than starting the review afresh.
       res.redirect(pageUrl(caseReference, 'review'));

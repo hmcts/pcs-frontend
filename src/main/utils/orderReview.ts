@@ -5,7 +5,14 @@ import { NOTICE_DATE_PREFIXES, formatDate, parseDate } from '@utils/makeOrderFor
 import { type MoneyJudgmentsAnswers, judgmentsFromOrder, moneyJudgmentsRequest } from '@utils/moneyJudgments';
 import type { FormData, OrderApplication, OrderStart } from '@utils/orderCase';
 import { type OrderDetailsAnswers, orderDetailsRequest } from '@utils/orderDetails';
-import { type ApplicationDecision, applicationDecisions, claimOutcome, first } from '@utils/orderOutcome';
+import {
+  type ApplicationDecision,
+  type ClaimOutcomeKind,
+  all,
+  applicationDecisions,
+  claimOutcome,
+  first,
+} from '@utils/orderOutcome';
 
 export const REVIEW_REASONS = [
   { value: 'UNLESS_ORDER', text: 'Unless order' },
@@ -50,7 +57,7 @@ export interface OrderReviewAnswers {
   nextSteps?: 'complete';
   /** Whether the order ends any part of the case. pcs-api is only told which applications it resolves. */
   finalOrder?: 'yes' | 'no';
-  /** The applications, by id, court staff say the order's wording resolves though the judge's answers do not. */
+  /** The applications, by id, court staff say the order resolves: at first, those the judge's answers dispose of. */
   resolvedApplications?: string[];
   restitutionPermission?: 'yes' | 'no';
   serveAllParties?: 'yes' | 'no';
@@ -83,15 +90,64 @@ export const MAX_REVIEW_DATES = 10;
 export const MAX_REVIEW_DESCRIPTION_LENGTH = 500;
 
 export function newAnswers(): OrderReviewAnswers {
-  // Orders are under the County Court seal, without permission for restitution, unless the caseworker changes it.
-  // Who the order is served on has no default: the caseworker chooses.
+  // Orders are served on all parties under the County Court seal, without permission for restitution, unless the
+  // caseworker changes it.
   return {
     orderDetails: {},
     reviewDates: [],
     partiesToServe: [],
     restitutionPermission: 'no',
+    serveAllParties: 'yes',
     seal: 'COUNTY_COURT',
   };
+}
+
+// A claim the order decides this way is ended by it; one adjourned or not decided is not.
+const ENDS_CLAIM: ClaimOutcomeKind[] = ['OUTRIGHT_POSSESSION', 'SUSPENDED_POSSESSION', 'STRUCK_OUT', 'DISMISSED'];
+
+/**
+ * The answers a review starts with: what the judge's answers say about the order, for court staff to check and change.
+ * The order finally resolves part of the case if it disposes of an application or ends the claim, and the applications
+ * it disposes of start selected. A claim adjourned generally to be struck out unless an application to restore it is
+ * made has a review date for the date to apply by.
+ */
+export function startAnswers(order: OrderStart['order']): OrderReviewAnswers {
+  const answers = newAnswers();
+  const formData = order.formData ?? {};
+  answers.resolvedApplications = applicationDecisions(formData).flatMap(({ genAppId, decision }) =>
+    decision === 'DISPOSED' ? [genAppId] : []
+  );
+  const kind = order.orderType ? claimOutcome(order.orderType, formData).kind : undefined;
+  if (answers.resolvedApplications.length || (kind && ENDS_CLAIM.includes(kind))) {
+    answers.finalOrder = 'yes';
+  } else if (kind === 'NO_ORDER') {
+    answers.finalOrder = 'no';
+  }
+  const restore = restoreByDate(order.orderType, formData);
+  if (restore) {
+    answers.reviewDates = [
+      {
+        ...restore,
+        reason: 'UNLESS_ORDER',
+        description: 'Struck out unless an application to restore is made by this date. Check if one has been made.',
+      },
+    ];
+    answers.hasReviewDates = 'yes';
+  }
+  return answers;
+}
+
+/** The date an adjournment generally gives to apply to restore by, unless which it is struck out. */
+function restoreByDate(orderType: string | undefined, formData: FormData) {
+  if (
+    orderType !== 'ADJOURNMENT' ||
+    first(formData['adj-type']) !== 'generally' ||
+    !all(formData['adj-gen']).includes('restore')
+  ) {
+    return undefined;
+  }
+  const [day, month, year] = ['day', 'month', 'year'].map(part => first(formData[`adj-gen-restore-date-${part}`]));
+  return /^\d{4}$/.test(year) && parseDate(day, month, year) ? { day, month, year } : undefined;
 }
 
 export function blankReviewDate(): ReviewDateAnswer {
@@ -183,12 +239,6 @@ export function validateProceedToIssue(review: OrderReviewSession): ValidationIs
   }
   if (!answers.finalOrder) {
     issues.push({ id: 'final-order', message: 'Select if this order finally resolves any part of the case' });
-  } else if (answers.finalOrder === 'no' && judgeDisposesOfApplication(review)) {
-    issues.push({
-      id: 'final-order',
-      message:
-        'Select Yes, because the Judge has decided an application, or return the order to the Judge with a query',
-    });
   }
   if (!answers.restitutionPermission) {
     issues.push({
@@ -207,24 +257,22 @@ export function validateProceedToIssue(review: OrderReviewSession): ValidationIs
   return issues;
 }
 
-export function judgeDisposesOfApplication({ order }: Pick<OrderReviewSession, 'order'>): boolean {
-  return applicationDecisions(order.formData).some(({ decision }) => decision === 'DISPOSED');
-}
-
-/** The open applications the judge's answers leave as they are, which the order's wording may still resolve. */
-export function undecidedApplications({ order, caseContext }: OrderReviewSession): OrderApplication[] {
-  const decided = new Set(applicationDecisions(order.formData).map(({ genAppId }) => genAppId));
-  return caseContext.applications.filter(({ id }) => !decided.has(id));
+/** The open applications the judge's answers do not list for a hearing, which the order may resolve. */
+export function resolvableApplications({ order, caseContext }: OrderReviewSession): OrderApplication[] {
+  const listed = new Set(
+    applicationDecisions(order.formData).flatMap(({ genAppId, decision }) => (decision === 'LISTED' ? [genAppId] : []))
+  );
+  return caseContext.applications.filter(({ id }) => !listed.has(id));
 }
 
 /**
- * What the order decides about each application: the judge's answers, which court staff cannot change, and the
- * others court staff say its wording resolves.
+ * What the order decides about each application: those the judge listed for a hearing, which stay open, and those
+ * court staff say it resolves, which start as the ones the judge's answers dispose of.
  */
 export function issuedDecisions(review: OrderReviewSession): ApplicationDecision[] {
   return [
-    ...applicationDecisions(review.order.formData),
-    ...undecidedApplications(review)
+    ...applicationDecisions(review.order.formData).filter(({ decision }) => decision === 'LISTED'),
+    ...resolvableApplications(review)
       .filter(({ id }) => review.answers.resolvedApplications?.includes(id))
       .map(({ id }) => ({ genAppId: id, decision: 'DISPOSED' as const })),
   ];

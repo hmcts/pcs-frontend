@@ -883,7 +883,7 @@ describe('confirm order review', () => {
       await issueFromReview(app);
     });
 
-    it('asks who to serve the order on with no answer chosen, under the County Court seal, without permission for restitution, unless changed', async () => {
+    it('starts serving all parties under the County Court seal, without permission for restitution, unless changed', async () => {
       const page = parse((await app.get(RECORD)).text);
 
       expect(page.querySelector<HTMLInputElement>('input[name="restitution-permission"][value="no"]')?.checked).toBe(
@@ -892,10 +892,11 @@ describe('confirm order review', () => {
       expect(page.querySelector('#final-order-hint')?.textContent?.trim()).toBe(
         'Select Yes if this order brings the main claim, a general application, counterclaim or enforcement action to an end. The whole case does not need to be concluded.'
       );
-      expect(page.querySelector<HTMLInputElement>('input[name="final-order"]:checked')).toBeNull();
+      // An outright possession order ends the claim.
+      expect(page.querySelector<HTMLInputElement>('input[name="final-order"]:checked')?.value).toBe('yes');
       // With no open application, there is none to select under Yes.
       expect(page.querySelector('input[name="resolved-applications"]')).toBeNull();
-      expect(page.querySelector<HTMLInputElement>('input[name="serve-all-parties"]:checked')).toBeNull();
+      expect(page.querySelector<HTMLInputElement>('input[name="serve-all-parties"]:checked')?.value).toBe('yes');
       expect(page.querySelector('#serve-all-parties-hint')?.textContent?.trim()).toBe(
         'If you select No, only the parties you select, court staff and judges will see this order on the case. If you are not sure, go back to the review and send a query to the Judge.'
       );
@@ -984,14 +985,14 @@ describe('confirm order review', () => {
       check('app-gen-app-2-decision', 'none');
     };
 
-    it("keeps the Judge's decision and lets court staff add an application the wording resolves", async () => {
+    it("starts with the Judge's decision and lets court staff add an application the wording resolves", async () => {
       await reviewing(dismissFirst);
       expect(await offered()).toEqual([
         {
           label: GA1,
           checked: true,
-          disabled: true,
-          hint: 'Decided by the Judge. If this is wrong, return the order to the Judge with a query.',
+          disabled: false,
+          hint: "The Judge's answers decide this application. Clear it if the order does not resolve it.",
         },
         {
           label: GA2,
@@ -1001,10 +1002,10 @@ describe('confirm order review', () => {
         },
       ]);
 
-      // A browser does not post the Judge's, which is disabled, and an id not offered is ignored.
+      // An id not offered is ignored.
       await app.post(
         RECORD,
-        recordAnswers({ 'final-order': 'yes', 'resolved-applications': ['gen-app-2', 'another-case'] })
+        recordAnswers({ 'final-order': 'yes', 'resolved-applications': ['gen-app-1', 'gen-app-2', 'another-case'] })
       );
 
       expect(await recorded()).toEqual([GA1, GA2]);
@@ -1018,10 +1019,18 @@ describe('confirm order review', () => {
     it('leaves an application open when court staff clear their selection', async () => {
       await reviewing(dismissFirst);
       await app.post(RECORD, recordAnswers({ 'final-order': 'yes', 'resolved-applications': 'gen-app-2' }));
-      await app.post(RECORD, recordAnswers({ 'final-order': 'yes' }));
+      await app.post(RECORD, recordAnswers({ 'final-order': 'yes', 'resolved-applications': 'gen-app-1' }));
 
       expect(await recorded()).toEqual([GA1]);
       expect(await issuedDecisions()).toEqual([{ genAppId: 'gen-app-1', decision: 'DISPOSED' }]);
+    });
+
+    it('leaves open an application the Judge disposed of when court staff clear it', async () => {
+      await reviewing(dismissFirst);
+      await app.post(RECORD, recordAnswers({ 'final-order': 'yes', 'resolved-applications': 'gen-app-2' }));
+
+      expect(await recorded()).toEqual([GA2]);
+      expect(await issuedDecisions()).toEqual([{ genAppId: 'gen-app-2', decision: 'DISPOSED' }]);
     });
 
     it('does not offer an application the Judge listed for a hearing, which stays open', async () => {
@@ -1038,16 +1047,16 @@ describe('confirm order review', () => {
       expect(await issuedDecisions()).toEqual([{ genAppId: 'gen-app-2', decision: 'LISTED' }]);
     });
 
-    it('starts at Yes when the Judge has decided an application, and does not accept No', async () => {
+    it('starts at Yes when the Judge has decided an application, and resolves none when court staff answer No', async () => {
       await reviewing(dismissFirst);
       const page = parse((await app.get(RECORD)).text);
       expect(page.querySelector<HTMLInputElement>('input[name="final-order"]:checked')?.value).toBe('yes');
 
-      const no = await app.post(RECORD, recordAnswers({ 'final-order': 'no' }));
+      const no = await app.post(RECORD, recordAnswers({ 'final-order': 'no', 'resolved-applications': 'gen-app-1' }));
 
-      expect(errors(no.text)).toEqual([
-        'Select Yes, because the Judge has decided an application, or return the order to the Judge with a query',
-      ]);
+      expect(no.location).toBe(CHECK_YOUR_ANSWERS);
+      expect(await recorded()).toBeUndefined();
+      expect(await issuedDecisions()).toEqual([]);
     });
 
     it('resolves no application when court staff select one and then answer No', async () => {
@@ -1059,6 +1068,69 @@ describe('confirm order review', () => {
 
       expect(await recorded()).toBeUndefined();
       expect(await issuedDecisions()).toEqual([]);
+    });
+  });
+
+  describe("what the judge's answers start the record page with", () => {
+    const started = async (decide: () => void) => {
+      app = await caseworkerReviewing(await judgesOrder({ decide }));
+      await issueFromReview(app);
+      return parse((await app.get(RECORD)).text);
+    };
+    const finalOrder = (page: Document) =>
+      page.querySelector<HTMLInputElement>('input[name="final-order"]:checked')?.value;
+
+    it('starts at Yes for an order that strikes out the claim', async () => {
+      const page = await started(() => {
+        selectTab('tab-strike-out');
+        check('strike-subjects', 'claim');
+        check('strike-claim-outcome', 'struck-out');
+      });
+
+      expect(finalOrder(page)).toBe('yes');
+    });
+
+    it('starts at No for an adjournment, with no review date unless one is to restore by', async () => {
+      const page = await started(() => {
+        selectTab('tab-adjournment');
+        check('adj-type', 'generally');
+      });
+
+      expect(finalOrder(page)).toBe('no');
+      expect(page.querySelectorAll('.pcs-review-date')).toHaveLength(0);
+    });
+
+    it('adds a review date for the date to apply to restore a claim adjourned generally by, which staff can change', async () => {
+      const page = await started(() => {
+        selectTab('tab-adjournment');
+        check('adj-type', 'generally');
+        check('adj-gen', 'restore');
+        typeDate('adj-gen-restore-date', '1', '3', '2027');
+      });
+
+      expect(page.querySelectorAll('.pcs-review-date')).toHaveLength(1);
+      expect(
+        ['day', 'month', 'year'].map(part => page.querySelector<HTMLInputElement>(`#review-date-1-date-${part}`)?.value)
+      ).toEqual(['1', '3', '2027']);
+      expect(page.querySelector<HTMLSelectElement>('#review-date-1-reason')?.value).toBe('UNLESS_ORDER');
+      expect(page.querySelector<HTMLTextAreaElement>('#review-date-1-description')?.value).toBe(
+        'Struck out unless an application to restore is made by this date. Check if one has been made.'
+      );
+
+      await app.post(
+        RECORD,
+        recordAnswers({
+          ...dateFields('review-date-1-date', '2/3/2027'),
+          'review-date-1-reason': 'OTHER',
+          'review-date-1-description': 'Check the restore application',
+          'final-order': 'no',
+        })
+      );
+      await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }));
+      const [review] = submittedReviews() as { issue: { reviewDates: unknown[] } }[];
+      expect(review.issue.reviewDates).toEqual([
+        { date: '2027-03-02', reason: 'OTHER', description: 'Check the restore application' },
+      ]);
     });
   });
 
