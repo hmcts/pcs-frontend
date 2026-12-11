@@ -1364,6 +1364,17 @@ describe('the hand-off to Your Support', () => {
       }
     });
 
+    it('checks PCQ once to render the page, and not at all on a save that goes on', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim(CLAIM);
+      await app.get(claimPath('language-used'));
+      expect(ccd.pcqHealthChecks).toBe(1);
+      ccd.pcqHealthChecks = 0;
+      const saved = await app.post(claimPath('language-used'), { languageUsed: 'ENGLISH' });
+      expect(saved.status).toBe(303);
+      expect(ccd.pcqHealthChecks).toBe(0);
+    });
+
     it('goes back to Your Support when PCQ is down and nothing was answered', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
       givenClaim(CLAIM);

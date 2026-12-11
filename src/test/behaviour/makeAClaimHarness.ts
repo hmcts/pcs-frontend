@@ -51,6 +51,8 @@ export const ccd = {
   cuiRaPayload: undefined as Record<string, unknown> | undefined,
   /** The status PCQ's health check answers with. */
   pcqStatus: 'UP',
+  /** How many times PCQ's health check was called. */
+  pcqHealthChecks: 0,
   /** Files CDAM was asked to store. */
   cdamUploads: 0,
 };
@@ -216,6 +218,7 @@ function ccdStub(): Express {
     res.json(ccd.cuiRaPayload ?? { action: 'cancel', correlationId: CASE_REFERENCE });
   });
   stub.get('/pcq/health', (_req: Request, res: Response) => {
+    ccd.pcqHealthChecks += 1;
     res.json({ status: ccd.pcqStatus });
   });
   stub.get('/payment/card-payment/:reference/status', (_req: Request, res: Response) => {
@@ -276,6 +279,7 @@ export async function bootMakeAClaim(
   ccd.cuiRaRequests = [];
   ccd.cuiRaPayload = undefined;
   ccd.pcqStatus = 'UP';
+  ccd.pcqHealthChecks = 0;
   ccd.cdamUploads = 0;
   backend ??= await listen(ccdStub());
   const backendUrl = `http://127.0.0.1:${(backend.address() as AddressInfo).port}`;
