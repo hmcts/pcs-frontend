@@ -1341,24 +1341,26 @@ describe('the hand-off to Your Support', () => {
       return backHref(res.text);
     };
 
-    it('goes back to Your Support when PCQ is off, as the equality questions were never shown', async () => {
+    it('goes back to Your Support when PCQ is off', async () => {
       app = await bootMakeAClaim({ flags: { 'cui-your-support-enabled': true } });
       givenClaim(CLAIM);
       expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('your-support')}`));
     });
 
-    it('goes back to the equality questions when PCQ is on and up and nothing is answered', async () => {
+    it('goes back to the equality questions when PCQ is up and nothing is answered', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
       givenClaim(CLAIM);
       expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
     });
 
-    it('goes back to the equality questions once answered or declined, even with PCQ down', async () => {
+    it('goes back to Your Support once the questions are answered or declined, with PCQ up or down', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
-      ccd.pcqStatus = 'DOWN';
-      for (const choice of ['SKIP', 'CONTINUE']) {
-        givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: choice } });
-        expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
+      for (const pcqStatus of ['UP', 'DOWN']) {
+        ccd.pcqStatus = pcqStatus;
+        for (const choice of ['SKIP', 'CONTINUE']) {
+          givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: choice } });
+          expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('your-support')}`));
+        }
       }
     });
 
@@ -1369,7 +1371,7 @@ describe('the hand-off to Your Support', () => {
       expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('your-support')}`));
     });
 
-    it('keeps the same Back link when the page is shown again with an error', async () => {
+    it('keeps the Back link that mirrors Your Support when the page is shown again with an error', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
       givenClaim(CLAIM);
       expect(await backOnError()).toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
