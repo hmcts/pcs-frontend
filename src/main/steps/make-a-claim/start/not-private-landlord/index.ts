@@ -17,7 +17,14 @@ export const step: StepDefinition = createStartStep({
   extendGetContent: req => ({
     exitUrl: EXIT_URL,
     ...(isWelshProperty(req)
-      ? { paragraphs: getTranslationFunction(req, 'not-private-landlord', [], 'makeAClaim')('paragraphs_wales', { returnObjects: true }) }
+      ? {
+          paragraphs: getTranslationFunction(
+            req,
+            'not-private-landlord',
+            [],
+            'makeAClaim'
+          )('paragraphs_wales', { returnObjects: true }),
+        }
       : {}),
   }),
 });

@@ -32,8 +32,7 @@ export const step: StepDefinition = createStartStep({
   ],
   extendGetContent: (req: Request, formContent: BuiltFormContent) => {
     const question = formContent.fields?.find(field => field.name === 'claimantType')?.component as
-      | { items?: RadioItem[] }
-      | undefined;
+      { items?: RadioItem[] } | undefined;
     if (question?.items) {
       const offered = offeredClaimantTypes(req);
       question.items = question.items.filter(item => offered.includes(String(item.value)));
