@@ -1193,6 +1193,19 @@ describe('claim mappings', () => {
     });
   });
 
+  it('counts how notice was served as answered only when each way chosen has its date and details', () => {
+    const answered = (notice: NonNullable<CitizenPossessionClaim['notice']>) =>
+      claimMappings['notice-method'].isAnswered!({ notice }, {} as Request);
+    expect(answered({})).toBe(false);
+    expect(answered({ noticeMethods: ['FIRST_CLASS_POST'] })).toBe(false);
+    expect(answered({ noticeMethods: ['FIRST_CLASS_POST'], postedDate: '2026-01-01' })).toBe(true);
+    expect(answered({ noticeMethods: ['EMAIL'], emailedDate: '2026-01-01' })).toBe(false);
+    expect(answered({ noticeMethods: ['EMAIL'], emailedDate: '2026-01-01', emailedTo: 'a@b.test' })).toBe(true);
+    expect(answered({ noticeMethods: ['FIRST_CLASS_POST', 'PERSONALLY_HANDED'], postedDate: '2026-01-01' })).toBe(
+      false
+    );
+  });
+
   it('saves money as pence and reads it back as pounds', () => {
     const { saved, form } = roundTrip('rent-amount', { rentAmount: '1,250.5' });
     expect(saved.rentArrears?.rentAmount).toBe('125050');

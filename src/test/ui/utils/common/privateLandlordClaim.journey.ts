@@ -355,7 +355,7 @@ async function completeGrounds(page: Page, otherGrounds: OtherGroundReasons = []
   await expectTaskStatus(page, 'About the tenancy and your grounds for possession', 'Done');
 }
 
-/** The served date is asked only under the method the notice was served by. */
+/** The served date is asked only under the method the notice was served by, then the arrears at that time. */
 /** In Wales the notice served is typed in, for example Form RHW20, instead of chosen. */
 export async function completeNotice(page: Page, wales = false): Promise<void> {
   await openTask(page, 'About the notice you served');
@@ -370,6 +370,8 @@ export async function completeNotice(page: Page, wales = false): Promise<void> {
   await page.getByRole('checkbox', { name: 'By personally handing it to or leaving it with someone' }).check();
   await page.getByLabel('Who was the notice left with?').fill('Brian Springford');
   await fillDate(page, 'noticeMethods.handedDate', '9', '6', '2026');
+  await saveAndContinue(page);
+  await page.getByLabel('What were the rent arrears at the time notice was served?').fill('3000');
   await saveAndContinue(page);
   await answer(page, 'Yes');
   await performAction('uploadFile', 'NoticeServiceJurisdiction.docx');
@@ -386,8 +388,6 @@ async function startRentArrears(page: Page): Promise<void> {
   await saveAndContinue(page);
   await answer(page, 'Monthly');
   await page.getByLabel('How much are the rent arrears on today’s date?').fill('2880');
-  await saveAndContinue(page);
-  await page.getByLabel('How much were the rent arrears on the date you served notice?').fill('3000');
   await saveAndContinue(page);
   await answer(page, 'Yes');
   await page.getByLabel('What steps have you already taken to recover any arrears?').fill('Sent two letters');

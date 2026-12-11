@@ -5,6 +5,7 @@ import { TABLE_FREQUENCIES } from './rentHistory';
 
 import {
   type ProofType,
+  claimsRentArrears,
   groundsNeedingReasons,
   hasRegulatedRentArrearsGround,
   isExcludedClaim,
@@ -76,6 +77,13 @@ export const noticeServed = (req: Request): boolean => readClaim(req).notice?.no
 export const asksEnglandNoticeType = (req: Request): boolean => isEnglandClaim(req) && noticeServed(req);
 
 export const asksWalesNoticeType = (req: Request): boolean => isWalesClaim(req) && noticeServed(req);
+
+/** England warns that notice should be served when it has not been; Wales asks why the claim is not under an occupation contract instead. */
+export const asksNoticeWarning = (req: Request): boolean =>
+  isEnglandClaim(req) && readClaim(req).notice?.noticeServed === 'NO';
+
+/** The rent arrears at the time notice was served are asked when notice was served and rent arrears are claimed. */
+export const asksArrearsAtNotice = (req: Request): boolean => noticeServed(req) && claimsRentArrears(readClaim(req));
 
 type WalesTenancyAnswer =
   | 'writtenTermsServed'

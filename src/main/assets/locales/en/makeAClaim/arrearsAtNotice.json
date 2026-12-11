@@ -1,9 +1,8 @@
 {
-  "pageTitle": "How much were the rent arrears on the date you served notice?",
-  "question": "How much were the rent arrears on the date you served notice?",
-  "hint": "Enter the amount owed to you by the defendants on the date you served notice. A notice is a formal communication informing the defendant that you intend to repossess the property.",
+  "pageTitle": "What were the rent arrears at the time notice was served?",
+  "question": "What were the rent arrears at the time notice was served?",
   "errors": {
-    "arrearsAtNoticeDate": "Enter the rent arrears on the date you served the notice",
+    "arrearsAtNoticeDate": "Enter the rent arrears at the time notice was served",
     "arrearsAtNoticeDateInvalid": "Enter the arrears as an amount of money, like 3000 or 3000.50"
   }
 }

@@ -622,6 +622,7 @@ export function noticeCard(req: Request): SummaryCard {
     .add('wales-notice-type', 'walesNoticeType', notice.walesNoticeType);
   addServiceRows(builder, t, req, 'notice-method', 'noticeMethods', notice.noticeMethods, details);
   const rows = builder
+    .add('arrears-at-notice', 'arrearsAtNoticeDate', money(readClaim(req).rentArrears?.arrearsAtNoticeDate))
     .add(
       'notice-available',
       'noticeAvailable',
@@ -666,7 +667,6 @@ export function rentSummaryCard(req: Request): SummaryCard {
     .add('rent-frequency', 'rentFrequency', valueOf(t, 'rentFrequency', rentArrears.rentFrequency))
     .add('rent-payment-pattern', 'rentPaymentPattern', valueOf(t, 'rentPaymentPattern', rentArrears.rentPaymentPattern))
     .add('current-arrears', 'currentArrears', money(rentArrears.currentArrears))
-    .add('arrears-at-notice', 'arrearsAtNoticeDate', money(rentArrears.arrearsAtNoticeDate))
     .add('money-judgment', 'moneyJudgmentWanted', yesNo(t, rentArrears.moneyJudgmentWanted))
     .add('recovery-steps', 'recoverySteps', rentArrears.recoverySteps)
     .build();
@@ -698,16 +698,8 @@ export function circumstancesCard(req: Request): SummaryCard {
   // A blank answer says "Not answered", as on every other summary, though the page still counts as answered.
   const answerOf = (answer: string | undefined) => answer || undefined;
   const rows = new CardBuilder(req, t)
-    .add(
-      'defendant-circumstances',
-      'defendantCircumstances',
-      answerOf(circumstances.defendantCircumstances)
-    )
-    .add(
-      'claimant-circumstances',
-      'claimantCircumstances',
-      answerOf(circumstances.claimantCircumstances)
-    )
+    .add('defendant-circumstances', 'defendantCircumstances', answerOf(circumstances.defendantCircumstances))
+    .add('claimant-circumstances', 'claimantCircumstances', answerOf(circumstances.claimantCircumstances))
     .build();
   return { id: 'circumstances', title: t('makeAClaim:summary.cards.circumstances'), rows };
 }

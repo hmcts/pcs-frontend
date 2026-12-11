@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 
-import { getNextStep, getPreviousStep } from '../../../../main/modules/steps/flow';
+import { getNextStep, getPreviousStep, isStepVisible } from '../../../../main/modules/steps/flow';
 import { CcdCaseModel } from '../../../../main/services/ccdCaseData.model';
 import type { CitizenPossessionClaim } from '../../../../main/services/citizenPossessionClaim.interface';
 import { flowConfig } from '../../../../main/steps/make-a-claim/flow.config';
@@ -19,6 +19,7 @@ function requestFor(claim: CitizenPossessionClaim): Request {
 const next = (claim: CitizenPossessionClaim, step: string) =>
   getNextStep(requestFor({ grounds: { hasRentArrearsGrounds: 'YES' }, ...claim }), step, flowConfig, {});
 
+const visible = (claim: CitizenPossessionClaim, step: string) => isStepVisible(flowConfig, step, requestFor(claim));
 const previous = (claim: CitizenPossessionClaim, step: string) =>
   getPreviousStep(requestFor({ grounds: { hasRentArrearsGrounds: 'YES' }, ...claim }), step, flowConfig, {});
 
@@ -289,7 +290,24 @@ describe('the claim journey', () => {
     ['other-grounds', { grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_1A'] } }, 'ground-reason'],
     ['other-grounds', { grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['OTHER'] } }, 'tenancy-cya'],
     ['notice-served', { notice: { noticeServed: 'YES' } }, 'notice-type'],
-    ['notice-served', { notice: { noticeServed: 'NO' } }, 'notice-cya'],
+    ['notice-served', { notice: { noticeServed: 'NO' } }, 'notice-warning'],
+    ['notice-served', { eligibility: { legislativeCountry: 'Wales' }, notice: { noticeServed: 'NO' } }, 'notice-cya'],
+    ['notice-warning', { notice: { noticeServed: 'NO' } }, 'notice-cya'],
+    [
+      'notice-method',
+      { grounds: { hasRentArrearsGrounds: 'YES' }, notice: { noticeServed: 'YES' } },
+      'arrears-at-notice',
+    ],
+    [
+      'notice-method',
+      { grounds: { hasRentArrearsGrounds: 'NO' }, notice: { noticeServed: 'YES' } },
+      'notice-available',
+    ],
+    [
+      'arrears-at-notice',
+      { grounds: { hasRentArrearsGrounds: 'YES' }, notice: { noticeServed: 'YES' } },
+      'notice-available',
+    ],
     ['notice-available', { notice: { noticeServed: 'YES', noticeAvailable: 'YES' } }, 'upload-notice'],
     ['notice-available', { notice: { noticeServed: 'YES', noticeAvailable: 'NO' } }, 'notice-cya'],
     ['notice-cya', { grounds: { hasRentArrearsGrounds: 'YES' } }, 'rent-arrears'],
@@ -299,9 +317,8 @@ describe('the claim journey', () => {
     ['rent-frequency', { rentArrears: { rentFrequency: 'OTHER' } }, 'rent-payment-pattern'],
     ['rent-frequency', { rentArrears: { rentFrequency: 'MONTHLY' } }, 'current-arrears'],
     ['rent-payment-pattern', { rentArrears: { rentFrequency: 'OTHER' } }, 'current-arrears'],
-    ['current-arrears', { notice: { noticeServed: 'YES' } }, 'arrears-at-notice'],
+    ['current-arrears', { notice: { noticeServed: 'YES' } }, 'money-judgment'],
     ['current-arrears', { notice: { noticeServed: 'NO' } }, 'money-judgment'],
-    ['arrears-at-notice', { notice: { noticeServed: 'YES' } }, 'money-judgment'],
     ['money-judgment', {}, 'recovery-steps'],
     ['recovery-steps', {}, 'rent-summary'],
     ['rent-summary', { rentArrears: { rentFrequency: 'MONTHLY' } }, 'arrears-proof'],
@@ -495,8 +512,7 @@ describe('the claim journey', () => {
     await expect(previous(other, 'upload-rent-statement')).resolves.toBe('rent-summary');
     await expect(previous(other, 'rent-summary')).resolves.toBe('recovery-steps');
     await expect(previous(other, 'recovery-steps')).resolves.toBe('money-judgment');
-    await expect(previous(other, 'money-judgment')).resolves.toBe('arrears-at-notice');
-    await expect(previous(other, 'arrears-at-notice')).resolves.toBe('current-arrears');
+    await expect(previous(other, 'money-judgment')).resolves.toBe('current-arrears');
     await expect(previous(other, 'current-arrears')).resolves.toBe('rent-payment-pattern');
     await expect(previous(other, 'rent-payment-pattern')).resolves.toBe('rent-frequency');
   });
@@ -505,5 +521,31 @@ describe('the claim journey', () => {
 describe('the notice questions', () => {
   it('ask for the date the notice was served only under each method', async () => {
     await expect(next({ notice: { noticeServed: 'YES' } }, 'notice-type')).resolves.toBe('notice-method');
+  });
+});
+
+describe('the notice section', () => {
+  const served = { notice: { noticeServed: 'YES' as const } };
+  const rentArrears = { ...served, grounds: { hasRentArrearsGrounds: 'YES' as const } };
+
+  it('warn that notice should be served after No, in England only', async () => {
+    expect(visible({ notice: { noticeServed: 'NO' } }, 'notice-warning')).toBe(true);
+    expect(visible(served, 'notice-warning')).toBe(false);
+    expect(
+      visible({ eligibility: { legislativeCountry: 'Wales' }, notice: { noticeServed: 'NO' } }, 'notice-warning')
+    ).toBe(false);
+  });
+
+  it('ask the arrears at the time notice was served only when notice was served for a rent arrears ground', async () => {
+    expect(visible(rentArrears, 'arrears-at-notice')).toBe(true);
+    expect(visible(served, 'arrears-at-notice')).toBe(false);
+    expect(
+      visible({ grounds: { hasRentArrearsGrounds: 'YES' }, notice: { noticeServed: 'NO' } }, 'arrears-at-notice')
+    ).toBe(false);
+  });
+
+  it('ask the arrears after how notice was served and before whether a copy can be uploaded', async () => {
+    await expect(previous(rentArrears, 'notice-available')).resolves.toBe('arrears-at-notice');
+    await expect(previous(rentArrears, 'arrears-at-notice')).resolves.toBe('notice-method');
   });
 });

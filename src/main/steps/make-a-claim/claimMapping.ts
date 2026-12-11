@@ -402,6 +402,17 @@ function serviceToForm(field: string, methods: NoticeMethod[] | undefined, detai
   return form;
 }
 
+/** Whether a way of serving was chosen and every way chosen has its date and, where one is asked, its details. */
+function servedWithDetails(methods: NoticeMethod[] | undefined, details: ServiceFields): boolean {
+  return (
+    Boolean(methods?.length) &&
+    (methods ?? []).every(method => {
+      const { date, details: detail } = NOTICE_METHOD_DETAILS[method];
+      return Boolean(details[date]) && (!detail || Boolean(details[detail]));
+    })
+  );
+}
+
 /** The ways chosen on a how-served page, with the date and details of each and nothing for the others. */
 function serviceFromBody(body: FormBody, field: string): ServiceDetails {
   const methods = checkedValues(body[field], NOTICE_METHODS);
@@ -1237,7 +1248,7 @@ export const claimMappings: Record<string, StepMapping> = {
         Object.assign(notice, details);
         notice.noticeMethods = methods;
       }),
-    isAnswered: claim => Boolean(claim.notice?.noticeMethods?.length),
+    isAnswered: claim => servedWithDetails(claim.notice?.noticeMethods, (claim.notice ?? {}) as ServiceFields),
   },
 
   'wales-notice-type': {

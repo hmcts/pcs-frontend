@@ -313,7 +313,7 @@
       "rentAmount": "How much is the current rent?",
       "rentFrequency": "How often should rent be paid?",
       "rentDueDay": "Which date of the month is rent due?",
-      "arrearsAtNoticeDate": "How much were the rent arrears on the date you served notice?",
+      "arrearsAtNoticeDate": "What were the rent arrears at the time notice was served?",
       "currentArrears": "How much are the rent arrears on today’s date?",
       "proofType": "Upload or create a rent statement",
       "rentStatementDocuments": "Upload files",
