@@ -1,5 +1,6 @@
 import { buildFooterModel } from '@hmcts-cft/cft-ui-component-lib';
 import { type DocWeaveSnapshot, describeChanges, parseSnapshot, renderHtml } from '@hmcts-cft/docweave';
+import escapeHtml from 'escape-html';
 import { Application, Request, RequestHandler, Response } from 'express';
 
 import { CallbackRejectedError, HTTPError } from '../HttpError';
@@ -56,6 +57,7 @@ import {
   SEALS,
   TASKS_OUTSTANDING,
   type ValidationIssue,
+  applicationHint,
   blankReviewDate,
   choice,
   issueSummary,
@@ -217,24 +219,21 @@ function partyChoices(review: OrderReviewSession) {
  */
 function applicationChoices(review: OrderReviewSession) {
   const partyName = partyNamesOf(review);
-  const disposed = new Set(
-    applicationDecisions(review.order.formData).flatMap(({ genAppId, decision }) =>
-      disposes(decision) ? [genAppId] : []
-    )
-  );
   const resolved = new Set(
     issuedDecisions(review).flatMap(({ genAppId, decision }) => (disposes(decision) ? [genAppId] : []))
   );
-  return resolvableApplications(review).map(({ id, reference, applicant, applicantPartyId }) => {
+  return resolvableApplications(review).map(application => {
+    const { id, reference, applicant, applicantPartyId } = application;
     const party = partyName(applicantPartyId);
+    const { about, decided } = applicationHint(application, review.order.formData);
     return {
       value: id,
       text: `General application ${reference} - ${party === applicantPartyId ? applicant : party}`,
       checked: resolved.has(id),
       hint: {
-        text: disposed.has(id)
-          ? "The Judge's answers decide this application. Clear it if the order does not resolve it."
-          : "The Judge's answers do not decide this application. Only select it if the order's wording does.",
+        html:
+          `<span class="govuk-!-display-block">${escapeHtml(about)}</span>` +
+          `<span class="govuk-!-display-block">${escapeHtml(decided)}</span>`,
       },
     };
   });

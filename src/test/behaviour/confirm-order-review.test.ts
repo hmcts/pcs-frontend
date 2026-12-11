@@ -1024,7 +1024,7 @@ describe('confirm order review', () => {
         label: page.querySelector(`label[for="${input.id}"]`)?.textContent?.trim(),
         checked: input.checked,
         disabled: input.disabled,
-        hint: page.getElementById(`${input.id}-item-hint`)?.textContent?.trim(),
+        hint: [...(page.getElementById(`${input.id}-item-hint`)?.children ?? [])].map(line => line.textContent?.trim()),
       }));
     };
     const recorded = async () =>
@@ -1049,13 +1049,19 @@ describe('confirm order review', () => {
           label: GA1,
           checked: true,
           disabled: false,
-          hint: "The Judge's answers decide this application. Clear it if the order does not resolve it.",
+          hint: [
+            'Something else: Relief from sanctions · made 19 October 2026',
+            'The Judge dismissed this application. Clear it if the order does not resolve it.',
+          ],
         },
         {
           label: GA2,
           checked: false,
           disabled: false,
-          hint: "The Judge's answers do not decide this application. Only select it if the order's wording does.",
+          hint: [
+            'Adjourn the hearing · made 21 October 2026',
+            "The Judge did not decide this application. Only select it if the order's wording resolves it.",
+          ],
         },
       ]);
 

@@ -259,6 +259,33 @@ export function validateProceedToIssue(review: OrderReviewSession): ValidationIs
   return issues;
 }
 
+// What the judge's answer on an application did to it, as court staff are told it.
+const DECIDED: Record<string, string> = {
+  adjourn: 'The Judge adjourned this application.',
+  suspend: 'The Judge suspended enforcement on conditions.',
+  dismiss: 'The Judge dismissed this application.',
+  'strike-out': 'The Judge struck out this application.',
+  freeform: 'The Judge decided this application in their own wording.',
+  'applicant-wording': 'The Judge made the order the applicant asked for.',
+};
+
+/**
+ * How an application the order may resolve is described to court staff: what it asks for and when it was made, then
+ * what the judge's answers did to it.
+ */
+export function applicationHint(application: OrderApplication, formData: FormData): { about: string; decided: string } {
+  const { id, type, somethingElseDetails, submittedOn } = application;
+  const made = parseDate(...(submittedOn.slice(0, 10).split('-').reverse() as [string, string, string]));
+  const about = `${type}${somethingElseDetails ? `: ${somethingElseDetails}` : ''}${made ? ` · made ${formatDate(made)}` : ''}`;
+  const decision = DECIDED[first(formData[`app-${id}-decision`])];
+  return {
+    about,
+    decided: decision
+      ? `${decision} Clear it if the order does not resolve it.`
+      : "The Judge did not decide this application. Only select it if the order's wording resolves it.",
+  };
+}
+
 /** The open applications the judge's answers do not list for a hearing, which the order may resolve. */
 export function resolvableApplications({ order, caseContext }: OrderReviewSession): OrderApplication[] {
   const listed = new Set(
