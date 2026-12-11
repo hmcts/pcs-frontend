@@ -1,4 +1,5 @@
 import { FIELD_LIMITS } from './fieldLimits';
+import { amountValidator } from './formValues';
 
 import type { FormFieldConfig, FormFieldOption } from '@modules/steps/formBuilder/formFieldConfig.interface';
 
@@ -50,6 +51,21 @@ export function textField(name: string, extra: Partial<FormFieldConfig> = {}): F
     maxLength: FIELD_LIMITS.defaultText,
     translationKey: { label: `labels.${name}`, hint: `hints.${name}` },
     classes: 'govuk-!-width-two-thirds',
+    labelClasses: 'govuk-label--s',
+    ...extra,
+  };
+}
+
+export function moneyField(name: string, extra: Partial<FormFieldConfig> = {}): FormFieldConfig {
+  return {
+    name,
+    type: 'text',
+    required: true,
+    prefix: { text: '£' },
+    classes: 'govuk-input--width-10',
+    attributes: { inputmode: 'decimal', spellcheck: false },
+    validator: amountValidator(`errors.${name.split('.').pop()}Invalid`),
+    translationKey: { label: `labels.${name.split('.').pop()}`, hint: `hints.${name.split('.').pop()}` },
     labelClasses: 'govuk-label--s',
     ...extra,
   };

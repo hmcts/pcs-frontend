@@ -92,7 +92,8 @@ function ccdStub(): Express {
     if (!ccd.stored) {
       return res.status(404).json({ message: 'No case' });
     }
-    const sent = req.body.event_data.citizenPossessionClaim;
+    // As pcs-api does, the Save for later flag is never stored.
+    const { saveForLater: _saveForLater, ...sent } = req.body.event_data.citizenPossessionClaim;
     if (ccd.changeDraftBeforeNextSave) {
       ccd.changeDraftBeforeNextSave = false;
       const saved = ccd.stored.citizenPossessionClaim ?? {};

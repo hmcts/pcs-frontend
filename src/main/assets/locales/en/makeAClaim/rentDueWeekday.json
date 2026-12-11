@@ -1,0 +1,17 @@
+{
+  "pageTitle": "Which day of the week is rent due?",
+  "question": "Which day of the week is rent due?",
+  "options": {
+    "MONDAY": "Monday",
+    "TUESDAY": "Tuesday",
+    "WEDNESDAY": "Wednesday",
+    "THURSDAY": "Thursday",
+    "FRIDAY": "Friday",
+    "SATURDAY": "Saturday",
+    "SUNDAY": "Sunday"
+  },
+  "errors": {
+    "rentDueWeekday": "Select the day of the week rent is due",
+    "tooManyPeriods": "The rent statement would then cover more than {{limit}} rent periods. Change the start date to a later one first"
+  }
+}

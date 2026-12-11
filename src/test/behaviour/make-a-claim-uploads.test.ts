@@ -54,6 +54,16 @@ describe('every make a claim upload page', () => {
   });
 });
 
+describe('Save for later on an upload page', () => {
+  it('tells pcs-api the save was a Save for later, so it emails the claimant', async () => {
+    await bootWithClaim();
+    const saved = await app.post(claimPath('upload-tenancy-agreement'), { action: 'saveForLater' });
+    expect(saved.status).toBe(303);
+    const sent = ccd.draftSaves[ccd.draftSaves.length - 1] as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(sent.event_data.citizenPossessionClaim.saveForLater).toBe('YES');
+  });
+});
+
 describe('uploading a tenancy agreement', () => {
   const upload = (file: { name: string; type: string; content: Buffer }) =>
     app.upload(`${claimPath('upload-tenancy-agreement')}/upload`, file);
