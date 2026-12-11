@@ -1,0 +1,14 @@
+{
+  "pageTitle": "Can you upload a copy of your HMO licence?",
+  "question": "Can you upload a copy of your HMO licence?",
+  "labels": {
+    "noHmoLicenceReason": "Explain why you cannot upload a copy of your HMO licence."
+  },
+  "errors": {
+    "hmoLicenceAvailable": "Select whether you can upload a copy of your HMO licence",
+    "noHmoLicenceReason": "Explain why you cannot upload a copy of your HMO licence"
+  },
+  "fieldNames": {
+    "noHmoLicenceReason": "Your reason for not uploading your HMO licence"
+  }
+}

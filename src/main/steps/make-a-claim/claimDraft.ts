@@ -12,16 +12,20 @@ import { CcdCaseModel } from '@services/ccdCaseData.model';
 import { ccdCaseService } from '@services/ccdCaseService';
 import {
   type CitizenPossessionClaim,
+  ESTATE_MANAGEMENT_GROUND,
   NOTICE_METHOD_DETAILS,
   type NoticeMethod,
   OTHER_GROUND,
+  WALES_RENT_ARREARS_GROUNDS,
   claimsRentArrears,
+  groundsNeedingReasons,
   hasRegulatedRentArrearsGround,
   isExcludedClaim,
   isOtherTenancyClaim,
   isRegulatedClaim,
   isWalesClaimData,
   otherTenancyGroundsNeedingReasons,
+  walesMandatoryGroundsOffered,
 } from '@services/citizenPossessionClaim.interface';
 
 export const MAKE_A_CLAIM_EVENT_ID = 'citizenMakePossessionClaim';
@@ -52,6 +56,114 @@ function keepOnlyProof(rentArrears: NonNullable<CitizenPossessionClaim['rentArre
     if (proofType !== rentArrears.proofType) {
       delete rentArrears[evidence];
     }
+  }
+}
+
+/** Each required document question for a property in Wales, its documents and its reason for having none. */
+const REQUIRED_DOCUMENTS = [
+  ['hasEnergyPerformanceCertificate', 'energyPerformanceDocuments', 'noEnergyPerformanceCertificateReason'],
+  ['hasGasSafetyReport', 'gasSafetyReportDocuments', 'noGasSafetyReportReason'],
+  [
+    'hasElectricalInstallationConditionReport',
+    'electricalInstallationDocuments',
+    'noElectricalInstallationConditionReason',
+  ],
+] as const;
+
+/**
+ * Keeps only the Wales grounds the occupation contract offers, the estate management grounds while section 160 is
+ * chosen, and the reasons of the grounds still asked one, so changing the contract type or unticking a ground drops
+ * what no longer applies. Whether the claim is for rent arrears is worked out again from the grounds kept.
+ */
+function keepOnlyWalesGroundsOffered(
+  claim: CitizenPossessionClaim,
+  grounds: NonNullable<CitizenPossessionClaim['grounds']>
+): void {
+  if (grounds.walesMandatoryGrounds) {
+    const offered = walesMandatoryGroundsOffered(claim);
+    grounds.walesMandatoryGrounds = grounds.walesMandatoryGrounds.filter(ground => offered.includes(ground));
+  }
+  if (!grounds.walesDiscretionaryGrounds?.includes(ESTATE_MANAGEMENT_GROUND)) {
+    delete grounds.walesEstateManagementGrounds;
+  }
+  if (grounds.walesGroundReasons) {
+    const asked = groundsNeedingReasons(claim);
+    grounds.walesGroundReasons = grounds.walesGroundReasons.filter(item => asked.includes(item.value.ground ?? ''));
+  }
+  if (grounds.walesDiscretionaryGrounds || grounds.walesMandatoryGrounds) {
+    const chosen: string[] = [...(grounds.walesDiscretionaryGrounds ?? []), ...(grounds.walesMandatoryGrounds ?? [])];
+    grounds.hasRentArrearsGrounds = chosen.some(ground => WALES_RENT_ARREARS_GROUNDS.includes(ground)) ? 'YES' : 'NO';
+  }
+}
+
+/** For each "Have you served …?" question in Wales: its answer, its reason for not serving, and how it was served. */
+const SERVED_DOCUMENTS = [
+  ['energyPerformanceServed', 'noEnergyPerformanceServedReason', 'energyPerformanceService'],
+  ['gasSafetyReportServed', 'noGasSafetyReportServedReason', 'gasSafetyReportService'],
+  ['electricalInstallationServed', 'noElectricalInstallationServedReason', 'electricalInstallationService'],
+] as const;
+
+type Tenancy = NonNullable<CitizenPossessionClaim['tenancy']>;
+
+/** The Wales written terms, Rent Smart Wales, deposit, HMO and served-document answers a later answer hides. */
+function normaliseWalesLandlordAnswers(tenancy: Tenancy): void {
+  for (const [answer, documents, reason] of REQUIRED_DOCUMENTS) {
+    if (tenancy[answer] === 'NO') {
+      delete tenancy[documents];
+    }
+    if (tenancy[answer] === 'YES') {
+      delete tenancy[reason];
+    }
+  }
+  for (const [served, reason, service] of SERVED_DOCUMENTS) {
+    if (tenancy[served] === 'NO') {
+      delete tenancy[service];
+    }
+    if (tenancy[served] === 'YES') {
+      delete tenancy[reason];
+    }
+  }
+  if (tenancy.writtenTermsServed === 'NO') {
+    delete tenancy.writtenTermsService;
+    delete tenancy.writtenTermsAvailable;
+    delete tenancy.noWrittenTermsReason;
+    delete tenancy.writtenTermsDocuments;
+  }
+  if (tenancy.writtenTermsAvailable === 'NO') {
+    delete tenancy.writtenTermsDocuments;
+  }
+  if (tenancy.writtenTermsAvailable === 'YES') {
+    delete tenancy.noWrittenTermsReason;
+  }
+  if (tenancy.rentSmartWalesLicensed === 'YES') {
+    delete tenancy.licensedAgentAppointed;
+  }
+  if (tenancy.rentSmartWalesLicensed === 'NO') {
+    delete tenancy.landlordRegistrationNumber;
+  }
+  if (tenancy.rentSmartWalesLicensed !== 'NO' || tenancy.licensedAgentAppointed !== 'YES') {
+    delete tenancy.licensedAgentName;
+    delete tenancy.licensedAgentRegistrationNumber;
+  }
+  if (tenancy.depositReceived === 'NO') {
+    delete tenancy.depositProtected;
+  }
+  if (tenancy.depositProtected !== 'YES') {
+    delete tenancy.depositSchemeNumber;
+  }
+  if (tenancy.depositProtected !== 'NO') {
+    delete tenancy.depositNotProtectedReason;
+  }
+  if (tenancy.houseInMultipleOccupation === 'NO') {
+    delete tenancy.hmoLicenceAvailable;
+    delete tenancy.noHmoLicenceReason;
+    delete tenancy.hmoLicenceDocuments;
+  }
+  if (tenancy.hmoLicenceAvailable === 'NO') {
+    delete tenancy.hmoLicenceDocuments;
+  }
+  if (tenancy.hmoLicenceAvailable === 'YES') {
+    delete tenancy.noHmoLicenceReason;
   }
 }
 
@@ -110,6 +222,9 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   if (tenancy?.tenancyType && tenancy.tenancyType !== 'OTHER') {
     delete tenancy.otherTenancyTypeDetails;
   }
+  if (tenancy?.occupationContractType && tenancy.occupationContractType !== 'OTHER') {
+    delete tenancy.otherOccupationContractDetails;
+  }
   if (tenancy?.tenancyAgreementAvailable === 'NO') {
     delete tenancy.tenancyAgreementDocuments;
   }
@@ -167,6 +282,10 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
       delete grounds.otherGrounds;
       delete grounds.otherGroundsDetails;
       delete grounds.groundReasons;
+      delete grounds.walesDiscretionaryGrounds;
+      delete grounds.walesMandatoryGrounds;
+      delete grounds.walesEstateManagementGrounds;
+      delete grounds.walesGroundReasons;
       if (grounds.otherTenancyGroundReasons) {
         const asked: readonly string[] = otherTenancyGroundsNeedingReasons(normalised);
         grounds.otherTenancyGroundReasons = grounds.otherTenancyGroundReasons.filter(item =>
@@ -180,6 +299,12 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   } else if (grounds) {
     delete grounds.otherTenancyGrounds;
     delete grounds.otherTenancyGroundReasons;
+    if (isWalesClaimData(normalised)) {
+      keepOnlyWalesGroundsOffered(normalised, grounds);
+    }
+  }
+  if (tenancy) {
+    normaliseWalesLandlordAnswers(tenancy);
   }
   if (grounds?.hasRentArrearsGrounds === 'NO') {
     delete grounds.rentArrearsGrounds;

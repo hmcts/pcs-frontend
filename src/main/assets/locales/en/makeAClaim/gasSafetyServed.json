@@ -1,0 +1,14 @@
+{
+  "pageTitle": "Have you served a copy of the gas safety report?",
+  "question": "Have you served a copy of the gas safety report?",
+  "labels": {
+    "noGasSafetyReportServedReason": "Explain why you have not served a copy of the gas safety report."
+  },
+  "errors": {
+    "gasSafetyReportServed": "Select whether you have served a copy of the gas safety report",
+    "noGasSafetyReportServedReason": "Explain why you have not served a copy of the gas safety report"
+  },
+  "fieldNames": {
+    "noGasSafetyReportServedReason": "Your reason for not serving the gas safety report"
+  }
+}

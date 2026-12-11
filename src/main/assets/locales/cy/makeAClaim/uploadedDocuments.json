@@ -1,0 +1,14 @@
+{
+  "pageTitle": "cyWhich documents have you uploaded?",
+  "question": "cyWhich documents have you uploaded?",
+  "hint": "cySelect all that apply. CONTENT TBC",
+  "options": {
+    "OCCUPATION_LICENCE": "cyOccupation contract or licence",
+    "WRITTEN_TERMS_OF_OCCUPATION_CONTRACT": "cyWritten terms of the occupation contract",
+    "ENERGY_PERFORMANCE_CERTIFICATE": "cyEnergy performance certificate",
+    "CURRENT_GAS_SAFETY_REPORT": "cyCurrent gas safety report",
+    "CURRENT_EICR_REPORT": "cyCurrent Electrical Installation Condition Report (EICR)",
+    "DEPOSIT_SCHEME": "cyDeposit scheme",
+    "NOTICE_SERVED": "cyThe notice you served, for example RHW20"
+  }
+}

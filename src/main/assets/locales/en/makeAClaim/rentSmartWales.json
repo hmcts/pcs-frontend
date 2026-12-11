@@ -1,0 +1,16 @@
+{
+  "pageTitle": "Are you registered and licensed with Rent Smart Wales?",
+  "question": "Are you registered and licensed with Rent Smart Wales?",
+  "hint": "CONTENT TBC",
+  "labels": {
+    "landlordRegistrationNumber": "Landlord registration number"
+  },
+  "errors": {
+    "rentSmartWalesLicensed": "Select whether you are registered and licensed with Rent Smart Wales",
+    "landlordRegistrationNumber": "Enter your landlord registration number",
+    "landlordRegistrationNumberFormat": "Enter a landlord registration number that starts with RN"
+  },
+  "fieldNames": {
+    "landlordRegistrationNumber": "Your landlord registration number"
+  }
+}

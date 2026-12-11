@@ -33,11 +33,13 @@ export const hasExcludedGrounds = (req: Request): boolean =>
 
 export const isRegulatedTenancy = (req: Request): boolean => isRegulatedClaim(readClaim(req));
 
-/** An "Other" tenancy asks the short list of grounds. */
+/** An "Other" tenancy in England, or occupation contract in Wales, asks the short list of grounds. */
 export const isOtherTenancy = (req: Request): boolean => isOtherTenancyClaim(readClaim(req));
 
 export const asksAssuredGrounds = (req: Request): boolean =>
   !isExcludedTenancy(req) && !isRegulatedTenancy(req) && !isOtherTenancy(req);
+
+export const asksWalesGrounds = (req: Request): boolean => isWalesClaim(req) && !isOtherTenancy(req);
 
 /** A regulated tenancy is asked whether rent is owed after its grounds, and only when it chose Ground 1. */
 const asksRegulatedOwedRent = (req: Request): boolean => hasRegulatedRentArrearsGround(readClaim(req));
@@ -49,10 +51,13 @@ export const asksOwedRent = (req: Request): boolean =>
 export const hasRentArrearsGrounds = (req: Request): boolean =>
   asksAssuredGrounds(req) && readClaim(req).grounds?.hasRentArrearsGrounds === 'YES';
 
-/** The grounds page is asked when no rent arrears grounds were claimed, or other grounds were. */
+/** The England grounds page is asked when no rent arrears grounds were claimed, or other grounds were. A Wales claim answers all its grounds on one page. */
 const asksOtherGrounds = (req: Request): boolean => {
   const grounds = readClaim(req).grounds;
-  return asksAssuredGrounds(req) && (grounds?.hasRentArrearsGrounds === 'NO' || grounds?.hasOtherGrounds === 'YES');
+  return (
+    asksWalesGrounds(req) ||
+    (asksAssuredGrounds(req) && (grounds?.hasRentArrearsGrounds === 'NO' || grounds?.hasOtherGrounds === 'YES'))
+  );
 };
 
 export const asksEnglandRentArrearsGrounds = (req: Request): boolean =>
@@ -60,12 +65,48 @@ export const asksEnglandRentArrearsGrounds = (req: Request): boolean =>
 
 export const asksEnglandOtherGrounds = (req: Request): boolean => isEnglandClaim(req) && asksOtherGrounds(req);
 
+export const hasWalesDocument =
+  (answer: 'hasEnergyPerformanceCertificate' | 'hasGasSafetyReport' | 'hasElectricalInstallationConditionReport') =>
+  (req: Request): boolean =>
+    isWalesClaim(req) && readClaim(req).tenancy?.[answer] === 'YES';
+
 export const noticeServed = (req: Request): boolean => readClaim(req).notice?.noticeServed === 'YES';
 
 /** England chooses the type of notice served; Wales types it in, for example Form RHW20. */
 export const asksEnglandNoticeType = (req: Request): boolean => isEnglandClaim(req) && noticeServed(req);
 
 export const asksWalesNoticeType = (req: Request): boolean => isWalesClaim(req) && noticeServed(req);
+
+type WalesTenancyAnswer =
+  | 'writtenTermsServed'
+  | 'writtenTermsAvailable'
+  | 'depositReceived'
+  | 'houseInMultipleOccupation'
+  | 'hmoLicenceAvailable'
+  | 'energyPerformanceServed'
+  | 'gasSafetyReportServed'
+  | 'electricalInstallationServed';
+
+/** Whether a claim for a property in Wales answered Yes to a question about the occupation contract or property. */
+export const walesAnswered =
+  (answer: WalesTenancyAnswer, value: 'YES' | 'NO' = 'YES') =>
+  (req: Request): boolean =>
+    isWalesClaim(req) && readClaim(req).tenancy?.[answer] === value;
+
+/** The written terms were served, so how, and whether a copy can be uploaded, are asked. */
+export const servedWrittenTerms = walesAnswered('writtenTermsServed');
+
+export const hasWrittenTermsCopy = (req: Request): boolean =>
+  servedWrittenTerms(req) && readClaim(req).tenancy?.writtenTermsAvailable === 'YES';
+
+/** Not licensed by Rent Smart Wales, so whether a licensed agent acts for them is asked. */
+export const asksLicensedAgent = (req: Request): boolean =>
+  isWalesClaim(req) && readClaim(req).tenancy?.rentSmartWalesLicensed === 'NO';
+
+export const isHouseInMultipleOccupation = walesAnswered('houseInMultipleOccupation');
+
+export const hasHmoLicenceCopy = (req: Request): boolean =>
+  isHouseInMultipleOccupation(req) && readClaim(req).tenancy?.hmoLicenceAvailable === 'YES';
 
 export const hasNoticeCopy = (req: Request): boolean =>
   noticeServed(req) && readClaim(req).notice?.noticeAvailable === 'YES';
