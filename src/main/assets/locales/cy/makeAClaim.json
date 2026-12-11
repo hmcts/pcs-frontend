@@ -169,6 +169,19 @@
       "WEEKS": "cyweek",
       "MONTHS": "cymonth",
       "YEARS": "cyyear"
+    },
+    "noticeType": {
+      "NOTICE_SEEKING_POSSESSION": "cyNotice seeking possession",
+      "NOTICE_TO_QUIT": "cyNotice to quit",
+      "OTHER": "cyOther"
+    },
+    "noticeMethod": {
+      "FIRST_CLASS_POST": "cyBy first class post or a different service which provides for delivery on the next business day",
+      "PERMITTED_PLACE": "cyBy delivering to or leaving it at a permitted place",
+      "PERSONALLY_HANDED": "cyBy personally handing it to or leaving it with someone",
+      "EMAIL": "cyBy email",
+      "OTHER_ELECTRONIC": "cyBy other electronic method",
+      "OTHER": "cyOther"
     }
   },
   "summary": {
@@ -225,7 +238,23 @@
       "rentPaymentPattern": "cyHow do they pay their rent?",
       "rentDueWeekday": "cyWhich day of the week is rent due?",
       "rentInterval": "cyHow often should the defendant pay rent?",
-      "statementStart": "cyWhat date should your rent statement start?"
+      "statementStart": "cyWhat date should your rent statement start?",
+      "noticeServed": "cyHave you served notice?",
+      "noticeType": "cyWhich type of notice did you serve?",
+      "noticeMethods": "cyHow did you serve notice?",
+      "noticeAvailable": "cyCan you upload a copy of the notice you served?",
+      "noticeDocuments": "cyUpload notice of service",
+      "postedDate": "cyWhen was the document posted?",
+      "deliveredDate": "cyWhen was the notice delivered?",
+      "handedToName": "cyWho was the notice left with?",
+      "handedDate": "cyWhen was the notice handed over?",
+      "emailedTo": "cyWhat email address was the notice sent to?",
+      "emailedDate": "cyWhen was the email sent?",
+      "otherElectronicDetails": "cyHow was the notice served by other electronic method?",
+      "otherElectronicDate": "cyWhen was the notice sent?",
+      "otherMethodDetails": "cyHow did you serve the notice?",
+      "otherMethodDate": "cyWhen was the notice served?",
+      "walesNoticeType": "cyType of notice served"
     },
     "cards": {
       "aboutYou": "cyAbout you and your contact preferences",
@@ -234,7 +263,8 @@
       "tenancy": "cyAbout the tenancy and your grounds for possession",
       "rentSummary": "cyRent arrears summary",
       "rentStatement": "cyRent statement",
-      "proofOfRentArrears": "cyProof of rent arrears"
+      "proofOfRentArrears": "cyProof of rent arrears",
+      "notice": "cyAbout the notice you served"
     },
     "values": {
       "excludedGround": {

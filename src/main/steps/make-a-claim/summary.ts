@@ -29,6 +29,8 @@ import {
   DISCRETIONARY_GROUNDS_LISTED,
   EXCLUDED_GROUNDS,
   MANDATORY_GROUNDS_LISTED,
+  NOTICE_METHODS,
+  NOTICE_METHOD_DETAILS,
   OTHER_GROUND,
   RENT_ARREARS_GROUNDS,
   type YesNo,
@@ -387,6 +389,59 @@ export function tenancyCard(req: Request): SummaryCard {
     }
   }
   return { id: 'tenancy', title: t('makeAClaim:summary.cards.tenancy'), rows: builder.build() };
+}
+
+/** The ways notice was served, with the date and details of each. */
+function addServiceRows(
+  builder: CardBuilder,
+  t: TFunction,
+  req: Request,
+  stepName: string,
+  labelKey: string,
+  methods: readonly string[] | undefined,
+  details: Record<string, unknown>
+): void {
+  builder.add(
+    stepName,
+    labelKey,
+    (methods ?? []).map(method => valueOf(t, 'noticeMethod', method) ?? '')
+  );
+  for (const method of NOTICE_METHODS) {
+    if (!methods?.includes(method)) {
+      continue;
+    }
+    const { date, details: detail } = NOTICE_METHOD_DETAILS[method];
+    if (detail) {
+      builder.add(stepName, detail, details[detail] as string | undefined);
+    }
+    builder.add(stepName, date, formatClaimDate(details[date] as string | undefined, req));
+  }
+}
+
+export function noticeCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const notice = readClaim(req).notice ?? {};
+  const details = notice as Record<string, string | undefined>;
+  const builder = new CardBuilder(req, t)
+    .add('notice-served', 'noticeServed', withDetail(yesNo(t, notice.noticeServed), notice.noNoticeReason))
+    .add(
+      'notice-type',
+      'noticeType',
+      notice.noticeType === 'OTHER'
+        ? [valueOf(t, 'noticeType', 'OTHER') ?? '', notice.noticeTypeOther ?? '']
+        : valueOf(t, 'noticeType', notice.noticeType)
+    )
+    .add('wales-notice-type', 'walesNoticeType', notice.walesNoticeType);
+  addServiceRows(builder, t, req, 'notice-method', 'noticeMethods', notice.noticeMethods, details);
+  const rows = builder
+    .add(
+      'notice-available',
+      'noticeAvailable',
+      withDetail(yesNo(t, notice.noticeAvailable), notice.noticeUnavailableReason)
+    )
+    .add('upload-notice', 'noticeDocuments', documents(notice.noticeDocuments))
+    .build();
+  return { id: 'notice', title: t('makeAClaim:summary.cards.notice'), rows };
 }
 
 /** The day of the month in words, as in 1st, for English; the number alone otherwise. */

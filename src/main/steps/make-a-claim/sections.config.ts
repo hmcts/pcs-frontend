@@ -85,6 +85,7 @@ export const makeAClaimSections: readonly SectionConfig[] = [
       'notice-details',
       'notice-served',
       'notice-type',
+      'wales-notice-type',
       'notice-method',
       'notice-available',
       'upload-notice',
