@@ -77,7 +77,7 @@ export default function claimListRoutes(app: Application): void {
       const tableRows = claimsAgainst
         .filter(claim => claim.caseReference)
         .map(claim => [
-          { text: claim.caseReference },
+          { text: formatCaseReferenceForDisplay(claim.caseReference ?? '') },
           { text: claim.claimantName },
           { text: claim.propertyPostcode },
           {

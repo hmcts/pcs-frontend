@@ -107,13 +107,13 @@ describe('claimList route', () => {
       expect.objectContaining({
         tableRows: [
           [
-            { text: '1234567890123456' },
+            { text: '1234-5678-9012-3456' },
             { text: 'John Doe' },
             { text: 'SW1A 1AA' },
             { html: '<a href="/case/1234567890123456/dashboard" class="govuk-link">claimList:table.viewClaim</a>' },
           ],
           [
-            { text: '9876543210987654' },
+            { text: '9876-5432-1098-7654' },
             { text: 'Jane Smith' },
             { text: 'EC1A 1BB' },
             { html: '<a href="/case/9876543210987654/dashboard" class="govuk-link">claimList:table.viewClaim</a>' },
@@ -156,7 +156,7 @@ describe('claimList route', () => {
     expect(res.render).toHaveBeenCalledWith(
       'claimList',
       expect.objectContaining({
-        tableRows: expect.arrayContaining([expect.arrayContaining([{ text: '1234567890123456' }])]),
+        tableRows: expect.arrayContaining([expect.arrayContaining([{ text: '1234-5678-9012-3456' }])]),
       })
     );
     const tableRows = (res.render as jest.Mock).mock.calls[0][1].tableRows;
@@ -179,7 +179,7 @@ describe('claimList route', () => {
       expect.objectContaining({
         tableRows: [
           [
-            { text: '1234567890123456' },
+            { text: '1234-5678-9012-3456' },
             { text: undefined },
             { text: undefined },
             { html: '<a href="/case/1234567890123456/dashboard" class="govuk-link">claimList:table.viewClaim</a>' },
