@@ -1,3 +1,4 @@
+import { strictPoundsToPence } from '../utils/currencyConversion';
 import { formatDatePartsToISODate, parseISOToDateParts } from '../utils/dateUtils';
 
 import type { CcdCaseAddress } from '@services/ccdCase.interface';
@@ -37,6 +38,15 @@ export function fromYesNo(value: YesNo | undefined): 'yes' | 'no' | undefined {
     return 'no';
   }
   return undefined;
+}
+
+export function amountValidator(errorKey: string) {
+  return (value: unknown): boolean | string => {
+    if (text(value) === undefined) {
+      return true;
+    }
+    return strictPoundsToPence(value) === undefined ? errorKey : true;
+  };
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -127,6 +137,18 @@ export function indexFromQuery(value: unknown): number | undefined {
  * validation) never wipes out a good answer. An empty answer is a cleared one and is not marked.
  */
 export const UNREADABLE = '\u0000unreadable';
+
+export function isReadable<T>(value: T | typeof UNREADABLE | undefined): value is T {
+  return value !== undefined && value !== UNREADABLE;
+}
+
+/** An amount in pence, undefined when left empty, or {@link UNREADABLE}. */
+export function readPence(value: unknown): string | undefined {
+  if (text(value) === undefined) {
+    return undefined;
+  }
+  return strictPoundsToPence(value) ?? UNREADABLE;
+}
 
 /** A yyyy-MM-dd date, undefined when every part was left empty, or {@link UNREADABLE}. */
 export function readDate(body: FormBody, name: string): string | undefined {

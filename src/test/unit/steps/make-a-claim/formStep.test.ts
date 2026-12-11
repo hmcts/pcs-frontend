@@ -4,6 +4,7 @@ import { CallbackRejectedError } from '../../../../main/HttpError';
 import { saveClaimDraft } from '../../../../main/steps/make-a-claim/claimDraft';
 import { createMakeAClaimStep, saveFromPage } from '../../../../main/steps/make-a-claim/formStep';
 
+import { getNextStep } from '@modules/steps/flow';
 import type { FormBuilderConfig } from '@modules/steps/formBuilder/formFieldConfig.interface';
 
 const post = jest.fn();
@@ -17,6 +18,10 @@ jest.mock('@modules/steps', () => ({
   },
   getTranslationFunction: () => (key: string) => key,
   getStepTranslations: () => ({}),
+}));
+jest.mock('@modules/steps/flow', () => ({
+  ...jest.requireActual('@modules/steps/flow'),
+  getNextStep: jest.fn(),
 }));
 jest.mock('../../../../main/steps/make-a-claim/claimDraft', () => ({
   ...jest.requireActual('../../../../main/steps/make-a-claim/claimDraft'),
@@ -100,6 +105,19 @@ describe('Save for later with an answer the page would refuse (HDPI-10429)', () 
   });
 });
 
+describe('a save refused because another tab saved first', () => {
+  it('undoes what the page changed in the session before redirecting, because ending the response saves the session', async () => {
+    jest.mocked(saveClaimDraft).mockRejectedValueOnce(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
+    const order: string[] = [];
+    const req = {
+      res: { locals: { validatedCase: { id: '1' } }, redirect: jest.fn(() => order.push('redirect')) },
+    } as unknown as Request;
+    const saved = await saveFromPage(req, {}, [], () => order.push('undo'));
+    expect(saved).toBe(false);
+    expect(order).toEqual(['undo', 'redirect']);
+  });
+});
+
 describe('a page that redirects requests it cannot be shown for', () => {
   const step = (redirect?: string) =>
     createMakeAClaimStep({ stepName: 'remove-defendant', fields: [], redirectWhen: () => redirect });
@@ -154,5 +172,37 @@ describe('the Back link of a page opened from a summary page', () => {
     expect(await backUrlOf({ returnTo: 'https://example.com' }, '/own')).toBe('/own');
     expect(await backUrlOf({ returnTo: 'check-your-answers' })).toBeUndefined();
     expect(await backUrlOf({ returnTo: 'claimant-cya' }, '/own', 'claimant-cya')).toBe('/own');
+  });
+});
+
+describe('the walk after a change from a summary page (HDPI-10524)', () => {
+  const afterChange = async (walksPastRentSummary: boolean, next: Record<string, string>) => {
+    jest.mocked(getNextStep).mockImplementation(async (_req, step) => next[step as string] ?? null);
+    createMakeAClaimStep({ stepName: 'rent-frequency', fields: [], walksPastRentSummary });
+    const req = {
+      query: { returnTo: 'rent-summary' },
+      session: { user: {} },
+      res: { locals: { validatedCase: { id: '1', data: { citizenPossessionClaim: { rentArrears: {} } } } } },
+    } as unknown as Request;
+    return built!.resolveRedirectAfterPost!(req);
+  };
+  const flow = {
+    'rent-frequency': 'rent-summary',
+    'rent-summary': 'rent-due-weekday',
+    'rent-due-weekday': 'arrears-cya',
+  };
+
+  it('stops at the Rent arrears summary unless the page walks past it', async () => {
+    expect(await afterChange(false, flow)).toBe('/case/1/make-a-claim/rent-summary');
+  });
+
+  it('carries on past the summary to the next question still to answer, keeping returnTo', async () => {
+    expect(await afterChange(true, flow)).toBe('/case/1/make-a-claim/rent-due-weekday?returnTo=rent-summary');
+  });
+
+  it('returns to the summary when nothing after it is left to answer', async () => {
+    expect(await afterChange(true, { 'rent-frequency': 'rent-summary', 'rent-summary': 'arrears-cya' })).toBe(
+      '/case/1/make-a-claim/rent-summary'
+    );
   });
 });

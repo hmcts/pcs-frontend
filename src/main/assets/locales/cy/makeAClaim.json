@@ -133,6 +133,42 @@
       "EXCLUDED": "cyExcluded tenancy or licence",
       "REGULATED": "cyRegulated tenancy",
       "OTHER": "cyOther"
+    },
+    "rentFrequency": {
+      "WEEKLY": "cyWeekly",
+      "FORTNIGHTLY": "cyFortnightly",
+      "MONTHLY": "cyMonthly",
+      "OTHER": "cyOther"
+    },
+    "proofType": {
+      "UPLOAD_STATEMENT": "cyUpload",
+      "TABLE": "cyCreate"
+    },
+    "rentPaymentPattern": {
+      "FIXED_INTERVALS": "cyThey pay rent at fixed intervals",
+      "INFORMAL": "cyWe have an informal arrangement where they pay at different intervals"
+    },
+    "rentDueWeekday": {
+      "MONDAY": "cyMonday",
+      "TUESDAY": "cyTuesday",
+      "WEDNESDAY": "cyWednesday",
+      "THURSDAY": "cyThursday",
+      "FRIDAY": "cyFriday",
+      "SATURDAY": "cySaturday",
+      "SUNDAY": "cySunday"
+    },
+    "rentInterval": "cyRent is due every {{number}} {{unit}}",
+    "rentIntervalUnit": {
+      "DAYS": "cydays",
+      "WEEKS": "cyweeks",
+      "MONTHS": "cymonths",
+      "YEARS": "cyyears"
+    },
+    "rentIntervalUnitSingular": {
+      "DAYS": "cyday",
+      "WEEKS": "cyweek",
+      "MONTHS": "cymonth",
+      "YEARS": "cyyear"
     }
   },
   "summary": {
@@ -176,13 +212,29 @@
       "excludedGrounds": "cyWhat are your grounds for possession?",
       "excludedReason": "cyWhy are you making a possession claim?",
       "regulatedGrounds": "cyWhat are your grounds for possession?",
-      "otherTenancyGrounds": "cyWhat are your grounds for possession?"
+      "otherTenancyGrounds": "cyWhat are your grounds for possession?",
+      "rentAmount": "cyHow much is the current rent?",
+      "rentFrequency": "cyHow often should rent be paid?",
+      "rentDueDay": "cyWhich date of the month is rent due?",
+      "arrearsAtNoticeDate": "cyHow much were the rent arrears on the date you served notice?",
+      "currentArrears": "cyHow much are the rent arrears on today’s date?",
+      "proofType": "cyUpload or create a rent statement",
+      "rentStatementDocuments": "cyUpload files",
+      "moneyJudgmentWanted": "cyDo you want the court to make a money judgment for the outstanding rent arrears?",
+      "recoverySteps": "cyWhat steps have you already taken to recover any arrears?",
+      "rentPaymentPattern": "cyHow do they pay their rent?",
+      "rentDueWeekday": "cyWhich day of the week is rent due?",
+      "rentInterval": "cyHow often should the defendant pay rent?",
+      "statementStart": "cyWhat date should your rent statement start?"
     },
     "cards": {
       "aboutYou": "cyAbout you and your contact preferences",
       "defendants": "cyAbout the defendants",
       "additionalClaimant": "cyAdditional claimant {{number}}",
-      "tenancy": "cyAbout the tenancy and your grounds for possession"
+      "tenancy": "cyAbout the tenancy and your grounds for possession",
+      "rentSummary": "cyRent arrears summary",
+      "rentStatement": "cyRent statement",
+      "proofOfRentArrears": "cyProof of rent arrears"
     },
     "values": {
       "excludedGround": {
@@ -198,7 +250,8 @@
         "ABSOLUTE_GROUNDS": "cyAbsolute grounds",
         "OTHER": "cyOther grounds"
       }
-    }
+    },
+    "changeStatement": "cyChange the rent statement"
   },
   "submitErrors": {
     "sectionDraftChanged": "cyYour claim was changed in another tab or window. Check your answers below, then continue"
@@ -209,5 +262,18 @@
     "propertyAddress": "cyProperty address",
     "warning": "cyYou cannot change these answers after you continue.",
     "warningFallback": "cyWarning"
+  },
+  "rentTable": {
+    "period": "cyPeriod {{number}}",
+    "dueThisPeriod": "cyDue this period",
+    "dueRow": "cyDue period {{number}}",
+    "payment": "cyPayment {{number}}",
+    "arrearsThisPeriod": "cyArrears this period",
+    "totalArrears": "cyTotal arrears on statement",
+    "addPayment": "cyAdd payment",
+    "change": "cyChange",
+    "remove": "cyRemove",
+    "calculatedHeading": "cyWhat has been calculated",
+    "calculated": "cyThe defendant owes {{amount}} in rent arrears for {{start}} to {{end}}."
   }
 }

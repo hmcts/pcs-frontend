@@ -10,6 +10,7 @@ import {
   parseMoney,
   parseTime,
   timeEstimateOf,
+  timeEstimateTyped,
 } from './makeOrderFormat';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -302,8 +303,10 @@ function validateListing(
   if (hasListingOption) {
     date(`${prefix}-hearing-date-${when}`, dateMessage);
   }
+  const answer = (name: string): string => value(formData, name);
+  // Court staff list the next possession list for its usual length, so only that needs no time estimate.
   add(
-    Boolean(timeEstimateOf(name => value(formData, name), prefix)),
+    (when === 'next-list' && !timeEstimateTyped(answer, prefix)) || Boolean(timeEstimateOf(answer, prefix)),
     `${prefix}-time-estimate-days`,
     'Enter the time estimate in whole days, hours and minutes, with minutes under 60'
   );
