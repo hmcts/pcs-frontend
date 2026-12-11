@@ -21,6 +21,7 @@ import {
   counterClaimSpecificSumOfMoney,
   counterClaimWhatAreYouClaimingFor,
   counterclaimYouNeedToApplyForHelpWithYourFees,
+  dashboard,
   defendantDateOfBirth,
   defendantNameCapture,
   defendantNameConfirmation,
@@ -51,7 +52,6 @@ import {
   rentArrears,
   repaymentsAgreed,
   repaymentsMade,
-  taskList,
   tenancyDateDetails,
   tenancyDateUnknown,
   tenancyTypeDetails,
@@ -802,13 +802,7 @@ export class RespondToClaimAction implements IAction {
       }
 
       await performAction('inputText', whatRegularIncomeDoYouReceive.totalAmountReceivedHiddenTextLabel, value);
-
-      const frequencyLabel =
-        String(frequency).toUpperCase() === 'WEEKLY'
-          ? whatRegularIncomeDoYouReceive.weekHiddenRadioOption
-          : whatRegularIncomeDoYouReceive.monthHiddenRadioOption;
-
-      await performAction('clickRadioButton', frequencyLabel);
+      await performAction('clickRadioButton', frequency);
 
       selectedRegularIncomeEntries.push([
         this.getRtcCyaChoiceLabel(option),
@@ -1907,8 +1901,9 @@ export class RespondToClaimAction implements IAction {
   }
 
   private async verifyYourSupportLink(ysData: actionRecord, page: Page) {
-    const isResponseCompleted = String(ysData.respondTag).toLowerCase() === taskList.doneDynamicTag;
-    const isResponseInProgress = String(ysData.respondTag).toLowerCase() === taskList.inProgressDynamicTag;
+    const respondTag = String(ysData.respondTag).toLowerCase();
+    const isResponseCompleted = respondTag === dashboard.completedTag.toLowerCase();
+    const isResponseInProgress = respondTag === dashboard.inProgressTag.toLowerCase();
     const yourSupportText = String(ysData.ysSubHeader);
     const yourSupportTask = page.locator('li.govuk-task-list__item').filter({ hasText: yourSupportText });
     if (isResponseCompleted || isResponseInProgress) {

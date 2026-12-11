@@ -7,13 +7,22 @@ type PageKey = keyof PageData;
 const english: PageData = { ...englishData };
 const welsh: Record<string, object | undefined> = { ...welshData };
 
-const data = Object.fromEntries(Object.entries(english).map(([key, page]) => [key, { ...page }])) as PageData;
+// Copy property descriptors (not values) so getters, e.g. the postal address header, stay live
+const copy = (target: object, ...sources: (object | undefined)[]): void =>
+  sources.forEach(source => source && Object.defineProperties(target, Object.getOwnPropertyDescriptors(source)));
+
+const data = Object.fromEntries(
+  Object.entries(english).map(([key, page]) => [
+    key,
+    Object.defineProperties({}, Object.getOwnPropertyDescriptors(page)),
+  ])
+) as PageData;
 
 export function setPageDataLanguage(): void {
   const isWelsh = process.env.RUN_E2E_IN_WELSH === 'true' && process.env.WELSH_ENABLED === 'true';
 
   for (const key of Object.keys(english) as PageKey[]) {
-    Object.assign(data[key], english[key], isWelsh ? welsh[key] : {});
+    copy(data[key], english[key], isWelsh ? welsh[key] : undefined);
   }
 }
 
