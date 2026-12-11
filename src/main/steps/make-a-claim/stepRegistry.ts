@@ -50,6 +50,7 @@ import { step as noticeDetails } from './notice-details';
 import { step as noticeMethod } from './notice-method';
 import { step as noticeServed } from './notice-served';
 import { step as noticeType } from './notice-type';
+import { step as noticeWarning } from './notice-warning';
 import { step as occupationContractAgreement } from './occupation-contract-agreement';
 import { step as occupationContractStartDate } from './occupation-contract-start-date';
 import { step as occupationContractType } from './occupation-contract-type';
@@ -157,6 +158,7 @@ export const stepRegistry: Record<string, StepDefinition> = {
   'notice-details': noticeDetails,
   'notice-served': noticeServed,
   'notice-type': noticeType,
+  'notice-warning': noticeWarning,
   'wales-notice-type': walesNoticeType,
   'notice-method': noticeMethod,
   'notice-available': noticeAvailable,

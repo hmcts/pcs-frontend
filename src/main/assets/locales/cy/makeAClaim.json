@@ -284,7 +284,7 @@
       "rentAmount": "cyHow much is the current rent?",
       "rentFrequency": "cyHow often should rent be paid?",
       "rentDueDay": "cyWhich date of the month is rent due?",
-      "arrearsAtNoticeDate": "cyHow much were the rent arrears on the date you served notice?",
+      "arrearsAtNoticeDate": "cyWhat were the rent arrears at the time notice was served?",
       "currentArrears": "cyHow much are the rent arrears on today’s date?",
       "proofType": "cyUpload or create a rent statement",
       "rentStatementDocuments": "cyUpload files",
