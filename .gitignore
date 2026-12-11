@@ -62,3 +62,6 @@ version
 
 # Local Welsh-translation helper scripts (not part of the app)
 scripts/
+
+# Production source maps, kept out of public/ so they are never served
+src/main/sourcemaps/

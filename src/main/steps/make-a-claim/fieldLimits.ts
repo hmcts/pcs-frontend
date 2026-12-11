@@ -21,6 +21,7 @@ export const FIELD_LIMITS = {
   noTenancyAgreementReason: REASON,
   otherGroundsDetails: REASON,
   groundReason: REASON,
+  recoverySteps: REASON,
   addressLine: ADDRESS_LINE,
   postcode: POSTCODE,
   defaultText: 100,

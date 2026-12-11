@@ -312,8 +312,9 @@ export function addCosts(content: InlineBuilder, data: OrderData, wording: Costs
     content.fact('choice', wording.missing ?? '', { sourceId });
   }
   if (costsSuspended(data)) {
+    const { defendant, defendantVerb } = partyLabels(data);
     content.text(
-      ' Enforcement of this costs order is suspended on the same terms as enforcement of the possession order.'
+      ` This order for costs may not be enforced while ${defendant} ${defendantVerb('makes', 'make')} the required payments set out above.`
     );
   }
 }

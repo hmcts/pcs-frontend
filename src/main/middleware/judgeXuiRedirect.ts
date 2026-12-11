@@ -18,6 +18,8 @@ const JUDGE_JOURNEY_PATHS = [
 
 const NON_PAGE_PATHS = [
   /^\/active$/,
+  // Browser errors reported from the make order and order review pages.
+  /^\/client-error$/,
   /^\/assets(?:\/.*)?$/,
   /^\/(?:health|info|ready|readiness|liveness)(?:\/.*)?$/,
 ] as const;
