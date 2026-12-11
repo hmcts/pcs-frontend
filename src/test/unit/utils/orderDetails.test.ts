@@ -1,4 +1,10 @@
-import { ORDER_DOES, orderDetailsRequest, orderDetailsRows, validateOrderDetails } from '@utils/orderDetails';
+import {
+  ORDER_DOES,
+  orderDetailsRequest,
+  orderDetailsRows,
+  recordsEnforcementTransfer,
+  validateOrderDetails,
+} from '@utils/orderDetails';
 
 const OUTRIGHT_BY = {
   'order-does': 'outright',
@@ -69,5 +75,21 @@ describe('orderDetails: what court staff record a free-form order does', () => {
       ['Possession on or before', '1 February 2027'],
     ]);
     expect(orderDetailsRequest(SUSPENDED)).toEqual({ kind: 'SUSPENDED_POSSESSION', possessionDate: '2027-02-01' });
+  });
+
+  it('records how a claim is adjourned', () => {
+    expect(orderDetailsRequest({ 'order-does': 'adjournment', adjournment: 'generally' })).toEqual({
+      kind: 'ADJOURNED_GENERALLY',
+    });
+    expect(orderDetailsRequest({ 'order-does': 'adjournment', adjournment: 'further-hearing' })).toEqual({
+      kind: 'ADJOURNED_TO_HEARING',
+    });
+  });
+
+  it('records a transfer of enforcement to the High Court only of an outright order', () => {
+    expect(recordsEnforcementTransfer({ 'order-does': 'outright', 'outright-transfer': 'yes' })).toBe(true);
+    expect(recordsEnforcementTransfer({ 'order-does': 'outright', 'outright-transfer': 'no' })).toBe(false);
+    // The answer stays posted after court staff change what the order does.
+    expect(recordsEnforcementTransfer({ 'order-does': 'other', 'outright-transfer': 'yes' })).toBe(false);
   });
 });

@@ -4,14 +4,16 @@ import { hearingTime, noticeRequestLabel } from '@utils/makeOrderForm';
 import { NOTICE_DATE_PREFIXES, formatDate, parseDate } from '@utils/makeOrderFormat';
 import { type MoneyJudgmentsAnswers, judgmentsFromOrder, moneyJudgmentsRequest } from '@utils/moneyJudgments';
 import type { FormData, OrderApplication, OrderStart } from '@utils/orderCase';
-import { type OrderDetailsAnswers, orderDetailsRequest } from '@utils/orderDetails';
+import { type OrderDetailsAnswers, orderDetailsRequest, recordsEnforcementTransfer } from '@utils/orderDetails';
 import {
   type ApplicationDecision,
   type ClaimOutcomeKind,
   all,
   applicationDecisions,
   claimOutcome,
+  disposes,
   first,
+  transfersEnforcement,
 } from '@utils/orderOutcome';
 
 export const REVIEW_REASONS = [
@@ -115,12 +117,12 @@ export function startAnswers(order: OrderStart['order']): OrderReviewAnswers {
   const answers = newAnswers();
   const formData = order.formData ?? {};
   answers.resolvedApplications = applicationDecisions(formData).flatMap(({ genAppId, decision }) =>
-    decision === 'DISPOSED' ? [genAppId] : []
+    disposes(decision) ? [genAppId] : []
   );
   const kind = order.orderType ? claimOutcome(order.orderType, formData).kind : undefined;
   if (answers.resolvedApplications.length || (kind && ENDS_CLAIM.includes(kind))) {
     answers.finalOrder = 'yes';
-  } else if (kind === 'NO_ORDER') {
+  } else if (kind && kind !== 'OTHER') {
     answers.finalOrder = 'no';
   }
   const restore = restoreByDate(order.orderType, formData);
@@ -267,14 +269,17 @@ export function resolvableApplications({ order, caseContext }: OrderReviewSessio
 
 /**
  * What the order decides about each application: those the judge listed for a hearing, which stay open, and those
- * court staff say it resolves, which start as the ones the judge's answers dispose of.
+ * court staff say it resolves, which start as the ones the judge's answers dispose of. One the judge decided is
+ * resolved as the judge decided it; one court staff add is resolved by the order's wording, which alone says how.
  */
 export function issuedDecisions(review: OrderReviewSession): ApplicationDecision[] {
+  const judges = applicationDecisions(review.order.formData);
+  const decided = new Map(judges.map(({ genAppId, decision }) => [genAppId, decision]));
   return [
-    ...applicationDecisions(review.order.formData).filter(({ decision }) => decision === 'LISTED'),
+    ...judges.filter(({ decision }) => !disposes(decision)),
     ...resolvableApplications(review)
       .filter(({ id }) => review.answers.resolvedApplications?.includes(id))
-      .map(({ id }) => ({ genAppId: id, decision: 'DISPOSED' as const })),
+      .map(({ id }) => ({ genAppId: id, decision: decided.get(id) ?? ('DISPOSED' as const) })),
   ];
 }
 
@@ -324,6 +329,9 @@ export function reviewRequest(
       partiesToServe: serveAllParties ? [] : answers.partiesToServe,
       seal: answers.seal,
       restitutionPermitted: answers.restitutionPermission === 'yes',
+      // Any order's form can transfer enforcement; court staff also record it of an outright order the judge wrote.
+      highCourtEnforcement:
+        transfersEnforcement(formData) || (issuesFreeForm(review) && recordsEnforcementTransfer(answers.orderDetails)),
       ...moneyJudgmentsRequest(answers.moneyJudgments),
     },
   };

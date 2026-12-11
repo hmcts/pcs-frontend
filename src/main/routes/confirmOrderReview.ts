@@ -44,7 +44,7 @@ import {
   orderDetailsRows,
   validateOrderDetails,
 } from '@utils/orderDetails';
-import { applicationDecisions } from '@utils/orderOutcome';
+import { applicationDecisions, disposes } from '@utils/orderOutcome';
 import {
   MAX_QUERY_LENGTH,
   MAX_REVIEW_DATES,
@@ -219,11 +219,11 @@ function applicationChoices(review: OrderReviewSession) {
   const partyName = partyNamesOf(review);
   const disposed = new Set(
     applicationDecisions(review.order.formData).flatMap(({ genAppId, decision }) =>
-      decision === 'DISPOSED' ? [genAppId] : []
+      disposes(decision) ? [genAppId] : []
     )
   );
   const resolved = new Set(
-    issuedDecisions(review).flatMap(({ genAppId, decision }) => (decision === 'DISPOSED' ? [genAppId] : []))
+    issuedDecisions(review).flatMap(({ genAppId, decision }) => (disposes(decision) ? [genAppId] : []))
   );
   return resolvableApplications(review).map(({ id, reference, applicant, applicantPartyId }) => {
     const party = partyName(applicantPartyId);

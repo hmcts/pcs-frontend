@@ -710,6 +710,41 @@ describe('confirm order review', () => {
       expect(review.issue.order.orderType).toBe('FREE_FORM');
       expect(review.issue.order.html).toContain('Possession of the property on or before 4 December 2026.');
     });
+
+    const issued = async (answers: Record<string, string>) => {
+      expect((await app.post(RECORD, recordAnswers(answers))).location).toBe(CHECK_YOUR_ANSWERS);
+      await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }));
+      const [review] = submittedReviews() as { issue: { claimOutcome: unknown; highCourtEnforcement: boolean } }[];
+      return review.issue;
+    };
+
+    it('records how the claim is adjourned', async () => {
+      const issue = await issued({ 'order-does': 'adjournment', adjournment: 'generally' });
+
+      expect(issue.claimOutcome).toEqual({ kind: 'ADJOURNED_GENERALLY' });
+      expect(issue.highCourtEnforcement).toBe(false);
+    });
+
+    it('records that an outright order transfers enforcement to the High Court', async () => {
+      const issue = await issued({
+        'order-does': 'outright',
+        'outright-possession': 'forthwith',
+        'outright-grounds': 'discretionary',
+        'outright-transfer': 'yes',
+      });
+
+      expect(issue.highCourtEnforcement).toBe(true);
+    });
+  });
+
+  it("records a transfer of enforcement to the High Court from the Judge's answers", async () => {
+    app = await caseworkerReviewing(await judgesOrder({ edit: () => check('transfer-enforcement', 'yes') }));
+    await issueFromReview(app);
+    await app.post(RECORD, recordAnswers());
+    await app.post(CHECK_YOUR_ANSWERS, form({ action: 'continue' }));
+
+    const [review] = submittedReviews() as { issue: { highCourtEnforcement: boolean } }[];
+    expect(review.issue.highCourtEnforcement).toBe(true);
   });
 
   it('does not ask what an order the judge made from its answers does', async () => {
@@ -1010,8 +1045,9 @@ describe('confirm order review', () => {
 
       expect(await recorded()).toEqual([GA1, GA2]);
       expect((await offered()).map(({ checked }) => checked)).toEqual([true, true]);
+      // The Judge's decision is issued as the Judge made it; the one court staff add is in the order's wording.
       expect(await issuedDecisions()).toEqual([
-        { genAppId: 'gen-app-1', decision: 'DISPOSED' },
+        { genAppId: 'gen-app-1', decision: 'DISMISSED' },
         { genAppId: 'gen-app-2', decision: 'DISPOSED' },
       ]);
     });
@@ -1022,7 +1058,7 @@ describe('confirm order review', () => {
       await app.post(RECORD, recordAnswers({ 'final-order': 'yes', 'resolved-applications': 'gen-app-1' }));
 
       expect(await recorded()).toEqual([GA1]);
-      expect(await issuedDecisions()).toEqual([{ genAppId: 'gen-app-1', decision: 'DISPOSED' }]);
+      expect(await issuedDecisions()).toEqual([{ genAppId: 'gen-app-1', decision: 'DISMISSED' }]);
     });
 
     it('leaves open an application the Judge disposed of when court staff clear it', async () => {
@@ -1219,6 +1255,7 @@ describe('confirm order review', () => {
             reviewDates: [{ date: '2027-03-05', reason: 'UNLESS_ORDER', description: 'Check compliance' }],
             moneyJudgments: [],
             restitutionPermitted: true,
+            highCourtEnforcement: false,
             nextStepsComplete: true,
             serveAllParties: true,
             partiesToServe: [],

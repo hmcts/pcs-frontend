@@ -188,12 +188,16 @@ export function orderDetailsRequest(answers: OrderDetailsAnswers): ClaimOutcome 
         possessionDate: isoDate(answers, 'suspended-date'),
         possessionTime: isoTime(answers['suspended-time'] ?? ''),
       };
-    // Asked as the free-form categories agree, but an adjournment manages the case without deciding the claim.
     case 'adjournment':
-      return { kind: 'NO_ORDER' };
+      return { kind: answers.adjournment === 'generally' ? 'ADJOURNED_GENERALLY' : 'ADJOURNED_TO_HEARING' };
     case 'strike-out':
       return { kind: upper(answers['strike-out']) as ClaimOutcome['kind'] };
     default:
       return { kind: 'OTHER' };
   }
+}
+
+/** Whether court staff record that a free-form order transfers enforcement to the High Court, asked of an outright one. */
+export function recordsEnforcementTransfer(answers: OrderDetailsAnswers): boolean {
+  return answers['order-does'] === 'outright' && answers['outright-transfer'] === 'yes';
 }
