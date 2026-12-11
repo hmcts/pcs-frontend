@@ -55,6 +55,7 @@ export function applyUploadValidationToComponent(
     component.allowedExtensions = types.map(type => type.extension).join(',');
     component.maxFileSize = bytesToMb(maxBytes);
     component.errorWrongType = t(`common:${wrongTypeKey}`);
+    component.errorFileEmpty = t('common:errors.documentUpload.fileEmptyOrDamaged');
     component.errorFileTooLarge = t(`common:${tooLargeKey}`, { maxSize: formatSizeForDisplay(bytesToMb(maxBytes)) });
   }
 }

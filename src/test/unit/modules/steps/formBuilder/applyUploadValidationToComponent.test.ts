@@ -84,5 +84,6 @@ describe('applyUploadValidationToComponent', () => {
     expect(component.maxFileSize).toBe(20);
     expect(component.errorWrongType).toBe('common:testRestriction.wrongType');
     expect(component.errorFileTooLarge).toBe('common:testRestriction.tooLarge(maxSize=20MB)');
+    expect(component.errorFileEmpty).toBe('common:errors.documentUpload.fileEmptyOrDamaged');
   });
 });

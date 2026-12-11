@@ -72,6 +72,7 @@ function setupDOM() {
            data-max-file-size-mb="1024"
            data-error-wrong-type="Wrong file type"
            data-error-file-too-large="File too large"
+           data-error-file-empty="File empty or damaged"
            data-error-delete="Delete failed"
            data-error-summary-title="There is a problem"
            data-delete-button-text="Remove">
@@ -104,6 +105,7 @@ function setupDOMWithMediaAndFilenameCaps() {
            data-max-filename-length="255"
            data-error-wrong-type="Wrong file type"
            data-error-file-too-large="File too large"
+           data-error-file-empty="File empty or damaged"
            data-error-file-too-large-media="Image too large"
            data-error-filename-too-long="Filename too long"
            data-error-delete="Delete failed"
@@ -201,6 +203,11 @@ describe('multi-file-upload', () => {
       expect(() => capturedHooks.entryHook(null, { name: 'big.pdf', size: maxBytes + 1 })).toThrow('too_large');
       const summary = document.querySelector('.govuk-error-summary');
       expect(summary!.textContent).toContain('File too large');
+    });
+
+    it('throws for an empty file with the empty-or-damaged message', () => {
+      expect(() => capturedHooks.entryHook(null, { name: 'empty.pdf', size: 0 })).toThrow('empty_file');
+      expect(document.querySelector('.govuk-error-summary')!.textContent).toContain('File empty or damaged');
     });
 
     it('allows valid files without error', () => {
