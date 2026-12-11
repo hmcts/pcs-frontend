@@ -76,6 +76,6 @@ export function addPaymentConditions(
 
   list.item(
     `${prefix}-payment-priority`,
-    `Payment of the above instalments made to ${claimant} shall be applied first to any arrears prior to any order for costs.`
+    `The above payments made to ${claimant} shall be applied first to any arrears prior to any order for costs.`
   );
 }

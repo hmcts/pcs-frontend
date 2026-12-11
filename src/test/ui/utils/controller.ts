@@ -88,7 +88,14 @@ function getExecutor(): { page: Page } {
 async function detectPageNavigation(): Promise<boolean> {
   const executor = getExecutor();
   const currentUrl = executor.page.url();
-  const testPages = ['start-now', 'choose-an-application', 'start-evidence-upload', 'claims', 'make-order'];
+  const testPages = [
+    'access-your-case',
+    'start-now',
+    'choose-an-application',
+    'start-evidence-upload',
+    'claims',
+    'make-order',
+  ];
   if (!startAxeAudit && testPages.some(page => currentUrl.includes(page))) {
     startAxeAudit = true;
     startFunctionalTests = true;
@@ -177,7 +184,8 @@ export async function performAction(
   let displayFieldName = fieldName;
   let displayValue = value ?? fieldName;
 
-  if (typeof fieldName === 'string' && fieldName.toLowerCase() === 'password' && typeof value === 'string') {
+  // Matches "Password" and hmcts-access's "Enter your password".
+  if (typeof fieldName === 'string' && fieldName.toLowerCase().includes('password') && typeof value === 'string') {
     displayValue = '*'.repeat(value.length);
   } else if (typeof fieldName === 'object' && fieldName !== null && 'password' in fieldName) {
     const obj = fieldName as Record<string, never>;

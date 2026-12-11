@@ -9,7 +9,6 @@ export const exemptLandLord = {
   imNotSureRadioOption: `I’m not sure`,
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,
   selectIfYouAgreeWithExemptLandLordErrorMessage: `Select whether your landlord is an exempt landlord under Part 1 of the Housing (Wales) Act 2014`,
   feedbackLink: `feedback (opens in new tab)`,

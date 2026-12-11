@@ -2,7 +2,6 @@ export const counterclaimYouNeedToApplyForHelpWithYourFees = {
   mainHeader: `You need to apply for help with your counterclaim fee`,
   backLink: `Back`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   youNeedToParagraph: `You need to`,
   applyForHelpWithFeeLink: `apply for Help with Fees (opens in new tab)`,
   beforeYouCanContinueParagraph: `before you can continue with this counterclaim.`,

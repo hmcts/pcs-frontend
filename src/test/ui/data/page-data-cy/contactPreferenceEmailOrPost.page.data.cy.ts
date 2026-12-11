@@ -16,11 +16,10 @@ export const contactPreferenceEmailOrPost = {
   missingDomainExtensionTextInput: `user@example.`,
   saveAndContinueButton: `Cadw a pharhau`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
-  cymraegLink: `Cymraeg`,
   thereIsAProblemErrorMessageHeader: `Mae yna broblem`,
   selectHowYouWantToReceiveUpdatesErrorMessage: `Dewiswch sut ydych chi eisiau cael diweddariadau`,
   enterEmailAddressErrorMessage: `Nodwch eich cyfeiriad e-bost`,
   invalidEmailAddressErrorMessage: `Rhowch gyfeiriad e-bost yn y fformat cywir, er enghraifft enw@enghraifft.com`,
-  feedbackLink: `adborth (yn agor mewn tab newydd`,
+  feedbackLink: `adborth (yn agor mewn tab newydd)`,
   pageSlug: `contact-preferences-email-or-post`,
 };

@@ -4,7 +4,6 @@ export const counterClaimHaveYouAppliedForHelp = {
   yesRadioOption: `Yes`,
   noRadioOption: `No`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   saveAndContinueButton: `Save and continue`,
   enterHelpWithFeeReferenceHiddenTextLabel: 'Enter the defendant’s Help with Fees reference number',
   helpWithFeeReferenceTextInput: `HWF-A1B-23C`,

@@ -146,19 +146,19 @@ describe('make an order: limits', () => {
   it('takes adjourned payments every week, fortnight or month', async () => {
     const payments = {
       'adj-type': 'generally',
-      'adj-gen': 'payments',
-      'adj-gen-payments-amount': '100',
-      'adj-gen-payments-date-day': '1',
-      'adj-gen-payments-date-month': '10',
-      'adj-gen-payments-date-year': '2026',
+      'adj-gen-payment-terms': 'instalments',
+      'adj-gen-instalment-amount': '100',
+      'adj-gen-instalment-date-day': '1',
+      'adj-gen-instalment-date-month': '10',
+      'adj-gen-instalment-date-year': '2026',
     };
-    expect(await errors('tab-adjournment', { ...payments, 'adj-gen-payments-frequency': 'fortnightly' })).toEqual([]);
-    expect(await errors('tab-adjournment', { ...payments, 'adj-gen-payments-frequency': 'yearly' })).toEqual([
+    expect(await errors('tab-adjournment', { ...payments, 'adj-gen-instalment-frequency': 'fortnightly' })).toEqual([]);
+    expect(await errors('tab-adjournment', { ...payments, 'adj-gen-instalment-frequency': 'yearly' })).toEqual([
       'Select weekly, fortnightly or monthly payments',
     ]);
   });
 
-  it('needs a real time for a hearing on a specific date', async () => {
+  it('takes a hearing on a specific date with no time, but not one it cannot read', async () => {
     const hearing = {
       'adj-type': 'further-hearing',
       'adj-when': 'specific',
@@ -167,11 +167,9 @@ describe('make an order: limits', () => {
       'adj-hearing-date-specific-year': '2026',
       'adj-time-estimate-minutes': '30',
     };
-    // The times parseTime reads are its unit test's; here, that the page asks for one it can read.
+    // The times parseTime reads are its unit test's; here, that the page refuses one it cannot read.
     expect(await errors('tab-adjournment', { ...hearing, 'adj-specific-time': '2 p.m.' })).toEqual([]);
-    expect(await errors('tab-adjournment', { ...hearing, 'adj-specific-time': '' })).toEqual([
-      'Enter the time of hearing',
-    ]);
+    expect(await errors('tab-adjournment', { ...hearing, 'adj-specific-time': '' })).toEqual([]);
     expect(await errors('tab-adjournment', { ...hearing, 'adj-specific-time': 'after lunch' })).toEqual([
       'Enter a valid time of hearing, like 10:30am or 14:30',
     ]);

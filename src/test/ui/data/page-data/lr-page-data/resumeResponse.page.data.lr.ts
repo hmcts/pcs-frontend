@@ -9,7 +9,6 @@ export const resumeResponse = {
   noRadioOption: `No`,
   saveAndContinueButton: `Continue`,
   backLink: `Back`,
-  cymraegLink: `Cymraeg`,
   feedbackLink: `feedback`,
   pageSlug: `resume-response`,
 };

@@ -8,7 +8,6 @@ export const contactPreferencesTextMessage = {
   ukMobileNumberHiddenTextLabel: `UK mobile number`,
   ukMobileNumberTextInput: `07459444434`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   backLink: `Back`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,
   selectIfYouWantErrorMessage: `Select if you want to be contacted by text message.`,

@@ -20,7 +20,6 @@ export const freeLegalAdvice = {
   preferNotToSayRadioOption: `Prefer not to say`,
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   backLink: `Back`,
   youMustSayAboutFreeLegalAdviceErrorMessage: `You must say if you've had any free legal advice`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,

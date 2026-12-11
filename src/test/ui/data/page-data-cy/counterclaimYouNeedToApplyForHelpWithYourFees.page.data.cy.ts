@@ -2,7 +2,6 @@ export const counterclaimYouNeedToApplyForHelpWithYourFees = {
   mainHeader: `Mae arnoch angen gwneud cais am help i dalu ffi eich gwrth-hawliad`,
   backLink: `Yn ôl`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
-  cymraegLink: `Cymraeg`,
   youNeedToParagraph: `Mae arnoch angen gwneud cais am`,
   applyForHelpWithFeeLink: ` Help i Dalu Ffioedd (yn agor mewn tab newydd) `,
   beforeYouCanContinueParagraph: `cyn y gallwch barhau â'r gwrth-hawliad hwn.`,
