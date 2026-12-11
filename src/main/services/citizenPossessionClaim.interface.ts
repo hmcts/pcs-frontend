@@ -146,6 +146,29 @@ export type RentIntervalUnit = (typeof RENT_INTERVAL_UNITS)[number];
 
 export type ProofType = 'UPLOAD_STATEMENT' | 'TABLE';
 
+export type NoticeType = 'NOTICE_SEEKING_POSSESSION' | 'NOTICE_TO_QUIT' | 'OTHER';
+
+export const NOTICE_METHODS = [
+  'FIRST_CLASS_POST',
+  'PERMITTED_PLACE',
+  'PERSONALLY_HANDED',
+  'EMAIL',
+  'OTHER_ELECTRONIC',
+  'OTHER',
+] as const;
+
+export type NoticeMethod = (typeof NOTICE_METHODS)[number];
+
+/** The date and details fields under each way of serving notice. */
+export const NOTICE_METHOD_DETAILS: Record<NoticeMethod, { date: string; details?: string }> = {
+  FIRST_CLASS_POST: { date: 'postedDate' },
+  PERMITTED_PLACE: { date: 'deliveredDate' },
+  PERSONALLY_HANDED: { date: 'handedDate', details: 'handedToName' },
+  EMAIL: { date: 'emailedDate', details: 'emailedTo' },
+  OTHER_ELECTRONIC: { date: 'otherElectronicDate', details: 'otherElectronicDetails' },
+  OTHER: { date: 'otherMethodDate', details: 'otherMethodDetails' },
+};
+
 export type LegislativeCountry = 'England' | 'Wales';
 
 export type ClaimantKind = 'INDIVIDUAL' | 'ORGANISATION';
@@ -247,9 +270,27 @@ export interface CitizenPossessionClaim {
     regulatedGrounds?: RegulatedGround[];
     regulatedGroundReasons?: CcdCollectionItem<GroundReason>[];
   };
-  /** Only whether notice was served is read here: the rent arrears section asks about arrears at the notice date if it was. */
   notice?: {
     noticeServed?: YesNo;
+    noNoticeReason?: string;
+    noticeType?: NoticeType;
+    noticeTypeOther?: string;
+    /** Wales only: the notice served, typed in, for example Form RHW20. */
+    walesNoticeType?: string;
+    noticeMethods?: NoticeMethod[];
+    postedDate?: string;
+    deliveredDate?: string;
+    handedToName?: string;
+    handedDate?: string;
+    emailedTo?: string;
+    emailedDate?: string;
+    otherElectronicDetails?: string;
+    otherElectronicDate?: string;
+    otherMethodDetails?: string;
+    otherMethodDate?: string;
+    noticeAvailable?: YesNo;
+    noticeUnavailableReason?: string;
+    noticeDocuments?: ClaimDocuments;
   };
   rentArrears?: {
     rentAmount?: string;

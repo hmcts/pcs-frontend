@@ -28,6 +28,12 @@ import { step as groundReason } from './ground-reason';
 import { step as individualOrOrganisation } from './individual-or-organisation';
 import { step as moneyJudgment } from './money-judgment';
 import { step as multipleClaimants } from './multiple-claimants';
+import { step as noticeAvailable } from './notice-available';
+import { step as noticeCya } from './notice-cya';
+import { step as noticeDetails } from './notice-details';
+import { step as noticeMethod } from './notice-method';
+import { step as noticeServed } from './notice-served';
+import { step as noticeType } from './notice-type';
 import { step as organisationName } from './organisation-name';
 import { step as otherGrounds } from './other-grounds';
 import { step as otherGroundsClaim } from './other-grounds-claim';
@@ -57,8 +63,10 @@ import { step as tenancyCya } from './tenancy-cya';
 import { step as tenancyDetails } from './tenancy-details';
 import { step as tenancyStartDate } from './tenancy-start-date';
 import { step as tenancyType } from './tenancy-type';
+import { step as uploadNotice } from './upload-notice';
 import { step as uploadRentStatement } from './upload-rent-statement';
 import { step as uploadTenancyAgreement } from './upload-tenancy-agreement';
+import { step as walesNoticeType } from './wales-notice-type';
 import { step as yourDetails } from './your-details';
 
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
@@ -103,6 +111,14 @@ export const stepRegistry: Record<string, StepDefinition> = {
   'other-grounds-claim': otherGroundsClaim,
   'other-grounds': otherGrounds,
   'ground-reason': groundReason,
+  'notice-details': noticeDetails,
+  'notice-served': noticeServed,
+  'notice-type': noticeType,
+  'wales-notice-type': walesNoticeType,
+  'notice-method': noticeMethod,
+  'notice-available': noticeAvailable,
+  'upload-notice': uploadNotice,
+  'notice-cya': noticeCya,
   'tenancy-cya': tenancyCya,
   'rent-arrears': rentArrears,
   'rent-amount': rentAmount,

@@ -12,12 +12,15 @@ import { CcdCaseModel } from '@services/ccdCaseData.model';
 import { ccdCaseService } from '@services/ccdCaseService';
 import {
   type CitizenPossessionClaim,
+  NOTICE_METHOD_DETAILS,
+  type NoticeMethod,
   OTHER_GROUND,
   claimsRentArrears,
   hasRegulatedRentArrearsGround,
   isExcludedClaim,
   isOtherTenancyClaim,
   isRegulatedClaim,
+  isWalesClaimData,
   otherTenancyGroundsNeedingReasons,
 } from '@services/citizenPossessionClaim.interface';
 
@@ -195,7 +198,35 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
     delete grounds.groundReasons;
   }
   if (notice?.noticeServed === 'NO') {
+    normalised.notice = { noticeServed: 'NO', noNoticeReason: notice.noNoticeReason };
     delete rentArrears?.arrearsAtNoticeDate;
+  }
+  if (notice?.noticeMethods) {
+    const details = notice as Record<string, unknown>;
+    for (const [method, { date, details: detail }] of Object.entries(NOTICE_METHOD_DETAILS)) {
+      if (!notice.noticeMethods.includes(method as NoticeMethod)) {
+        delete details[date];
+        if (detail) {
+          delete details[detail];
+        }
+      }
+    }
+  }
+  if (notice?.noticeType && notice.noticeType !== 'OTHER') {
+    delete notice.noticeTypeOther;
+  }
+  // England and Wales ask different notice types, so a change of country drops the other country's answer
+  if (notice && isWalesClaimData(normalised)) {
+    delete notice.noticeType;
+    delete notice.noticeTypeOther;
+  } else if (notice) {
+    delete notice.walesNoticeType;
+  }
+  if (notice?.noticeAvailable === 'NO') {
+    delete notice.noticeDocuments;
+  }
+  if (notice?.noticeAvailable === 'YES') {
+    delete notice.noticeUnavailableReason;
   }
   if (rentArrears) {
     delete rentArrears.otherFrequencyDetails;

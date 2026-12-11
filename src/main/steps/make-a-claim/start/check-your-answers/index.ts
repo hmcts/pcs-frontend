@@ -13,10 +13,10 @@ import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 
 const STEP_NAME = 'check-your-answers';
 const QUESTION_STEPS = [
-  'claimant-type',
   'trespass',
   'property-address',
   'property-country',
+  'claimant-type',
   'who-is-claiming',
 ] as const;
 
@@ -55,7 +55,6 @@ async function summaryRows(req: Request): Promise<SummaryRow[]> {
   const propertyAddress = addressFromBody(answers['property-address'] ?? {}, 'property');
   const country = answers['property-country']?.legislativeCountry;
   const rows = [
-    row('claimant-type', question('claimant-type'), option('claimant-type', answers['claimant-type']?.claimantType)),
     row('trespass', question('trespass'), option('trespass', answers.trespass?.isTrespass)),
     row(
       'property-address',
@@ -73,6 +72,7 @@ async function summaryRows(req: Request): Promise<SummaryRow[]> {
     );
   }
   rows.push(
+    row('claimant-type', question('claimant-type'), option('claimant-type', answers['claimant-type']?.claimantType)),
     row(
       'who-is-claiming',
       question('who-is-claiming'),

@@ -169,6 +169,19 @@
       "WEEKS": "week",
       "MONTHS": "month",
       "YEARS": "year"
+    },
+    "noticeType": {
+      "NOTICE_SEEKING_POSSESSION": "Notice seeking possession",
+      "NOTICE_TO_QUIT": "Notice to quit",
+      "OTHER": "Other"
+    },
+    "noticeMethod": {
+      "FIRST_CLASS_POST": "By first class post or a different service which provides for delivery on the next business day",
+      "PERMITTED_PLACE": "By delivering to or leaving it at a permitted place",
+      "PERSONALLY_HANDED": "By personally handing it to or leaving it with someone",
+      "EMAIL": "By email",
+      "OTHER_ELECTRONIC": "By other electronic method",
+      "OTHER": "Other"
     }
   },
   "summary": {
@@ -225,7 +238,23 @@
       "rentPaymentPattern": "How do they pay their rent?",
       "rentDueWeekday": "Which day of the week is rent due?",
       "rentInterval": "How often should the defendant pay rent?",
-      "statementStart": "What date should your rent statement start?"
+      "statementStart": "What date should your rent statement start?",
+      "noticeServed": "Have you served notice?",
+      "noticeType": "Which type of notice did you serve?",
+      "noticeMethods": "How did you serve notice?",
+      "noticeAvailable": "Can you upload a copy of the notice you served?",
+      "noticeDocuments": "Upload notice of service",
+      "postedDate": "When was the document posted?",
+      "deliveredDate": "When was the notice delivered?",
+      "handedToName": "Who was the notice left with?",
+      "handedDate": "When was the notice handed over?",
+      "emailedTo": "What email address was the notice sent to?",
+      "emailedDate": "When was the email sent?",
+      "otherElectronicDetails": "How was the notice served by other electronic method?",
+      "otherElectronicDate": "When was the notice sent?",
+      "otherMethodDetails": "How did you serve the notice?",
+      "otherMethodDate": "When was the notice served?",
+      "walesNoticeType": "Type of notice served"
     },
     "cards": {
       "aboutYou": "About you and your contact preferences",
@@ -234,7 +263,8 @@
       "tenancy": "About the tenancy and your grounds for possession",
       "rentSummary": "Rent arrears summary",
       "rentStatement": "Rent statement",
-      "proofOfRentArrears": "Proof of rent arrears"
+      "proofOfRentArrears": "Proof of rent arrears",
+      "notice": "About the notice you served"
     },
     "values": {
       "excludedGround": {

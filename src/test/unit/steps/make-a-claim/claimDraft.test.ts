@@ -161,6 +161,93 @@ describe('normaliseClaim', () => {
     expect(normaliseClaim(claim)).not.toBe(claim);
   });
 
+  describe('the notice', () => {
+    it('keeps only the reason once the claimant says no notice was served', () => {
+      expect(
+        normaliseClaim({
+          notice: {
+            noticeServed: 'NO',
+            noNoticeReason: 'Abandoned',
+            noticeType: 'OTHER',
+            noticeTypeOther: 'A letter',
+            noticeMethods: ['FIRST_CLASS_POST'],
+            postedDate: '2026-01-01',
+            noticeAvailable: 'YES',
+            noticeDocuments: [
+              {
+                id: 'd',
+                value: { document_url: '/d', document_binary_url: '/d/binary', document_filename: 'notice.pdf' },
+              },
+            ],
+          },
+          rentArrears: { arrearsAtNoticeDate: '100' },
+        } as CitizenPossessionClaim)
+      ).toEqual({ notice: { noticeServed: 'NO', noNoticeReason: 'Abandoned' }, rentArrears: {} });
+    });
+
+    it('drops the date and details of each way it was served that is no longer ticked', () => {
+      expect(
+        normaliseClaim({
+          notice: {
+            noticeServed: 'YES',
+            noticeMethods: ['EMAIL'],
+            emailedDate: '2026-01-02',
+            emailedTo: 'a@b.test',
+            postedDate: '2026-01-01',
+            handedDate: '2026-01-03',
+            handedToName: 'A Tenant',
+          },
+        })
+      ).toEqual({
+        notice: { noticeServed: 'YES', noticeMethods: ['EMAIL'], emailedDate: '2026-01-02', emailedTo: 'a@b.test' },
+      });
+    });
+
+    it('drops the other notice type’s details unless Other is chosen', () => {
+      expect(
+        normaliseClaim({
+          notice: { noticeServed: 'YES', noticeType: 'NOTICE_TO_QUIT', noticeTypeOther: 'A letter' },
+        } as CitizenPossessionClaim).notice
+      ).toEqual({ noticeServed: 'YES', noticeType: 'NOTICE_TO_QUIT' });
+    });
+
+    it('keeps only the notice type asked in the property’s country', () => {
+      const notice = { noticeServed: 'YES', noticeType: 'NOTICE_TO_QUIT', walesNoticeType: 'Section 173' } as const;
+      expect(
+        normaliseClaim({ eligibility: { legislativeCountry: 'Wales' }, notice } as CitizenPossessionClaim).notice
+      ).toEqual({ noticeServed: 'YES', walesNoticeType: 'Section 173' });
+      expect(
+        normaliseClaim({ eligibility: { legislativeCountry: 'England' }, notice } as CitizenPossessionClaim).notice
+      ).toEqual({ noticeServed: 'YES', noticeType: 'NOTICE_TO_QUIT' });
+    });
+
+    it('drops the copies of the notice once the claimant says they do not have it, and the reason once they do', () => {
+      const documents = [
+        { id: 'd', value: { document_url: '/d', document_binary_url: '/d/binary', document_filename: 'notice.pdf' } },
+      ];
+      expect(
+        normaliseClaim({
+          notice: {
+            noticeServed: 'YES',
+            noticeAvailable: 'NO',
+            noticeUnavailableReason: 'Lost',
+            noticeDocuments: documents,
+          },
+        } as CitizenPossessionClaim).notice
+      ).toEqual({ noticeServed: 'YES', noticeAvailable: 'NO', noticeUnavailableReason: 'Lost' });
+      expect(
+        normaliseClaim({
+          notice: {
+            noticeServed: 'YES',
+            noticeAvailable: 'YES',
+            noticeUnavailableReason: 'Lost',
+            noticeDocuments: documents,
+          },
+        } as CitizenPossessionClaim).notice
+      ).toEqual({ noticeServed: 'YES', noticeAvailable: 'YES', noticeDocuments: documents });
+    });
+  });
+
   describe('the tenancy and grounds', () => {
     const REASON = (ground: string) => ({ id: ground, value: { ground, reason: 'Because' } });
 
