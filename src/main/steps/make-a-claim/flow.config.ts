@@ -2,10 +2,12 @@ import { MAKE_A_CLAIM_ROUTE } from '../../constants/makeAClaimRoutes';
 
 import { MAKE_A_CLAIM_EVENT_ID } from './claimDraft';
 import {
+  asksArrearsAtNotice,
   asksEnglandNoticeType,
   asksEnglandOtherGrounds,
   asksEnglandRentArrearsGrounds,
   asksLicensedAgent,
+  asksNoticeWarning,
   asksOwedRent,
   asksProofType,
   asksRentDueDay,
@@ -104,14 +106,14 @@ export const flowConfig: JourneyFlowConfig = {
     'other-grounds': { showCondition: asksEnglandOtherGrounds },
     'wales-grounds': { showCondition: asksWalesGrounds },
     'ground-reason': { showCondition: needsGroundReasons },
+    'notice-warning': { showCondition: asksNoticeWarning },
     'notice-type': { showCondition: asksEnglandNoticeType },
     'wales-notice-type': { showCondition: asksWalesNoticeType },
     'notice-method': { showCondition: noticeServed },
+    'arrears-at-notice': { showCondition: asksArrearsAtNotice },
     'notice-available': { showCondition: noticeServed },
     'upload-notice': { showCondition: hasNoticeCopy },
     'rent-payment-pattern': { showCondition: asksRentPaymentPattern },
-    // Asked only when notice was served, which the notice section records.
-    'arrears-at-notice': { showCondition: noticeServed },
     'arrears-proof': { showCondition: asksProofType },
     'upload-rent-statement': { showCondition: uploadsRentStatement },
     'rent-due-day': { showCondition: asksRentDueDay },

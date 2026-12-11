@@ -74,6 +74,8 @@ async function rowsOf(path: string): Promise<Map<string, string>> {
   );
 }
 
+const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
+
 describe('the notice you served', () => {
   it('asks an England claim the type, how it was served and for a copy, in that order', async () => {
     app = await bootMakeAClaim();
@@ -114,15 +116,58 @@ describe('the notice you served', () => {
     expect(notice.postedDate).toBeUndefined();
   });
 
-  it('goes straight to the summary when notice was not served, keeping the reason', async () => {
+  it('warns after No to notice served, keeping the reason, then goes on to the summary', async () => {
     app = await bootMakeAClaim();
     givenClaim(BEFORE_NOTICE);
 
     expect(
       (await app.post(claimPath('notice-served'), { noticeServed: 'no', 'noticeServed.noNoticeReason': 'Not needed' }))
         .location
-    ).toBe(next('notice-cya'));
+    ).toBe(next('notice-warning'));
     expect(storedClaim().notice).toMatchObject({ noticeServed: 'NO', noNoticeReason: 'Not needed' });
+
+    const warning = await page(claimPath('notice-warning'));
+    expect(warning.title).toMatch(/^You should serve notice to the defendants – /);
+    expect(warning.querySelector('h1')?.textContent?.trim()).toBe('You should serve notice to the defendants');
+    expect(warning.querySelector('.govuk-warning-text__text')?.textContent?.replace(/\s+/g, ' ')).toContain(
+      'You can continue to make your possession claim, but a judge might not grant a possession order if notice has not been served correctly.'
+    );
+    const body = text(warning.body.innerHTML);
+    expect(body).toContain(
+      'Before you make a possession claim, you should give the defendants notice of your intention to begin possession proceedings and wait for the notice period to expire. Each ground for possession has a specific notice period.'
+    );
+    expect(body).toContain('Further information on the notice periods for each ground can be found at:');
+    const guidance =
+      'www.gov.uk/government/publications/understanding-the-possession-action-process-guidance-for-landlords-and-tenants';
+    const link = [...warning.querySelectorAll('a.govuk-link')].find(anchor => anchor.textContent?.trim() === guidance);
+    expect(link?.getAttribute('href')).toBe(`https://${guidance}`);
+    expect(warning.querySelector('button[name="action"]')?.textContent?.trim()).toBe('Continue');
+    expect(body).not.toContain('Save for later');
+    expect((await app.post(claimPath('notice-warning'), {})).location).toBe(next('notice-cya'));
+  });
+
+  it('warns after a Change from check your answers turns notice served to No', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(BEFORE_NOTICE);
+    await app.post(claimPath('notice-served'), { noticeServed: 'no', 'noticeServed.noNoticeReason': 'Not needed' });
+    await app.post(claimPath('notice-warning'), {});
+    await app.post(claimPath('notice-cya'), {});
+
+    const changed = await app.post(`${claimPath('notice-served')}?returnTo=notice-cya`, {
+      noticeServed: 'no',
+      'noticeServed.noNoticeReason': 'Changed my mind',
+    });
+    expect(changed.location).toBe(`${claimPath('notice-warning')}?returnTo=notice-cya`);
+  });
+
+  it('does not warn a claim for a property in Wales, which says why it is not under an occupation contract instead', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WALES_BEFORE_NOTICE);
+
+    expect(
+      (await app.post(claimPath('notice-served'), { noticeServed: 'no', 'noticeServed.noNoticeReason': 'Not needed' }))
+        .location
+    ).toBe(next('notice-cya'));
   });
 
   it('checks the format of the email address the notice was sent to, and names each method in its date errors', async () => {

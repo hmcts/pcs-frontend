@@ -28,9 +28,8 @@ describe('the rent arrears pages', () => {
     ['rent-frequency', { rentArrears: { rentFrequency: 'OTHER' } }, 'rent-payment-pattern'],
     ['rent-frequency', { rentArrears: { rentFrequency: 'MONTHLY' } }, 'current-arrears'],
     ['rent-payment-pattern', { rentArrears: { rentFrequency: 'OTHER' } }, 'current-arrears'],
-    ['current-arrears', { notice: { noticeServed: 'YES' } }, 'arrears-at-notice'],
+    ['current-arrears', { notice: { noticeServed: 'YES' } }, 'money-judgment'],
     ['current-arrears', { notice: { noticeServed: 'NO' } }, 'money-judgment'],
-    ['arrears-at-notice', { notice: { noticeServed: 'YES' } }, 'money-judgment'],
     ['money-judgment', {}, 'recovery-steps'],
     ['recovery-steps', {}, 'rent-summary'],
     ['rent-summary', { rentArrears: { rentFrequency: 'MONTHLY' } }, 'arrears-proof'],
@@ -99,8 +98,7 @@ describe('the rent arrears pages', () => {
     await expect(previous(other, 'upload-rent-statement')).resolves.toBe('rent-summary');
     await expect(previous(other, 'rent-summary')).resolves.toBe('recovery-steps');
     await expect(previous(other, 'recovery-steps')).resolves.toBe('money-judgment');
-    await expect(previous(other, 'money-judgment')).resolves.toBe('arrears-at-notice');
-    await expect(previous(other, 'arrears-at-notice')).resolves.toBe('current-arrears');
+    await expect(previous(other, 'money-judgment')).resolves.toBe('current-arrears');
     await expect(previous(other, 'current-arrears')).resolves.toBe('rent-payment-pattern');
     await expect(previous(other, 'rent-payment-pattern')).resolves.toBe('rent-frequency');
   });

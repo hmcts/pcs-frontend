@@ -324,7 +324,9 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   }
   if (notice?.noticeServed === 'NO') {
     normalised.notice = { noticeServed: 'NO', noNoticeReason: notice.noNoticeReason };
-    delete rentArrears?.arrearsAtNoticeDate;
+  }
+  if (rentArrears && (notice?.noticeServed === 'NO' || !claimsRentArrears(normalised))) {
+    delete rentArrears.arrearsAtNoticeDate;
   }
   if (notice?.noticeMethods) {
     const details = notice as Record<string, unknown>;

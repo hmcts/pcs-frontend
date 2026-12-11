@@ -459,6 +459,7 @@ const AWAITING_TRANSLATION = new Set<string>([
   'makeAClaim/noticeDetails.json',
   'makeAClaim/noticeServed.json',
   'makeAClaim/noticeType.json',
+  'makeAClaim/noticeWarning.json',
   'makeAClaim/walesNoticeType.json',
   'makeAClaim/noticeMethod.json',
   'makeAClaim/noticeAvailable.json',
