@@ -58,6 +58,9 @@ withPipeline(type, product, component) {
     if (e2eSpec?.trim()) {
       env.E2E_SPEC = e2eSpec.trim()
     }
+
+    // PR runs only, including enable_full_functional_tests; master and nightly keep playwright.config.ts's default of 2.
+    env.E2E_WORKERS = '4'
     if (githubApi.getLabelsbyPattern(env.BRANCH_NAME, "enable_all_page_functional_tests").size() > 0) {
       env.ENABLE_ALL_PAGE_FUNCTIONAL_TESTS = 'true'
     }
