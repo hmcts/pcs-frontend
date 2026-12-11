@@ -7,7 +7,6 @@ export const isTheCourtHearingInTheNext14Days = {
   continueButton: `Continue`,
   cancelLink: `Cancel`,
   backLink: `Back`,
-  cymraegLink: `Cymraeg`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,
   // if the below format is deemed complicated it will replaced as part of https://tools.hmcts.net/jira/browse/HDPI-5815
   errorValidationType: { one: `radioOptions`, two: `textField`, three: `checkBox` },

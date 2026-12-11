@@ -122,7 +122,6 @@ const whatOtherRegularExpensesDoYouHaveDefault = {
   testInputZero: `0.00`,
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   feedbackLink: `feedback`,
   pageSlug: `what-other-regular-expenses-do-you-have`,
 };

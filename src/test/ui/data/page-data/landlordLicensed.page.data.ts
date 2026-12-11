@@ -9,7 +9,6 @@ export const landlordLicensed = {
   iamNotSureRadioOption: `I’m not sure`,
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,
   selectIfYouAgreeWithLandlordsClaimLicensedErrorMessage: `Select if you agree with the landlord’s claim to be licensed`,
   feedbackLink: `feedback (opens in new tab)`,

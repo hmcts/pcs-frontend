@@ -23,7 +23,6 @@ export const startEvidenceUpload = {
   tifList: `TIF/TIFF`,
   youCannotUploadParagraph: `Ni allwch uwchlwytho ffeiliau fideo na sain.`,
   startNowButton: `Dechrau nawr`,
-  cymraegLink: `Cymraeg`,
   backLink: `Yn ôl`,
   feedbackLink: `adborth (yn agor mewn tab newydd)`,
   pageSlug: `start-evidence-upload`,

@@ -5,7 +5,6 @@ export const counterClaimHaveYouAppliedForHelp = {
   yesRadioOption: `Yes`,
   noRadioOption: `No`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   saveAndContinueButton: `Save and continue`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,
   selectIfYouHaveAlreadyAppliedForHelpAdultsErrorMessage: `Select if you have already applied for help with your counterclaim fee?`,

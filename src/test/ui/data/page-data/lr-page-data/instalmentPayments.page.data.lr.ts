@@ -6,7 +6,6 @@ export const instalmentPayments = {
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
   backLink: `Back`,
-  cymraegLink: `Cymraeg`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,
   selectWhetherDefendantWouldLikeToOfferErrorMessage: `Select whether the defendant would like to offer to pay off their arrears in instalments`,
   feedbackLink: `feedback`,

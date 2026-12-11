@@ -32,4 +32,6 @@ export const taskList = {
   yourSupportLink: `Your support`,
   doneDynamicTag: `Done`,
   availableTag: `Available`,
+  completedDynamicTag: `completed`,
+  inProgressDynamicTag: `in progress`,
 };

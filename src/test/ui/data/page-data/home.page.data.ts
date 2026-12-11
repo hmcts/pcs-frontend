@@ -3,4 +3,8 @@ export const home = {
   cymraegLink: `Cymraeg`,
   englishLink: `English`,
   logOutLink: `Sign out`,
+  caseNumberParagraph: `Case number: `,
+  emailAddressTextLabel: 'Email address',
+  passwordTextLabel: 'Password',
+  signInButton: 'Sign in',
 };
