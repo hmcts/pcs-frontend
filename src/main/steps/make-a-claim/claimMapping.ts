@@ -140,10 +140,7 @@ function groundsPageForm(
   };
 }
 
-/**
- * Which list of grounds the tenancy or occupation contract is asked: a regulated or excluded tenancy's, the "Other"
- * short list, or the assured tenancy's or Wales occupation contract's.
- */
+/** Which list of grounds the tenancy or occupation contract is asked: a regulated or excluded tenancy's, the "Other" short list, or the rest. */
 function groundsListOf(claim: CitizenPossessionClaim): 'regulated' | 'excluded' | 'otherTenancy' | 'standard' {
   if (isRegulatedClaim(claim)) {
     return 'regulated';
@@ -155,8 +152,8 @@ function groundsListOf(claim: CitizenPossessionClaim): 'regulated' | 'excluded' 
 }
 
 /**
- * A regulated, an excluded and an "Other" tenancy or occupation contract each have their own grounds, so changing to
- * or from one deletes the grounds chosen for the other type, their reasons, whether rent is owed and the rent arrears
+ * A regulated tenancy and an "Other" tenancy or occupation contract have their own grounds, so changing to or from
+ * one deletes the grounds chosen for the other type, their reasons, whether rent is owed and the rent arrears
  * answers that followed from them.
  */
 function forgetGroundsOfOtherTenancyType(claim: CitizenPossessionClaim): void {
@@ -218,13 +215,14 @@ interface StepMapping {
   unansweredQuery?: (claim: CitizenPossessionClaim) => string | undefined;
 }
 
-export const NOTICE_TYPES = ['NOTICE_SEEKING_POSSESSION', 'NOTICE_TO_QUIT', 'OTHER'] as const;
 export const TENANCY_TYPES = ['ASSURED', 'EXCLUDED', 'REGULATED', 'OTHER'] as const;
 export const OCCUPATION_CONTRACT_TYPES = ['STANDARD_CONTRACT', 'SECURE_CONTRACT', 'OTHER'] as const;
+export const NOTICE_TYPES = ['NOTICE_SEEKING_POSSESSION', 'NOTICE_TO_QUIT', 'OTHER'] as const;
 export const RENT_FREQUENCIES: readonly RentFrequency[] = ['WEEKLY', 'MONTHLY', 'OTHER'];
 export const RENT_PAYMENT_PATTERNS: readonly RentPaymentPattern[] = ['FIXED_INTERVALS', 'INFORMAL'];
 export const RENT_WEEKDAY_VALUES: readonly RentWeekday[] = RENT_WEEKDAYS;
 export const PROOF_TYPES: readonly ProofType[] = ['UPLOAD_STATEMENT', 'TABLE'];
+export const LANGUAGES = ['ENGLISH', 'WELSH', 'ENGLISH_AND_WELSH'] as const;
 export const ORGANISATION_TYPES = ['INDIVIDUAL', 'ORGANISATION'] as const;
 
 /** The prefix of the additional claimant address page's fields. */
@@ -298,16 +296,6 @@ function updateAdditionalClaimant(
   }
 }
 
-export const defendantNameAnswered = (defendant: CitizenDefendant | undefined): boolean =>
-  defendant?.nameKnown === 'NO' ||
-  (defendant?.nameKnown === 'YES' && Boolean(defendant.firstName && defendant.lastName));
-
-export const defendantAddressAnswered = (defendant: CitizenDefendant | undefined): boolean =>
-  defendant?.addressKnown !== undefined &&
-  (defendant.addressKnown === 'NO' ||
-    defendant.addressSameAsProperty === 'YES' ||
-    (defendant.addressSameAsProperty === 'NO' && isCompleteAddress(defendant.address)));
-
 /** Whether every question has been answered for an additional claimant. */
 export function additionalClaimantAnswered(claimant: CitizenAdditionalClaimant | undefined): boolean {
   if (!claimant?.individualOrOrganisation) {
@@ -333,43 +321,6 @@ export function nextAdditionalClaimantIndex(claim: CitizenPossessionClaim): numb
   return unanswered === -1 ? claimants.length : unanswered;
 }
 
-/**
- * The item a remove page is about: by ?id=, so repeating the request once it is gone changes nothing, or by
- * position for an item saved before it had an id.
- */
-export function itemIndexOf(req: Request, items: CcdCollectionItem<unknown>[] | undefined): number | undefined {
-  const id = Array.isArray(req.query?.id) ? req.query.id[0] : req.query?.id;
-  if (typeof id === 'string') {
-    const index = (items ?? []).findIndex(item => item.id === id);
-    return index === -1 ? undefined : index;
-  }
-  const index = indexFromQuery(req.query?.index);
-  return index !== undefined && index < (items ?? []).length && !items?.[index]?.id ? index : undefined;
-}
-
-/** Removes a defendant after the first, for the defendants list's remove link. */
-export function removeDefendant(claim: CitizenPossessionClaim, index: number): void {
-  if (index > 0) {
-    claim.defendants = (claim.defendants ?? []).filter((_, i) => i !== index);
-  }
-}
-
-/** Removes an additional claimant; once none is left the claimant has no other claimants, which they are asked. */
-function removeAdditionalClaimant(claim: CitizenPossessionClaim, index: number): void {
-  claim.additionalClaimants = (claim.additionalClaimants ?? []).filter((_, i) => i !== index);
-  if (!claim.additionalClaimants.length) {
-    delete claim.additionalClaimants;
-    setNested(claim, 'claimant', claimant => {
-      claimant.multipleClaimants = 'NO';
-    });
-  }
-}
-
-/** A new collection item's id, which pcs-api keeps, so a page can name the item rather than its position. */
-function newItemId(): string {
-  return randomUUID();
-}
-
 function setNested<K extends keyof CitizenPossessionClaim>(
   claim: CitizenPossessionClaim,
   key: K,
@@ -385,7 +336,33 @@ function setNested<K extends keyof CitizenPossessionClaim>(
  * Save for later with it blank leaves it unanswered.
  */
 function optionalText(value: unknown, body: FormBody): string | undefined {
-  return body.action === 'saveForLater' ? text(value) : (text(value) ?? '');
+  return isSaveForLater(body) ? text(value) : (text(value) ?? '');
+}
+
+function isSaveForLater(body: FormBody): boolean {
+  return body.action === 'saveForLater';
+}
+
+/**
+ * One of the circumstances pages: an optional answer, answered by Save and continue even when blank. The page carries
+ * its own marker for that, so a blank answer is still answered and Save for later neither answers a page nor
+ * un-answers one. A cleared answer is kept as an empty string, not dropped, so it replaces the saved one.
+ */
+function circumstancesStep(
+  field: 'defendantCircumstances' | 'claimantCircumstances',
+  answeredField: 'defendantCircumstancesAnswered' | 'claimantCircumstancesAnswered'
+): StepMapping {
+  return {
+    toForm: claim => ({ [field]: claim.circumstances?.[field] }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'circumstances', circumstances => {
+        circumstances[field] = text(body[field]) ?? '';
+        if (!isSaveForLater(body)) {
+          circumstances[answeredField] = 'YES';
+        }
+      }),
+    isAnswered: claim => claim.circumstances?.[answeredField] === 'YES',
+  };
 }
 
 function yesNoStep<K extends keyof CitizenPossessionClaim>(
@@ -403,8 +380,8 @@ function yesNoStep<K extends keyof CitizenPossessionClaim>(
   };
 }
 
-/** A yes or no question whose No answer asks why, as for a document the claimant cannot upload or did not serve. */
-function withReason(key: 'tenancy' | 'notice', field: string, reasonField: string): StepMapping {
+/** A yes or no question whose No answer asks why, as for documents the claimant cannot upload. */
+function withReason<K extends 'tenancy' | 'notice'>(key: K, field: string, reasonField: string): StepMapping {
   const read = (claim: CitizenPossessionClaim) => claim[key] as Record<string, string | undefined> | undefined;
   return {
     toForm: claim => ({
@@ -438,36 +415,29 @@ function serviceToForm(field: string, methods: NoticeMethod[] | undefined, detai
   return form;
 }
 
-/** The ways chosen on a how-served page, with the date and details of each and nothing for the others. */
-function serviceFromBody(
-  body: FormBody,
-  field: string
-): { methods: NoticeMethod[]; details: Record<string, string | undefined> } {
-  const methods = checkedValues(body[field], NOTICE_METHODS);
-  const details: Record<string, string | undefined> = {};
-  for (const [method, { date, details: detail }] of Object.entries(NOTICE_METHOD_DETAILS)) {
-    const chosen = methods.includes(method as NoticeMethod);
-    details[date] = chosen ? readDate(body, `${field}.${date}`) : undefined;
-    if (detail) {
-      details[detail] = chosen ? text(body[`${field}.${detail}`]) : undefined;
-    }
-  }
-  return { methods, details };
-}
-
-/**
- * Each way a notice or document was served has its date, and its details where it asks for them, as the how-served
- * page requires before it can be saved.
- */
-function serviceDetailed(methods: NoticeMethod[] | undefined, service: object | undefined): boolean {
-  const fields = (service ?? {}) as ServiceFields;
+/** Whether a way of serving was chosen and every way chosen has its date and, where one is asked, its details. */
+function servedWithDetails(methods: NoticeMethod[] | undefined, details: ServiceFields): boolean {
   return (
-    (methods ?? []).length > 0 &&
+    Boolean(methods?.length) &&
     (methods ?? []).every(method => {
-      const { date, details } = NOTICE_METHOD_DETAILS[method];
-      return Boolean(fields[date]) && (!details || Boolean(fields[details]));
+      const { date, details: detail } = NOTICE_METHOD_DETAILS[method];
+      return Boolean(details[date]) && (!detail || Boolean(details[detail]));
     })
   );
+}
+
+/** The ways chosen on a how-served page, with the date and details of each and nothing for the others. */
+function serviceFromBody(body: FormBody, field: string): ServiceDetails {
+  const methods = checkedValues(body[field], NOTICE_METHODS);
+  const service: ServiceFields = { methods };
+  for (const [method, { date, details }] of Object.entries(NOTICE_METHOD_DETAILS)) {
+    const chosen = methods.includes(method as NoticeMethod);
+    service[date] = chosen ? readDate(body, `${field}.${date}`) : undefined;
+    if (details) {
+      service[details] = chosen ? text(body[`${field}.${details}`]) : undefined;
+    }
+  }
+  return service as ServiceDetails;
 }
 
 type ServedDocument =
@@ -482,21 +452,10 @@ function howServedStep(key: ServedDocument): StepMapping {
     },
     fromForm: (claim, body) =>
       setNested(claim, 'tenancy', tenancy => {
-        const { methods, details } = serviceFromBody(body, 'methods');
-        tenancy[key] = { methods, ...details } as ServiceDetails;
+        tenancy[key] = serviceFromBody(body, 'methods');
       }),
-    isAnswered: claim => serviceDetailed(claim.tenancy?.[key]?.methods, claim.tenancy?.[key]),
+    isAnswered: claim => Boolean(claim.tenancy?.[key]?.methods?.length),
   };
-}
-
-/** Whether Others, when chosen on a grounds page, has its details. */
-function othersDetailed(claim: CitizenPossessionClaim): boolean {
-  return !claim.grounds?.otherGrounds?.includes(OTHER_GROUND) || Boolean(claim.grounds.otherGroundsDetails);
-}
-
-/** Whether the grounds page's own answers are given: a ground chosen, and the details when it is Others. */
-function otherGroundsAnswered(claim: CitizenPossessionClaim): boolean {
-  return Boolean(claim.grounds?.otherGrounds?.length) && othersDetailed(claim);
 }
 
 function moneyStep(field: 'rentAmount' | 'arrearsAtNoticeDate' | 'currentArrears'): StepMapping {
@@ -518,6 +477,16 @@ export function rentStatementRange(claim: CitizenPossessionClaim, req: Request):
     statementStartOf(claim.rentArrears?.rentHistoryTable);
   return statementStart ? { statementStart, statementEnd: todayInLondon() } : undefined;
 }
+
+export const defendantNameAnswered = (defendant: CitizenDefendant | undefined): boolean =>
+  defendant?.nameKnown === 'NO' ||
+  (defendant?.nameKnown === 'YES' && Boolean(defendant.firstName && defendant.lastName));
+
+export const defendantAddressAnswered = (defendant: CitizenDefendant | undefined): boolean =>
+  defendant?.addressKnown !== undefined &&
+  (defendant.addressKnown === 'NO' ||
+    defendant.addressSameAsProperty === 'YES' ||
+    (defendant.addressSameAsProperty === 'NO' && isCompleteAddress(defendant.address)));
 
 /** Remembers the date the claimant gave for this claim's rent statement to start, which the claim itself has no field for. */
 function rememberStatementStart(req: Request, statementStart: string): void {
@@ -608,6 +577,16 @@ export function rentChangeExceedsLimit(
   return input !== undefined && exceedsRentPeriodLimit(input);
 }
 
+/** Whether Others, when chosen on a grounds page, has its details. */
+function othersDetailed(claim: CitizenPossessionClaim): boolean {
+  return !claim.grounds?.otherGrounds?.includes(OTHER_GROUND) || Boolean(claim.grounds.otherGroundsDetails);
+}
+
+/** Whether the grounds page's own answers are given: a ground chosen, and the details when it is Others. */
+function otherGroundsAnswered(claim: CitizenPossessionClaim): boolean {
+  return Boolean(claim.grounds?.otherGrounds?.length) && othersDetailed(claim);
+}
+
 function documentsAnswered(documents: unknown[] | undefined): boolean {
   return Array.isArray(documents) && documents.length > 0;
 }
@@ -626,8 +605,12 @@ export const claimMappings: Record<string, StepMapping> = {
     toForm: claim => ({ firstName: claim.claimant?.firstName, lastName: claim.claimant?.lastName }),
     fromForm: (claim, body) =>
       setNested(claim, 'claimant', claimant => {
-        claimant.firstName = text(body.firstName);
-        claimant.lastName = text(body.lastName);
+        const firstName = text(body.firstName);
+        const lastName = text(body.lastName);
+        if (isAcceptedPersonName(firstName, lastName)) {
+          claimant.firstName = firstName;
+          claimant.lastName = lastName;
+        }
       }),
     isAnswered: claim => Boolean(claim.claimant?.firstName && claim.claimant?.lastName),
   },
@@ -636,7 +619,10 @@ export const claimMappings: Record<string, StepMapping> = {
     toForm: claim => ({ organisationName: claim.claimant?.organisationName }),
     fromForm: (claim, body) =>
       setNested(claim, 'claimant', claimant => {
-        claimant.organisationName = text(body.organisationName);
+        const organisationName = text(body.organisationName);
+        if (isAcceptedName(organisationName, FIELD_LIMITS.organisationName)) {
+          claimant.organisationName = organisationName;
+        }
       }),
     isAnswered: claim => Boolean(claim.claimant?.organisationName),
   },
@@ -714,7 +700,7 @@ export const claimMappings: Record<string, StepMapping> = {
           ? { multipleClaimants: 'no' }
           : {}
         : { multipleClaimants: fromYesNo(claim.claimant?.multipleClaimants) },
-    // Answering No after adding claimants means there are no more to add, so the answered ones stay.
+    // Answering No after adding claimants means there are no more to add, so the ones added stay
     fromForm: (claim, body) => {
       const answered = toYesNo(body.multipleClaimants);
       if (answered === 'NO') {
@@ -754,8 +740,12 @@ export const claimMappings: Record<string, StepMapping> = {
     },
     fromForm: (claim, body, req) =>
       updateAdditionalClaimant(claim, req, claimant => {
-        claimant.firstName = text(body.firstName);
-        claimant.lastName = text(body.lastName);
+        const firstName = text(body.firstName);
+        const lastName = text(body.lastName);
+        if (isAcceptedPersonName(firstName, lastName)) {
+          claimant.firstName = firstName;
+          claimant.lastName = lastName;
+        }
       }),
   },
 
@@ -765,7 +755,10 @@ export const claimMappings: Record<string, StepMapping> = {
     }),
     fromForm: (claim, body, req) =>
       updateAdditionalClaimant(claim, req, claimant => {
-        claimant.organisationName = text(body.organisationName);
+        const organisationName = text(body.organisationName);
+        if (isAcceptedName(organisationName, FIELD_LIMITS.organisationName)) {
+          claimant.organisationName = organisationName;
+        }
       }),
   },
 
@@ -936,9 +929,7 @@ export const claimMappings: Record<string, StepMapping> = {
           }),
         tenancy => tenancy.occupationContractType !== undefined
       ),
-    isAnswered: claim =>
-      claim.tenancy?.occupationContractType !== undefined &&
-      (claim.tenancy.occupationContractType !== 'OTHER' || Boolean(claim.tenancy.otherOccupationContractDetails)),
+    isAnswered: claim => claim.tenancy?.occupationContractType !== undefined,
   },
 
   'occupation-contract-start-date': {
@@ -955,6 +946,40 @@ export const claimMappings: Record<string, StepMapping> = {
   'upload-occupation-contract': {
     isAnswered: claim => documentsAnswered(claim.tenancy?.tenancyAgreementDocuments),
   },
+
+  'epc-available': withReason('tenancy', 'hasEnergyPerformanceCertificate', 'noEnergyPerformanceCertificateReason'),
+
+  'upload-epc': {
+    isAnswered: claim => documentsAnswered(claim.tenancy?.energyPerformanceDocuments),
+  },
+
+  'gas-safety-available': withReason('tenancy', 'hasGasSafetyReport', 'noGasSafetyReportReason'),
+
+  'upload-gas-safety': {
+    isAnswered: claim => documentsAnswered(claim.tenancy?.gasSafetyReportDocuments),
+  },
+
+  'eicr-available': withReason(
+    'tenancy',
+    'hasElectricalInstallationConditionReport',
+    'noElectricalInstallationConditionReason'
+  ),
+
+  'upload-eicr': {
+    isAnswered: claim => documentsAnswered(claim.tenancy?.electricalInstallationDocuments),
+  },
+
+  'epc-served': withReason('tenancy', 'energyPerformanceServed', 'noEnergyPerformanceServedReason'),
+
+  'epc-method': howServedStep('energyPerformanceService'),
+
+  'gas-safety-served': withReason('tenancy', 'gasSafetyReportServed', 'noGasSafetyReportServedReason'),
+
+  'gas-safety-method': howServedStep('gasSafetyReportService'),
+
+  'eicr-served': withReason('tenancy', 'electricalInstallationServed', 'noElectricalInstallationServedReason'),
+
+  'eicr-method': howServedStep('electricalInstallationService'),
 
   'written-terms-served': yesNoStep('tenancy', 'writtenTermsServed', claim => claim.tenancy?.writtenTermsServed),
 
@@ -984,9 +1009,7 @@ export const claimMappings: Record<string, StepMapping> = {
           tenancy.licensedAgentRegistrationNumber = undefined;
         }
       }),
-    isAnswered: claim =>
-      claim.tenancy?.rentSmartWalesLicensed === 'NO' ||
-      (claim.tenancy?.rentSmartWalesLicensed === 'YES' && Boolean(claim.tenancy.landlordRegistrationNumber)),
+    isAnswered: claim => claim.tenancy?.rentSmartWalesLicensed !== undefined,
   },
 
   'licensed-agent': {
@@ -1004,10 +1027,7 @@ export const claimMappings: Record<string, StepMapping> = {
           ? text(body['licensedAgentAppointed.licensedAgentRegistrationNumber'])
           : undefined;
       }),
-    isAnswered: claim =>
-      claim.tenancy?.licensedAgentAppointed === 'NO' ||
-      (claim.tenancy?.licensedAgentAppointed === 'YES' &&
-        Boolean(claim.tenancy.licensedAgentName && claim.tenancy.licensedAgentRegistrationNumber)),
+    isAnswered: claim => claim.tenancy?.licensedAgentAppointed !== undefined,
   },
 
   'deposit-received': yesNoStep('tenancy', 'depositReceived', claim => claim.tenancy?.depositReceived),
@@ -1026,9 +1046,7 @@ export const claimMappings: Record<string, StepMapping> = {
         tenancy.depositNotProtectedReason =
           tenancy.depositProtected === 'NO' ? text(body['depositProtected.depositNotProtectedReason']) : undefined;
       }),
-    isAnswered: claim =>
-      (claim.tenancy?.depositProtected === 'YES' && Boolean(claim.tenancy.depositSchemeNumber)) ||
-      (claim.tenancy?.depositProtected === 'NO' && Boolean(claim.tenancy.depositNotProtectedReason)),
+    isAnswered: claim => claim.tenancy?.depositProtected !== undefined,
   },
 
   hmo: yesNoStep('tenancy', 'houseInMultipleOccupation', claim => claim.tenancy?.houseInMultipleOccupation),
@@ -1037,52 +1055,6 @@ export const claimMappings: Record<string, StepMapping> = {
 
   'upload-hmo-licence': {
     isAnswered: claim => documentsAnswered(claim.tenancy?.hmoLicenceDocuments),
-  },
-
-  'epc-available': withReason('tenancy', 'hasEnergyPerformanceCertificate', 'noEnergyPerformanceCertificateReason'),
-
-  'upload-epc': {
-    isAnswered: claim => documentsAnswered(claim.tenancy?.energyPerformanceDocuments),
-  },
-
-  'epc-served': withReason('tenancy', 'energyPerformanceServed', 'noEnergyPerformanceServedReason'),
-
-  'epc-method': howServedStep('energyPerformanceService'),
-
-  'gas-safety-available': withReason('tenancy', 'hasGasSafetyReport', 'noGasSafetyReportReason'),
-
-  'upload-gas-safety': {
-    isAnswered: claim => documentsAnswered(claim.tenancy?.gasSafetyReportDocuments),
-  },
-
-  'gas-safety-served': withReason('tenancy', 'gasSafetyReportServed', 'noGasSafetyReportServedReason'),
-
-  'gas-safety-method': howServedStep('gasSafetyReportService'),
-
-  'eicr-available': withReason(
-    'tenancy',
-    'hasElectricalInstallationConditionReport',
-    'noElectricalInstallationConditionReason'
-  ),
-
-  'upload-eicr': {
-    isAnswered: claim => documentsAnswered(claim.tenancy?.electricalInstallationDocuments),
-  },
-
-  'eicr-served': withReason('tenancy', 'electricalInstallationServed', 'noElectricalInstallationServedReason'),
-
-  'eicr-method': howServedStep('electricalInstallationService'),
-
-  'uploaded-documents': {
-    toForm: claim => ({ uploadedDocumentChecklist: claim.otherInformation?.uploadedDocumentChecklist ?? [] }),
-    fromForm: (claim, body) =>
-      setNested(claim, 'otherInformation', otherInformation => {
-        otherInformation.uploadedDocumentChecklist = checkedValues(
-          body.uploadedDocumentChecklist,
-          UPLOADED_DOCUMENT_CHECKLIST
-        );
-      }),
-    isAnswered: claim => Array.isArray(claim.otherInformation?.uploadedDocumentChecklist),
   },
 
   'rent-arrears-claim': yesNoStep('grounds', 'hasRentArrearsGrounds', claim => claim.grounds?.hasRentArrearsGrounds),
@@ -1214,19 +1186,12 @@ export const claimMappings: Record<string, StepMapping> = {
           item => item.value.ground && asked.includes(item.value.ground)
         );
       }),
-    // A ground chosen, the details of Others, and an estate management ground under section 160, as the page requires
-    isAnswered: claim => {
-      const grounds = claim.grounds;
-      const chosen = Boolean(
-        grounds?.walesDiscretionaryGrounds?.length ||
-        grounds?.walesMandatoryGrounds?.length ||
-        grounds?.otherGrounds?.length
-      );
-      const estateManagementChosen =
-        !grounds?.walesDiscretionaryGrounds?.includes(ESTATE_MANAGEMENT_GROUND) ||
-        Boolean(grounds.walesEstateManagementGrounds?.length);
-      return chosen && othersDetailed(claim) && estateManagementChosen;
-    },
+    isAnswered: claim =>
+      Boolean(
+        claim.grounds?.walesDiscretionaryGrounds?.length ||
+        claim.grounds?.walesMandatoryGrounds?.length ||
+        claim.grounds?.otherGrounds?.length
+      ),
   },
 
   'ground-reason': {
@@ -1321,11 +1286,11 @@ export const claimMappings: Record<string, StepMapping> = {
     toForm: claim => serviceToForm('noticeMethods', claim.notice?.noticeMethods, (claim.notice ?? {}) as ServiceFields),
     fromForm: (claim, body) =>
       setNested(claim, 'notice', notice => {
-        const { methods, details } = serviceFromBody(body, 'noticeMethods');
+        const { methods, ...details } = serviceFromBody(body, 'noticeMethods');
         Object.assign(notice, details);
         notice.noticeMethods = methods;
       }),
-    isAnswered: claim => serviceDetailed(claim.notice?.noticeMethods, claim.notice),
+    isAnswered: claim => servedWithDetails(claim.notice?.noticeMethods, (claim.notice ?? {}) as ServiceFields),
   },
 
   'wales-notice-type': {
@@ -1593,6 +1558,62 @@ export const claimMappings: Record<string, StepMapping> = {
     isAnswered: claim => Boolean(claim.rentArrears?.recoverySteps),
   },
 
+  'defendant-circumstances': circumstancesStep('defendantCircumstances', 'defendantCircumstancesAnswered'),
+
+  'claimant-circumstances': circumstancesStep('claimantCircumstances', 'claimantCircumstancesAnswered'),
+
+  'upload-other-documents': {
+    fromForm: (claim, body) => {
+      if (!isSaveForLater(body)) {
+        setNested(claim, 'otherInformation', otherInformation => {
+          otherInformation.otherDocuments = otherInformation.otherDocuments ?? [];
+        });
+      }
+    },
+    isAnswered: claim => Array.isArray(claim.otherInformation?.otherDocuments),
+  },
+
+  'uploaded-documents': {
+    toForm: claim => ({ uploadedDocumentChecklist: claim.otherInformation?.uploadedDocumentChecklist ?? [] }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'otherInformation', otherInformation => {
+        otherInformation.uploadedDocumentChecklist = checkedValues(
+          body.uploadedDocumentChecklist,
+          UPLOADED_DOCUMENT_CHECKLIST
+        );
+      }),
+    isAnswered: claim => Array.isArray(claim.otherInformation?.uploadedDocumentChecklist),
+  },
+
+  'other-reasons': {
+    toForm: claim => ({
+      hasOtherReasons: fromYesNo(claim.otherInformation?.hasOtherReasons),
+      'hasOtherReasons.otherReasonsDetail': claim.otherInformation?.otherReasonsDetail,
+    }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'otherInformation', otherInformation => {
+        otherInformation.hasOtherReasons = toYesNo(body.hasOtherReasons);
+        otherInformation.otherReasonsDetail =
+          otherInformation.hasOtherReasons === 'YES' ? text(body['hasOtherReasons.otherReasonsDetail']) : undefined;
+      }),
+    isAnswered: claim => claim.otherInformation?.hasOtherReasons !== undefined,
+  },
+
+  'general-application': yesNoStep(
+    'otherInformation',
+    'generalApplicationIntent',
+    claim => claim.otherInformation?.generalApplicationIntent
+  ),
+
+  'language-used': {
+    toForm: claim => ({ languageUsed: claim.otherInformation?.languageUsed }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'otherInformation', otherInformation => {
+        otherInformation.languageUsed = oneOf(body.languageUsed, LANGUAGES);
+      }),
+    isAnswered: claim => claim.otherInformation?.languageUsed !== undefined,
+  },
+
   'remove-defendant': {
     fromForm: (claim, body, req) => {
       const index = itemIndexOf(req, claim.defendants);
@@ -1610,7 +1631,43 @@ export const claimMappings: Record<string, StepMapping> = {
       }
     },
   },
+
+  'check-your-answers': {
+    toForm: claim => ({
+      statementOfTruth: claim.submission?.statementOfTruthAgreed === 'YES' ? ['contempt', 'belief'] : [],
+      statementOfTruthFullName: claim.submission?.statementOfTruthFullName,
+      statementOfTruthPosition: claim.submission?.statementOfTruthPosition,
+    }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'submission', submission => {
+        const agreed = checkedValues(body.statementOfTruth, ['contempt', 'belief'] as const);
+        submission.statementOfTruthAgreed = agreed.length === 2 ? 'YES' : undefined;
+        submission.statementOfTruthFullName = text(body.statementOfTruthFullName);
+        submission.statementOfTruthPosition = text(body.statementOfTruthPosition);
+      }),
+    isAnswered: claim => claim.submission?.statementOfTruthAgreed === 'YES',
+  },
 };
+
+const EMOJI = /[\p{Emoji_Presentation}\p{Extended_Pictographic}]/u;
+
+/**
+ * Whether a name is one its page accepts: no emoji and no longer than its limit. Save for later skips the page's
+ * checks, so the name mappings keep the saved name rather than store one Save and continue would refuse, and which
+ * the section could then be confirmed with.
+ */
+function isAcceptedName(name: string | undefined, limit: number): boolean {
+  return name === undefined || (name.length <= limit && !EMOJI.test(name));
+}
+
+/** Whether a first and last name are ones the name page accepts, each and together. */
+function isAcceptedPersonName(firstName: string | undefined, lastName: string | undefined): boolean {
+  return (
+    isAcceptedName(firstName, FIELD_LIMITS.claimantFirstName) &&
+    isAcceptedName(lastName, FIELD_LIMITS.claimantLastName) &&
+    [firstName, lastName].filter(Boolean).join(' ').length <= FIELD_LIMITS.claimantName
+  );
+}
 
 /** Whether a rent due day is a day of the month, as the rent due day page accepts. */
 function isRentDueDay(day: string): boolean {
@@ -1719,4 +1776,41 @@ function groundWithoutReasonOf(claim: CitizenPossessionClaim): string | undefine
   return groundsNeedingReasons(claim).find(
     ground => !groundReasonsOf(claim).some(item => item.value.ground === ground && item.value.reason)
   );
+}
+
+/** A new collection item's id, which pcs-api keeps, so a page can name the item rather than its position. */
+function newItemId(): string {
+  return randomUUID();
+}
+
+/**
+ * The item a remove page is about: by ?id=, so repeating the request once it is gone changes nothing, or by
+ * position for an item saved before it had an id.
+ */
+export function itemIndexOf(req: Request, items: CcdCollectionItem<unknown>[] | undefined): number | undefined {
+  const id = Array.isArray(req.query?.id) ? req.query.id[0] : req.query?.id;
+  if (typeof id === 'string') {
+    const index = (items ?? []).findIndex(item => item.id === id);
+    return index === -1 ? undefined : index;
+  }
+  const index = indexFromQuery(req.query?.index);
+  return index !== undefined && index < (items ?? []).length && !items?.[index]?.id ? index : undefined;
+}
+
+/** Removes a defendant after the first, for the defendants list's remove link. */
+export function removeDefendant(claim: CitizenPossessionClaim, index: number): void {
+  if (index > 0) {
+    claim.defendants = (claim.defendants ?? []).filter((_, i) => i !== index);
+  }
+}
+
+/** Removes an additional claimant; once none is left the claimant has no other claimants, which they are asked. */
+function removeAdditionalClaimant(claim: CitizenPossessionClaim, index: number): void {
+  claim.additionalClaimants = (claim.additionalClaimants ?? []).filter((_, i) => i !== index);
+  if (!claim.additionalClaimants.length) {
+    delete claim.additionalClaimants;
+    setNested(claim, 'claimant', claimant => {
+      claimant.multipleClaimants = 'NO';
+    });
+  }
 }

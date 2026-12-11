@@ -48,6 +48,8 @@ interface CustomSessionData extends SessionData {
   payment?: PaymentSessionState;
   // The date each private landlord claim's rent statement starts, which the claim has no field for, keyed by case reference.
   rentStatementPeriods?: Record<string, { statementStart: string }>;
+  // The last card payment started for each private landlord claim's fee, keyed by case reference.
+  claimFeePayments?: Record<string, string>;
   // The groups of the other grounds page "Others" was last ticked in, keyed by case reference.
   otherGroundsGroups?: Record<string, string[]>;
   destroy(callback: (err?: Error) => void): void;

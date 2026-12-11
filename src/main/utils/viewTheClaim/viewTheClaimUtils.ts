@@ -159,7 +159,11 @@ export function buildViewTheClaimPageData(
   };
 }
 
-function createViewTheClaimCopy(t: TFunction, locale: string, rankedDefendantNumbering: boolean): ViewTheClaimCopy {
+export function createViewTheClaimCopy(
+  t: TFunction,
+  locale: string,
+  rankedDefendantNumbering: boolean
+): ViewTheClaimCopy {
   return {
     section: (key: string, options?: Record<string, unknown>) => t(`viewTheClaim:sections.${key}`, options),
     label: (key: string, options?: Record<string, unknown>) => t(`viewTheClaim:labels.${key}`, options),
@@ -747,7 +751,7 @@ export function localisedValue(
 export function codeFor(labels: Record<string, string>, candidates: string[]): string | undefined {
   for (const candidate of candidates) {
     const upper = candidate.toUpperCase();
-    if (labels[upper]) {
+    if (Object.prototype.hasOwnProperty.call(labels, upper)) {
       return upper;
     }
   }

@@ -107,14 +107,6 @@ type Tenancy = NonNullable<CitizenPossessionClaim['tenancy']>;
 
 /** The Wales written terms, Rent Smart Wales, deposit, HMO and served-document answers a later answer hides. */
 function normaliseWalesLandlordAnswers(tenancy: Tenancy): void {
-  for (const [answer, documents, reason] of REQUIRED_DOCUMENTS) {
-    if (tenancy[answer] === 'NO') {
-      delete tenancy[documents];
-    }
-    if (tenancy[answer] === 'YES') {
-      delete tenancy[reason];
-    }
-  }
   for (const [served, reason, service] of SERVED_DOCUMENTS) {
     if (tenancy[served] === 'NO') {
       delete tenancy[service];
@@ -173,7 +165,7 @@ function normaliseWalesLandlordAnswers(tenancy: Tenancy): void {
  */
 export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossessionClaim {
   const normalised = cloneDeep(claim);
-  const { claimant, tenancy, grounds, notice } = normalised;
+  const { claimant, tenancy, grounds, notice, otherInformation } = normalised;
 
   if (claimant?.individualOrOrganisation === 'INDIVIDUAL') {
     delete claimant.organisationName;
@@ -195,7 +187,8 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
     delete normalised.additionalClaimants;
     delete normalised.additionalClaimantsConfirmed;
   }
-  for (const { value } of normalised.additionalClaimants ?? []) {
+  for (const additional of normalised.additionalClaimants ?? []) {
+    const value = additional.value;
     if (value.individualOrOrganisation === 'INDIVIDUAL') {
       delete value.organisationName;
     }
@@ -209,9 +202,6 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
     if (value.contactByText === 'NO') {
       delete value.textMessageNumber;
     }
-  }
-  if (normalised.defendants?.length) {
-    normalised.additionalDefendants = normalised.defendants.length > 1 ? 'YES' : 'NO';
   }
   if (claimant?.contactByText === 'NO') {
     delete claimant.textMessageNumber;
@@ -303,6 +293,14 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
       keepOnlyWalesGroundsOffered(normalised, grounds);
     }
   }
+  for (const [answer, documents, reason] of REQUIRED_DOCUMENTS) {
+    if (tenancy?.[answer] === 'NO') {
+      delete tenancy[documents];
+    }
+    if (tenancy?.[answer] === 'YES') {
+      delete tenancy[reason];
+    }
+  }
   if (tenancy) {
     normaliseWalesLandlordAnswers(tenancy);
   }
@@ -325,8 +323,8 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   if (notice?.noticeServed === 'NO') {
     normalised.notice = { noticeServed: 'NO', noNoticeReason: notice.noNoticeReason };
   }
-  if (rentArrears && (notice?.noticeServed === 'NO' || !claimsRentArrears(normalised))) {
-    delete rentArrears.arrearsAtNoticeDate;
+  if (normalised.rentArrears && (notice?.noticeServed === 'NO' || !claimsRentArrears(normalised))) {
+    delete normalised.rentArrears.arrearsAtNoticeDate;
   }
   if (notice?.noticeMethods) {
     const details = notice as Record<string, unknown>;
@@ -382,6 +380,12 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   }
   if (rentArrears?.proofType) {
     keepOnlyProof(rentArrears);
+  }
+  if (normalised.defendants?.length) {
+    normalised.additionalDefendants = normalised.defendants.length > 1 ? 'YES' : 'NO';
+  }
+  if (otherInformation?.hasOtherReasons === 'NO') {
+    delete otherInformation.otherReasonsDetail;
   }
   return normalised;
 }
@@ -478,8 +482,10 @@ function answersOf(claim: CitizenPossessionClaim | undefined): unknown {
     propertyAddress: _address,
     confirmedSections: _confirmed,
     saveForLater: _later,
+    submission,
     ...answers
   } = claim ?? {};
+  const { serviceRequestReference: _reference, feeAmount: _fee, paymentStatus: _status, ...signed } = submission ?? {};
   const withoutIds = (value: unknown): unknown => {
     if (Array.isArray(value)) {
       const items = value.map(withoutIds);
@@ -494,7 +500,33 @@ function answersOf(claim: CitizenPossessionClaim | undefined): unknown {
     }
     return value;
   };
-  return withoutIds(answers);
+  return withoutIds({ ...answers, submission: signed });
+}
+
+/**
+ * Whether `after` has lost any answer `before` gives: a field gone, a choice no longer chosen or a collection item
+ * removed. Answers normalising works out again, such as whether there are additional defendants, are not losses.
+ */
+function dropsAnswers(before: unknown, after: unknown): boolean {
+  if (before === undefined) {
+    return false;
+  }
+  if (after === undefined) {
+    return true;
+  }
+  if (Array.isArray(before)) {
+    if (!Array.isArray(after)) {
+      return true;
+    }
+    if (before.every(item => typeof item === 'string')) {
+      return before.some(item => !after.includes(item));
+    }
+    return before.length > after.length || before.some((item, index) => dropsAnswers(item, after[index]));
+  }
+  if (isPlainObject(before)) {
+    return !isPlainObject(after) || Object.entries(before).some(([key, value]) => dropsAnswers(value, after[key]));
+  }
+  return false;
 }
 
 /** Whether saving `updated` over `saved` would change any of the claimant's answers. */
@@ -538,7 +570,14 @@ export async function saveClaimDraft(
       [...(stored?.confirmedSections ?? [])].sort(),
       [...(normalised.confirmedSections ?? [])].sort()
     );
-    if (!sameConfirmations || !isEqual(answersOf(stored), answersOf(normalised))) {
+    // Nor is a save whose own answers the stored claim no longer has room for, as for a name typed in a tab still
+    // showing "an individual" after another tab chose "a registered company": normalising against the stored
+    // answers drops it, so what is left matches what is stored, but the claimant's answer was never saved.
+    if (
+      !sameConfirmations ||
+      dropsAnswers(answersOf(claim), answersOf(normalised)) ||
+      !isEqual(answersOf(stored), answersOf(normalised))
+    ) {
       throw error;
     }
     saved = stored;
@@ -549,4 +588,48 @@ export async function saveClaimDraft(
       data: { ...validatedCase.data, citizenPossessionClaim: saved ?? normalised },
     });
   }
+}
+
+interface ClaimFee {
+  serviceRequestReference: string;
+  feeAmount: string;
+}
+
+/** The claim fee pcs-api's submit created, from the confirmation it answers with or the claim it returns. */
+function claimFeeFrom(submitted: CcdCase): ClaimFee | undefined {
+  const body = submitted.after_submit_callback_response?.confirmation_body;
+  let confirmation: Partial<ClaimFee> = {};
+  if (body) {
+    try {
+      confirmation = JSON.parse(body) as Partial<ClaimFee>;
+    } catch {
+      confirmation = {};
+    }
+  }
+  const submission = submitted.data?.citizenPossessionClaim?.submission;
+  const serviceRequestReference = confirmation.serviceRequestReference ?? submission?.serviceRequestReference;
+  const feeAmount = confirmation.feeAmount ?? submission?.feeAmount;
+  return serviceRequestReference && feeAmount ? { serviceRequestReference, feeAmount: String(feeAmount) } : undefined;
+}
+
+/**
+ * Submits the claim. pcs-api submits the saved draft, not what the submit sends, so the last answers are saved
+ * first and the submit names the draft version that save left. It answers with the claim fee's service request when there is a fee to pay.
+ */
+export async function submitClaim(req: Request, claim: CitizenPossessionClaim): Promise<ClaimFee | undefined> {
+  const accessToken = req.session?.user?.accessToken;
+  const caseId = req.res?.locals.validatedCase?.id;
+  if (!accessToken || !caseId) {
+    throw new HTTPError('Cannot submit the claim without a signed-in user and a case', 500);
+  }
+  await saveClaimDraft(req, claim);
+  const started = await ccdCaseService.startCaseEvent(accessToken, caseId, MAKE_A_CLAIM_EVENT_ID);
+  const submitted = await ccdCaseService.submitCaseEvent(
+    accessToken,
+    caseId,
+    MAKE_A_CLAIM_EVENT_ID,
+    started.eventToken,
+    { citizenPossessionClaim: { draftVersion: readClaim(req).draftVersion } }
+  );
+  return claimFeeFrom(submitted);
 }

@@ -113,6 +113,86 @@
     "JOINT_CONTRACT_HOLDERS": "Joint contract-holders (ground H)",
     "OTHER_ESTATE_MANAGEMENT_REASONS": "Other estate management reasons (ground I)"
   },
+  "values": {
+    "individualOrOrganisation": {
+      "INDIVIDUAL": "An individual",
+      "ORGANISATION": "A registered company"
+    },
+    "tenancyType": {
+      "ASSURED": "Assured or assured periodic tenancy",
+      "EXCLUDED": "Excluded tenancy or licence",
+      "REGULATED": "Regulated tenancy",
+      "OTHER": "Other"
+    },
+    "noticeType": {
+      "NOTICE_SEEKING_POSSESSION": "Notice seeking possession",
+      "NOTICE_TO_QUIT": "Notice to quit",
+      "OTHER": "Other"
+    },
+    "noticeMethod": {
+      "FIRST_CLASS_POST": "By first class post or a different service which provides for delivery on the next business day",
+      "PERMITTED_PLACE": "By delivering to or leaving it at a permitted place",
+      "PERSONALLY_HANDED": "By personally handing it to or leaving it with someone",
+      "EMAIL": "By email",
+      "OTHER_ELECTRONIC": "By other electronic method",
+      "OTHER": "Other"
+    },
+    "rentFrequency": {
+      "WEEKLY": "Weekly",
+      "FORTNIGHTLY": "Fortnightly",
+      "MONTHLY": "Monthly",
+      "OTHER": "Other"
+    },
+    "proofType": {
+      "UPLOAD_STATEMENT": "Upload",
+      "TABLE": "Create"
+    },
+    "languageUsed": {
+      "ENGLISH": "English",
+      "WELSH": "Welsh",
+      "ENGLISH_AND_WELSH": "English and Welsh"
+    },
+    "occupationContractType": {
+      "STANDARD_CONTRACT": "Standard contract",
+      "SECURE_CONTRACT": "Secure contract",
+      "OTHER": "Other"
+    },
+    "rentPaymentPattern": {
+      "FIXED_INTERVALS": "They pay rent at fixed intervals",
+      "INFORMAL": "We have an informal arrangement where they pay at different intervals"
+    },
+    "rentDueWeekday": {
+      "MONDAY": "Monday",
+      "TUESDAY": "Tuesday",
+      "WEDNESDAY": "Wednesday",
+      "THURSDAY": "Thursday",
+      "FRIDAY": "Friday",
+      "SATURDAY": "Saturday",
+      "SUNDAY": "Sunday"
+    },
+    "rentInterval": "Rent is due every {{number}} {{unit}}",
+    "rentIntervalUnit": {
+      "DAYS": "days",
+      "WEEKS": "weeks",
+      "MONTHS": "months",
+      "YEARS": "years"
+    },
+    "rentIntervalUnitSingular": {
+      "DAYS": "day",
+      "WEEKS": "week",
+      "MONTHS": "month",
+      "YEARS": "year"
+    },
+    "uploadedDocument": {
+      "OCCUPATION_LICENCE": "Occupation contract or licence",
+      "WRITTEN_TERMS_OF_OCCUPATION_CONTRACT": "Written terms of the occupation contract",
+      "ENERGY_PERFORMANCE_CERTIFICATE": "Energy performance certificate",
+      "CURRENT_GAS_SAFETY_REPORT": "Current gas safety report",
+      "CURRENT_EICR_REPORT": "Current Electrical Installation Condition Report (EICR)",
+      "DEPOSIT_SCHEME": "Deposit scheme",
+      "NOTICE_SERVED": "The notice you served, for example RHW20"
+    }
+  },
   "taskList": {
     "groups": {
       "yourClaim": "Your claim",
@@ -146,81 +226,35 @@
       "findCourt": "Find information about my court"
     }
   },
-  "values": {
-    "individualOrOrganisation": {
-      "INDIVIDUAL": "An individual",
-      "ORGANISATION": "A registered company"
-    },
-    "tenancyType": {
-      "ASSURED": "Assured or assured periodic tenancy",
-      "EXCLUDED": "Excluded tenancy or licence",
-      "REGULATED": "Regulated tenancy",
-      "OTHER": "Other"
-    },
-    "rentFrequency": {
-      "WEEKLY": "Weekly",
-      "FORTNIGHTLY": "Fortnightly",
-      "MONTHLY": "Monthly",
-      "OTHER": "Other"
-    },
-    "proofType": {
-      "UPLOAD_STATEMENT": "Upload",
-      "TABLE": "Create"
-    },
-    "occupationContractType": {
-      "STANDARD_CONTRACT": "Standard contract",
-      "SECURE_CONTRACT": "Secure contract",
-      "OTHER": "Other"
-    },
-    "rentPaymentPattern": {
-      "FIXED_INTERVALS": "They pay rent at fixed intervals",
-      "INFORMAL": "We have an informal arrangement where they pay at different intervals"
-    },
-    "rentDueWeekday": {
-      "MONDAY": "Monday",
-      "TUESDAY": "Tuesday",
-      "WEDNESDAY": "Wednesday",
-      "THURSDAY": "Thursday",
-      "FRIDAY": "Friday",
-      "SATURDAY": "Saturday",
-      "SUNDAY": "Sunday"
-    },
-    "rentInterval": "Rent is due every {{number}} {{unit}}",
-    "rentIntervalUnit": {
-      "DAYS": "days",
-      "WEEKS": "weeks",
-      "MONTHS": "months",
-      "YEARS": "years"
-    },
-    "rentIntervalUnitSingular": {
-      "DAYS": "day",
-      "WEEKS": "week",
-      "MONTHS": "month",
-      "YEARS": "year"
-    },
-    "noticeType": {
-      "NOTICE_SEEKING_POSSESSION": "Notice seeking possession",
-      "NOTICE_TO_QUIT": "Notice to quit",
-      "OTHER": "Other"
-    },
-    "noticeMethod": {
-      "FIRST_CLASS_POST": "By first class post or a different service which provides for delivery on the next business day",
-      "PERMITTED_PLACE": "By delivering to or leaving it at a permitted place",
-      "PERSONALLY_HANDED": "By personally handing it to or leaving it with someone",
-      "EMAIL": "By email",
-      "OTHER_ELECTRONIC": "By other electronic method",
-      "OTHER": "Other"
-    }
-  },
   "summary": {
     "change": "Change",
     "remove": "Remove",
     "removeDefendantHidden": "Defendant {{number}} name {{name}}",
+    "changeStatement": "Change the rent statement",
     "notAnswered": "Not answered",
     "personsUnknown": "Persons unknown",
     "theDefendant": "the defendant",
     "addressNotAnswered": "Not answered",
-    "notProvided": "Not provided",
+    "propertyCannotChange": "You cannot change the property once the claim has been started. If it is wrong, start a new claim.",
+    "problem": "There is a problem",
+    "cards": {
+      "property": "The property",
+      "aboutYou": "About you and your contact preferences",
+      "defendants": "About the defendants",
+      "tenancy": "About the tenancy and your grounds for possession",
+      "notice": "About the notice you served",
+      "circumstances": "Circumstances",
+      "uploadDocuments": "Upload documents",
+      "languageUsed": "Language used",
+      "otherInformation": "Other information",
+      "additionalClaimant": "Additional claimant {{number}}",
+      "yourSupport": "Your support",
+      "equality": "Equality and diversity questions",
+      "rentSummary": "Rent arrears summary",
+      "rentStatement": "Rent statement",
+      "proofOfRentArrears": "Proof of rent arrears",
+      "walesDocuments": "Deposit, licence and mandatory documents"
+    },
     "labels": {
       "individualOrOrganisation": "Are you claiming as an individual or a registered company?",
       "claimantName": "What is your name?",
@@ -230,70 +264,25 @@
       "emailAddressOther": "What email address do you want updates to be sent to?",
       "contactByPhone": "Do you want to be contacted by telephone?",
       "contactByText": "Are you happy to be contacted by text message?",
+      "moreThanOneAdult": "Is there more than one adult in possession of the property?",
       "defendantName": "Do you know the defendant’s name?",
       "nextDefendantName": "Do you know the next defendant’s name?",
       "defendantAddress": "Is {{name}}’s address for service {{address}}?",
       "additionalDefendants": "Do you need to add another defendant?",
-      "additionalClaimantType": "Is the next claimant an individual or a registered company?",
-      "additionalClaimantName": "What is their name?",
-      "additionalClaimantOrganisationName": "What is their company or organisation’s name?",
-      "additionalClaimantAddress": "What is their postal address?",
-      "additionalClaimantEmail": "What is their email address?",
-      "additionalClaimantPhone": "Do they want to be contacted by telephone?",
-      "additionalClaimantTextMessage": "Are they happy to be contacted by text message?",
       "tenancyType": "What type of tenancy or licence is in place, or was in place?",
       "tenancyStartDate": "When did the tenancy or licence begin?",
       "tenancyAgreementAvailable": "Can you upload a copy of the tenancy or licence agreement?",
+      "tenancyAgreementDocuments": "Upload tenancy or licence agreement",
       "occupationContractType": "What type of occupation contract or licence is in place, or was in place?",
       "occupationContractStartDate": "When did the occupation contract or licence begin?",
       "occupationContractAgreementAvailable": "Can you upload a copy of the occupation contract or licence agreement?",
+      "occupationContractDocuments": "Upload occupation contract or licence agreement",
       "hasRentArrearsGrounds": "Are you claiming possession because you’re owed rent?",
       "rentArrearsGrounds": "What are your rent arrears grounds for possession?",
       "hasOtherGrounds": "Do you have any other grounds for possession?",
       "otherGrounds": "What are your grounds for possession?",
       "groundReason": "Why are you making a claim for possession under {{ground}}?",
-      "hasExcludedGrounds": "Do you have grounds for possession?",
-      "excludedGrounds": "What are your grounds for possession?",
-      "excludedReason": "Why are you making a possession claim?",
-      "walesGrounds": "What are your grounds for possession?",
-      "regulatedGrounds": "What are your grounds for possession?",
-      "hasEnergyPerformanceCertificate": "Can you upload a copy of the energy performance certificate?",
-      "energyPerformanceDocuments": "Upload energy performance certificate",
-      "hasGasSafetyReport": "Can you upload a copy of the current gas safety report?",
-      "gasSafetyReportDocuments": "Upload gas safety report",
-      "hasElectricalInstallationConditionReport": "Can you upload a copy of the Electrical Installation Condition Report (EICR)?",
-      "electricalInstallationDocuments": "Upload Electrical Installation Condition Report (EICR)",
-      "otherTenancyGrounds": "What are your grounds for possession?",
-      "writtenTermsServed": "Served written terms of the occupation contract",
-      "writtenTermsMethods": "How you served the written terms",
-      "writtenTermsAvailable": "Copy of the written terms",
-      "writtenTermsDocuments": "Written terms of the occupation contract",
-      "rentSmartWalesLicensed": "Registered and licensed with Rent Smart Wales",
-      "licensedAgentAppointed": "Licensed agent appointed",
-      "depositReceived": "Deposit received",
-      "depositProtected": "Deposit protected in an authorised scheme",
-      "houseInMultipleOccupation": "House in Multiple Occupation (HMO)",
-      "hmoLicenceAvailable": "Copy of your HMO licence",
-      "hmoLicenceDocuments": "HMO licence",
-      "energyPerformanceServed": "Served the energy performance certificate",
-      "energyPerformanceMethods": "How you served the energy performance certificate",
-      "gasSafetyReportServed": "Served the gas safety report",
-      "gasSafetyReportMethods": "How you served the gas safety report",
-      "electricalInstallationServed": "Served the EICR",
-      "electricalInstallationMethods": "How you served the EICR",
-      "rentAmount": "How much is the current rent?",
-      "rentFrequency": "How often should rent be paid?",
-      "rentDueDay": "Which date of the month is rent due?",
-      "arrearsAtNoticeDate": "What were the rent arrears at the time notice was served?",
-      "currentArrears": "How much are the rent arrears on today’s date?",
-      "proofType": "Upload or create a rent statement",
-      "rentStatementDocuments": "Upload files",
-      "moneyJudgmentWanted": "Do you want the court to make a money judgment for the outstanding rent arrears?",
-      "recoverySteps": "What steps have you already taken to recover any arrears?",
-      "rentPaymentPattern": "How do they pay their rent?",
-      "rentDueWeekday": "Which day of the week is rent due?",
-      "rentInterval": "How often should the defendant pay rent?",
-      "statementStart": "What date should your rent statement start?",
+      "propertyAddress": "Address of the property",
       "noticeServed": "Have you served notice?",
       "noticeType": "Which type of notice did you serve?",
       "noticeMethods": "How did you serve notice?",
@@ -321,19 +310,69 @@
         "otherMethodDetails": "How did you serve the document?",
         "otherMethodDate": "When was the document served?"
       },
-      "walesNoticeType": "Type of notice served"
+      "rentAmount": "How much is the current rent?",
+      "rentFrequency": "How often should rent be paid?",
+      "rentDueDay": "Which date of the month is rent due?",
+      "arrearsAtNoticeDate": "What were the rent arrears at the time notice was served?",
+      "currentArrears": "How much are the rent arrears on today’s date?",
+      "proofType": "Upload or create a rent statement",
+      "rentStatementDocuments": "Upload files",
+      "moneyJudgmentWanted": "Do you want the court to make a money judgment for the outstanding rent arrears?",
+      "recoverySteps": "What steps have you already taken to recover any arrears?",
+      "defendantCircumstances": "Provide information about the defendants’ circumstances (optional)",
+      "claimantCircumstances": "Provide information about your circumstances (optional)",
+      "otherDocuments": "Upload files (optional)",
+      "hasOtherReasons": "Is there any other information you want to provide about your reasons for possession?",
+      "generalApplicationIntent": "Do you need to make a general application before the court schedules a hearing?",
+      "languageUsed": "Which language did you use to complete this claim?",
+      "additionalClaimantType": "Is the next claimant an individual or a registered company?",
+      "additionalClaimantName": "What is their name?",
+      "additionalClaimantOrganisationName": "What is their company or organisation’s name?",
+      "additionalClaimantAddress": "What is their postal address?",
+      "additionalClaimantEmail": "What is their email address?",
+      "additionalClaimantPhone": "Do they want to be contacted by telephone?",
+      "additionalClaimantTextMessage": "Are they happy to be contacted by text message?",
+      "hasExcludedGrounds": "Do you have grounds for possession?",
+      "excludedGrounds": "What are your grounds for possession?",
+      "excludedReason": "Why are you making a possession claim?",
+      "supportRequests": "Reasonable adjustment requests",
+      "equalityQuestions": "Equality and diversity questions",
+      "walesGrounds": "What are your grounds for possession?",
+      "regulatedGrounds": "What are your grounds for possession?",
+      "hasEnergyPerformanceCertificate": "Can you upload a copy of the energy performance certificate?",
+      "energyPerformanceDocuments": "Upload energy performance certificate",
+      "hasGasSafetyReport": "Can you upload a copy of the current gas safety report?",
+      "gasSafetyReportDocuments": "Upload gas safety report",
+      "hasElectricalInstallationConditionReport": "Can you upload a copy of the Electrical Installation Condition Report (EICR)?",
+      "electricalInstallationDocuments": "Upload Electrical Installation Condition Report (EICR)",
+      "rentPaymentPattern": "How do they pay their rent?",
+      "rentDueWeekday": "Which day of the week is rent due?",
+      "rentInterval": "How often should the defendant pay rent?",
+      "statementStart": "What date should your rent statement start?",
+      "otherTenancyGrounds": "What are your grounds for possession?",
+      "writtenTermsServed": "Served written terms of the occupation contract",
+      "writtenTermsMethods": "How you served the written terms",
+      "writtenTermsAvailable": "Copy of the written terms",
+      "writtenTermsDocuments": "Written terms of the occupation contract",
+      "rentSmartWalesLicensed": "Registered and licensed with Rent Smart Wales",
+      "licensedAgentAppointed": "Licensed agent appointed",
+      "depositReceived": "Deposit received",
+      "depositProtected": "Deposit protected in an authorised scheme",
+      "houseInMultipleOccupation": "House in Multiple Occupation (HMO)",
+      "hmoLicenceAvailable": "Copy of your HMO licence",
+      "hmoLicenceDocuments": "HMO licence",
+      "energyPerformanceServed": "Served the energy performance certificate",
+      "energyPerformanceMethods": "How you served the energy performance certificate",
+      "gasSafetyReportServed": "Served the gas safety report",
+      "gasSafetyReportMethods": "How you served the gas safety report",
+      "electricalInstallationServed": "Served the EICR",
+      "electricalInstallationMethods": "How you served the EICR",
+      "walesNoticeType": "Type of notice served",
+      "uploadedDocumentChecklist": "Documents you have uploaded"
     },
-    "cards": {
-      "aboutYou": "About you and your contact preferences",
-      "defendants": "About the defendants",
-      "additionalClaimant": "Additional claimant {{number}}",
-      "tenancy": "About the tenancy and your grounds for possession",
-      "rentSummary": "Rent arrears summary",
-      "rentStatement": "Rent statement",
-      "proofOfRentArrears": "Proof of rent arrears",
-      "walesDocuments": "Deposit, licence and mandatory documents",
-      "notice": "About the notice you served"
-    },
+    "notProvided": "Not provided",
+    "provided": "Provided",
+    "noSupportRequested": "No support requested",
     "values": {
       "excludedGround": {
         "RENT_ARREARS": "Rent arrears",
@@ -348,15 +387,7 @@
         "ABSOLUTE_GROUNDS": "Absolute grounds",
         "OTHER": "Other grounds"
       }
-    },
-    "changeStatement": "Change the rent statement"
-  },
-  "startCheckYourAnswers": {
-    "pageTitle": "Check your answers before you start your claim",
-    "heading": "Check your answers before you start your claim",
-    "propertyAddress": "Property address",
-    "warning": "You cannot change these answers after you continue.",
-    "warningFallback": "Warning"
+    }
   },
   "rentTable": {
     "period": "Period {{number}}",
@@ -370,5 +401,127 @@
     "remove": "Remove",
     "calculatedHeading": "What has been calculated",
     "calculated": "The defendant owes {{amount}} in rent arrears for {{start}} to {{end}}."
+  },
+  "submitErrors": {
+    "required": "Answer the question on ‘{{page}}’",
+    "tooLong": "Your answer on ‘{{page}}’ is too long. Make it shorter",
+    "invalidFormat": "Your answer on ‘{{page}}’ is not in the correct format. Check it and try again",
+    "checkAnswers": "Some of your answers are missing. Check each section of your claim",
+    "draftNotFound": "We could not find your saved answers. Start your claim again",
+    "draftChanged": "Your claim was changed in another tab or window. Check your answers below, then submit your claim again",
+    "sectionDraftChanged": "Your claim was changed in another tab or window. Check your answers below, then continue",
+    "paymentServiceUnavailable": "Your claim could not be submitted because a service we need is not available. Try again later",
+    "failed": "Your claim could not be submitted. Try again",
+    "pages": {
+      "individual-or-organisation": "Are you claiming as an individual or a registered company?",
+      "claimant-name": "What is your name?",
+      "organisation-name": "What is your company or organisation’s name?",
+      "claimant-address": "What is your postal address?",
+      "claimant-email": "Email updates",
+      "claimant-phone": "Do you want to be contacted by telephone?",
+      "claimant-text-message": "Contact by text message",
+      "defendant-name": "Do you know the defendant’s name?",
+      "defendant-address": "Defendant’s address for service",
+      "tenancy-type": "What type of tenancy or licence is in place, or was in place?",
+      "tenancy-agreement": "Can you upload a copy of the tenancy or licence agreement?",
+      "occupation-contract-type": "What type of occupation contract or licence is in place, or was in place?",
+      "occupation-contract-agreement": "Can you upload a copy of the occupation contract or licence agreement?",
+      "rent-arrears-claim": "Are you claiming possession because you’re owed rent?",
+      "other-grounds": "What are your grounds for possession?",
+      "rent-arrears-grounds": "What are your rent arrears grounds for possession?",
+      "rent-frequency": "How often should rent be paid?",
+      "recovery-steps": "What steps have you already taken to recover any arrears?",
+      "ground-reason": "Why are you making a claim on this ground?",
+      "current-arrears": "How much are the rent arrears on today’s date?",
+      "notice-served": "Have you served notice?",
+      "notice-type": "Which type of notice did you serve?",
+      "notice-available": "Can you upload a copy of the notice you served?",
+      "notice-method": "How did you serve notice?",
+      "defendant-circumstances": "Provide information about the defendants’ circumstances (optional)",
+      "claimant-circumstances": "Provide information about your circumstances (optional)",
+      "language-used": "Which language did you use to complete this claim?",
+      "other-reasons": "Is there any other information you want to provide about your reasons for possession?",
+      "check-your-answers": "Statement of truth",
+      "rent-amount": "How much is the current rent?",
+      "arrears-at-notice": "What were the rent arrears at the time notice was served?",
+      "rent-statement": "Rent statement",
+      "rent-statement-payment": "Add a payment",
+      "upload-tenancy-agreement": "Upload tenancy or licence agreement",
+      "upload-occupation-contract": "Upload occupation contract or licence agreement",
+      "upload-notice": "Upload notice",
+      "upload-rent-statement": "Upload rent statement",
+      "upload-other-documents": "Upload files (optional)",
+      "additional-claimant-type": "Is the next claimant an individual or a registered company?",
+      "additional-claimant-name": "What is their name?",
+      "additional-claimant-organisation-name": "What is their company or organisation’s name?",
+      "additional-claimant-address": "What is their postal address?",
+      "additional-claimant-email": "What is their email address?",
+      "additional-claimant-phone": "Do they want to be contacted by telephone?",
+      "additional-claimant-text-message": "Contact by text message",
+      "multiple-claimants": "Do you want to add another claimant to this claim?",
+      "excluded-grounds-claim": "Do you have grounds for possession?",
+      "excluded-grounds": "What are your grounds for possession?",
+      "excluded-reason": "Why are you making a possession claim?",
+      "wales-grounds": "What are your grounds for possession?",
+      "other-tenancy-grounds": "What are your grounds for possession?",
+      "regulated-grounds": "What are your grounds for possession?",
+      "epc-available": "Can you upload a copy of the energy performance certificate?",
+      "upload-epc": "Upload energy performance certificate",
+      "gas-safety-available": "Can you upload a copy of the current gas safety report?",
+      "upload-gas-safety": "Upload gas safety report",
+      "eicr-available": "Can you upload a copy of the Electrical Installation Condition Report (EICR)?",
+      "upload-eicr": "Upload Electrical Installation Condition Report (EICR)",
+      "rent-payment-pattern": "How do they pay their rent?",
+      "rent-due-day": "Which date of the month is rent due?",
+      "rent-due-weekday": "Which day of the week is rent due?",
+      "rent-interval": "How often should the defendant pay rent?"
+    },
+    "rentArrearsGroundNotAllowed": "Choose only rent arrears grounds on the rent arrears grounds question"
+  },
+  "payClaimFee": {
+    "pageTitle": "Pay your claim fee",
+    "heading": "Pay your claim fee",
+    "makePaymentHeading": "Make a payment",
+    "payIntro": "You must pay the claim fee of {{feeAmount}}. Your claim will not progress until this fee has been paid.",
+    "feeHeading": "Fee",
+    "amountHeading": "Amount",
+    "feeName": "Claim fee",
+    "payButton": "Pay claim fee",
+    "problemTitle": "There is a problem",
+    "paymentFailed": "Your payment was not successful. You have not been charged. Try again.",
+    "paymentDeclined": "Your card was declined. You have not been charged. Try again or use a different card."
+  },
+  "claimSubmitted": {
+    "panelTitle": "Your payment was successful",
+    "pendingTitle": "Your payment is being processed",
+    "panelText": "Your case number<br><strong>{{caseNumber}}</strong>",
+    "submittedIntro": ["Your possession claim has been submitted. We’ve sent you a confirmation email."],
+    "whatHappensNextHeading": "What happens next",
+    "whatHappensNext": [
+      "The claim will be sent to the defendants and they can respond.",
+      "The court will schedule a hearing where a judge will consider the claim and any response and make a decision. You should attend the hearing."
+    ],
+    "claimFormHeading": "Your claim form",
+    "claimFormText": "Your claim form will be ready a few minutes after your payment has gone through. You can view it with the documents you uploaded.",
+    "claimFormLink": "View your claim form",
+    "feedbackLink": "What did you think of this service? (opens in new tab)",
+    "submittedTitle": "Claim submitted",
+    "paymentReference": "Your payment reference number is <strong>{{paymentReference}}</strong>",
+    "generalApplicationAndSupport": [
+      "If you need to submit a general application as part of this claim, you must do it within 24 hours.",
+      "If you need <a class=\"govuk-link\" href=\"https://www.gov.uk/guidance/what-to-expect-coming-to-a-court-or-tribunal\" target=\"_blank\" rel=\"noopener noreferrer\">support to use HMCTS services (opens in a new tab)</a>, either before or during a hearing, you must let us know as soon as possible."
+    ],
+    "paymentSummaryHeading": "Payment summary",
+    "paymentForLabel": "Payment for",
+    "claimFeeName": "Claim fee",
+    "totalAmountLabel": "Total amount",
+    "closeButton": "Close and return to case overview"
+  },
+  "startCheckYourAnswers": {
+    "pageTitle": "Check your answers before you start your claim",
+    "heading": "Check your answers before you start your claim",
+    "propertyAddress": "Property address",
+    "warning": "You cannot change these answers after you continue.",
+    "warningFallback": "Warning"
   }
 }

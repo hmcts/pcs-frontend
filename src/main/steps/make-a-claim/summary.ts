@@ -17,10 +17,12 @@ import { formatClaimDate } from './dates';
 import { flowConfig } from './flow.config';
 import { formatPence } from './rentHistory';
 import { rentStatementRows } from './rentTables';
+import { makeAClaimSections } from './sections.config';
 
 import { getRequestLanguage } from '@modules/i18n';
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
+import type { CcdCaseAddress } from '@services/ccdCase.interface';
 import {
   type CitizenAdditionalClaimant,
   type CitizenDefendant,
@@ -128,13 +130,17 @@ function valueOf(t: TFunction, group: string, value: string | undefined): string
   return value ? t(`makeAClaim:values.${group}.${value}`) : undefined;
 }
 
+function address(value: CcdCaseAddress | undefined): string[] {
+  return formatCcdAddressLines(value);
+}
+
 function documents(value: ClaimDocuments | undefined): string[] {
   return (value ?? []).map(item => item.value.document_filename);
 }
 
 /** "Yes" with the names of the uploaded files, or "No" with the reason. */
-function agreementValue(t: TFunction, tenancy: CitizenTenancy): string | string[] | undefined {
-  if (tenancy.tenancyAgreementAvailable === 'YES') {
+function agreementValue(t: TFunction, tenancy: CitizenTenancy, withFiles: boolean): string | string[] | undefined {
+  if (withFiles && tenancy.tenancyAgreementAvailable === 'YES') {
     return [yesNo(t, 'YES') ?? '', ...documents(tenancy.tenancyAgreementDocuments)];
   }
   return withDetail(yesNo(t, tenancy.tenancyAgreementAvailable), tenancy.noTenancyAgreementReason);
@@ -172,7 +178,7 @@ export function aboutYouCard(req: Request): SummaryCard {
     )
     .add('claimant-name', 'claimantName', [claimant.firstName, claimant.lastName].filter(Boolean).join(' '))
     .add('organisation-name', 'organisationName', claimant.organisationName)
-    .add('claimant-address', 'claimantAddress', formatCcdAddressLines(claimant.address))
+    .add('claimant-address', 'claimantAddress', address(claimant.address))
     .add('claimant-email', 'emailAddress', emailValue(t, claimant, req), '', emailLabel(t, req))
     .add(
       'claimant-phone',
@@ -239,7 +245,7 @@ export function additionalClaimantCards(req: Request): SummaryCard[] {
       );
     }
     const rows = builder
-      .add('additional-claimant-address', 'additionalClaimantAddress', formatCcdAddressLines(claimant.address), query)
+      .add('additional-claimant-address', 'additionalClaimantAddress', address(claimant.address), query)
       .add(
         'additional-claimant-email',
         'additionalClaimantEmail',
@@ -271,11 +277,15 @@ export function additionalClaimantCards(req: Request): SummaryCard[] {
   });
 }
 
-export function defendantsCard(req: Request): SummaryCard {
+/** The defendants' card; the final check your answers page opens it with the statement about adults in possession. */
+export function defendantsCard(req: Request, opensWithAdultsStatement = false): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const claim = readClaim(req);
   const defendants = claim.defendants ?? [];
   const builder = new CardBuilder(req, t);
+  if (opensWithAdultsStatement && defendants.length > 0) {
+    builder.add('additional-defendants', 'moreThanOneAdult', yesNo(t, defendants.length > 1 ? 'YES' : 'NO'));
+  }
   defendants.forEach((defendant, index) => {
     const query = index > 0 ? `?index=${index}` : '';
     const nameKnown = defendant.value.nameKnown === 'YES' && defendantDisplayName(defendant.value, req);
@@ -308,7 +318,7 @@ export function defendantsCard(req: Request): SummaryCard {
       'defendant-address',
       'defendantAddress',
       addressSameAsProperty === 'NO' && otherAddress
-        ? [yesNo(t, 'NO') ?? '', ...formatCcdAddressLines(otherAddress)]
+        ? [yesNo(t, 'NO') ?? '', ...address(otherAddress)]
         : (yesNo(t, addressSameAsProperty) ?? t('makeAClaim:summary.addressNotAnswered')),
       query,
       addressLabel
@@ -338,7 +348,11 @@ const LISTED_OTHER_GROUNDS: readonly string[] = [
   OTHER_GROUND,
 ];
 
-export function tenancyCard(req: Request): SummaryCard {
+/**
+ * The tenancy card. On the tenancy summary the uploaded agreement is listed under the question about it;
+ * on the final check your answers page it has a row of its own.
+ */
+export function tenancyCard(req: Request, agreementFilesOnQuestion = false): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const claim = readClaim(req);
   const { tenancy = {}, grounds = {} } = claim;
@@ -351,7 +365,11 @@ export function tenancyCard(req: Request): SummaryCard {
         : valueOf(t, 'tenancyType', tenancy.tenancyType)
     )
     .add('tenancy-start-date', 'tenancyStartDate', formatClaimDate(tenancy.tenancyStartDate, req))
-    .add('tenancy-agreement', 'tenancyAgreementAvailable', agreementValue(t, tenancy))
+    .add('tenancy-agreement', 'tenancyAgreementAvailable', agreementValue(t, tenancy, agreementFilesOnQuestion));
+  if (!agreementFilesOnQuestion) {
+    builder.add('upload-tenancy-agreement', 'tenancyAgreementDocuments', documents(tenancy.tenancyAgreementDocuments));
+  }
+  builder
     .add(
       'occupation-contract-type',
       'occupationContractType',
@@ -364,7 +382,18 @@ export function tenancyCard(req: Request): SummaryCard {
       'occupationContractStartDate',
       formatClaimDate(tenancy.tenancyStartDate, req)
     )
-    .add('occupation-contract-agreement', 'occupationContractAgreementAvailable', agreementValue(t, tenancy));
+    .add(
+      'occupation-contract-agreement',
+      'occupationContractAgreementAvailable',
+      agreementValue(t, tenancy, agreementFilesOnQuestion)
+    );
+  if (!agreementFilesOnQuestion) {
+    builder.add(
+      'upload-occupation-contract',
+      'occupationContractDocuments',
+      documents(tenancy.tenancyAgreementDocuments)
+    );
+  }
   addWrittenTermsAndLicence(builder, t, tenancy, req);
   builder
     .add('excluded-grounds-claim', 'hasExcludedGrounds', yesNo(t, grounds.hasExcludedGrounds))
@@ -381,7 +410,8 @@ export function tenancyCard(req: Request): SummaryCard {
       EXCLUDED_GROUNDS.filter(g => grounds.otherTenancyGrounds?.includes(g)).map(g =>
         t(`makeAClaim:summary.values.excludedGround.${g}`)
       )
-    )
+    );
+  builder
     .add('regulated-grounds', 'regulatedGrounds', [
       ...regulatedGroundsOf(claim).map(g => t(`makeAClaim:grounds.${g}`)),
       ...(grounds.otherGrounds?.includes(OTHER_GROUND) ? [t('makeAClaim:groundsOnList.OTHER')] : []),
@@ -425,7 +455,8 @@ export function tenancyCard(req: Request): SummaryCard {
       builder.add('ground-reason', 'groundReason', reason, `?ground=${ground}`, label);
     }
   }
-  return { id: 'tenancy', title: t('makeAClaim:summary.cards.tenancy'), rows: builder.build() };
+  const rows = builder.build();
+  return { id: 'tenancy', title: t('makeAClaim:summary.cards.tenancy'), rows };
 }
 
 /**
@@ -565,7 +596,8 @@ export function walesDocumentsCard(req: Request): SummaryCard {
         withDetail(yesNo(t, record[document.has] as YesNo | undefined), record[document.noReason] as string | undefined)
       )
       .add(document.upload, document.files, documents(record[document.files] as ClaimDocuments | undefined));
-    const servedField = `${document.key}Served`;
+    const servedField =
+      document.key === 'electricalInstallation' ? 'electricalInstallationServed' : `${document.key}Served`;
     const notServedReason = {
       energyPerformance: 'noEnergyPerformanceServedReason',
       gasSafetyReport: 'noGasSafetyReportServedReason',
@@ -674,4 +706,127 @@ export function rentStatementCard(req: Request): SummaryCard {
     .build();
   const title = t(`makeAClaim:summary.cards.${creates ? 'rentStatement' : 'proofOfRentArrears'}`);
   return { id: 'rentStatement', title, rows };
+}
+
+export function circumstancesCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const circumstances = readClaim(req).circumstances ?? {};
+  // A blank answer says "Not answered", as on every other summary, though the page still counts as answered.
+  const answerOf = (answer: string | undefined) => answer || undefined;
+  const rows = new CardBuilder(req, t)
+    .add('defendant-circumstances', 'defendantCircumstances', answerOf(circumstances.defendantCircumstances))
+    .add('claimant-circumstances', 'claimantCircumstances', answerOf(circumstances.claimantCircumstances))
+    .build();
+  return { id: 'circumstances', title: t('makeAClaim:summary.cards.circumstances'), rows };
+}
+
+function uploadDocumentsCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const otherInformation = readClaim(req).otherInformation ?? {};
+  const rows = new CardBuilder(req, t)
+    .add('upload-other-documents', 'otherDocuments', documents(otherInformation.otherDocuments))
+    .add(
+      'uploaded-documents',
+      'uploadedDocumentChecklist',
+      (otherInformation.uploadedDocumentChecklist ?? []).map(item => valueOf(t, 'uploadedDocument', item) ?? '')
+    )
+    .build();
+  return { id: 'uploadDocuments', title: t('makeAClaim:summary.cards.uploadDocuments'), rows };
+}
+
+function otherInformationCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const otherInformation = readClaim(req).otherInformation ?? {};
+  const rows = new CardBuilder(req, t)
+    .add(
+      'other-reasons',
+      'hasOtherReasons',
+      otherInformation.hasOtherReasons === 'YES'
+        ? [yesNo(t, 'YES') ?? '', otherInformation.otherReasonsDetail ?? '']
+        : yesNo(t, otherInformation.hasOtherReasons)
+    )
+    .add('general-application', 'generalApplicationIntent', yesNo(t, otherInformation.generalApplicationIntent))
+    .build();
+  return { id: 'otherInformation', title: t('makeAClaim:summary.cards.otherInformation'), rows };
+}
+
+/** The support the claimant asked for through Your Support, one line for each request. */
+function supportCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const requests = (readClaim(req).otherInformation?.supportFlags?.details ?? [])
+    .map(detail => detail.value)
+    .filter(flag => flag.status?.toLowerCase() !== 'inactive')
+    .map(flag => flag.subTypeValue || flag.name);
+  const rows = new CardBuilder(req, t)
+    .add('your-support', 'supportRequests', requests.length ? requests : [t('makeAClaim:summary.noSupportRequested')])
+    .build();
+  return { id: 'yourSupport', title: t('makeAClaim:summary.cards.yourSupport'), rows };
+}
+
+/** Whether the claimant answered the equality and diversity questions, which pcs-api never shows them back. */
+function equalityCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const answered = readClaim(req).otherInformation?.equalityQuestionsChoice === 'CONTINUE';
+  const rows = new CardBuilder(req, t)
+    .add(
+      'equality-and-diversity',
+      'equalityQuestions',
+      t(`makeAClaim:summary.${answered ? 'provided' : 'notProvided'}`)
+    )
+    .build();
+  return { id: 'equality', title: t('makeAClaim:summary.cards.equality'), rows };
+}
+
+function languageUsedCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const otherInformation = readClaim(req).otherInformation ?? {};
+  const rows = new CardBuilder(req, t)
+    .add('language-used', 'languageUsed', valueOf(t, 'languageUsed', otherInformation.languageUsed))
+    .build();
+  return { id: 'languageUsed', title: t('makeAClaim:summary.cards.languageUsed'), rows };
+}
+
+/** The property, which cannot be changed once the claim exists. */
+function propertyCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+
+  return {
+    id: 'property',
+    title: t('makeAClaim:summary.cards.property'),
+    rows: [
+      {
+        key: { text: t('makeAClaim:summary.labels.propertyAddress') },
+        value: {
+          html: `${linesHtml(address(propertyAddressOf(req)))}<p class="govuk-hint govuk-!-margin-top-2 govuk-!-margin-bottom-0">${escapeHtml(
+            t('makeAClaim:summary.propertyCannotChange')
+          )}</p>`,
+        },
+      },
+    ],
+  };
+}
+
+/** The cards each task list section adds to the final check your answers page, in order. */
+const SECTION_CARDS: Record<string, readonly ((req: Request) => SummaryCard | SummaryCard[])[]> = {
+  aboutYou: [aboutYouCard, additionalClaimantCards],
+  defendants: [req => defendantsCard(req, true)],
+  tenancyAndGrounds: [req => tenancyCard(req)],
+  notice: [noticeCard],
+  rentArrears: [rentSummaryCard, rentStatementCard],
+  circumstances: [circumstancesCard],
+  walesDocuments: [walesDocumentsCard],
+  uploadDocuments: [uploadDocumentsCard],
+  checkAndSubmit: [otherInformationCard, supportCard, equalityCard, languageUsedCard],
+};
+
+/** Every card the final check your answers page shows: the property, then a card for each task list section. */
+export async function allCards(req: Request): Promise<SummaryCard[]> {
+  const cards = [propertyCard(req)];
+  for (const section of makeAClaimSections) {
+    if (section.isApplicable && !(await section.isApplicable(req))) {
+      continue;
+    }
+    cards.push(...(SECTION_CARDS[section.id] ?? []).flatMap(card => card(req)));
+  }
+  return cards;
 }

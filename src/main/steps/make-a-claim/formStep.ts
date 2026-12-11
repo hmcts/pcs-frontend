@@ -109,21 +109,6 @@ function redirectGuard(redirectWhen: NonNullable<MakeAClaimStepConfig['redirectW
   };
 }
 
-const NOT_PAGE_TEXT = ['errors', 'error', 'fields', 'backUrl'];
-
-/**
- * The step's own text, such as its page title and heading. A page shown again with errors is rendered from the
- * form alone, so it is added back for that render, under the form's own content as on a first render.
- */
-function pageTextForErrors(req: Request, formContent: BuiltFormContent): Record<string, unknown> {
-  if (req.method !== 'POST' || !isRendering(formContent)) {
-    return {};
-  }
-  return Object.fromEntries(
-    Object.entries(getStepTranslations(req)).filter(([key]) => !NOT_PAGE_TEXT.includes(key) && !(key in formContent))
-  );
-}
-
 /** Pages with nothing to answer that a change must still show when it leads to them. */
 const SHOWN_AFTER_CHANGE = new Set(['notice-warning']);
 
@@ -146,6 +131,21 @@ function stepIsAnswered(req: Request, stepName: string): boolean {
 export function unansweredStepUrl(req: Request, stepName: string): string {
   const query = claimMappings[stepName]?.unansweredQuery?.(readClaim(req)) ?? '';
   return `${getStepUrl(stepName, flowConfig, caseReferenceOf(req))}${query}`;
+}
+
+const NOT_PAGE_TEXT = ['errors', 'error', 'fields', 'backUrl'];
+
+/**
+ * The step's own text, such as its page title and heading. A page shown again with errors is rendered from the
+ * form alone, so it is added back for that render, under the form's own content as on a first render.
+ */
+function pageTextForErrors(req: Request, formContent: BuiltFormContent): Record<string, unknown> {
+  if (req.method !== 'POST' || !isRendering(formContent)) {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(getStepTranslations(req)).filter(([key]) => !NOT_PAGE_TEXT.includes(key) && !(key in formContent))
+  );
 }
 
 /**
@@ -181,7 +181,7 @@ async function returnAfterChange(
 }
 
 /**
- * Saves the claim, sending the claimant to the draft changed page when another tab saved first. Whether it was saved.
+ * Saves the claim, sending the claimant back to the section's check your answers page when another tab saved first. Whether it was saved.
  * `onRefused` runs before that redirect, because ending the response saves the session.
  */
 export async function saveFromPage(
@@ -198,7 +198,7 @@ export async function saveFromPage(
       throw error;
     }
     onRefused?.();
-    req.res?.redirect(303, draftChangedUrl(req.res.locals.validatedCase?.id ?? ''));
+    req.res?.redirect(303, draftChangedUrl(caseReferenceOf(req), stepNameOfUrl(req.originalUrl ?? req.path ?? '')));
     return false;
   }
 }
@@ -251,7 +251,7 @@ export function createMakeAClaimStep(config: MakeAClaimStepConfig): StepDefiniti
   const {
     redirectWhen,
     keepsOwnRedirectOnReturn: keepsOwnRedirect,
-    ownBackUrl,
+    ownBackUrl: _ownBackUrl,
     walksPastRentSummary,
     ...stepConfig
   } = config;
@@ -291,7 +291,7 @@ export function createMakeAClaimStep(config: MakeAClaimStepConfig): StepDefiniti
         ...(config.extendGetContent ? await config.extendGetContent(req, formContent) : {}),
       };
       const returnTo = returnToOf(req);
-      if (returnTo && returnTo !== config.stepName && !ownBackUrl) {
+      if (returnTo && returnTo !== config.stepName && !config.ownBackUrl) {
         content.backUrl = getStepUrl(returnTo, flowConfig, caseReferenceOf(req));
       }
       if (isReturnToStep(config.stepName) && Array.isArray(content.cards)) {

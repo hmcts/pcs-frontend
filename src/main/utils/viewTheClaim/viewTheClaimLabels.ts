@@ -237,3 +237,10 @@ export const REASON_FIELDS = [
   },
   { path: 'walesSecureOtherBreachOfContractReason', label: 'walesSecureOtherBreachOfContractReason' },
 ];
+
+export const NOTICE_METHOD_DETAIL_LABELS: Record<string, string> = {
+  EMAIL: 'noticeEmailAddress',
+  OTHER: 'noticeOtherMeans',
+  OTHER_ELECTRONIC: 'noticeOtherElectronic',
+  PERSONALLY_HANDED: 'noticePersonName',
+};

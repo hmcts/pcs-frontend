@@ -3,9 +3,56 @@
  */
 import { JSDOM } from 'jsdom';
 
-import { type TestApp, bootMakeAClaim, ccd, claimPath, givenClaim, storedClaim } from './makeAClaimHarness';
+import {
+  CASE_REFERENCE,
+  type TestApp,
+  bootMakeAClaim,
+  ccd,
+  claimPath,
+  givenClaim,
+  storedClaim,
+} from './makeAClaimHarness';
 
 const ELIGIBILITY = { isTrespass: 'NO', whoIsClaiming: 'MYSELF', legislativeCountry: 'England' };
+
+const CLAIMANT = {
+  individualOrOrganisation: 'INDIVIDUAL',
+  firstName: 'Billy',
+  lastName: 'Wright',
+  address: { AddressLine1: '12 High Street', PostTown: 'London', PostCode: 'NW1 1AA' },
+  emailAddress: 'pl-0001@example.test',
+  contactByPhone: 'NO',
+  contactByText: 'NO',
+};
+
+const ANSWERED_CLAIMANT = {
+  value: {
+    individualOrOrganisation: 'INDIVIDUAL',
+    firstName: 'Jo',
+    lastName: 'Smith',
+    address: { AddressLine1: '1 Low Road', PostTown: 'Leeds', PostCode: 'LS1 1AA' },
+    emailAddress: 'jo@example.test',
+    contactByPhone: 'NO',
+    contactByText: 'NO',
+  },
+};
+
+const SUPPORT_FLAGS = {
+  partyName: 'Billy Wright',
+  roleOnCase: 'Claimant',
+  details: [
+    {
+      id: 'flag-1',
+      value: {
+        name: 'Step free / wheelchair access',
+        name_cy: 'Step free / wheelchair access',
+        status: 'Requested',
+        flagCode: 'RA0019',
+        path: [{ id: 'p1', value: 'Party' }],
+      },
+    },
+  ],
+};
 
 function text(html: string): string {
   return new JSDOM(html).window.document.body.textContent?.replace(/\s+/g, ' ') ?? '';
@@ -19,6 +66,255 @@ function buttons(html: string): string[] {
 
 let app: TestApp;
 afterEach(() => app?.close());
+
+describe('additional claimants', () => {
+  it('asks about the next claimant when the claimant says yes', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ eligibility: ELIGIBILITY, claimant: CLAIMANT });
+    const answered = await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'yes' });
+    expect(answered.location).toBe(`${claimPath('additional-claimant-type')}?index=0`);
+    expect(storedClaim().claimant.multipleClaimants).toBe('YES');
+  });
+
+  it('asks for an individual, then their name, address, email, telephone and text message', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ eligibility: ELIGIBILITY, claimant: { ...CLAIMANT, multipleClaimants: 'YES' } });
+    const steps = claimPath;
+    const index = '?index=0';
+
+    const type = await app.get(`${steps('additional-claimant-type')}${index}`);
+    expect(text(type.text)).toContain('Is the next claimant an individual or a registered company?');
+    expect(text(type.text)).toContain('If they are registered on Companies House as a landlord, they are a company.');
+    expect(text(type.text)).toContain('A registered company');
+
+    expect(
+      (await app.post(`${steps('additional-claimant-type')}${index}`, { individualOrOrganisation: 'INDIVIDUAL' }))
+        .location
+    ).toBe(`${steps('additional-claimant-name')}${index}`);
+    expect(
+      (await app.post(`${steps('additional-claimant-name')}${index}`, { firstName: 'Jo', lastName: 'Smith' })).location
+    ).toBe(`${steps('additional-claimant-address')}${index}`);
+    expect(
+      (
+        await app.post(`${steps('additional-claimant-address')}${index}`, {
+          'additionalClaimant-addressLine1': '1 Low Road',
+          'additionalClaimant-town': 'Leeds',
+          'additionalClaimant-postcode': 'ls1 1aa',
+        })
+      ).location
+    ).toBe(`${steps('additional-claimant-email')}${index}`);
+    expect(
+      (await app.post(`${steps('additional-claimant-email')}${index}`, { emailAddress: 'jo@example.test' })).location
+    ).toBe(`${steps('additional-claimant-phone')}${index}`);
+    expect(
+      (
+        await app.post(`${steps('additional-claimant-phone')}${index}`, {
+          contactByPhone: 'yes',
+          'contactByPhone.phoneNumber': '07700 900 982',
+        })
+      ).location
+    ).toBe(`${steps('additional-claimant-text-message')}${index}`);
+    expect(
+      (
+        await app.post(`${steps('additional-claimant-text-message')}${index}`, {
+          contactByText: 'yes',
+          'contactByText.textMessageNumber': '07700 900 111',
+        })
+      ).location
+    ).toBe(steps('multiple-claimants'));
+
+    expect(storedClaim().additionalClaimants).toHaveLength(1);
+    expect(storedClaim().additionalClaimants[0].id).toBeDefined();
+    expect(storedClaim().additionalClaimants[0].value).toEqual({
+      individualOrOrganisation: 'INDIVIDUAL',
+      firstName: 'Jo',
+      lastName: 'Smith',
+      address: { AddressLine1: '1 Low Road', PostTown: 'Leeds', PostCode: 'LS1 1AA' },
+      emailAddress: 'jo@example.test',
+      contactByPhone: 'YES',
+      phoneNumber: '07700 900 982',
+      contactByText: 'YES',
+      textMessageNumber: '07700 900 111',
+    });
+  });
+
+  it('asks a company for its name and drops the name of an individual it replaces', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      eligibility: ELIGIBILITY,
+      claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
+      additionalClaimants: [{ id: 'one', ...ANSWERED_CLAIMANT }],
+    });
+    const changed = await app.post(`${claimPath('additional-claimant-type')}?index=0`, {
+      individualOrOrganisation: 'ORGANISATION',
+    });
+    expect(changed.location).toBe(`${claimPath('additional-claimant-organisation-name')}?index=0`);
+    await app.post(`${claimPath('additional-claimant-organisation-name')}?index=0`, {
+      organisationName: 'Acme Lettings Ltd',
+    });
+    expect(storedClaim().additionalClaimants[0].value).toMatchObject({
+      individualOrOrganisation: 'ORGANISATION',
+      organisationName: 'Acme Lettings Ltd',
+    });
+    expect(storedClaim().additionalClaimants[0].value.firstName).toBeUndefined();
+  });
+
+  it('returns a change from check your answers to it once the claimant is fully answered', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      eligibility: ELIGIBILITY,
+      claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
+      additionalClaimants: [{ id: 'one', ...ANSWERED_CLAIMANT }],
+    });
+    const changed = await app.post(`${claimPath('additional-claimant-name')}?index=0&returnTo=claimant-cya`, {
+      firstName: 'Joanne',
+      lastName: 'Smith',
+    });
+    expect(changed.location).toBe(claimPath('claimant-cya'));
+  });
+
+  it('asks for a new claimant once the earlier ones are answered, and finishes an unanswered one first', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      eligibility: ELIGIBILITY,
+      claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
+      additionalClaimants: [{ id: 'one', ...ANSWERED_CLAIMANT }],
+    });
+    expect((await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'yes' })).location).toBe(
+      `${claimPath('additional-claimant-type')}?index=1`
+    );
+
+    givenClaim({
+      eligibility: ELIGIBILITY,
+      claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
+      additionalClaimants: [{ id: 'one', value: { individualOrOrganisation: 'INDIVIDUAL' } }],
+    });
+    expect((await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'yes' })).location).toBe(
+      `${claimPath('additional-claimant-type')}?index=0`
+    );
+  });
+
+  it('keeps the claimants added when the claimant says there are no more', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      eligibility: ELIGIBILITY,
+      claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
+      additionalClaimants: [
+        { id: 'one', ...ANSWERED_CLAIMANT },
+        { id: 'two', value: { individualOrOrganisation: 'ORGANISATION' } },
+      ],
+    });
+    const answered = await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'no' });
+    expect(answered.location).toBe(`${claimPath('claimant-cya')}?nav=1`);
+    expect(storedClaim().claimant.multipleClaimants).toBe('YES');
+    expect(storedClaim().additionalClaimants.map((claimant: { id: string }) => claimant.id)).toEqual(['one']);
+  });
+
+  it('drops the additional claimants when no one else is claiming', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      eligibility: ELIGIBILITY,
+      claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
+      additionalClaimants: [{ id: 'one', value: { individualOrOrganisation: 'INDIVIDUAL' } }],
+    });
+    await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'no' });
+    expect(storedClaim().claimant.multipleClaimants).toBe('NO');
+    expect(storedClaim().additionalClaimants).toBeUndefined();
+  });
+
+  describe('removing an additional claimant', () => {
+    const twoClaimants = {
+      eligibility: ELIGIBILITY,
+      claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
+      additionalClaimants: [
+        { id: 'one', ...ANSWERED_CLAIMANT },
+        { id: 'two', value: { ...ANSWERED_CLAIMANT.value, firstName: 'Al', lastName: 'Jones' } },
+      ],
+    };
+    const removeLinks = async (page: string) =>
+      [...new JSDOM((await app.get(claimPath(page))).text).window.document.querySelectorAll('a')]
+        .filter(link => link.textContent?.startsWith('Remove'))
+        .map(link => link.getAttribute('href'));
+
+    it('has a Remove link on each additional claimant’s card on the summaries', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(twoClaimants);
+      expect(await removeLinks('claimant-cya')).toEqual([
+        `${claimPath('remove-claimant')}?id=one&returnTo=claimant-cya`,
+        `${claimPath('remove-claimant')}?id=two&returnTo=claimant-cya`,
+      ]);
+    });
+
+    it('asks before removing, then returns to the summary', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(twoClaimants);
+      expect(text((await app.get(`${claimPath('remove-claimant')}?id=two`)).text)).toContain(
+        'Are you sure you want to remove Al Jones from the claim?'
+      );
+      expect((await app.post(`${claimPath('remove-claimant')}?id=two`, {})).status).toBe(400);
+      expect(storedClaim().additionalClaimants).toHaveLength(2);
+      expect(
+        (await app.post(`${claimPath('remove-claimant')}?id=two&returnTo=claimant-cya`, { confirmRemove: 'no' }))
+          .location
+      ).toBe(claimPath('claimant-cya'));
+      expect(storedClaim().additionalClaimants).toHaveLength(2);
+      expect(
+        (await app.post(`${claimPath('remove-claimant')}?id=two&returnTo=claimant-cya`, { confirmRemove: 'yes' }))
+          .location
+      ).toBe(claimPath('claimant-cya'));
+      expect(storedClaim().additionalClaimants.map((claimant: { id: string }) => claimant.id)).toEqual(['one']);
+      expect(storedClaim().claimant.multipleClaimants).toBe('YES');
+    });
+
+    it('answers no to multiple claimants when the last is removed', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({ ...twoClaimants, additionalClaimants: [twoClaimants.additionalClaimants[0]] });
+      await app.post(`${claimPath('remove-claimant')}?id=one`, { confirmRemove: 'yes' });
+      expect(storedClaim().claimant.multipleClaimants).toBe('NO');
+      expect(storedClaim().additionalClaimants).toBeUndefined();
+      expect(text((await app.get(claimPath('claimant-cya'))).text)).not.toContain('Additional claimant');
+    });
+
+    it('sends a stale link back to the summary', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(twoClaimants);
+      expect((await app.get(`${claimPath('remove-claimant')}?id=gone`)).location).toBe(claimPath('claimant-cya'));
+    });
+  });
+
+  it('says what to answer when a page is left empty', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ eligibility: ELIGIBILITY, claimant: { ...CLAIMANT, multipleClaimants: 'YES' } });
+    expect(text((await app.post(`${claimPath('additional-claimant-type')}?index=0`, {})).text)).toContain(
+      'Select whether the next claimant is an individual or a registered company'
+    );
+    expect(text((await app.post(`${claimPath('additional-claimant-name')}?index=0`, {})).text)).toContain(
+      'Enter their first name'
+    );
+    expect(text((await app.post(`${claimPath('additional-claimant-phone')}?index=0`, {})).text)).toContain(
+      'Select whether they want to be contacted by telephone'
+    );
+    expect(
+      text((await app.post(`${claimPath('additional-claimant-email')}?index=0`, { emailAddress: 'x' })).text)
+    ).toContain('Enter an email address in the correct format, like name@example.com');
+    expect(storedClaim().additionalClaimants).toBeUndefined();
+  });
+
+  it('shows a card for each additional claimant on the about you summary', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      eligibility: ELIGIBILITY,
+      claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
+      additionalClaimants: [{ id: 'one', ...ANSWERED_CLAIMANT }],
+    });
+    const summary = text((await app.get(claimPath('claimant-cya'))).text);
+    expect(summary).toContain('Additional claimant 1');
+    expect(summary).toContain('What is their name? Jo Smith');
+    expect(summary).toContain('What is their postal address?');
+    expect(summary).toContain('Do they want to be contacted by telephone? No');
+    expect(summary).not.toContain('You cannot use this service yet');
+  });
+});
 
 describe('grounds for possession on an excluded tenancy', () => {
   const EXCLUDED = {
@@ -499,7 +795,7 @@ describe('grounds for possession on a regulated tenancy', () => {
   });
 });
 
-describe('grounds for possession on an Other tenancy', () => {
+describe('grounds for possession on an Other tenancy or occupation contract', () => {
   const OTHER = {
     eligibility: ELIGIBILITY,
     tenancy: {
@@ -509,6 +805,17 @@ describe('grounds for possession on an Other tenancy', () => {
       tenancyAgreementAvailable: 'NO',
     },
   };
+  const WALES_OTHER = {
+    eligibility: { ...ELIGIBILITY, legislativeCountry: 'Wales' },
+    tenancy: {
+      occupationContractType: 'OTHER',
+      otherOccupationContractDetails: 'Licence to occupy',
+      tenancyStartDate: '2018-01-15',
+      tenancyAgreementAvailable: 'NO',
+      hasElectricalInstallationConditionReport: 'NO',
+    },
+  };
+
   const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
   const labelsIn = (document: Document) =>
     [...document.querySelectorAll('.govuk-checkboxes__label')].map(label => label.textContent?.trim());
@@ -531,9 +838,12 @@ describe('grounds for possession on an Other tenancy', () => {
     expect(answered.location).toMatch(new RegExp(`^${claimPath('other-tenancy-grounds')}`));
   });
 
-  it('shows the five grounds and no assured grounds (AC36, AC37)', async () => {
+  it.each([
+    ['England', OTHER],
+    ['Wales', WALES_OTHER],
+  ])('shows the five grounds and no assured or Welsh grounds in %s (AC36, AC37, AC26)', async (_country, claim) => {
     app = await bootMakeAClaim();
-    givenClaim(OTHER);
+    givenClaim(claim);
     const grounds = await page(claimPath('other-tenancy-grounds'));
     expect(grounds.title).toMatch(/^What are your grounds for possession\?/);
     expect(grounds.querySelector('h1')?.textContent?.trim()).toBe('What are your grounds for possession?');
@@ -554,12 +864,22 @@ describe('grounds for possession on an Other tenancy', () => {
     );
   });
 
+  it('goes to the Welsh short list after Rent Smart Wales on an Other contract', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WALES_OTHER);
+    const answered = await app.post(claimPath('rent-smart-wales'), {
+      rentSmartWalesLicensed: 'yes',
+      'rentSmartWalesLicensed.landlordRegistrationNumber': 'RN1',
+    });
+    expect(answered.location).toMatch(new RegExp(`^${claimPath('other-tenancy-grounds')}`));
+  });
+
   it.each([
     [['RENT_ARREARS'], 'tenancy-cya'],
     [['ANTI_SOCIAL'], 'ground-reason'],
     [['RENT_ARREARS', 'ABSOLUTE_GROUNDS'], 'ground-reason'],
     [['OTHER'], 'ground-reason'],
-  ])('goes from the grounds page with %j to %s (AC38)', async (ticked, next) => {
+  ])('goes from the grounds page with %j to %s (AC38, AC27)', async (ticked, next) => {
     app = await bootMakeAClaim();
     givenClaim(OTHER);
     expect((await app.post(claimPath('other-tenancy-grounds'), { otherTenancyGrounds: ticked })).location).toBe(
@@ -573,15 +893,15 @@ describe('grounds for possession on an Other tenancy', () => {
     ['BREACH_OF_THE_TENANCY', false],
     ['ABSOLUTE_GROUNDS', false],
     ['OTHER', false],
-  ])('shows Proof of rent arrears for %s only with Rent arrears (AC39): %s', async (ground, shown) => {
+  ])('shows Proof of rent arrears for %s only with Rent arrears (AC39, AC28): %s', async (ground, shown) => {
     app = await bootMakeAClaim();
-    givenClaim(OTHER);
+    givenClaim(WALES_OTHER);
     await app.post(claimPath('other-tenancy-grounds'), { otherTenancyGrounds: [ground] });
     const tasks = text((await app.get(claimPath('task-list'))).text);
     expect(tasks.includes('Proof of rent arrears')).toBe(shown);
   });
 
-  it('asks a reason for each chosen ground but rent arrears, one page each, in the grounds page order (AC40, AC41)', async () => {
+  it('asks a reason for each chosen ground but rent arrears, one page each, in the grounds page order (AC40, AC41, AC29)', async () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...OTHER,
@@ -631,7 +951,7 @@ describe('grounds for possession on an Other tenancy', () => {
     expect(ccd.draftSaves).toHaveLength(0);
   });
 
-  it('saves a reason for each ground, then goes to check your answers, which shows them (AC42, AC43)', async () => {
+  it('saves a reason for each ground, then goes to check your answers, which shows them (AC42, AC43, AC30)', async () => {
     app = await bootMakeAClaim();
     givenClaim({ ...OTHER, grounds: { otherTenancyGrounds: ['RENT_ARREARS', 'BREACH_OF_THE_TENANCY', 'OTHER'] } });
     expect(
@@ -672,10 +992,10 @@ describe('grounds for possession on an Other tenancy', () => {
     expect(keys).not.toContain('Do you have any other grounds for possession?');
   });
 
-  it('shows the saved grounds and reasons again (AC45)', async () => {
+  it('shows the saved grounds and reasons again (AC45, AC35)', async () => {
     app = await bootMakeAClaim();
     givenClaim({
-      ...OTHER,
+      ...WALES_OTHER,
       grounds: {
         otherTenancyGrounds: ['BREACH_OF_THE_TENANCY', 'OTHER'],
         otherTenancyGroundReasons: [
@@ -698,7 +1018,7 @@ describe('grounds for possession on an Other tenancy', () => {
     );
   });
 
-  it('deletes the reason of an unticked ground, and the rent arrears answers with Rent arrears (AC46, AC47)', async () => {
+  it('deletes the reason of an unticked ground, and the rent arrears answers with Rent arrears (AC46, AC47, AC32, AC33)', async () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...OTHER,
@@ -762,5 +1082,441 @@ describe('grounds for possession on an Other tenancy', () => {
     await app.post(claimPath('tenancy-type'), { tenancyType: type });
     expect(storedClaim().grounds ?? {}).toEqual({});
     expect(storedClaim().rentArrears).toBeUndefined();
+  });
+});
+
+describe('grounds for possession on a secure or standard contract in Wales', () => {
+  const WALES = {
+    eligibility: { ...ELIGIBILITY, legislativeCountry: 'Wales' },
+    tenancy: { occupationContractType: 'STANDARD_CONTRACT', tenancyStartDate: '2018-01-15' },
+  };
+  const SECURE = { ...WALES, tenancy: { ...WALES.tenancy, occupationContractType: 'SECURE_CONTRACT' } };
+  const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
+  const labelsIn = (fieldset: Element | null | undefined) =>
+    [
+      ...(fieldset?.querySelectorAll(
+        ':scope > .govuk-checkboxes > .govuk-checkboxes__item > .govuk-checkboxes__label'
+      ) ?? []),
+    ].map(label => label.textContent?.trim());
+
+  it('offers only four mandatory grounds on a secure contract (AC04, AC22)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(SECURE);
+    const grounds = await page(claimPath('wales-grounds'));
+    const mandatory = [...grounds.querySelectorAll('fieldset')].find(
+      fieldset => fieldset.querySelector('legend')?.textContent?.trim() === 'Mandatory grounds'
+    );
+    expect(labelsIn(mandatory)).toEqual([
+      'Failure to give up possession on date specified in contract-holder’s notice (section 170)',
+      'Landlord’s notice in connection with end of fixed term given (section 186)',
+      'Failure to give up possession on date specified in contract-holder’s break clause notice (section 191)',
+      'Notice given under a landlord’s break clause (section 199)',
+    ]);
+    const body = text(grounds.body.innerHTML);
+    expect(body).not.toContain('(section 173/178)');
+    expect(body).not.toContain('(section 181)');
+    expect(body).not.toContain('(section 187)');
+    expect(body).not.toContain('paragraph 25B(2) of Schedule 12');
+  });
+
+  it.each([
+    ['a standard contract', WALES],
+    ['a secure contract', SECURE],
+  ])('reveals the estate management grounds under section 160 on %s, and needs one (AC23)', async (_type, claim) => {
+    app = await bootMakeAClaim();
+    givenClaim(claim);
+    const grounds = await page(claimPath('wales-grounds'));
+    const estate = [...grounds.querySelectorAll('fieldset')].find(
+      fieldset => fieldset.querySelector('legend')?.textContent?.trim() === 'Estate management grounds'
+    );
+    expect(estate?.closest('.govuk-checkboxes__conditional')?.id).toBe(
+      grounds.querySelector('input[value="ESTATE_MANAGEMENT_GROUNDS_S160"]')?.getAttribute('data-aria-controls')
+    );
+    expect(labelsIn(estate)).toEqual([
+      'Building works (ground A)',
+      'Redevelopment schemes (ground B)',
+      'Charities (ground C)',
+      'Dwelling suitable for disabled people (ground D)',
+      'Housing associations and housing trusts: people difficult to house (ground E)',
+      'Groups of dwellings for people with special needs (ground F)',
+      'Reserve successors (ground G)',
+      'Joint contract-holders (ground H)',
+      'Other estate management reasons (ground I)',
+    ]);
+    expect(estate?.querySelectorAll('input:checked')).toHaveLength(0);
+    expect(
+      text(
+        (await app.post(claimPath('wales-grounds'), { walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'] }))
+          .text
+      )
+    ).toContain('Select at least one estate management ground');
+  });
+
+  it('asks a reason for each estate management ground in place of section 160, then shows them (AC24, AC25, AC12)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WALES);
+    const saved = await app.post(claimPath('wales-grounds'), {
+      walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'],
+      'walesDiscretionaryGrounds.walesEstateManagementGrounds': ['RESERVE_SUCCESSORS', 'BUILDING_WORKS'],
+      walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'],
+    });
+    expect(saved.location).toBe(`${claimPath('ground-reason')}?nav=1`);
+    expect(storedClaim().grounds.walesEstateManagementGrounds).toEqual(['RESERVE_SUCCESSORS', 'BUILDING_WORKS']);
+    const first = await page(claimPath('ground-reason'));
+    expect(first.querySelector('h1')?.textContent?.trim()).toBe(
+      'Why are you making a claim for possession under Building works (ground A)?'
+    );
+    expect(
+      (await app.post(`${claimPath('ground-reason')}?ground=BUILDING_WORKS`, { groundReason: 'Works' })).location
+    ).toBe(`${claimPath('ground-reason')}?ground=RESERVE_SUCCESSORS`);
+    expect(
+      (await app.post(`${claimPath('ground-reason')}?ground=RESERVE_SUCCESSORS`, { groundReason: 'Successor' }))
+        .location
+    ).toBe(`${claimPath('ground-reason')}?ground=LANDLORD_BREAK_CLAUSE_S199`);
+    expect(
+      (await app.post(`${claimPath('ground-reason')}?ground=LANDLORD_BREAK_CLAUSE_S199`, { groundReason: 'Break' }))
+        .location
+    ).toMatch(new RegExp(`^${claimPath('tenancy-cya')}`));
+    expect((await app.get(`${claimPath('ground-reason')}?ground=ESTATE_MANAGEMENT_GROUNDS_S160`)).location).toBe(
+      `${claimPath('ground-reason')}?ground=BUILDING_WORKS`
+    );
+
+    const summary = await page(claimPath('tenancy-cya'));
+    const rows = [...summary.querySelectorAll('.govuk-summary-list__row')].map(row => ({
+      key: row.querySelector('.govuk-summary-list__key')?.textContent?.trim(),
+      value: [...(row.querySelector('.govuk-summary-list__value')?.childNodes ?? [])]
+        .map(node => node.textContent?.trim())
+        .filter(Boolean),
+    }));
+    expect(rows.find(row => row.key === 'What are your grounds for possession?')?.value).toEqual([
+      'Estate management grounds (section 160)',
+      'Building works (ground A)',
+      'Reserve successors (ground G)',
+      'Notice given under a landlord’s break clause (section 199)',
+    ]);
+    expect(rows.map(row => row.key).filter(key => key?.startsWith('Why are you making'))).toEqual([
+      'Why are you making a claim for possession under Building works (ground A)?',
+      'Why are you making a claim for possession under Reserve successors (ground G)?',
+      'Why are you making a claim for possession under Notice given under a landlord’s break clause (section 199)?',
+    ]);
+  });
+
+  it('shows the saved estate management grounds again (AC17)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...WALES,
+      grounds: {
+        walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'],
+        walesEstateManagementGrounds: ['BUILDING_WORKS'],
+      },
+    });
+    const grounds = await page(claimPath('wales-grounds'));
+    expect(
+      [...grounds.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.getAttribute('value'))
+    ).toEqual(['ESTATE_MANAGEMENT_GROUNDS_S160', 'BUILDING_WORKS']);
+  });
+
+  it('deletes the estate management grounds and their reasons when section 160 is unticked (AC31)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...WALES,
+      grounds: {
+        walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'],
+        walesEstateManagementGrounds: ['BUILDING_WORKS'],
+        walesGroundReasons: [{ id: 'a', value: { ground: 'BUILDING_WORKS', reason: 'Works' } }],
+      },
+    });
+    await app.post(claimPath('wales-grounds'), { walesDiscretionaryGrounds: ['OTHER_BREACH_OF_CONTRACT_S157'] });
+    expect(storedClaim().grounds.walesEstateManagementGrounds ?? []).toEqual([]);
+    expect(storedClaim().grounds.walesGroundReasons).toEqual([]);
+  });
+
+  it('deletes the grounds a secure contract does not offer on changing from a standard contract (AC34)', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...WALES,
+      grounds: {
+        hasRentArrearsGrounds: 'YES',
+        walesMandatoryGrounds: [
+          'LANDLORD_NOTICE_PERIODIC_S178',
+          'SERIOUS_ARREARS_PERIODIC_S181',
+          'LANDLORD_BREAK_CLAUSE_S199',
+        ],
+        walesGroundReasons: [
+          { id: 'a', value: { ground: 'LANDLORD_NOTICE_PERIODIC_S178', reason: 'Notice' } },
+          { id: 'b', value: { ground: 'LANDLORD_BREAK_CLAUSE_S199', reason: 'Break' } },
+        ],
+      },
+      rentArrears: { rentAmount: '100000' },
+    });
+    await app.post(claimPath('occupation-contract-type'), { occupationContractType: 'SECURE_CONTRACT' });
+    expect(storedClaim().grounds).toEqual({
+      hasRentArrearsGrounds: 'NO',
+      walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'],
+      walesGroundReasons: [{ id: 'b', value: { ground: 'LANDLORD_BREAK_CLAUSE_S199', reason: 'Break' } }],
+    });
+    expect(storedClaim().rentArrears).toBeUndefined();
+
+    await app.post(claimPath('occupation-contract-type'), {
+      occupationContractType: 'OTHER',
+      'occupationContractType.otherOccupationContractDetails': 'Licence',
+    });
+    expect(storedClaim().grounds ?? {}).toEqual({});
+  });
+});
+
+describe('the hand-off to Your Support', () => {
+  const CLAIM = { eligibility: ELIGIBILITY, claimant: CLAIMANT };
+
+  it('shows the support page with its two choices when Your Support is on', async () => {
+    app = await bootMakeAClaim({ flags: { 'cui-your-support-enabled': true } });
+    givenClaim(CLAIM);
+    const html = (await app.get(claimPath('your-support'))).text;
+    const page = text(html);
+    expect(page).toContain('Tell us if you need support');
+    expect(page).toContain('Examples:');
+    expect(buttons(html)).toEqual(['Continue to the questions', 'I do not need any support at this time']);
+  });
+
+  it('offers only the skip button when Your Support is off', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(CLAIM);
+    const page = await app.get(claimPath('your-support'));
+    expect(buttons(page.text)).toEqual(['I do not need any support at this time']);
+  });
+
+  it('sends the claimant to Your Support with the case as the correlation id and a way back', async () => {
+    app = await bootMakeAClaim({ flags: { 'cui-your-support-enabled': true } });
+    givenClaim({ ...CLAIM, otherInformation: { supportFlags: SUPPORT_FLAGS } });
+    const answered = await app.post(claimPath('your-support'), { choice: 'continue' });
+    expect(answered.location).toBe('https://cui-ra.test/start');
+    expect(ccd.cuiRaRequests).toHaveLength(1);
+    expect(ccd.cuiRaRequests[0]).toMatchObject({
+      correlationId: CASE_REFERENCE,
+      hmctsServiceId: 'AAA3',
+      masterFlagCode: 'RA0001',
+      existingFlags: { partyName: 'Billy Wright', roleOnCase: 'Claimant' },
+    });
+    expect(ccd.cuiRaRequests[0].callbackUrl).toMatch(
+      new RegExp(`/case/${CASE_REFERENCE}/make-a-claim/reasonable-adjustments/callback/:id$`)
+    );
+    expect((ccd.cuiRaRequests[0].existingFlags as { details: unknown[] }).details).toHaveLength(1);
+  });
+
+  it('goes on to the language used without Your Support when no support is needed and PCQ is off', async () => {
+    app = await bootMakeAClaim({ flags: { 'cui-your-support-enabled': true } });
+    givenClaim(CLAIM);
+    const answered = await app.post(claimPath('your-support'), { choice: 'skip' });
+    expect(answered.location).toBe(claimPath('language-used'));
+    expect(ccd.cuiRaRequests).toEqual([]);
+  });
+
+  it('offers the equality questions next when PCQ is on and up', async () => {
+    app = await bootMakeAClaim({ flags: { 'release-1.3-enabled': true, 'cui-pcq-enabled': true } });
+    givenClaim(CLAIM);
+    expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(
+      claimPath('equality-and-diversity')
+    );
+  });
+
+  it('does not offer the equality questions when PCQ is down, or they were already answered or declined', async () => {
+    app = await bootMakeAClaim({ flags: { 'release-1.3-enabled': true, 'cui-pcq-enabled': true } });
+    givenClaim(CLAIM);
+    ccd.pcqStatus = 'DOWN';
+    expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(claimPath('language-used'));
+
+    ccd.pcqStatus = 'UP';
+    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'SKIP' } });
+    expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(claimPath('language-used'));
+  });
+
+  describe('Back on the language used', () => {
+    const FLAGS = { 'release-1.3-enabled': true, 'cui-pcq-enabled': true };
+    const backHref = (html: string) =>
+      new JSDOM(html).window.document.querySelector('.govuk-back-link')?.getAttribute('href');
+    const backOnPage = async () => backHref((await app.get(claimPath('language-used'))).text);
+    const backOnError = async () => {
+      const res = await app.post(claimPath('language-used'), {});
+      expect(res.status).toBe(400);
+      return backHref(res.text);
+    };
+
+    it('goes back to Your Support when PCQ is off', async () => {
+      app = await bootMakeAClaim({ flags: { 'cui-your-support-enabled': true } });
+      givenClaim(CLAIM);
+      expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('your-support')}`));
+    });
+
+    it('goes back to the equality questions when PCQ is up and nothing is answered', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim(CLAIM);
+      expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
+    });
+
+    it('goes back to Your Support once the questions are answered or declined, with PCQ up or down', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      for (const pcqStatus of ['UP', 'DOWN']) {
+        ccd.pcqStatus = pcqStatus;
+        for (const choice of ['SKIP', 'CONTINUE']) {
+          givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: choice } });
+          expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('your-support')}`));
+        }
+      }
+    });
+
+    it('checks PCQ once to render the page, and not at all on a save that goes on', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim(CLAIM);
+      await app.get(claimPath('language-used'));
+      expect(ccd.pcqHealthChecks).toBe(1);
+      ccd.pcqHealthChecks = 0;
+      const saved = await app.post(claimPath('language-used'), { languageUsed: 'ENGLISH' });
+      expect(saved.status).toBe(303);
+      expect(ccd.pcqHealthChecks).toBe(0);
+    });
+
+    it('goes back to Your Support when PCQ is down and nothing was answered', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim(CLAIM);
+      ccd.pcqStatus = 'DOWN';
+      expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('your-support')}`));
+    });
+
+    it('keeps the Back link that mirrors Your Support when the page is shown again with an error', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim(CLAIM);
+      expect(await backOnError()).toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
+      ccd.pcqStatus = 'DOWN';
+      expect(await backOnError()).toMatch(new RegExp(`^${claimPath('your-support')}`));
+    });
+  });
+
+  describe('on return from Your Support', () => {
+    const callback = (id = 'payload-1') => `/case/${CASE_REFERENCE}/make-a-claim/reasonable-adjustments/callback/${id}`;
+    const flags = {
+      replacementFlags: {
+        partyName: 'Billy Wright',
+        roleOnCase: 'Claimant',
+        details: [
+          {
+            id: 'flag-1',
+            value: { name: 'Step free / wheelchair access', status: 'Requested', path: [{ name: 'Party' }] },
+          },
+        ],
+      },
+    };
+
+    it('keeps the flags with the claim and carries on to the next page', async () => {
+      app = await bootMakeAClaim({
+        flags: { 'cui-your-support-enabled': true, 'release-1.3-enabled': true, 'cui-pcq-enabled': true },
+      });
+      givenClaim(CLAIM);
+      ccd.cuiRaPayload = { action: 'submit', correlationId: CASE_REFERENCE, ...flags };
+      const returned = await app.get(callback());
+      expect(returned.location).toBe(claimPath('equality-and-diversity'));
+      expect(storedClaim().otherInformation.supportFlags).toEqual({
+        partyName: 'Billy Wright',
+        roleOnCase: 'Claimant',
+        details: [
+          {
+            id: 'flag-1',
+            value: {
+              name: 'Step free / wheelchair access',
+              status: 'Requested',
+              path: [{ value: 'Party' }],
+            },
+          },
+        ],
+      });
+    });
+
+    it('saves nothing when the claimant cancels, or the payload is for another case', async () => {
+      app = await bootMakeAClaim({ flags: { 'cui-your-support-enabled': true } });
+      givenClaim(CLAIM);
+      ccd.cuiRaPayload = { action: 'cancel', correlationId: CASE_REFERENCE, ...flags };
+      expect((await app.get(callback())).location).toBe(claimPath('language-used'));
+      ccd.cuiRaPayload = { action: 'submit', correlationId: '1111111111111111', ...flags };
+      expect((await app.get(callback())).location).toBe(claimPath('language-used'));
+      expect(storedClaim().otherInformation).toBeUndefined();
+    });
+  });
+});
+
+describe('the hand-off to the PCQ equality questions', () => {
+  const CLAIM = { eligibility: ELIGIBILITY, claimant: CLAIMANT };
+  const FLAGS = { 'release-1.3-enabled': true, 'cui-pcq-enabled': true };
+
+  it('shows the equality page with its two choices', async () => {
+    app = await bootMakeAClaim({ flags: FLAGS });
+    givenClaim(CLAIM);
+    const html = (await app.get(claimPath('equality-and-diversity'))).text;
+    expect(text(html)).toContain('These are optional questions about you');
+    expect(buttons(html)).toEqual(['Continue to the questions', 'I do not want to answer these questions']);
+  });
+
+  it('hands the claimant to PCQ with the case, a reserved id and the way back, and records that it did', async () => {
+    app = await bootMakeAClaim({ flags: FLAGS });
+    givenClaim(CLAIM);
+    const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'continue' });
+    const url = new URL(answered.location ?? '');
+    expect(url.origin + url.pathname).toBe(`${process.env.PCQ_URL}/service-endpoint`);
+    const params = url.searchParams;
+    expect(params.get('serviceId')).toBe('PCS');
+    expect(params.get('actor')).toBe('APPLICANT');
+    expect(params.get('partyId')).toBe('landlord-uid');
+    expect(params.get('ccdCaseId')).toBe(CASE_REFERENCE);
+    expect(params.get('returnUrl')).toMatch(new RegExp(`/case/${CASE_REFERENCE}/make-a-claim/language-used$`));
+    expect(params.get('returnUrl')).not.toMatch(/^https?:/);
+    for (const secure of ['token', 'authTag', 'iv', 'salt']) {
+      expect(params.get(secure)).toBeTruthy();
+    }
+    expect(storedClaim().otherInformation).toEqual({
+      equalityQuestionsChoice: 'CONTINUE',
+      pcqId: params.get('pcqId'),
+    });
+  });
+
+  it('does not send the claimant to PCQ a second time', async () => {
+    app = await bootMakeAClaim({ flags: FLAGS });
+    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
+    const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'continue' });
+    expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
+    expect(storedClaim().otherInformation.pcqId).toBe('reserved');
+  });
+
+  it('goes on to the language used when the claimant declines, recording that they did', async () => {
+    app = await bootMakeAClaim({ flags: FLAGS });
+    givenClaim(CLAIM);
+    const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'skip' });
+    expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
+    expect(storedClaim().otherInformation).toEqual({ equalityQuestionsChoice: 'SKIP' });
+  });
+
+  it('keeps the PCQ choice when the claimant skips after already going to PCQ', async () => {
+    app = await bootMakeAClaim({ flags: FLAGS });
+    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
+    const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'skip' });
+    expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
+    expect(storedClaim().otherInformation).toEqual({ equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
+  });
+
+  it('carries on without recording an answer when PCQ is unavailable', async () => {
+    app = await bootMakeAClaim({ flags: FLAGS });
+    givenClaim(CLAIM);
+    ccd.pcqStatus = 'DOWN';
+    const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'continue' });
+    expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
+    expect(storedClaim().otherInformation).toBeUndefined();
+  });
+
+  it('shows the support and equality answers on check your answers', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...CLAIM,
+      otherInformation: { supportFlags: SUPPORT_FLAGS, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' },
+    });
+    const page = await app.get(claimPath('check-your-answers'));
+    const redirected = page.location ? await app.get(page.location) : page;
+    expect(redirected.status).toBe(200);
   });
 });

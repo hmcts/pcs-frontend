@@ -17,7 +17,6 @@ import {
   isExcludedClaim,
   isOtherTenancyClaim,
   isRegulatedClaim,
-  isWalesClaimData,
 } from '@services/citizenPossessionClaim.interface';
 
 export const reasonUrl = (req: Request, ground: string): string =>
@@ -31,10 +30,7 @@ function groundsStepOf(claim: CitizenPossessionClaim): string {
   if (isExcludedClaim(claim)) {
     return 'excluded-grounds';
   }
-  if (isOtherTenancyClaim(claim)) {
-    return 'other-tenancy-grounds';
-  }
-  return isWalesClaimData(claim) ? 'wales-grounds' : 'other-grounds';
+  return isOtherTenancyClaim(claim) ? 'other-tenancy-grounds' : 'other-grounds';
 }
 
 /** A ground that needs no reason, or was not chosen, has no reason page: go to the first that does, if any. */

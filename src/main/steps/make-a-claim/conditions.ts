@@ -78,7 +78,7 @@ export const asksEnglandNoticeType = (req: Request): boolean => isEnglandClaim(r
 
 export const asksWalesNoticeType = (req: Request): boolean => isWalesClaim(req) && noticeServed(req);
 
-/** England warns the claimant that notice should be served when it has not been. */
+/** England warns that notice should be served when it has not been; Wales asks why the claim is not under an occupation contract instead. */
 export const asksNoticeWarning = (req: Request): boolean =>
   isEnglandClaim(req) && readClaim(req).notice?.noticeServed === 'NO';
 

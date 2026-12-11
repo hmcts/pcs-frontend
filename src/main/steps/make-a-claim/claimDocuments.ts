@@ -4,7 +4,7 @@ import { cloneDeep } from 'lodash';
 import { HTTPError } from '../../HttpError';
 import { getUserToken } from '../utils/userRole';
 
-import { MAKE_A_CLAIM_EVENT_ID, readClaim, saveClaimDraftForCase } from './claimDraft';
+import { MAKE_A_CLAIM_EVENT_ID, normaliseClaim, readClaim, saveClaimDraftForCase } from './claimDraft';
 import { confirmationsAfterSave } from './sectionConfirmation';
 
 import type { DocumentStorage } from '@modules/documents/storage';
@@ -14,6 +14,12 @@ import { ccdCaseService } from '@services/ccdCaseService';
 import type { CitizenPossessionClaim, ClaimDocuments } from '@services/citizenPossessionClaim.interface';
 import { toCaseReference16 } from '@utils/caseReference';
 import { type UploadRestriction, bytesToMb } from '@utils/documentUploadValidation';
+
+/**
+ * The HTTP status of an upload refused because the claim no longer asks for it, such as one from an older tab after
+ * "Can you upload a copy?" was answered No. The upload route reports it instead of confirming a file it can't keep.
+ */
+export const UPLOAD_NOT_ASKED_STATUS = 409;
 
 async function freshClaim(req: Request): Promise<{ caseId: string; claim: CitizenPossessionClaim }> {
   const caseId = toCaseReference16(req.params.caseReference);
@@ -60,6 +66,10 @@ export function claimDocumentStorage(
       const { caseId, claim: saved } = await freshClaim(req);
       const claim = cloneDeep(saved);
       set(claim, toClaimDocuments(documents));
+      const added = documents.length > (get(saved)?.length ?? 0);
+      if (added && (get(normaliseClaim(cloneDeep(claim)))?.length ?? 0) < documents.length) {
+        throw new HTTPError('Upload not asked for by the claim', UPLOAD_NOT_ASKED_STATUS);
+      }
       claim.confirmedSections = confirmationsAfterSave(saved, claim, stepName);
       await saveClaimDraftForCase(getUserToken(req), caseId, claim);
     },

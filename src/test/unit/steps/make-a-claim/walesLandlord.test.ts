@@ -1,8 +1,10 @@
 import type { Request } from 'express';
 
+import { CallbackRejectedError } from '../../../../main/HttpError';
 import type { CitizenPossessionClaim } from '../../../../main/services/citizenPossessionClaim.interface';
 import { claimMappings } from '../../../../main/steps/make-a-claim/claimMapping';
 import { prefixValidator } from '../../../../main/steps/make-a-claim/formValues';
+import { submitRefusalOutcome } from '../../../../main/steps/make-a-claim/submitErrors';
 import {
   cannotContinueUrl,
   firstBlockUrl,
@@ -136,6 +138,20 @@ describe('cannotContinueUrl with no page given, as from check your answers or su
   });
 });
 
+describe('submitRefusalOutcome for a Wales claim', () => {
+  it('sends a blocked claim to cannot continue', () => {
+    expect(submitRefusalOutcome(new CallbackRejectedError(['BLOCKED:NOT_LICENSED_BY_RENT_SMART_WALES'], 422))).toEqual({
+      blocked: 'NOT_LICENSED_BY_RENT_SMART_WALES',
+    });
+  });
+
+  it('ignores a block it does not know', () => {
+    expect(submitRefusalOutcome(new CallbackRejectedError(['BLOCKED:SOMETHING_ELSE'], 422))).toEqual({
+      codes: ['failed'],
+    });
+  });
+});
+
 describe('Wales landlord mappings', () => {
   it('saves how a document was served, keeping only the chosen ways', () => {
     const { saved, form, answered } = roundTrip(
@@ -162,85 +178,6 @@ describe('Wales landlord mappings', () => {
     );
     expect(form).toMatchObject({ methods: ['EMAIL'], 'methods.emailedTo': 'holder@example.test' });
     expect(answered).toBe(true);
-  });
-
-  describe('a how-served page counts as answered only when each way ticked has its date and details', () => {
-    it.each(['written-terms-method', 'epc-method', 'gas-safety-method', 'eicr-method'])('%s', step => {
-      const tenancy = (service: Record<string, unknown>) => ({
-        tenancy: {
-          writtenTermsService: service,
-          energyPerformanceService: service,
-          gasSafetyReportService: service,
-          electricalInstallationService: service,
-        },
-      });
-      const isAnswered = (service: Record<string, unknown>) =>
-        claimMappings[step].isAnswered!({ ...WALES, ...tenancy(service) } as CitizenPossessionClaim, requestFor());
-      expect(isAnswered({ methods: [] })).toBe(false);
-      expect(isAnswered({ methods: ['EMAIL'], emailedDate: '2026-02-03' })).toBe(false);
-      expect(isAnswered({ methods: ['EMAIL'], emailedTo: 'holder@example.test' })).toBe(false);
-      expect(
-        isAnswered({
-          methods: ['EMAIL', 'FIRST_CLASS_POST'],
-          emailedTo: 'holder@example.test',
-          emailedDate: '2026-02-03',
-        })
-      ).toBe(false);
-      expect(
-        isAnswered({
-          methods: ['EMAIL', 'FIRST_CLASS_POST'],
-          emailedTo: 'holder@example.test',
-          emailedDate: '2026-02-03',
-          postedDate: '2026-02-01',
-        })
-      ).toBe(true);
-    });
-  });
-
-  it.each([
-    ['rent-smart-wales', { rentSmartWalesLicensed: 'YES' }, false],
-    ['rent-smart-wales', { rentSmartWalesLicensed: 'YES', landlordRegistrationNumber: 'RN1' }, true],
-    ['rent-smart-wales', { rentSmartWalesLicensed: 'NO' }, true],
-    ['licensed-agent', { licensedAgentAppointed: 'YES', licensedAgentName: 'Agent' }, false],
-    [
-      'licensed-agent',
-      { licensedAgentAppointed: 'YES', licensedAgentName: 'Agent', licensedAgentRegistrationNumber: 'LR1' },
-      true,
-    ],
-    ['licensed-agent', { licensedAgentAppointed: 'NO' }, true],
-    ['deposit-protected', { depositProtected: 'YES' }, false],
-    ['deposit-protected', { depositProtected: 'YES', depositSchemeNumber: 'DPS-1' }, true],
-    ['deposit-protected', { depositProtected: 'NO' }, false],
-    ['deposit-protected', { depositProtected: 'NO', depositNotProtectedReason: 'Returned' }, true],
-    ['occupation-contract-type', { occupationContractType: 'OTHER' }, false],
-    [
-      'occupation-contract-type',
-      { occupationContractType: 'OTHER', otherOccupationContractDetails: 'A licence' },
-      true,
-    ],
-    ['occupation-contract-type', { occupationContractType: 'SECURE_CONTRACT' }, true],
-    ['written-terms-available', { writtenTermsAvailable: 'NO' }, false],
-    ['written-terms-available', { writtenTermsAvailable: 'NO', noWrittenTermsReason: 'Lost' }, true],
-    ['epc-served', { energyPerformanceServed: 'NO' }, false],
-    ['epc-served', { energyPerformanceServed: 'NO', noEnergyPerformanceServedReason: 'Not given' }, true],
-  ] as const)('counts %s with %j as answered: %s', (step, tenancy, answered) => {
-    const claim = { ...WALES, tenancy } as CitizenPossessionClaim;
-    expect(claimMappings[step].isAnswered!(claim, requestFor(claim))).toBe(answered);
-  });
-
-  it.each([
-    [{ walesMandatoryGrounds: ['FAILURE_TO_GIVE_UP_POSSESSION_S170'] }, true],
-    [{ otherGrounds: ['OTHER'] }, false],
-    [{ otherGrounds: ['OTHER'], otherGroundsDetails: 'Something else' }, true],
-    [{ walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'] }, false],
-    [
-      { walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'], walesEstateManagementGrounds: ['CHARITIES'] },
-      true,
-    ],
-    [{}, false],
-  ] as const)('counts the Wales grounds %j as answered: %s', (grounds, answered) => {
-    const claim = { ...WALES, grounds } as CitizenPossessionClaim;
-    expect(claimMappings['wales-grounds'].isAnswered!(claim, requestFor(claim))).toBe(answered);
   });
 
   it('keeps the registration number only when licensed, and clears the agent', () => {

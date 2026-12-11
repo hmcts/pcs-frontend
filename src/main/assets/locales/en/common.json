@@ -53,6 +53,7 @@
     "defaultInvalid": "Invalid format",
     "defaultMaxLength": "Must be {max} characters or less",
     "defaultSpecialCharacter": "{fieldName} must only include letters a to z, and special characters such as hyphens, spaces and apostrophes",
+    "defaultHtmlNotAllowed": "{fieldName} must not include < or >",
     "chooseOption": "Choose an option",
     "email": {
       "required": "Enter an email address",
@@ -84,6 +85,7 @@
       "filenameTooLong": "The file name must be {{maxLength}} characters or fewer",
       "noFileSelected": "Select a file to upload",
       "uploadFailed": "The selected file could not be uploaded – try again",
+      "uploadNotAsked": "Your claim was changed in another tab or window. Go back and check your answer",
       "fileDeleteFailed": "The file could not be removed – try again",
       "documentUrlRequired": "Select a file to remove",
       "uploadSuccess": "{{filename}} has been uploaded",

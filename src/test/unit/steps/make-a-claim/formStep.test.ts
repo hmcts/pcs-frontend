@@ -41,6 +41,31 @@ describe('a save refused because another tab saved first', () => {
   });
 });
 
+describe('where a refused save sends the claimant (HDPI-10428)', () => {
+  const refusedFrom = async (url: string) => {
+    jest.mocked(saveClaimDraft).mockRejectedValueOnce(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
+    const redirect = jest.fn();
+    const req = { originalUrl: url, res: { locals: { validatedCase: { id: '1' } }, redirect } } as unknown as Request;
+    await saveFromPage(req, {}, []);
+    return redirect.mock.calls[0][1];
+  };
+
+  it('is the check your answers page of the section the page is in', async () => {
+    expect(await refusedFrom('/case/1/make-a-claim/claimant-cya')).toBe(
+      '/case/1/make-a-claim/claimant-cya?submitError=DRAFT_CHANGED'
+    );
+    expect(await refusedFrom('/case/1/make-a-claim/defendant-name?index=1')).toBe(
+      '/case/1/make-a-claim/defendant-cya?submitError=DRAFT_CHANGED'
+    );
+  });
+
+  it('is the final check your answers page for a page before submitting', async () => {
+    expect(await refusedFrom('/case/1/make-a-claim/language-used')).toBe(
+      '/case/1/make-a-claim/check-your-answers?submitError=DRAFT_CHANGED'
+    );
+  });
+});
+
 describe('a page that redirects requests it cannot be shown for', () => {
   const step = (redirect?: string) =>
     createMakeAClaimStep({ stepName: 'remove-defendant', fields: [], redirectWhen: () => redirect });
@@ -88,12 +113,14 @@ describe('the Back link of a page opened from a summary page', () => {
     expect(
       await backUrlOf({ index: '1', returnTo: 'defendant-cya' }, '/case/1/make-a-claim/defendant-name?index=1')
     ).toBe('/case/1/make-a-claim/defendant-cya');
+    expect(await backUrlOf({ returnTo: 'rent-summary' }, '/own')).toBe('/case/1/make-a-claim/rent-summary');
+    expect(await backUrlOf({ returnTo: 'check-your-answers' }, '/own')).toBe('/case/1/make-a-claim/check-your-answers');
   });
 
   it('keeps the page’s own Back link without a returnTo it recognises, and on the summary page itself', async () => {
     expect(await backUrlOf({}, '/own')).toBe('/own');
     expect(await backUrlOf({ returnTo: 'https://example.com' }, '/own')).toBe('/own');
-    expect(await backUrlOf({ returnTo: 'check-your-answers' })).toBeUndefined();
+    expect(await backUrlOf({ returnTo: 'task-list' }, '/own')).toBe('/own');
     expect(await backUrlOf({ returnTo: 'claimant-cya' }, '/own', 'claimant-cya')).toBe('/own');
   });
 });

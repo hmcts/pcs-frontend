@@ -31,15 +31,6 @@ const HELP_LINKS = [
 
 const stepNavigation = createStepNavigation(() => flowConfig);
 
-/**
- * Upload documents has no check your answers page, so only its page decides its status. Until that page is built it
- * counts as a question not yet answered, which shows the task as Available.
- */
-const uploadOtherDocuments: Partial<StepDefinition> = { name: 'upload-other-documents', isAnswered: () => false };
-const PAGES_NOT_YET_BUILT: Record<string, StepDefinition> = {
-  'upload-other-documents': uploadOtherDocuments as StepDefinition,
-};
-
 interface TaskListItem {
   title: { text: string };
   href?: string;
@@ -47,12 +38,7 @@ interface TaskListItem {
 }
 
 async function buildGroups(req: Request, t: TFunction) {
-  const statuses = await getAllSectionStatuses(
-    flowConfig,
-    { ...PAGES_NOT_YET_BUILT, ...stepRegistry },
-    req,
-    makeAClaimSectionConfirmation
-  );
+  const statuses = await getAllSectionStatuses(flowConfig, stepRegistry, req, makeAClaimSectionConfirmation);
   const caseId = req.res?.locals.validatedCase?.id;
   return MAKE_A_CLAIM_SECTION_GROUPS.map((group, index) => ({
     id: group.id,

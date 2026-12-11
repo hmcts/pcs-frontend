@@ -10,7 +10,7 @@ import { groundsNeedingReasons } from '@services/citizenPossessionClaim.interfac
 export const step: StepDefinition = createSectionSummaryStep({
   stepName: 'tenancy-cya',
   stepDir: __dirname,
-  cards: req => [tenancyCard(req)],
+  cards: req => [tenancyCard(req, true)],
   extendGetContent: req => {
     const grounds = needsGroundReasons(req) ? groundsNeedingReasons(readClaim(req)) : [];
     return grounds.length > 0 ? { backUrl: reasonUrl(req, grounds[grounds.length - 1]) } : {};

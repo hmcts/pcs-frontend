@@ -53,6 +53,7 @@
     "defaultInvalid": "Fformat annilys",
     "defaultMaxLength": "Rhaid iddo fod yn {max} nod neu lai",
     "defaultSpecialCharacter": "Dylai {fieldName} ond cynnwys llythrennau a i z, a nodau arbennig fel cysylltnod, bylchau a chollnod",
+    "defaultHtmlNotAllowed": "Ni ddylai {fieldName} gynnwys < neu >",
     "chooseOption": "Dewis opsiwn",
     "email": {
       "required": "Rhowch gyfeiriad e-bost",
@@ -84,6 +85,7 @@
       "filenameTooLong": "Rhaid i enw’r ffeil fod yn {{maxLength}} nod neu lai",
       "noFileSelected": "Dewiswch ffeil i’w llwytho",
       "uploadFailed": "Ni ellid llwytho’r ffeil a ddewiswyd - rhowch gynnig arall arni",
+      "uploadNotAsked": "cyYour claim was changed in another tab or window. Go back and check your answer",
       "fileDeleteFailed": "Ni ellid dileu’r ffeil - rhowch gynnig arall arni",
       "documentUrlRequired": "Dewiswch ffeil i’w dileu",
       "uploadSuccess": "{{filename}} wedi’i uwchlwytho",
