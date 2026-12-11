@@ -123,7 +123,7 @@ const rentArrearsOf = (req: Request) => readClaim(req).rentArrears;
 
 const proofTypeOf = (req: Request) => rentArrearsOf(req)?.proofType;
 
-/** Rent paid at some other frequency is proved by an uploaded statement only. */
+/** Rent paid at some other frequency is asked whether it falls at fixed intervals, which a created statement can follow. */
 export const asksRentPaymentPattern = (req: Request): boolean => rentArrearsOf(req)?.rentFrequency === 'OTHER';
 
 /** Whether a rent statement can be created in rent periods: not for an informal arrangement, which is upload only. */
@@ -150,7 +150,7 @@ export const uploadShowsGuidelines = isUploadOnly;
 
 export const usesTable = (req: Request): boolean => proofTypeOf(req) === 'TABLE' && canUseTable(req);
 
-/** Upload a rent statement, or create one, which needs rent paid weekly or monthly. */
+/** Upload a rent statement, or create one when rent is paid weekly, monthly or at fixed intervals. */
 export function offeredProofTypes(req: Request): ProofType[] {
   return canUseTable(req) ? ['UPLOAD_STATEMENT', 'TABLE'] : ['UPLOAD_STATEMENT'];
 }

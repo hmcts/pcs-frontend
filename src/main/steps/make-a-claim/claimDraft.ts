@@ -340,6 +340,13 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   if (notice?.noticeType && notice.noticeType !== 'OTHER') {
     delete notice.noticeTypeOther;
   }
+  // England and Wales ask different notice types, so a change of country drops the other country's answer
+  if (notice && isWalesClaimData(normalised)) {
+    delete notice.noticeType;
+    delete notice.noticeTypeOther;
+  } else if (notice) {
+    delete notice.walesNoticeType;
+  }
   if (notice?.noticeAvailable === 'NO') {
     delete notice.noticeDocuments;
   }

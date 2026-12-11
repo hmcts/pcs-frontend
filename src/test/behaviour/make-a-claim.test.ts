@@ -51,7 +51,12 @@ const ANSWERED_CLAIM = {
   ],
   additionalDefendants: 'NO',
   defendantsConfirmed: 'YES',
-  tenancy: { tenancyType: 'ASSURED', tenancyStartDate: '2018-01-15', tenancyAgreementAvailable: 'NO' },
+  tenancy: {
+    tenancyType: 'ASSURED',
+    tenancyStartDate: '2018-01-15',
+    tenancyAgreementAvailable: 'NO',
+    noTenancyAgreementReason: 'Lost in a flood',
+  },
   grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'NO' },
   notice: {
     noticeServed: 'YES',
@@ -60,6 +65,7 @@ const ANSWERED_CLAIM = {
     handedToName: 'Brad Dolan',
     handedDate: '2026-06-09',
     noticeAvailable: 'NO',
+    noticeUnavailableReason: 'Lost',
   },
   rentArrears: {
     rentAmount: '100000',
@@ -1888,7 +1894,7 @@ describe('answering questions', () => {
       grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'YES' },
     };
 
-    it('completes the tenancy section when only rent arrears grounds are ticked on the other grounds page', async () => {
+    it('leaves the tenancy section in progress when only rent arrears grounds are ticked on the other grounds page', async () => {
       app = await bootMakeAClaim();
       givenClaim(withOtherGrounds);
 
@@ -1906,14 +1912,8 @@ describe('answering questions', () => {
       expect(storedClaim().grounds.otherGrounds ?? []).toEqual([]);
       await app.post(claimPath('tenancy-cya'), { action: 'continue' });
       const tasks = text((await app.get(claimPath('task-list'))).text);
-      expect(tasks).toContain('About the tenancy and your grounds for possession Done');
-      expect(tasks).toContain('Check your answers and submit In progress');
-      const submitted = await app.post(claimPath('check-your-answers'), {
-        statementOfTruth: ['contempt', 'belief'],
-        statementOfTruthFullName: 'Billy Wright',
-        statementOfTruthPosition: '',
-      });
-      expect(submitted.location).toBe(`/case/${CASE_REFERENCE}/pay-claim-fee`);
+      expect(tasks).toContain('About the tenancy and your grounds for possession In progress');
+      expect(tasks).toContain('Check your answers and submit Not available yet');
     });
   });
 
@@ -3447,6 +3447,7 @@ describe('review fixes', () => {
         tenancy: {
           ...COMPLETE_CLAIM.tenancy,
           tenancyAgreementAvailable: 'YES',
+          noTenancyAgreementReason: undefined,
           tenancyAgreementDocuments: [
             { id: 'd1', value: { document_filename: 'agreement.pdf', document_url: 'u', document_binary_url: 'b' } },
           ],

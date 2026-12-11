@@ -11,10 +11,27 @@ import { returnToOf, withReturnTo } from '../returnTo';
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
-import { groundsNeedingReasons, isOtherTenancyClaim } from '@services/citizenPossessionClaim.interface';
+import {
+  type CitizenPossessionClaim,
+  groundsNeedingReasons,
+  isExcludedClaim,
+  isOtherTenancyClaim,
+  isRegulatedClaim,
+} from '@services/citizenPossessionClaim.interface';
 
 export const reasonUrl = (req: Request, ground: string): string =>
   `${getStepUrl('ground-reason', flowConfig, req.res?.locals.validatedCase?.id)}?ground=${ground}`;
+
+/** The page that asks the claim's tenancy type its grounds. */
+function groundsStepOf(claim: CitizenPossessionClaim): string {
+  if (isRegulatedClaim(claim)) {
+    return 'regulated-grounds';
+  }
+  if (isExcludedClaim(claim)) {
+    return 'excluded-grounds';
+  }
+  return isOtherTenancyClaim(claim) ? 'other-tenancy-grounds' : 'other-grounds';
+}
 
 /** A ground that needs no reason, or was not chosen, has no reason page: go to the first that does, if any. */
 function redirectForUnknownGround(req: Request): string | undefined {
@@ -25,11 +42,7 @@ function redirectForUnknownGround(req: Request): string | undefined {
   const first = groundsNeedingReasons(claim)[0];
   const url = first
     ? reasonUrl(req, first)
-    : getStepUrl(
-        isOtherTenancyClaim(claim) ? 'other-tenancy-grounds' : 'other-grounds',
-        flowConfig,
-        req.res?.locals.validatedCase?.id
-      );
+    : getStepUrl(groundsStepOf(claim), flowConfig, req.res?.locals.validatedCase?.id);
   const returnTo = returnToOf(req);
   return returnTo ? withReturnTo(url, returnTo) : url;
 }

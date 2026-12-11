@@ -18,6 +18,7 @@
     "otherGroundsDetails": "cyGive details of your other grounds for possession"
   },
   "errors": {
+    "otherGroundsCombinedTooLong": "cyMust be 500 characters or less",
     "mandatoryGrounds": "cySelect at least one ground for possession",
     "otherGroundsDetails": "cyGive details of your other grounds for possession"
   },

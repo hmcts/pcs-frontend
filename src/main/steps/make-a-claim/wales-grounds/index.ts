@@ -64,6 +64,12 @@ export const step: StepDefinition = createMakeAClaimStep({
       required: false,
       legendClasses: 'govuk-fieldset__legend--m',
       translationKey: { label: 'mandatory.legend', hint: 'mandatory.hint' },
+      // A ground the contract does not offer (a page left open before the contract changed) is refused, not dropped
+      validator: (value, _formData, _allData, req) => {
+        const chosen = value === undefined ? [] : ([] as unknown[]).concat(value).map(String);
+        const offered: readonly string[] = req ? walesMandatoryGroundsOffered(readClaim(req)) : WALES_MANDATORY_GROUNDS;
+        return chosen.every(ground => offered.includes(ground)) || 'errors.walesDiscretionaryGrounds';
+      },
       options: groundOptions(WALES_MANDATORY_GROUNDS),
     },
   ],

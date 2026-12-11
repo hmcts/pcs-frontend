@@ -174,6 +174,43 @@ export function exceedsRentPeriodLimit(input: RentPeriodsInput): boolean {
 }
 
 /**
+ * The period a payment belongs to: the latest one whose rent had fallen due by the date paid, or the first period
+ * for a payment made before any rent was due.
+ */
+function periodStartForPayment(periods: RentTableRow[], datePaid: string | undefined): string {
+  const ordered = [...periods].sort((a, b) => (a.periodStart ?? '').localeCompare(b.periodStart ?? ''));
+  const due = [...ordered]
+    .reverse()
+    .find(period => datePaid && (period.dateDue ?? period.periodStart ?? '') <= datePaid);
+  return (due ?? ordered[0]).periodStart as string;
+}
+
+/**
+ * The dates a payment in a period must fall between, matching where mergeRentPeriods puts a payment: from when the
+ * period's rent was due to the day before the next period's rent is due. The first period has no earliest date
+ * and the last no latest.
+ */
+export function paymentWindowOf(
+  rows: CcdCollectionItem<RentTableRow>[] | undefined,
+  periodStart: string
+): { earliest?: string; latest?: string } {
+  const periods = (rows ?? [])
+    .filter(row => row.value.amountDue && row.value.periodStart)
+    .map(row => row.value)
+    .sort((a, b) => (a.periodStart as string).localeCompare(b.periodStart as string));
+  const index = periods.findIndex(period => period.periodStart === periodStart);
+  if (index === -1) {
+    return {};
+  }
+  const next = periods[index + 1];
+  const nextDay = next ? toDayNumber(next.dateDue ?? (next.periodStart as string)) : undefined;
+  return {
+    ...(index > 0 && periods[index].dateDue ? { earliest: periods[index].dateDue } : {}),
+    ...(nextDay !== undefined ? { latest: fromDayNumber(nextDay - 1) } : {}),
+  };
+}
+
+/**
  * Lays the statement out again for a changed rent or statement period, carrying every payment already entered
  * over by its date: to the latest period due on or before it was paid, or the first period for one paid earlier.
  * No payment is dropped, even one outside the new statement period. With `keepChangedPeriods`, a period that is
@@ -198,10 +235,7 @@ export function mergeRentPeriods(
     .filter(row => row.value.amountPaid)
     .map(row => ({ datePaid: row.value.datePaid, amountPaid: row.value.amountPaid as string }))
     .sort((a, b) => (a.datePaid ?? '').localeCompare(b.datePaid ?? ''));
-  const periodFor = (datePaid: string | undefined): string => {
-    const due = [...generated].reverse().find(period => datePaid && (period.dateDue ?? '') <= datePaid);
-    return (due ?? generated[0]).periodStart as string;
-  };
+  const periodFor = (datePaid: string | undefined): string => periodStartForPayment(generated, datePaid);
   return generated.flatMap(period => {
     const primary = primaryOf(period.periodStart);
     const [first, ...others] = payments.filter(payment => periodFor(payment.datePaid) === period.periodStart);

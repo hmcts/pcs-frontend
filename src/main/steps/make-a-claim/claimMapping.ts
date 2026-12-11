@@ -25,12 +25,14 @@ import {
   toYesNo,
 } from './formValues';
 import {
+  MAX_RENT_INTERVAL_COUNT,
   type RentPeriodsInput,
   type StatementRange,
   addRentTablePayment,
   changeRentTableDue,
   exceedsRentPeriodLimit,
   mergeRentPeriods,
+  paymentWindowOf,
   removeRentTablePayment,
   rentPeriodEnd,
   rentPeriodsWithinLimit,
@@ -75,6 +77,7 @@ import {
   groundReasonsKeyOf,
   groundReasonsOf,
   groundsNeedingReasons,
+  isExcludedClaim,
   isOtherTenancyClaim,
   isRegulatedClaim,
   isRentArrearsGround,
@@ -83,7 +86,7 @@ import {
 import { todayInLondon } from '@utils/formatLocalisedDate';
 
 /** The details of the other grounds under the "Others" ticked in either group, once each, one group's after the other's. */
-function otherGroundsDetailsOf(body: FormBody): string | undefined {
+export function otherGroundsDetailsOf(body: FormBody): string | undefined {
   const inGroup = (group: 'mandatoryGrounds' | 'discretionaryGrounds') =>
     checkedValues(body[group], [OTHER_GROUND] as const).length > 0
       ? text(body[`${group}.otherGroundsDetails`])
@@ -113,7 +116,7 @@ function rememberOthersGroups(req: Request, body: FormBody): void {
 
 /**
  * A grounds page's two groups as the form shows them, with "Others" in the groups it was ticked in this session, or
- * the mandatory group, and the details under each.
+ * the mandatory group. The details are shown once, under the first group that has Others.
  */
 function groundsPageForm(
   req: Request,
@@ -125,18 +128,25 @@ function groundsPageForm(
   const othersGroups = req.session?.otherGroundsGroups?.[req.params?.caseReference as string] ?? [OTHERS_DEFAULT_GROUP];
   const inGroup = (group: string, grounds: readonly string[]) =>
     selected.filter(ground => (ground === OTHER_GROUND ? othersGroups.includes(group) : grounds.includes(ground)));
+  const detailsGroup = (['mandatoryGrounds', 'discretionaryGrounds'] as const).find(group =>
+    othersGroups.includes(group)
+  );
   return {
     mandatoryGrounds: inGroup('mandatoryGrounds', mandatory),
-    'mandatoryGrounds.otherGroundsDetails': details,
+    'mandatoryGrounds.otherGroundsDetails':
+      (detailsGroup ?? OTHERS_DEFAULT_GROUP) === 'mandatoryGrounds' ? details : undefined,
     discretionaryGrounds: inGroup('discretionaryGrounds', discretionary),
-    'discretionaryGrounds.otherGroundsDetails': details,
+    'discretionaryGrounds.otherGroundsDetails': detailsGroup === 'discretionaryGrounds' ? details : undefined,
   };
 }
 
-/** Which list of grounds the tenancy or occupation contract is asked: a regulated tenancy's, the "Other" short list, or the rest. */
-function groundsListOf(claim: CitizenPossessionClaim): 'regulated' | 'otherTenancy' | 'standard' {
+/** Which list of grounds the tenancy or occupation contract is asked: a regulated or excluded tenancy's, the "Other" short list, or the rest. */
+function groundsListOf(claim: CitizenPossessionClaim): 'regulated' | 'excluded' | 'otherTenancy' | 'standard' {
   if (isRegulatedClaim(claim)) {
     return 'regulated';
+  }
+  if (isExcludedClaim(claim)) {
+    return 'excluded';
   }
   return isOtherTenancyClaim(claim) ? 'otherTenancy' : 'standard';
 }
@@ -384,7 +394,10 @@ function withReason<K extends 'tenancy' | 'notice'>(key: K, field: string, reaso
         writable[field] = toYesNo(body[field]);
         writable[reasonField] = body[field] === 'no' ? text(body[`${field}.${reasonField}`]) : undefined;
       }),
-    isAnswered: claim => read(claim)?.[field] !== undefined,
+    isAnswered: claim => {
+      const answers = read(claim);
+      return answers?.[field] === 'YES' || (answers?.[field] === 'NO' && Boolean(answers[reasonField]));
+    },
   };
 }
 
@@ -515,7 +528,11 @@ function regenerationInput(
  * Lays the rent statement out again over the same period after the rent, how often or the due day changed.
  * False, leaving the statement as it was, when the period would then hold more rent periods than it can show.
  */
-function regenerateRentTable(claim: CitizenPossessionClaim, range: StatementRange | undefined): boolean {
+function regenerateRentTable(
+  claim: CitizenPossessionClaim,
+  range: StatementRange | undefined,
+  previous: RentPeriodsInput | undefined
+): boolean {
   const rentArrears = claim.rentArrears;
   const input = regenerationInput(rentArrears, range);
   if (!rentArrears || !input) {
@@ -525,7 +542,9 @@ function regenerateRentTable(claim: CitizenPossessionClaim, range: StatementRang
   if (!generated) {
     return false;
   }
-  rentArrears.rentHistoryTable = mergeRentPeriods(generated, rentArrears.rentHistoryTable);
+  // Saving the schedule it already has keeps the claimant's changes to a period's amount or date due.
+  const unchanged = previous !== undefined && JSON.stringify(previous) === JSON.stringify(input);
+  rentArrears.rentHistoryTable = mergeRentPeriods(generated, rentArrears.rentHistoryTable, unchanged);
   return true;
 }
 
@@ -536,8 +555,9 @@ function regenerateRentTable(claim: CitizenPossessionClaim, range: StatementRang
 function changeRent(claim: CitizenPossessionClaim, req: Request, change: () => void): void {
   const range = rentStatementRange(claim, req);
   const before = claim.rentArrears;
+  const previous = regenerationInput(before, range);
   change();
-  if (!regenerateRentTable(claim, range)) {
+  if (!regenerateRentTable(claim, range, previous)) {
     claim.rentArrears = before;
   }
 }
@@ -547,11 +567,24 @@ export function rentChangeExceedsLimit(
   claim: CitizenPossessionClaim,
   req: Request,
   change: Partial<
-    Pick<RentArrears, 'rentFrequency' | 'rentDueDay' | 'rentDueWeekday' | 'rentIntervalCount' | 'rentIntervalUnit'>
+    Pick<
+      RentArrears,
+      'rentAmount' | 'rentFrequency' | 'rentDueDay' | 'rentDueWeekday' | 'rentIntervalCount' | 'rentIntervalUnit'
+    >
   >
 ): boolean {
   const input = regenerationInput({ ...claim.rentArrears, ...change }, rentStatementRange(claim, req));
   return input !== undefined && exceedsRentPeriodLimit(input);
+}
+
+/** Whether Others, when chosen on a grounds page, has its details. */
+function othersDetailed(claim: CitizenPossessionClaim): boolean {
+  return !claim.grounds?.otherGrounds?.includes(OTHER_GROUND) || Boolean(claim.grounds.otherGroundsDetails);
+}
+
+/** Whether the grounds page's own answers are given: a ground chosen, and the details when it is Others. */
+function otherGroundsAnswered(claim: CitizenPossessionClaim): boolean {
+  return Boolean(claim.grounds?.otherGrounds?.length) && othersDetailed(claim);
 }
 
 function documentsAnswered(documents: unknown[] | undefined): boolean {
@@ -858,7 +891,9 @@ export const claimMappings: Record<string, StepMapping> = {
           }),
         tenancy => tenancy.tenancyType !== undefined
       ),
-    isAnswered: claim => claim.tenancy?.tenancyType !== undefined,
+    isAnswered: claim =>
+      claim.tenancy?.tenancyType !== undefined &&
+      (claim.tenancy.tenancyType !== 'OTHER' || Boolean(claim.tenancy.otherTenancyTypeDetails)),
   },
 
   'tenancy-start-date': {
@@ -1056,6 +1091,10 @@ export const claimMappings: Record<string, StepMapping> = {
         ].filter((ground, index, all) => all.indexOf(ground) === index);
         const rentArrears = ticked.filter(isRentArrearsGround) as RentArrearsGround[];
         const listed = ticked.filter(ground => !isRentArrearsGround(ground) && ground !== OTHER_GROUND);
+        if (grounds.hasRentArrearsGrounds === 'YES' && rentArrears.length === 0) {
+          grounds.hasRentArrearsGrounds = 'NO';
+          delete grounds.rentArrearsGrounds;
+        }
         const keepsRentArrearsApart = grounds.hasRentArrearsGrounds === 'YES';
         grounds.rentArrearsGrounds = keepsRentArrearsApart ? rentArrears : grounds.rentArrearsGrounds;
         grounds.otherGrounds = [
@@ -1069,9 +1108,7 @@ export const claimMappings: Record<string, StepMapping> = {
         );
       });
     },
-    isAnswered: claim =>
-      Boolean(claim.grounds?.otherGrounds?.length) ||
-      (claim.grounds?.hasRentArrearsGrounds === 'YES' && Boolean(claim.grounds.rentArrearsGrounds?.length)),
+    isAnswered: claim => otherGroundsAnswered(claim),
   },
 
   'regulated-grounds': {
@@ -1105,7 +1142,8 @@ export const claimMappings: Record<string, StepMapping> = {
         );
       });
     },
-    isAnswered: claim => Boolean(claim.grounds?.regulatedGrounds?.length || claim.grounds?.otherGrounds?.length),
+    isAnswered: claim =>
+      Boolean(claim.grounds?.regulatedGrounds?.length || claim.grounds?.otherGrounds?.length) && othersDetailed(claim),
   },
 
   'wales-grounds': {
@@ -1200,7 +1238,9 @@ export const claimMappings: Record<string, StepMapping> = {
           ? text(body['excludedGrounds.excludedOtherGroundDetails'])
           : undefined;
       }),
-    isAnswered: claim => Boolean(claim.grounds?.excludedGrounds?.length),
+    isAnswered: claim =>
+      Boolean(claim.grounds?.excludedGrounds?.length) &&
+      (!claim.grounds?.excludedGrounds?.includes('OTHER') || Boolean(claim.grounds.excludedOtherGroundDetails)),
   },
 
   'excluded-reason': {
@@ -1237,7 +1277,9 @@ export const claimMappings: Record<string, StepMapping> = {
         notice.noticeType = oneOf(body.noticeType, NOTICE_TYPES);
         notice.noticeTypeOther = notice.noticeType === 'OTHER' ? text(body['noticeType.noticeTypeOther']) : undefined;
       }),
-    isAnswered: claim => claim.notice?.noticeType !== undefined,
+    isAnswered: claim =>
+      claim.notice?.noticeType !== undefined &&
+      (claim.notice.noticeType !== 'OTHER' || Boolean(claim.notice.noticeTypeOther)),
   },
 
   'notice-method': {
@@ -1311,7 +1353,7 @@ export const claimMappings: Record<string, StepMapping> = {
         setNested(claim, 'rentArrears', rentArrears => {
           const day = text(body.rentDueDay);
           rentArrears.rentDueDay =
-            day === undefined ? undefined : /^\d{1,2}$/.test(day) ? Number(day) : (UNREADABLE as unknown as number);
+            day === undefined ? undefined : isRentDueDay(day) ? Number(day) : (UNREADABLE as unknown as number);
         })
       ),
     isAnswered: claim => claim.rentArrears?.rentDueDay !== undefined,
@@ -1340,7 +1382,7 @@ export const claimMappings: Record<string, StepMapping> = {
           rentArrears.rentIntervalCount =
             count === undefined
               ? undefined
-              : /^\d{1,4}$/.test(count)
+              : isRentIntervalCount(count)
                 ? Number(count)
                 : (UNREADABLE as unknown as number);
           rentArrears.rentIntervalUnit = oneOf(body.rentIntervalUnit, RENT_INTERVAL_UNITS);
@@ -1356,8 +1398,11 @@ export const claimMappings: Record<string, StepMapping> = {
     ...moneyStep('currentArrears'),
     fromForm: (claim, body) =>
       setNested(claim, 'rentArrears', rentArrears => {
-        rentArrears.currentArrears = readPence(body.currentArrears);
-        rentArrears.currentArrearsDate = todayInLondon();
+        const amount = readPence(body.currentArrears);
+        rentArrears.currentArrears = amount;
+        if (isReadable(amount)) {
+          rentArrears.currentArrearsDate = todayInLondon();
+        }
       }),
   },
 
@@ -1624,6 +1669,16 @@ function isAcceptedPersonName(firstName: string | undefined, lastName: string | 
   );
 }
 
+/** Whether a rent due day is a day of the month, as the rent due day page accepts. */
+function isRentDueDay(day: string): boolean {
+  return /^\d{1,2}$/.test(day) && Number(day) >= 1 && Number(day) <= 31;
+}
+
+/** Whether an interval count is a whole number the rent interval page accepts. */
+function isRentIntervalCount(count: string): boolean {
+  return /^\d{1,4}$/.test(count) && Number(count) >= 1 && Number(count) <= MAX_RENT_INTERVAL_COUNT;
+}
+
 /**
  * Whether a rent statement date is one its pages accept: from 1900 to today. Save for later skips the pages' checks,
  * so the statement's mappings store no date outside this, or outside its period, rather than one counted in the
@@ -1696,8 +1751,9 @@ export const PERIOD_NOT_FOUND = 'periodNotFound';
 export const NOTHING_OWED = 'nothingOwed';
 
 /**
- * The dates a payment in a period must fall between: from when its rent was due to the period's last day. The first
- * period has no earliest date and the last no latest, since mergeRentPeriods lays out under them the payments made
+ * The dates a payment in a period must fall between: from when its rent was due to the day before the next period's
+ * rent is due, so a rent due date moved later leaves no gap. The first period has no earliest date and the last no
+ * latest, since mergeRentPeriods lays out under them the payments made
  * before the statement's rent was first due and after its last rent period.
  */
 export function paymentDateLimitsOf(
@@ -1705,19 +1761,7 @@ export function paymentDateLimitsOf(
   claim: CitizenPossessionClaim
 ): { earliest?: string; latest?: string } {
   const period = rentPaymentPeriodOf(req, claim);
-  if (!period) {
-    return {};
-  }
-  const periodStarts = (claim.rentArrears?.rentHistoryTable ?? [])
-    .filter(row => row.value.amountDue)
-    .map(row => row.value.periodStart ?? '')
-    .sort();
-  const isFirst = period.periodStart === periodStarts[0];
-  const isLast = period.periodStart === periodStarts[periodStarts.length - 1];
-  return {
-    ...(isFirst ? {} : { earliest: period.dateDue }),
-    ...(isLast ? {} : { latest: rentPeriodEnd(period.periodStart, claim.rentArrears ?? {}) }),
-  };
+  return period?.periodStart ? paymentWindowOf(claim.rentArrears?.rentHistoryTable, period.periodStart) : {};
 }
 
 /** The ground a reason page is about: ?ground=, or the first that needs a reason. */

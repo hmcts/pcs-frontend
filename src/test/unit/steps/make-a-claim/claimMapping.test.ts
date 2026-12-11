@@ -61,6 +61,13 @@ function request(
   } as unknown as Request;
 }
 
+function requestWith(session: Record<string, unknown>): Request {
+  const req = request();
+  (req as unknown as { session: Record<string, unknown> }).session = { user: { email: 'a@b.test' }, ...session };
+  (req as unknown as { params: Record<string, string> }).params = { caseReference: CASE };
+  return req;
+}
+
 /** Saves a page's answers onto a claim, then reads them back for the page, as a returning claimant would see them. */
 function roundTrip(step: string, body: Record<string, unknown>, claim: CitizenPossessionClaim = {}, req = request()) {
   const mapping = claimMappings[step];
@@ -338,6 +345,36 @@ describe('excluded tenancy grounds', () => {
   });
 });
 const DOCUMENT = { document_url: 'u', document_binary_url: 'b', document_filename: 'f.pdf' };
+
+describe('a page saved for later without the detail its choice needs', () => {
+  const answered = (step: string, claim: CitizenPossessionClaim) => claimMappings[step].isAnswered!(claim, request());
+
+  it.each([
+    ['tenancy-agreement', { tenancy: { tenancyAgreementAvailable: 'NO' } }, false],
+    ['tenancy-agreement', { tenancy: { tenancyAgreementAvailable: 'NO', noTenancyAgreementReason: 'Lost' } }, true],
+    ['tenancy-agreement', { tenancy: { tenancyAgreementAvailable: 'YES' } }, true],
+    ['tenancy-type', { tenancy: { tenancyType: 'OTHER' } }, false],
+    ['tenancy-type', { tenancy: { tenancyType: 'OTHER', otherTenancyTypeDetails: 'Company let' } }, true],
+    ['tenancy-type', { tenancy: { tenancyType: 'ASSURED' } }, true],
+    ['excluded-grounds', { grounds: { excludedGrounds: ['OTHER'] } }, false],
+    ['excluded-grounds', { grounds: { excludedGrounds: ['OTHER'], excludedOtherGroundDetails: 'x' } }, true],
+    ['excluded-grounds', { grounds: { excludedGrounds: ['ANTI_SOCIAL'] } }, true],
+    ['other-grounds', { grounds: { otherGrounds: ['GROUND_6', 'OTHER'] } }, false],
+    ['other-grounds', { grounds: { otherGrounds: ['GROUND_6', 'OTHER'], otherGroundsDetails: 'x' } }, true],
+    ['regulated-grounds', { grounds: { regulatedGrounds: ['REGULATED_GROUND_13'], otherGrounds: ['OTHER'] } }, false],
+    ['regulated-grounds', { grounds: { regulatedGrounds: ['REGULATED_GROUND_13'] } }, true],
+  ] as [string, CitizenPossessionClaim, boolean][])('%s with %j is answered: %s', (step, claim, expected) => {
+    expect(answered(step, claim)).toBe(expected);
+  });
+
+  it('counts the grounds page unanswered when only the rent arrears grounds question has answers', () => {
+    expect(
+      answered('other-grounds', {
+        grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'YES' },
+      })
+    ).toBe(false);
+  });
+});
 
 describe('claim mappings', () => {
   it('saves the claimant type and reads it back', () => {
@@ -668,8 +705,44 @@ describe('claim mappings', () => {
       mandatoryGrounds: ['GROUND_1A', 'OTHER'],
       'mandatoryGrounds.otherGroundsDetails': 'Subletting',
       discretionaryGrounds: ['GROUND_14'],
-      'discretionaryGrounds.otherGroundsDetails': 'Subletting',
+      'discretionaryGrounds.otherGroundsDetails': undefined,
     });
+  });
+
+  it('answers No to whether rent is owed when every rent arrears ground is unticked', () => {
+    const { saved } = roundTrip(
+      'other-grounds',
+      { discretionaryGrounds: ['GROUND_12'] },
+      { grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'YES' } }
+    );
+    expect(saved.grounds).toMatchObject({ hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_12'] });
+    expect(saved.grounds?.rentArrearsGrounds).toBeUndefined();
+    expect(normaliseClaim({ ...saved, rentArrears: { rentAmount: '100000' } }).rentArrears).toBeUndefined();
+  });
+
+  it('shows the details of Others once, under the first group it was ticked in, and joins the boxes on save', () => {
+    const claim: CitizenPossessionClaim = { grounds: { hasRentArrearsGrounds: 'NO' } };
+    const both = {
+      mandatoryGrounds: ['OTHER'],
+      'mandatoryGrounds.otherGroundsDetails': 'Subletting',
+      discretionaryGrounds: ['OTHER'],
+      'discretionaryGrounds.otherGroundsDetails': 'Nuisance',
+    };
+    const { saved, form } = roundTrip(
+      'other-grounds',
+      both,
+      claim,
+      requestWith({ otherGroundsGroups: { [CASE]: ['mandatoryGrounds', 'discretionaryGrounds'] } })
+    );
+    expect(saved.grounds?.otherGroundsDetails).toBe('Subletting\nNuisance');
+    expect(form?.['mandatoryGrounds.otherGroundsDetails']).toBe('Subletting\nNuisance');
+    expect(form?.['discretionaryGrounds.otherGroundsDetails']).toBeUndefined();
+    const later = claimMappings['other-grounds'].toForm!(
+      saved,
+      requestWith({ otherGroundsGroups: { [CASE]: ['discretionaryGrounds'] } })
+    );
+    expect(later['mandatoryGrounds.otherGroundsDetails']).toBeUndefined();
+    expect(later['discretionaryGrounds.otherGroundsDetails']).toBe('Subletting\nNuisance');
   });
 
   it('shows Others in the group it was ticked in, the first group when that is not known', () => {
@@ -824,7 +897,7 @@ describe('claim mappings', () => {
         mandatoryGrounds: ['REGULATED_GROUND_13', 'OTHER'],
         'mandatoryGrounds.otherGroundsDetails': 'Subletting',
         discretionaryGrounds: ['REGULATED_GROUND_9', 'REGULATED_GROUND_1'],
-        'discretionaryGrounds.otherGroundsDetails': 'Subletting',
+        'discretionaryGrounds.otherGroundsDetails': undefined,
       });
       expect(chosen.answered).toBe(true);
     });
@@ -896,12 +969,27 @@ describe('claim mappings', () => {
       expect(saved.rentArrears).toBeUndefined();
     });
 
-    it('keeps the grounds when the tenancy type changes between two that ask the same list', () => {
+    it('keeps the grounds when the tenancy type is unchanged', () => {
       const claim: CitizenPossessionClaim = {
         tenancy: { tenancyType: 'ASSURED' },
         grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_6'] },
       };
-      expect(roundTrip('tenancy-type', { tenancyType: 'EXCLUDED' }, claim).saved.grounds).toEqual(claim.grounds);
+      expect(roundTrip('tenancy-type', { tenancyType: 'ASSURED' }, claim).saved.grounds).toEqual(claim.grounds);
+    });
+
+    it.each([
+      ['EXCLUDED', 'ASSURED'],
+      ['ASSURED', 'EXCLUDED'],
+    ])('forgets the grounds and the rent arrears answers when the type changes from %s to %s', (before, after) => {
+      const claim: CitizenPossessionClaim = {
+        tenancy: { tenancyType: before as 'ASSURED' | 'EXCLUDED' },
+        grounds: { hasExcludedGrounds: 'YES', hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'] },
+        rentArrears: { rentAmount: '100000' },
+      };
+      const { saved } = roundTrip('tenancy-type', { tenancyType: after }, claim);
+      expect(saved.grounds?.hasRentArrearsGrounds).toBeUndefined();
+      expect(saved.grounds?.rentArrearsGrounds).toBeUndefined();
+      expect(saved.rentArrears).toBeUndefined();
     });
 
     it('keeps the grounds when the tenancy type page is saved for later without a type', () => {

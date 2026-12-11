@@ -18,7 +18,7 @@ const STATUS_REDIRECTS: Partial<Record<PropertyEligibilityStatus, string>> = {
 /**
  * Checks the property with pcs-api as soon as the claimant gives it, rather than when the claim is created, and
  * keeps the country it is in, or the countries to choose between. Gives where to send a claimant whose property cannot be claimed for or needs its
- * country choosing. Undefined for a property in England or Wales, which both go on to who is claiming.
+ * country choosing. Undefined for a property in England or Wales, which both go on to the claimant type.
  */
 export async function propertyEligibilityRedirect(
   req: Request,

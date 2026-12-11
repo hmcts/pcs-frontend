@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 
 import { radioQuestion } from '../../fieldBuilders';
+import { forgetUnofferedClaimantType } from '../claimant-type';
 import { CHECK_YOUR_ANSWERS_URL, CLAIMANT_TYPE_URL, PROPERTY_INELIGIBLE_URL } from '../createClaim';
 import { offeredCountries, offeredCountriesText, propertyCountry } from '../propertyCountry';
 import { propertyEligibilityRedirect } from '../propertyEligibility';
@@ -51,6 +52,7 @@ export const step: StepDefinition = createStartStep({
     if (checked !== 'England' && checked !== 'Wales') {
       return req.res?.redirect(303, PROPERTY_INELIGIBLE_URL);
     }
+    forgetUnofferedClaimantType(req);
     // The claimant type is asked after the country, since a property in Wales is offered other types
     const answeredAfter =
       getFormData(req, 'claimant-type').claimantType === 'PRIVATE_LANDLORD' &&
