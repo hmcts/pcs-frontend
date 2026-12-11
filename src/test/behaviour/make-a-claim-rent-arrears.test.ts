@@ -452,9 +452,12 @@ describe('proof of rent arrears', () => {
       expect(await taskList()).toContain('About the notice you served Done');
     });
 
-    it('is Done once the warning is passed, as the warning has nothing to answer', async () => {
+    it('is Done after No, the warning and the summary, as the warning has nothing to answer', async () => {
       app = await bootMakeAClaim();
-      givenClaim({ ...ANSWERED_CLAIM, notice: { noticeServed: 'NO', noNoticeReason: 'Not needed' } });
+      givenClaim({ ...ANSWERED_CLAIM, notice: undefined, confirmedSections: [] });
+      await app.post(claimPath('notice-served'), { noticeServed: 'no', 'noticeServed.noNoticeReason': 'Not needed' });
+      await app.post(claimPath('notice-warning'), {});
+      await app.post(claimPath('notice-cya'), {});
       expect(await taskList()).toContain('About the notice you served Done');
     });
 

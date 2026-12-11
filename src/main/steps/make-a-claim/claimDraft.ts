@@ -325,7 +325,7 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   if (notice?.noticeServed === 'NO') {
     normalised.notice = { noticeServed: 'NO', noNoticeReason: notice.noNoticeReason };
   }
-  if (rentArrears && (notice?.noticeServed !== 'YES' || !claimsRentArrears(normalised))) {
+  if (rentArrears && (notice?.noticeServed === 'NO' || !claimsRentArrears(normalised))) {
     delete rentArrears.arrearsAtNoticeDate;
   }
   if (notice?.noticeMethods) {
