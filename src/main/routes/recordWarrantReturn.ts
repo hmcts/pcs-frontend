@@ -65,7 +65,7 @@ const EVICTION_DATE_FUTURE_ERROR_MESSAGE: string = 'Eviction time cannot be in t
 const RETURN_DATE_FINAL_ID = 'return-date-final';
 const RETURN_DATE_INTERIM_ID = 'return-date-interim';
 const RETURN_DATE_REQUIRED_ERROR_MESSAGE: string = 'Return date and time is required';
-const RETURN_DATE_ERROR_MESSAGE: string = 'Return time must be a real time, using the 24-hour clock';
+const RETURN_DATE_ERROR_MESSAGE: string = 'The data entered is not valid for Return date and time';
 const RETURN_DATE_FUTURE_ERROR_MESSAGE: string = 'Return date must be today or in the past';
 
 export interface WarrantReturnAnswers {
