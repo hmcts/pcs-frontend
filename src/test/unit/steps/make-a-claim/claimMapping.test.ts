@@ -1,15 +1,36 @@
 import type { Request } from 'express';
 
+import type { CcdCaseAddress } from '../../../../main/services/ccdCase.interface';
 import type { CitizenPossessionClaim } from '../../../../main/services/citizenPossessionClaim.interface';
-import { claimMappings, propertyAddressOf } from '../../../../main/steps/make-a-claim/claimMapping';
+import { normaliseClaim } from '../../../../main/steps/make-a-claim/claimDraft';
+import {
+  additionalClaimantAnswered,
+  claimMappings,
+  groundForReasonOf,
+  nextAdditionalClaimantIndex,
+  propertyAddressOf,
+} from '../../../../main/steps/make-a-claim/claimMapping';
 
 const CASE = '1777027600017761';
 const PROPERTY = { AddressLine1: '15 Garden Drive', PostTown: 'Luton', PostCode: 'LU1 1AB' };
 
-function request(citizenPossessionClaim: CitizenPossessionClaim = {}): Request {
+function request(
+  citizenPossessionClaim: CitizenPossessionClaim = {},
+  email = 'landlord@example.test',
+  query: Record<string, string> = {}
+): Request {
   return {
+    query,
+    session: { user: { email } },
     res: { locals: { validatedCase: { id: CASE, data: { propertyAddress: PROPERTY, citizenPossessionClaim } } } },
   } as unknown as Request;
+}
+
+function requestWith(session: Record<string, unknown>): Request {
+  const req = request();
+  (req as unknown as { session: Record<string, unknown> }).session = { user: { email: 'a@b.test' }, ...session };
+  (req as unknown as { params: Record<string, string> }).params = { caseReference: CASE };
+  return req;
 }
 
 function roundTrip(step: string, body: Record<string, unknown>, claim: CitizenPossessionClaim = {}, req = request()) {
@@ -59,6 +80,565 @@ describe('claim mappings', () => {
     expect(saved.claimant).toEqual({ firstName: undefined, lastName: 'Wright' });
     expect(answered).toBe(false);
   });
+
+  it('saves a registered company’s name and reads it back', () => {
+    const { saved, form, answered } = roundTrip(
+      'organisation-name',
+      { organisationName: ' Acme Lettings Ltd ' },
+      { claimant: { individualOrOrganisation: 'ORGANISATION' } }
+    );
+    expect(saved.claimant).toEqual({ individualOrOrganisation: 'ORGANISATION', organisationName: 'Acme Lettings Ltd' });
+    expect(form).toEqual({ organisationName: 'Acme Lettings Ltd' });
+    expect(answered).toBe(true);
+  });
+
+  it('clears a company name left empty, and does not count it as answered', () => {
+    const { saved, answered } = roundTrip(
+      'organisation-name',
+      { organisationName: '  ' },
+      { claimant: { individualOrOrganisation: 'ORGANISATION', organisationName: 'Acme Lettings Ltd' } }
+    );
+    expect(saved.claimant).toEqual({ individualOrOrganisation: 'ORGANISATION', organisationName: undefined });
+    expect(answered).toBe(false);
+  });
+});
+
+describe('contact details', () => {
+  it('saves an address from the postcode finder fields', () => {
+    const { saved, form, answered } = roundTrip('claimant-address', {
+      'claimant-addressLine1': '12 High Street',
+      'claimant-addressLine2': '',
+      'claimant-town': 'London',
+      'claimant-postcode': 'nw1 1aa',
+    });
+    expect(saved.claimant?.address).toEqual({
+      AddressLine1: '12 High Street',
+      PostTown: 'London',
+      PostCode: 'NW1 1AA',
+    });
+    expect(form).toEqual({
+      'claimant-addressLine1': '12 High Street',
+      'claimant-addressLine2': '',
+      'claimant-town': 'London',
+      'claimant-county': '',
+      'claimant-postcode': 'NW1 1AA',
+    });
+    expect(answered).toBe(true);
+  });
+
+  it.each([
+    ['only the first line', { 'claimant-addressLine1': '12 High Street' }],
+    ['no town', { 'claimant-addressLine1': '12 High Street', 'claimant-postcode': 'NW1 1AA' }],
+    ['no postcode', { 'claimant-addressLine1': '12 High Street', 'claimant-town': 'London' }],
+    ['no first line', { 'claimant-town': 'London', 'claimant-postcode': 'NW1 1AA' }],
+  ])('keeps an address saved for later with %s, and does not count it as answered', (_case, body) => {
+    const { saved, answered } = roundTrip('claimant-address', body);
+    expect(saved.claimant?.address).toBeDefined();
+    expect(answered).toBe(false);
+  });
+
+  it('uses the account email when the claimant wants updates there, and their own otherwise', () => {
+    expect(roundTrip('claimant-email', { useAccountEmail: 'yes' })).toMatchObject({
+      saved: { claimant: { contactByEmail: 'YES', emailAddress: 'landlord@example.test' } },
+      form: { useAccountEmail: 'yes' },
+      answered: true,
+    });
+    expect(
+      roundTrip('claimant-email', { useAccountEmail: 'no', 'useAccountEmail.emailAddress': 'other@example.test' })
+    ).toMatchObject({
+      saved: { claimant: { contactByEmail: 'NO', emailAddress: 'other@example.test' } },
+      form: { useAccountEmail: 'no', 'useAccountEmail.emailAddress': 'other@example.test' },
+    });
+  });
+
+  it('never saves an account email too long to keep, and asks for another', () => {
+    const req = request({}, `pl-${'x'.repeat(250)}@example.test`);
+    const { saved, form, answered } = roundTrip('claimant-email', { useAccountEmail: 'yes' }, {}, req);
+    expect(saved.claimant).toEqual({ contactByEmail: undefined, emailAddress: undefined });
+    expect(form).toEqual({ useAccountEmail: 'no', 'useAccountEmail.emailAddress': undefined });
+    expect(answered).toBe(false);
+  });
+
+  it('keeps the text message number even when it is the phone number', () => {
+    const phone: CitizenPossessionClaim = { claimant: { phoneNumber: '07700900982' } };
+    expect(
+      roundTrip(
+        'claimant-text-message',
+        { contactByText: 'yes', 'contactByText.textMessageNumber': '07700900982' },
+        phone
+      ).saved.claimant?.textMessageNumber
+    ).toBe('07700900982');
+  });
+
+  it('counts a Yes to text messages unanswered until a mobile number is kept', () => {
+    const answered = (claimant: CitizenPossessionClaim['claimant']) =>
+      claimMappings['claimant-text-message'].isAnswered!({ claimant }, {} as Request);
+    expect(answered({ contactByText: 'YES', phoneNumber: '07700900982' })).toBe(false);
+    expect(answered({ contactByText: 'YES', textMessageNumber: '07700900111' })).toBe(true);
+    expect(answered({ contactByText: 'NO' })).toBe(true);
+  });
+
+  it('drops the phone number when the claimant does not want calls', () => {
+    const { saved, answered } = roundTrip('claimant-phone', {
+      contactByPhone: 'no',
+      'contactByPhone.phoneNumber': '0123',
+    });
+    expect(saved.claimant).toEqual({ contactByPhone: 'NO', phoneNumber: undefined });
+    expect(answered).toBe(true);
+  });
+
+  it('counts a Yes to calls unanswered until a phone number is kept', () => {
+    expect(roundTrip('claimant-phone', { contactByPhone: 'yes', action: 'saveForLater' }).answered).toBe(false);
+    expect(
+      roundTrip('claimant-phone', { contactByPhone: 'yes', 'contactByPhone.phoneNumber': '07700 900 982' }).answered
+    ).toBe(true);
+    expect(roundTrip('claimant-phone', {}).answered).toBe(false);
+  });
+});
+
+describe('other claimants', () => {
+  it('saves No and counts it as answered', () => {
+    const { saved, form, answered } = roundTrip('multiple-claimants', { multipleClaimants: 'no' });
+    expect(saved.claimant).toEqual({ multipleClaimants: 'NO' });
+    expect(form).toEqual({ multipleClaimants: 'no' });
+    expect(answered).toBe(true);
+  });
+
+  it('saves Yes, but does not count it as answered until the other claimants are', () => {
+    const { saved, form, answered } = roundTrip('multiple-claimants', { multipleClaimants: 'yes' });
+    expect(saved.claimant).toEqual({ multipleClaimants: 'YES' });
+    expect(form).toEqual({ multipleClaimants: 'yes' });
+    expect(answered).toBe(false);
+  });
+});
+
+const ANSWERED_ADDITIONAL = {
+  individualOrOrganisation: 'INDIVIDUAL',
+  firstName: 'Jo',
+  lastName: 'Smith',
+  address: PROPERTY,
+  emailAddress: '',
+  contactByPhone: 'NO',
+  contactByText: 'NO',
+} as const;
+
+describe('additional claimants', () => {
+  const at = (index: number) => request({}, undefined, { index: String(index) });
+
+  it('saves each page onto the claimant its ?index names, adding a new one at the end', () => {
+    const first = roundTrip('additional-claimant-type', { individualOrOrganisation: 'ORGANISATION' }, {}, at(0));
+    expect(first.saved.additionalClaimants).toEqual([
+      { id: expect.any(String), value: { individualOrOrganisation: 'ORGANISATION' } },
+    ]);
+    const second = roundTrip(
+      'additional-claimant-type',
+      { individualOrOrganisation: 'INDIVIDUAL' },
+      first.saved,
+      at(7)
+    );
+    expect(second.saved.additionalClaimants?.map(claimant => claimant.value.individualOrOrganisation)).toEqual([
+      'ORGANISATION',
+      'INDIVIDUAL',
+    ]);
+  });
+
+  it('adds no claimant for a page saved with no answer', () => {
+    expect(roundTrip('additional-claimant-type', {}, {}, at(0)).saved).toEqual({});
+    expect(roundTrip('additional-claimant-phone', { action: 'saveForLater' }, {}, at(0)).saved).toEqual({});
+  });
+
+  it('reads the details back for the page', () => {
+    const claim = { additionalClaimants: [{ value: { ...ANSWERED_ADDITIONAL, phoneNumber: '0123' } }] };
+    expect(claimMappings['additional-claimant-name'].toForm?.(claim, at(0))).toEqual({
+      firstName: 'Jo',
+      lastName: 'Smith',
+    });
+    expect(claimMappings['additional-claimant-address'].toForm?.(claim, at(0))).toMatchObject({
+      'additionalClaimant-addressLine1': '15 Garden Drive',
+    });
+  });
+
+  it('keeps a blank email as an answer, so the page counts as answered, but not on Save for later', () => {
+    expect(roundTrip('additional-claimant-email', { emailAddress: ' ' }, {}, at(0)).saved.additionalClaimants).toEqual([
+      { id: expect.any(String), value: { emailAddress: '' } },
+    ]);
+    expect(
+      roundTrip('additional-claimant-email', { emailAddress: ' ', action: 'saveForLater' }, {}, at(0)).saved
+    ).toEqual({});
+  });
+
+  it('drops the phone number when they do not want calls', () => {
+    const claim = { additionalClaimants: [{ id: 'one', value: { contactByPhone: 'YES', phoneNumber: '0123' } }] };
+    expect(
+      roundTrip('additional-claimant-phone', { contactByPhone: 'no' }, claim as CitizenPossessionClaim, at(0)).saved
+        .additionalClaimants
+    ).toEqual([{ id: 'one', value: { contactByPhone: 'NO', phoneNumber: undefined } }]);
+  });
+
+  it('counts a claimant answered once every question is', () => {
+    expect(additionalClaimantAnswered(ANSWERED_ADDITIONAL)).toBe(true);
+    expect(additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, contactByText: 'YES' })).toBe(false);
+    expect(
+      additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, contactByText: 'YES', textMessageNumber: '0123' })
+    ).toBe(true);
+    expect(additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, contactByPhone: 'YES' })).toBe(false);
+    expect(additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, contactByPhone: 'YES', phoneNumber: '0123' })).toBe(
+      true
+    );
+    expect(additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, lastName: undefined })).toBe(false);
+    expect(additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, emailAddress: undefined })).toBe(false);
+    expect(additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, individualOrOrganisation: 'ORGANISATION' })).toBe(
+      false
+    );
+    expect(
+      additionalClaimantAnswered({
+        ...ANSWERED_ADDITIONAL,
+        individualOrOrganisation: 'ORGANISATION',
+        organisationName: 'Acme Ltd',
+      })
+    ).toBe(true);
+    expect(additionalClaimantAnswered(undefined)).toBe(false);
+  });
+
+  it('counts a claimant unanswered while their address is saved for later without line 1, town and postcode', () => {
+    expect(additionalClaimantAnswered({ ...ANSWERED_ADDITIONAL, address: { AddressLine1: '15 Garden Drive' } })).toBe(
+      false
+    );
+    expect(
+      additionalClaimantAnswered({
+        ...ANSWERED_ADDITIONAL,
+        address: { AddressLine1: '15 Garden Drive', PostTown: 'Luton' },
+      })
+    ).toBe(false);
+  });
+
+  it('asks about the first claimant not yet answered, else a new one', () => {
+    expect(nextAdditionalClaimantIndex({})).toBe(0);
+    expect(nextAdditionalClaimantIndex({ additionalClaimants: [{ value: ANSWERED_ADDITIONAL }] })).toBe(1);
+    expect(
+      nextAdditionalClaimantIndex({
+        additionalClaimants: [{ value: ANSWERED_ADDITIONAL }, { value: {} }, { value: ANSWERED_ADDITIONAL }],
+      })
+    ).toBe(1);
+  });
+
+  it('counts the multiple claimants question answered once there are no others, or every other claimant is answered and there are no more', () => {
+    const answered = (claim: CitizenPossessionClaim) =>
+      claimMappings['multiple-claimants'].isAnswered?.(claim, request());
+    expect(answered({ claimant: { multipleClaimants: 'NO' } })).toBe(true);
+    expect(answered({ claimant: { multipleClaimants: 'YES' } })).toBe(false);
+    expect(answered({ claimant: { multipleClaimants: 'YES' }, additionalClaimantsConfirmed: 'YES' })).toBe(false);
+    expect(
+      answered({
+        claimant: { multipleClaimants: 'YES' },
+        additionalClaimants: [{ value: ANSWERED_ADDITIONAL }],
+        additionalClaimantsConfirmed: 'YES',
+      })
+    ).toBe(true);
+    for (const additionalClaimantsConfirmed of ['NO', undefined] as const) {
+      expect(
+        answered({
+          claimant: { multipleClaimants: 'YES' },
+          additionalClaimants: [{ value: ANSWERED_ADDITIONAL }],
+          additionalClaimantsConfirmed,
+        })
+      ).toBe(false);
+    }
+    expect(
+      answered({
+        claimant: { multipleClaimants: 'YES' },
+        additionalClaimants: [{ value: { firstName: 'Jo' } }],
+        additionalClaimantsConfirmed: 'YES',
+      })
+    ).toBe(false);
+  });
+
+  it('asks the multiple claimants question afresh once a claimant has been added', () => {
+    const toForm = claimMappings['multiple-claimants'].toForm!;
+    expect(
+      toForm(
+        { claimant: { multipleClaimants: 'YES' }, additionalClaimants: [{ value: ANSWERED_ADDITIONAL }] },
+        request()
+      )
+    ).toEqual({});
+    expect(
+      toForm(
+        { claimant: { multipleClaimants: 'YES' }, additionalClaimants: [{ value: { firstName: 'Jo' } }] },
+        request()
+      )
+    ).toEqual({ multipleClaimants: 'yes' });
+  });
+
+  it('shows only a No back on the multiple claimants question asked again', () => {
+    const toForm = claimMappings['multiple-claimants'].toForm!;
+    const added = {
+      claimant: { multipleClaimants: 'YES' as const },
+      additionalClaimants: [{ value: ANSWERED_ADDITIONAL }],
+    };
+    expect(toForm({ ...added, additionalClaimantsConfirmed: 'YES' }, request())).toEqual({ multipleClaimants: 'no' });
+    expect(toForm({ ...added, additionalClaimantsConfirmed: 'NO' }, request())).toEqual({});
+  });
+
+  it('records whether there are more claimants to add from the answer to the question', () => {
+    const added: CitizenPossessionClaim = {
+      claimant: { multipleClaimants: 'YES' },
+      additionalClaimants: [{ id: 'one', value: ANSWERED_ADDITIONAL }],
+    };
+    const no = roundTrip('multiple-claimants', { multipleClaimants: 'no' }, added);
+    expect(no.saved.additionalClaimantsConfirmed).toBe('YES');
+    expect(no.answered).toBe(true);
+    const yes = roundTrip('multiple-claimants', { multipleClaimants: 'yes' }, no.saved);
+    expect(yes.saved.additionalClaimantsConfirmed).toBe('NO');
+    expect(yes.answered).toBe(false);
+    expect(roundTrip('multiple-claimants', {}, no.saved).saved.additionalClaimantsConfirmed).toBe('YES');
+  });
+
+  it('reopens the claimants list when a claimant is added, but not when one is changed', () => {
+    const claim: CitizenPossessionClaim = {
+      claimant: { multipleClaimants: 'YES' },
+      additionalClaimants: [{ id: 'one', value: ANSWERED_ADDITIONAL }],
+      additionalClaimantsConfirmed: 'YES',
+    };
+    expect(
+      roundTrip('additional-claimant-name', { firstName: 'Jo', lastName: 'Bloggs' }, claim, at(0)).saved
+        .additionalClaimantsConfirmed
+    ).toBe('YES');
+    expect(
+      roundTrip('additional-claimant-type', { individualOrOrganisation: 'INDIVIDUAL' }, claim, at(1)).saved
+        .additionalClaimantsConfirmed
+    ).toBe('NO');
+    expect(
+      roundTrip('additional-claimant-name', { firstName: 'Al', lastName: 'Jones' }, claim, at(1)).saved
+        .additionalClaimantsConfirmed
+    ).toBe('NO');
+    expect(roundTrip('additional-claimant-type', {}, claim, at(1)).saved.additionalClaimantsConfirmed).toBe('YES');
+  });
+
+  it('keeps the answered claimants on No, dropping the unfinished ones, and stays Yes while any are left', () => {
+    const claim: CitizenPossessionClaim = {
+      claimant: { multipleClaimants: 'YES' },
+      additionalClaimants: [
+        { id: 'one', value: ANSWERED_ADDITIONAL },
+        { id: 'two', value: { individualOrOrganisation: 'ORGANISATION' } },
+      ],
+    };
+    const { saved, answered } = roundTrip('multiple-claimants', { multipleClaimants: 'no' }, claim);
+    expect(saved.additionalClaimants?.map(item => item.id)).toEqual(['one']);
+    expect(saved.claimant?.multipleClaimants).toBe('YES');
+    expect(answered).toBe(true);
+
+    const unfinished = roundTrip(
+      'multiple-claimants',
+      { multipleClaimants: 'no' },
+      {
+        claimant: { multipleClaimants: 'YES' },
+        additionalClaimants: [{ id: 'two', value: { individualOrOrganisation: 'ORGANISATION' } }],
+      }
+    ).saved;
+    expect(unfinished.claimant?.multipleClaimants).toBe('NO');
+    expect(normaliseClaim(unfinished).additionalClaimants).toBeUndefined();
+  });
+});
+
+describe('removing an additional claimant', () => {
+  const claim: CitizenPossessionClaim = {
+    claimant: { multipleClaimants: 'YES' },
+    additionalClaimants: [
+      { id: 'one', value: ANSWERED_ADDITIONAL },
+      { id: 'two', value: { ...ANSWERED_ADDITIONAL, firstName: 'Al' } },
+    ],
+  };
+  const remove = (answer: string, saved: CitizenPossessionClaim, id: string) =>
+    roundTrip('remove-claimant', { confirmRemove: answer }, saved, request({}, undefined, { id })).saved;
+
+  it('removes the claimant named by id only when confirmed, and repeating it changes nothing', () => {
+    expect(remove('no', claim, 'one')).toEqual(claim);
+    const once = remove('yes', claim, 'one');
+    expect(once.additionalClaimants?.map(item => item.id)).toEqual(['two']);
+    expect(once.claimant?.multipleClaimants).toBe('YES');
+    expect(remove('yes', once, 'one')).toEqual(once);
+  });
+
+  it('answers no to multiple claimants once the last is removed, so the list is dropped', () => {
+    const last = remove('yes', remove('yes', claim, 'one'), 'two');
+    expect(last.claimant?.multipleClaimants).toBe('NO');
+    expect(normaliseClaim(last).additionalClaimants).toBeUndefined();
+  });
+
+  it('keeps whether there are more claimants to add while any are left', () => {
+    const confirmed = { ...claim, additionalClaimantsConfirmed: 'YES' as const };
+    expect(remove('yes', confirmed, 'one').additionalClaimantsConfirmed).toBe('YES');
+    expect(normaliseClaim(remove('yes', remove('yes', confirmed, 'one'), 'two')).additionalClaimantsConfirmed).toBe(
+      undefined
+    );
+  });
+});
+
+describe('defendants', () => {
+  it('saves each defendant at its own position', () => {
+    const first = roundTrip('defendant-name', {
+      nameKnown: 'yes',
+      'nameKnown.firstName': 'Brian',
+      'nameKnown.lastName': 'Springford',
+    }).saved;
+    const { saved, form } = roundTrip(
+      'defendant-name',
+      { nameKnown: 'no' },
+      first,
+      request({}, undefined, { index: '1' })
+    );
+    expect(saved.defendants).toEqual([
+      { id: expect.any(String), value: { nameKnown: 'YES', firstName: 'Brian', lastName: 'Springford' } },
+      { id: expect.any(String), value: { nameKnown: 'NO', firstName: undefined, lastName: undefined } },
+    ]);
+    expect(saved.defendants?.[0].id).not.toBe(saved.defendants?.[1].id);
+    expect(form).toEqual({ nameKnown: 'no', 'nameKnown.firstName': undefined, 'nameKnown.lastName': undefined });
+  });
+
+  it('reopens the defendants list when a defendant is added, but not when one is changed', () => {
+    const claim: CitizenPossessionClaim = {
+      defendants: [{ id: 'a', value: { nameKnown: 'NO' } }],
+      defendantsConfirmed: 'YES',
+    };
+    expect(roundTrip('defendant-name', { nameKnown: 'no' }, claim).saved.defendantsConfirmed).toBe('YES');
+    expect(
+      roundTrip('defendant-name', { nameKnown: 'no' }, claim, request({}, undefined, { index: '1' })).saved
+        .defendantsConfirmed
+    ).toBe('NO');
+  });
+
+  it('counts the first defendant’s name answered for No, or Yes with both names', () => {
+    expect(roundTrip('defendant-name', { nameKnown: 'no' }).answered).toBe(true);
+    expect(roundTrip('defendant-name', {}).answered).toBe(false);
+    expect(roundTrip('defendant-name', { nameKnown: 'yes', 'nameKnown.firstName': 'Sam' }).answered).toBe(false);
+    expect(
+      roundTrip('defendant-name', { nameKnown: 'yes', 'nameKnown.firstName': 'Sam', 'nameKnown.lastName': 'Smith' })
+        .answered
+    ).toBe(true);
+  });
+
+  it('records that the defendant’s address for service is the property', () => {
+    const { saved, form, answered } = roundTrip('defendant-address', {
+      sameAsProperty: 'yes',
+      'defendant-addressLine1': 'ignored',
+    });
+    expect(saved.defendants?.[0].value).toEqual({
+      addressSameAsProperty: 'YES',
+      addressKnown: 'YES',
+      address: undefined,
+    });
+    expect(form).toEqual({ sameAsProperty: 'yes' });
+    expect(answered).toBe(true);
+  });
+
+  it('reads a different defendant address back as a different address', () => {
+    const { form } = roundTrip('defendant-address', {
+      sameAsProperty: 'no',
+      'defendant-addressLine1': '2 Other Road',
+      'defendant-town': 'Luton',
+      'defendant-postcode': 'LU2 2BB',
+    });
+    expect(form).toMatchObject({ sameAsProperty: 'no', 'defendant-addressLine1': '2 Other Road' });
+    expect(
+      roundTrip('defendant-address', { sameAsProperty: 'no' }).saved.defendants?.[0].value.addressKnown
+    ).toBeUndefined();
+  });
+
+  it('counts a different address for service answered only once line 1, town and postcode are all saved', () => {
+    const address = { 'defendant-addressLine1': '2 Other Road', 'defendant-town': 'Luton' };
+    expect(roundTrip('defendant-address', { sameAsProperty: 'no' }).answered).toBe(false);
+    expect(roundTrip('defendant-address', { sameAsProperty: 'no', ...address }).answered).toBe(false);
+    expect(
+      roundTrip('defendant-address', { sameAsProperty: 'no', ...address, 'defendant-postcode': 'LU2 2BB' }).answered
+    ).toBe(true);
+  });
+});
+
+describe('the defendants list', () => {
+  const at = (query: Record<string, string>) => request({}, undefined, query);
+
+  it('confirms the list on No only, and shows only No when the claimant comes back', () => {
+    const no = roundTrip('additional-defendants', { additionalDefendants: 'no' });
+    expect(no.saved.defendantsConfirmed).toBe('YES');
+    expect(no.form).toEqual({ additionalDefendants: 'no' });
+    const yes = roundTrip('additional-defendants', { additionalDefendants: 'yes' }, no.saved);
+    expect(yes.saved.defendantsConfirmed).toBe('NO');
+    expect(yes.form).toEqual({});
+  });
+
+  it('adds no defendant for a page saved with no answer, and leaves the list as it was', () => {
+    const claim: CitizenPossessionClaim = {
+      defendants: [{ id: 'a', value: { nameKnown: 'NO' } }],
+      defendantsConfirmed: 'YES',
+    };
+    expect(roundTrip('defendant-name', {}, claim, at({ index: '1' })).saved).toEqual(claim);
+    expect(roundTrip('defendant-address', {}, claim, at({ index: '1' })).saved).toEqual(claim);
+    expect(roundTrip('additional-defendants', {}, claim).saved).toEqual(claim);
+  });
+
+  it('counts the list answered once confirmed with every defendant’s address for service answered', () => {
+    const answered = (claim: CitizenPossessionClaim) =>
+      claimMappings['additional-defendants'].isAnswered!(claim, {} as Request);
+    const served = { nameKnown: 'NO', addressKnown: 'YES', addressSameAsProperty: 'YES' } as const;
+    expect(answered({ defendants: [{ value: served }], defendantsConfirmed: 'YES' })).toBe(true);
+    expect(answered({ defendants: [{ value: served }], defendantsConfirmed: 'NO' })).toBe(false);
+    expect(answered({ defendants: [], defendantsConfirmed: 'YES' })).toBe(false);
+    expect(
+      answered({ defendants: [{ value: served }, { value: { nameKnown: 'NO' } }], defendantsConfirmed: 'YES' })
+    ).toBe(false);
+    expect(
+      answered({
+        defendants: [{ value: served }, { value: { ...served, nameKnown: 'YES' } }],
+        defendantsConfirmed: 'YES',
+      })
+    ).toBe(false);
+  });
+
+  it('counts a later defendant’s different address for service answered only once it is complete', () => {
+    const answered = (address: CcdCaseAddress) =>
+      claimMappings['additional-defendants'].isAnswered!(
+        {
+          defendants: [
+            { value: { nameKnown: 'NO', addressKnown: 'YES', addressSameAsProperty: 'YES' } },
+            { value: { nameKnown: 'NO', addressKnown: 'YES', addressSameAsProperty: 'NO', address } },
+          ],
+          defendantsConfirmed: 'YES',
+        },
+        {} as Request
+      );
+    expect(answered({ AddressLine1: '2 Other Road' })).toBe(false);
+    expect(answered({ AddressLine1: '2 Other Road', PostTown: 'Luton' })).toBe(false);
+    expect(answered({ AddressLine1: '2 Other Road', PostTown: 'Luton', PostCode: 'LU2 2BB' })).toBe(true);
+  });
+
+  it('removes an item by its id, so repeating the removal changes nothing', () => {
+    const claim: CitizenPossessionClaim = {
+      defendants: [
+        { id: 'first', value: { nameKnown: 'NO' } },
+        { id: 'second', value: { nameKnown: 'YES' } },
+        { id: 'third', value: { nameKnown: 'YES' } },
+      ],
+    };
+    const once = roundTrip('remove-defendant', { confirmRemove: 'yes' }, claim, at({ id: 'second' })).saved;
+    expect(once.defendants?.map(item => item.id)).toEqual(['first', 'third']);
+    const twice = roundTrip('remove-defendant', { confirmRemove: 'yes' }, once, at({ id: 'second' })).saved;
+    expect(twice.defendants?.map(item => item.id)).toEqual(['first', 'third']);
+    expect(roundTrip('remove-defendant', { confirmRemove: 'yes' }, claim, at({ id: 'first' })).saved).toEqual(claim);
+    expect(roundTrip('remove-defendant', { confirmRemove: 'yes' }, claim, at({ index: '1' })).saved).toEqual(claim);
+  });
+
+  it('removes a defendant after the first only when confirmed', () => {
+    const claim: CitizenPossessionClaim = {
+      defendants: [{ value: { nameKnown: 'NO' } }, { value: { nameKnown: 'YES' } }],
+    };
+    expect(roundTrip('remove-defendant', { confirmRemove: 'no' }, claim, at({ index: '1' })).saved).toEqual(claim);
+    expect(roundTrip('remove-defendant', { confirmRemove: 'yes' }, claim, at({ index: '1' })).saved.defendants).toEqual(
+      [{ value: { nameKnown: 'NO' } }]
+    );
+    expect(
+      roundTrip('remove-defendant', { confirmRemove: 'yes' }, claim, at({ index: '0' })).saved.defendants
+    ).toHaveLength(2);
+  });
 });
 
 describe('propertyAddressOf', () => {
@@ -67,5 +647,471 @@ describe('propertyAddressOf', () => {
       AddressLine1: '1 Claim Street',
     });
     expect(propertyAddressOf(request())).toEqual(PROPERTY);
+  });
+});
+
+describe('the tenancy', () => {
+  it('saves the type with its details only for Other, and reads them back', () => {
+    const other = roundTrip('tenancy-type', {
+      tenancyType: 'OTHER',
+      'tenancyType.otherTenancyTypeDetails': 'Company let',
+    });
+    expect(other.saved).toEqual({ tenancy: { tenancyType: 'OTHER', otherTenancyTypeDetails: 'Company let' } });
+    expect(other.form).toEqual({
+      tenancyType: 'OTHER',
+      'tenancyType.otherTenancyTypeDetails': 'Company let',
+    });
+    expect(other.answered).toBe(true);
+
+    const assured = roundTrip(
+      'tenancy-type',
+      { tenancyType: 'ASSURED', 'tenancyType.otherTenancyTypeDetails': 'Company let' },
+      other.saved
+    );
+    expect(assured.saved.tenancy).toEqual({ tenancyType: 'ASSURED', otherTenancyTypeDetails: undefined });
+  });
+
+  it('ignores a tenancy type it does not know', () => {
+    const { saved, answered } = roundTrip('tenancy-type', { tenancyType: 'FREEHOLD' });
+    expect(saved.tenancy?.tenancyType).toBeUndefined();
+    expect(answered).toBe(false);
+  });
+
+  it('forgets the grounds and the rent arrears answers when the type changes to a type with other grounds', () => {
+    const claim: CitizenPossessionClaim = {
+      tenancy: { tenancyType: 'ASSURED' },
+      grounds: {
+        hasRentArrearsGrounds: 'YES',
+        rentArrearsGrounds: ['GROUND_8'],
+        hasOtherGrounds: 'YES',
+        otherGrounds: ['GROUND_6', 'OTHER'],
+        otherGroundsDetails: 'Subletting',
+        groundReasons: [{ id: 'a', value: { ground: 'GROUND_6', reason: 'Works' } }],
+        hasExcludedGrounds: 'YES',
+      },
+      rentArrears: { rentAmount: '100000' },
+    };
+    const regulated = roundTrip('tenancy-type', { tenancyType: 'REGULATED' }, claim).saved;
+    expect(regulated.grounds).toEqual({ hasExcludedGrounds: 'YES' });
+    expect(regulated.rentArrears).toBeUndefined();
+  });
+
+  it('keeps the grounds when the type is unchanged, or is left unanswered', () => {
+    const claim: CitizenPossessionClaim = {
+      tenancy: { tenancyType: 'ASSURED' },
+      grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_6'] },
+    };
+    expect(roundTrip('tenancy-type', { tenancyType: 'ASSURED' }, claim).saved.grounds).toEqual(claim.grounds);
+    expect(roundTrip('tenancy-type', {}, claim).saved.grounds).toEqual(claim.grounds);
+  });
+
+  it.each([
+    ['EXCLUDED', 'ASSURED'],
+    ['ASSURED', 'EXCLUDED'],
+  ])('forgets the grounds and the rent arrears answers when the type changes from %s to %s', (before, after) => {
+    const claim: CitizenPossessionClaim = {
+      tenancy: { tenancyType: before as 'ASSURED' | 'EXCLUDED' },
+      grounds: { hasExcludedGrounds: 'YES', hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'] },
+      rentArrears: { rentAmount: '100000' },
+    };
+    const { saved } = roundTrip('tenancy-type', { tenancyType: after }, claim);
+    expect(saved.grounds?.hasRentArrearsGrounds).toBeUndefined();
+    expect(saved.grounds?.rentArrearsGrounds).toBeUndefined();
+    expect(saved.rentArrears).toBeUndefined();
+  });
+
+  it('saves the start date as a date, and reads it back as day, month and year', () => {
+    const { saved, form, answered } = roundTrip('tenancy-start-date', {
+      tenancyStartDate: { day: '27', month: '9', year: '2022' },
+    });
+    expect(saved.tenancy?.tenancyStartDate).toBe('2022-09-27');
+    expect(form).toEqual({ tenancyStartDate: { day: '27', month: '9', year: '2022' } });
+    expect(answered).toBe(true);
+    expect(roundTrip('tenancy-start-date', { tenancyStartDate: { day: '', month: '', year: '' } }).answered).toBe(
+      false
+    );
+  });
+
+  it('saves whether the agreement can be uploaded, with the reason only for No', () => {
+    const no = roundTrip('tenancy-agreement', {
+      tenancyAgreementAvailable: 'no',
+      'tenancyAgreementAvailable.noTenancyAgreementReason': 'Lost in a flood',
+    });
+    expect(no.saved.tenancy).toEqual({
+      tenancyAgreementAvailable: 'NO',
+      noTenancyAgreementReason: 'Lost in a flood',
+    });
+    expect(no.form).toEqual({
+      tenancyAgreementAvailable: 'no',
+      'tenancyAgreementAvailable.noTenancyAgreementReason': 'Lost in a flood',
+    });
+    const yes = roundTrip(
+      'tenancy-agreement',
+      {
+        tenancyAgreementAvailable: 'yes',
+        'tenancyAgreementAvailable.noTenancyAgreementReason': 'Lost in a flood',
+      },
+      no.saved
+    );
+    expect(yes.saved.tenancy).toEqual({ tenancyAgreementAvailable: 'YES', noTenancyAgreementReason: undefined });
+    expect(yes.answered).toBe(true);
+  });
+
+  it('counts the upload answered once a file is uploaded', () => {
+    const answered = (claim: CitizenPossessionClaim) =>
+      claimMappings['upload-tenancy-agreement'].isAnswered!(claim, request());
+    expect(answered({})).toBe(false);
+    expect(answered({ tenancy: { tenancyAgreementDocuments: [] } })).toBe(false);
+    expect(
+      answered({
+        tenancy: {
+          tenancyAgreementDocuments: [
+            { id: 'a', value: { document_url: 'u', document_binary_url: 'b', document_filename: 'a.pdf' } },
+          ],
+        },
+      } as CitizenPossessionClaim)
+    ).toBe(true);
+  });
+});
+
+describe('a page saved for later without the detail its choice needs', () => {
+  const answered = (step: string, claim: CitizenPossessionClaim) => claimMappings[step].isAnswered!(claim, request());
+
+  it.each([
+    ['tenancy-agreement', { tenancy: { tenancyAgreementAvailable: 'NO' } }, false],
+    ['tenancy-agreement', { tenancy: { tenancyAgreementAvailable: 'NO', noTenancyAgreementReason: 'Lost' } }, true],
+    ['tenancy-agreement', { tenancy: { tenancyAgreementAvailable: 'YES' } }, true],
+    ['tenancy-type', { tenancy: { tenancyType: 'OTHER' } }, false],
+    ['tenancy-type', { tenancy: { tenancyType: 'OTHER', otherTenancyTypeDetails: 'Company let' } }, true],
+    ['tenancy-type', { tenancy: { tenancyType: 'ASSURED' } }, true],
+    ['excluded-grounds', { grounds: { excludedGrounds: ['OTHER'] } }, false],
+    ['excluded-grounds', { grounds: { excludedGrounds: ['OTHER'], excludedOtherGroundDetails: 'x' } }, true],
+    ['excluded-grounds', { grounds: { excludedGrounds: ['ANTI_SOCIAL'] } }, true],
+    ['other-grounds', { grounds: { otherGrounds: ['GROUND_6', 'OTHER'] } }, false],
+    ['other-grounds', { grounds: { otherGrounds: ['GROUND_6', 'OTHER'], otherGroundsDetails: 'x' } }, true],
+    ['regulated-grounds', { grounds: { regulatedGrounds: ['REGULATED_GROUND_13'], otherGrounds: ['OTHER'] } }, false],
+    ['regulated-grounds', { grounds: { regulatedGrounds: ['REGULATED_GROUND_13'] } }, true],
+  ] as [string, CitizenPossessionClaim, boolean][])('%s with %j is answered: %s', (step, claim, expected) => {
+    expect(answered(step, claim)).toBe(expected);
+  });
+
+  it('counts the grounds page unanswered when only the rent arrears grounds question has answers', () => {
+    expect(
+      answered('other-grounds', {
+        grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'YES' },
+      })
+    ).toBe(false);
+  });
+});
+
+describe('the grounds', () => {
+  it('saves whether rent is owed, and whether there are other grounds', () => {
+    expect(roundTrip('rent-arrears-claim', { hasRentArrearsGrounds: 'yes' }).saved.grounds).toEqual({
+      hasRentArrearsGrounds: 'YES',
+    });
+    const other = roundTrip('other-grounds-claim', { hasOtherGrounds: 'no' });
+    expect(other.saved.grounds).toEqual({ hasOtherGrounds: 'NO' });
+    expect(other.form).toEqual({ hasOtherGrounds: 'no' });
+    expect(other.answered).toBe(true);
+  });
+
+  it('keeps only the rent arrears grounds it knows', () => {
+    const { saved } = roundTrip('rent-arrears-grounds', { rentArrearsGrounds: ['GROUND_8', 'GROUND_9', 'x'] });
+    expect(saved.grounds?.rentArrearsGrounds).toEqual(['GROUND_8']);
+  });
+
+  it('saves the grounds of both groups, with the other grounds details once, and keeps the reasons of grounds still chosen', () => {
+    const { saved, answered } = roundTrip(
+      'other-grounds',
+      {
+        mandatoryGrounds: ['GROUND_6', 'OTHER'],
+        'mandatoryGrounds.otherGroundsDetails': 'Subletting',
+        discretionaryGrounds: ['GROUND_12'],
+        'discretionaryGrounds.otherGroundsDetails': 'Subletting',
+      },
+      {
+        grounds: {
+          groundReasons: [
+            { id: 'a', value: { ground: 'GROUND_6', reason: 'Works' } },
+            { id: 'b', value: { ground: 'GROUND_14', reason: 'Noise' } },
+          ],
+        },
+      }
+    );
+    expect(saved.grounds).toEqual({
+      rentArrearsGrounds: undefined,
+      otherGrounds: ['GROUND_6', 'GROUND_12', 'OTHER'],
+      otherGroundsDetails: 'Subletting',
+      groundReasons: [{ id: 'a', value: { ground: 'GROUND_6', reason: 'Works' } }],
+    });
+    expect(answered).toBe(true);
+  });
+
+  it('keeps the rent arrears grounds apart from the other grounds when rent is owed, and counts them as answers', () => {
+    const { saved, answered } = roundTrip(
+      'other-grounds',
+      { mandatoryGrounds: ['GROUND_8'], discretionaryGrounds: ['GROUND_10', 'GROUND_12'] },
+      { grounds: { hasRentArrearsGrounds: 'YES' } }
+    );
+    expect(saved.grounds?.rentArrearsGrounds).toEqual(['GROUND_8', 'GROUND_10']);
+    expect(saved.grounds?.otherGrounds).toEqual(['GROUND_12']);
+    expect(answered).toBe(true);
+  });
+
+  it('answers No to whether rent is owed when every rent arrears ground is unticked', () => {
+    const { saved } = roundTrip(
+      'other-grounds',
+      { discretionaryGrounds: ['GROUND_12'] },
+      { grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'YES' } }
+    );
+    expect(saved.grounds).toMatchObject({ hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_12'] });
+    expect(saved.grounds?.rentArrearsGrounds).toBeUndefined();
+    expect(normaliseClaim({ ...saved, rentArrears: { rentAmount: '100000' } }).rentArrears).toBeUndefined();
+  });
+
+  it('shows the details of Others once, under the first group it was ticked in, and joins the boxes on save', () => {
+    const claim: CitizenPossessionClaim = { grounds: { hasRentArrearsGrounds: 'NO' } };
+    const both = {
+      mandatoryGrounds: ['OTHER'],
+      'mandatoryGrounds.otherGroundsDetails': 'Subletting',
+      discretionaryGrounds: ['OTHER'],
+      'discretionaryGrounds.otherGroundsDetails': 'Nuisance',
+    };
+    const { saved, form } = roundTrip(
+      'other-grounds',
+      both,
+      claim,
+      requestWith({ otherGroundsGroups: { [CASE]: ['mandatoryGrounds', 'discretionaryGrounds'] } })
+    );
+    expect(saved.grounds?.otherGroundsDetails).toBe('Subletting\nNuisance');
+    expect(form?.['mandatoryGrounds.otherGroundsDetails']).toBe('Subletting\nNuisance');
+    expect(form?.['discretionaryGrounds.otherGroundsDetails']).toBeUndefined();
+    const later = claimMappings['other-grounds'].toForm!(
+      saved,
+      requestWith({ otherGroundsGroups: { [CASE]: ['discretionaryGrounds'] } })
+    );
+    expect(later['mandatoryGrounds.otherGroundsDetails']).toBeUndefined();
+    expect(later['discretionaryGrounds.otherGroundsDetails']).toBe('Subletting\nNuisance');
+  });
+
+  it('shows the rent arrears grounds on the grounds page too when rent is not owed', () => {
+    const { form } = roundTrip(
+      'other-grounds',
+      { mandatoryGrounds: ['GROUND_8', 'GROUND_6'] },
+      { grounds: { hasRentArrearsGrounds: 'NO' } }
+    );
+    expect(form?.mandatoryGrounds).toEqual(['GROUND_8', 'GROUND_6']);
+  });
+
+  it('saves the regulated tenancy grounds apart from Others, and asks whether rent is owed only with Ground 1', () => {
+    const { saved, answered } = roundTrip(
+      'regulated-grounds',
+      {
+        mandatoryGrounds: ['REGULATED_GROUND_13', 'OTHER'],
+        'mandatoryGrounds.otherGroundsDetails': 'Subletting',
+        discretionaryGrounds: ['REGULATED_GROUND_9', 'GROUND_6'],
+      },
+      {
+        tenancy: { tenancyType: 'REGULATED' },
+        grounds: {
+          hasRentArrearsGrounds: 'YES',
+          regulatedGroundReasons: [
+            { id: 'a', value: { ground: 'REGULATED_GROUND_13', reason: 'Holiday' } },
+            { id: 'b', value: { ground: 'REGULATED_GROUND_1', reason: 'Rent' } },
+          ],
+        },
+      }
+    );
+    expect(saved.grounds).toEqual({
+      regulatedGrounds: ['REGULATED_GROUND_13', 'REGULATED_GROUND_9'],
+      otherGrounds: ['OTHER'],
+      otherGroundsDetails: 'Subletting',
+      regulatedGroundReasons: [{ id: 'a', value: { ground: 'REGULATED_GROUND_13', reason: 'Holiday' } }],
+    });
+    expect(answered).toBe(true);
+  });
+
+  it('saves the Other tenancy grounds and drops the reasons of grounds no longer chosen, and Rent arrears’', () => {
+    const { saved } = roundTrip(
+      'other-tenancy-grounds',
+      { otherTenancyGrounds: ['RENT_ARREARS', 'ANTI_SOCIAL', 'x'] },
+      {
+        grounds: {
+          otherTenancyGroundReasons: [
+            { id: 'a', value: { ground: 'ANTI_SOCIAL', reason: 'Noise' } },
+            { id: 'b', value: { ground: 'ABSOLUTE_GROUNDS', reason: 'Offence' } },
+            { id: 'c', value: { ground: 'RENT_ARREARS', reason: 'Owed' } },
+          ],
+        },
+      }
+    );
+    expect(saved.grounds).toEqual({
+      otherTenancyGrounds: ['RENT_ARREARS', 'ANTI_SOCIAL'],
+      otherTenancyGroundReasons: [{ id: 'a', value: { ground: 'ANTI_SOCIAL', reason: 'Noise' } }],
+    });
+  });
+
+  it('saves the excluded tenancy grounds, with the details only for Other, and the reason', () => {
+    const grounds = roundTrip('excluded-grounds', {
+      excludedGrounds: ['ABSOLUTE_GROUNDS', 'OTHER'],
+      'excludedGrounds.excludedOtherGroundDetails': 'Unlicensed occupier',
+    });
+    expect(grounds.saved.grounds).toEqual({
+      excludedGrounds: ['ABSOLUTE_GROUNDS', 'OTHER'],
+      excludedOtherGroundDetails: 'Unlicensed occupier',
+    });
+    expect(grounds.form).toEqual({
+      excludedGrounds: ['ABSOLUTE_GROUNDS', 'OTHER'],
+      'excludedGrounds.excludedOtherGroundDetails': 'Unlicensed occupier',
+    });
+    expect(
+      roundTrip(
+        'excluded-grounds',
+        { excludedGrounds: ['ABSOLUTE_GROUNDS'], 'excludedGrounds.excludedOtherGroundDetails': 'x' },
+        grounds.saved
+      ).saved.grounds?.excludedOtherGroundDetails
+    ).toBeUndefined();
+    const reason = roundTrip('excluded-reason', { excludedReason: ' The occupier is a lodger ' });
+    expect(reason.saved.grounds?.excludedReason).toBe('The occupier is a lodger');
+    expect(reason.answered).toBe(true);
+  });
+
+  describe('the reason for each ground', () => {
+    const claim: CitizenPossessionClaim = {
+      tenancy: { tenancyType: 'ASSURED' },
+      grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_12', 'GROUND_6', 'OTHER', 'GROUND_8'] },
+    };
+    const reasonRequest = (ground?: string) => request(claim, undefined, ground ? { ground } : {});
+
+    it('is for the ground asked for, or else the first that needs one, and none that does not', () => {
+      expect(groundForReasonOf(reasonRequest('GROUND_12'), claim)).toBe('GROUND_12');
+      expect(groundForReasonOf(reasonRequest(), claim)).toBe('GROUND_6');
+      expect(groundForReasonOf(reasonRequest('OTHER'), claim)).toBeUndefined();
+      expect(groundForReasonOf(reasonRequest('GROUND_1'), claim)).toBeUndefined();
+    });
+
+    it('saves each reason under its ground, in the order the grounds page lists them, and reads it back', () => {
+      const first = roundTrip('ground-reason', { groundReason: 'Pets' }, claim, reasonRequest('GROUND_12')).saved;
+      const second = roundTrip('ground-reason', { groundReason: 'Works' }, first, reasonRequest('GROUND_6'));
+      expect(second.saved.grounds?.groundReasons?.map(item => item.value)).toEqual([
+        { ground: 'GROUND_6', reason: 'Works' },
+        { ground: 'GROUND_12', reason: 'Pets' },
+      ]);
+      expect(second.form).toEqual({ groundReason: 'Works' });
+    });
+
+    it('keeps the id of a reason it changes, and saves a regulated tenancy’s reasons where pcs-api keeps them', () => {
+      const saved = roundTrip(
+        'ground-reason',
+        { groundReason: 'Changed' },
+        {
+          ...claim,
+          grounds: { ...claim.grounds, groundReasons: [{ id: 'a', value: { ground: 'GROUND_6', reason: 'Works' } }] },
+        },
+        reasonRequest('GROUND_6')
+      ).saved;
+      expect(saved.grounds?.groundReasons).toEqual([{ id: 'a', value: { ground: 'GROUND_6', reason: 'Changed' } }]);
+
+      const regulated = roundTrip(
+        'ground-reason',
+        { groundReason: 'Rent' },
+        { tenancy: { tenancyType: 'REGULATED' }, grounds: { regulatedGrounds: ['REGULATED_GROUND_1'] } },
+        request(undefined, undefined, { ground: 'REGULATED_GROUND_1' })
+      ).saved;
+      expect(regulated.grounds?.regulatedGroundReasons?.map(item => item.value)).toEqual([
+        { ground: 'REGULATED_GROUND_1', reason: 'Rent' },
+      ]);
+    });
+
+    it('is answered once every ground has a reason, and asks next about the first without one', () => {
+      const mapping = claimMappings['ground-reason'];
+      const asked = (reasons: { ground: string; reason?: string }[]): CitizenPossessionClaim => ({
+        ...claim,
+        grounds: { ...claim.grounds, groundReasons: reasons.map((value, index) => ({ id: String(index), value })) },
+      });
+      expect(mapping.isAnswered!(claim, request())).toBe(false);
+      expect(mapping.unansweredQuery!(claim)).toBe('?ground=GROUND_6');
+      const some = asked([{ ground: 'GROUND_6', reason: 'Works' }]);
+      expect(mapping.isAnswered!(some, request())).toBe(false);
+      expect(mapping.unansweredQuery!(some)).toBe('?ground=GROUND_12');
+      const all = asked([
+        { ground: 'GROUND_6', reason: 'Works' },
+        { ground: 'GROUND_12', reason: 'Pets' },
+      ]);
+      expect(mapping.isAnswered!(all, request())).toBe(true);
+      expect(mapping.unansweredQuery!(all)).toBeUndefined();
+    });
+  });
+});
+
+describe('the notice', () => {
+  it('saves the date and details of each way notice was served, and clears the others', () => {
+    const { saved, form } = roundTrip(
+      'notice-method',
+      {
+        noticeMethods: ['PERSONALLY_HANDED', 'EMAIL'],
+        'noticeMethods.handedToName': 'Brad Dolan',
+        'noticeMethods.handedDate-day': '9',
+        'noticeMethods.handedDate-month': '6',
+        'noticeMethods.handedDate-year': '2026',
+        'noticeMethods.emailedTo': 'tenant@example.test',
+        'noticeMethods.emailedDate-day': '10',
+        'noticeMethods.emailedDate-month': '6',
+        'noticeMethods.emailedDate-year': '2026',
+      },
+      { notice: { noticeServed: 'YES', postedDate: '2026-01-01' } }
+    );
+    expect(saved.notice).toEqual(
+      expect.objectContaining({
+        noticeServed: 'YES',
+        noticeMethods: ['PERSONALLY_HANDED', 'EMAIL'],
+        handedToName: 'Brad Dolan',
+        handedDate: '2026-06-09',
+        emailedTo: 'tenant@example.test',
+        emailedDate: '2026-06-10',
+        postedDate: undefined,
+      })
+    );
+    expect(form).toMatchObject({
+      noticeMethods: ['PERSONALLY_HANDED', 'EMAIL'],
+      'noticeMethods.handedToName': 'Brad Dolan',
+      'noticeMethods.handedDate': { day: '9', month: '6', year: '2026' },
+    });
+  });
+
+  it('keeps the other notice type only when Other is chosen', () => {
+    const other = roundTrip('notice-type', { noticeType: 'OTHER', 'noticeType.noticeTypeOther': 'Section 21' });
+    expect(other.saved.notice).toEqual(expect.objectContaining({ noticeType: 'OTHER', noticeTypeOther: 'Section 21' }));
+    const quit = roundTrip(
+      'notice-type',
+      { noticeType: 'NOTICE_TO_QUIT', 'noticeType.noticeTypeOther': 'Section 21' },
+      other.saved
+    );
+    expect(quit.saved.notice?.noticeTypeOther).toBeUndefined();
+  });
+
+  it('counts notice not served as answered only once the reason is given', () => {
+    const isAnswered = claimMappings['notice-served'].isAnswered!;
+    expect(isAnswered({ notice: { noticeServed: 'NO' } }, request())).toBe(false);
+    expect(isAnswered({ notice: { noticeServed: 'NO', noNoticeReason: 'Not needed' } }, request())).toBe(true);
+    expect(isAnswered({ notice: { noticeServed: 'YES' } }, request())).toBe(true);
+  });
+});
+
+describe('a notice page saved for later without the detail its choice needs', () => {
+  it.each([
+    ['notice-method', { notice: { noticeMethods: ['EMAIL'] } }, false],
+    ['notice-method', { notice: { noticeMethods: ['EMAIL'], emailedDate: '2026-06-10' } }, false],
+    [
+      'notice-method',
+      { notice: { noticeMethods: ['EMAIL'], emailedTo: 't@example.test', emailedDate: '2026-06-10' } },
+      true,
+    ],
+    ['notice-method', { notice: { noticeMethods: ['FIRST_CLASS_POST'], postedDate: '2026-06-10' } }, true],
+    ['notice-type', { notice: { noticeType: 'OTHER' } }, false],
+    ['notice-type', { notice: { noticeType: 'OTHER', noticeTypeOther: 'Section 21' } }, true],
+    ['notice-type', { notice: { noticeType: 'NOTICE_TO_QUIT' } }, true],
+  ] as const)('%s with %j counts as answered: %s', (step, claim, answered) => {
+    expect(claimMappings[step].isAnswered!(claim as CitizenPossessionClaim, request())).toBe(answered);
   });
 });

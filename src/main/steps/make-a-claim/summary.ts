@@ -1,11 +1,46 @@
+import escapeHtml from 'escape-html';
 import type { Request } from 'express';
 import type { TFunction } from 'i18next';
 
-import { readClaim } from './claimDraft';
-import { flowConfig } from './flow.config';
+import { formatCcdAddress, formatCcdAddressLines } from '../utils/ccdAddress';
 
+import { readClaim } from './claimDraft';
+import {
+  accountEmailOf,
+  propertyAddressOf,
+  reasonGroundLabelKey,
+  rentStatementRange,
+  usableAccountEmailOf,
+} from './claimMapping';
+import { usesTable } from './conditions';
+import { formatClaimDate } from './dates';
+import { flowConfig } from './flow.config';
+import { formatPence } from './rentHistory';
+import { rentStatementRows } from './rentTables';
+
+import { getRequestLanguage } from '@modules/i18n';
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
+import {
+  type CitizenAdditionalClaimant,
+  type CitizenDefendant,
+  type CitizenPossessionClaim,
+  type ClaimDocuments,
+  DISCRETIONARY_GROUNDS_LISTED,
+  EXCLUDED_GROUNDS,
+  MANDATORY_GROUNDS_LISTED,
+  NOTICE_METHODS,
+  NOTICE_METHOD_DETAILS,
+  OTHER_GROUND,
+  RENT_ARREARS_GROUNDS,
+  type YesNo,
+  groundReasonsOf,
+  groundsNeedingReasons,
+  regulatedGroundsOf,
+} from '@services/citizenPossessionClaim.interface';
+
+type CitizenClaimant = NonNullable<CitizenPossessionClaim['claimant']>;
+type CitizenTenancy = NonNullable<CitizenPossessionClaim['tenancy']>;
 
 export interface SummaryRow {
   key: { text: string };
@@ -19,9 +54,21 @@ export interface SummaryCard {
   rows: SummaryRow[];
 }
 
+export function defendantDisplayName(defendant: CitizenDefendant | undefined, req: Request): string {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  if (defendant?.nameKnown === 'YES' && (defendant.firstName || defendant.lastName)) {
+    return [defendant.firstName, defendant.lastName].filter(Boolean).join(' ');
+  }
+  return t('makeAClaim:summary.personsUnknown');
+}
+
 function isStepShown(req: Request, stepName: string): boolean {
   const showCondition = flowConfig.steps[stepName]?.showCondition;
   return !showCondition || showCondition(req);
+}
+
+function linesHtml(lines: string[]): string {
+  return lines.map(line => escapeHtml(line)).join('<br>');
 }
 
 class CardBuilder {
@@ -33,17 +80,30 @@ class CardBuilder {
   ) {}
 
   /** Adds a row for an answer given on `stepName`, unless the claimant was not asked that question. */
-  add(stepName: string, labelKey: string, value: string | undefined): this {
-    if (!isStepShown(this.req, stepName)) {
+  add(stepName: string, labelKey: string, value: string | string[] | undefined, query = '', label?: string): this {
+    if (!isStepShown(this.req, stepName) && !query) {
       return this;
     }
-    const text = this.t(`makeAClaim:summary.labels.${labelKey}`);
-    const href = getStepUrl(stepName, flowConfig, this.req.res?.locals.validatedCase?.id);
+    const text = label ?? this.t(`makeAClaim:summary.labels.${labelKey}`);
+    const empty = this.t('makeAClaim:summary.notAnswered');
+    const href = `${getStepUrl(stepName, flowConfig, this.req.res?.locals.validatedCase?.id)}${query}`;
     this.rows.push({
       key: { text },
-      value: { text: value || this.t('makeAClaim:summary.notAnswered') },
+      value: Array.isArray(value) ? { html: value.length ? linesHtml(value) : empty } : { text: value || empty },
       actions: { items: [{ href, text: this.t('makeAClaim:summary.change'), visuallyHiddenText: text }] },
     });
+    return this;
+  }
+
+  /** Adds rows already built, such as the rent statement's, which carry their own actions. */
+  addRows(rows: SummaryRow[]): this {
+    this.rows.push(...rows);
+    return this;
+  }
+
+  /** Adds another action, such as Remove, to the row added last. */
+  withAction(href: string, text: string, visuallyHiddenText: string): this {
+    this.rows[this.rows.length - 1]?.actions?.items.push({ href, text, visuallyHiddenText });
     return this;
   }
 
@@ -52,8 +112,49 @@ class CardBuilder {
   }
 }
 
+function yesNo(t: TFunction, value: YesNo | undefined): string | undefined {
+  return value ? t(`makeAClaim:options.${value === 'YES' ? 'yes' : 'no'}`) : undefined;
+}
+
+function withDetail(answer: string | undefined, detail: string | undefined): string | string[] | undefined {
+  return answer && detail ? [answer, detail] : answer;
+}
+
 function valueOf(t: TFunction, group: string, value: string | undefined): string | undefined {
   return value ? t(`makeAClaim:values.${group}.${value}`) : undefined;
+}
+
+function documents(value: ClaimDocuments | undefined): string[] {
+  return (value ?? []).map(item => item.value.document_filename);
+}
+
+/** "Yes" with the names of the uploaded files, or "No" with the reason. */
+function agreementValue(t: TFunction, tenancy: CitizenTenancy): string | string[] | undefined {
+  if (tenancy.tenancyAgreementAvailable === 'YES') {
+    return [yesNo(t, 'YES') ?? '', ...documents(tenancy.tenancyAgreementDocuments)];
+  }
+  return withDetail(yesNo(t, tenancy.tenancyAgreementAvailable), tenancy.noTenancyAgreementReason);
+}
+
+function money(value: string | undefined): string | undefined {
+  return value ? formatPence(value) : undefined;
+}
+
+/** The email question as the claimant saw it: the account email, or the plain question when it was too long to use. */
+function emailLabel(t: TFunction, req: Request): string {
+  const email = usableAccountEmailOf(req);
+  return email
+    ? t('makeAClaim:summary.labels.emailAddress', { accountEmail: email })
+    : t('makeAClaim:summary.labels.emailAddressOther');
+}
+
+function emailValue(t: TFunction, claimant: CitizenClaimant, req: Request): string | string[] | undefined {
+  if (claimant.contactByEmail === 'NO') {
+    return accountEmailOf(req) && !usableAccountEmailOf(req)
+      ? claimant.emailAddress
+      : [yesNo(t, 'NO') ?? '', claimant.emailAddress ?? ''];
+  }
+  return yesNo(t, claimant.contactByEmail);
 }
 
 export function aboutYouCard(req: Request): SummaryCard {
@@ -66,6 +167,339 @@ export function aboutYouCard(req: Request): SummaryCard {
       valueOf(t, 'individualOrOrganisation', claimant.individualOrOrganisation)
     )
     .add('claimant-name', 'claimantName', [claimant.firstName, claimant.lastName].filter(Boolean).join(' '))
+    .add('organisation-name', 'organisationName', claimant.organisationName)
+    .add('claimant-address', 'claimantAddress', formatCcdAddressLines(claimant.address))
+    .add('claimant-email', 'emailAddress', emailValue(t, claimant, req), '', emailLabel(t, req))
+    .add(
+      'claimant-phone',
+      'contactByPhone',
+      claimant.contactByPhone === 'YES'
+        ? [yesNo(t, 'YES') ?? '', claimant.phoneNumber ?? '']
+        : yesNo(t, claimant.contactByPhone)
+    )
+    .add(
+      'claimant-text-message',
+      'contactByText',
+      claimant.textMessageNumber
+        ? [yesNo(t, claimant.contactByText) ?? '', claimant.textMessageNumber]
+        : yesNo(t, claimant.contactByText)
+    )
     .build();
   return { id: 'aboutYou', title: t('makeAClaim:summary.cards.aboutYou'), rows };
+}
+
+/** The name of an additional claimant, or their place in the list when they have none yet. */
+export function additionalClaimantDisplayName(
+  claimant: CitizenAdditionalClaimant | undefined,
+  index: number,
+  req: Request
+): string {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const name =
+    claimant?.individualOrOrganisation === 'ORGANISATION'
+      ? claimant.organisationName
+      : [claimant?.firstName, claimant?.lastName].filter(Boolean).join(' ');
+  return name || t('makeAClaim:summary.cards.additionalClaimant', { number: index + 1 });
+}
+
+/** One card for each claimant added after the first, with the answers asked for them. */
+export function additionalClaimantCards(req: Request): SummaryCard[] {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  return (readClaim(req).additionalClaimants ?? []).map((item, index) => {
+    const claimant = item.value;
+    const query = `?index=${index}`;
+    const builder = new CardBuilder(req, t).add(
+      'additional-claimant-type',
+      'additionalClaimantType',
+      valueOf(t, 'individualOrOrganisation', claimant.individualOrOrganisation),
+      query
+    );
+    builder.withAction(
+      `${getStepUrl('remove-claimant', flowConfig, req.res?.locals.validatedCase?.id)}?${item.id ? `id=${item.id}` : `index=${index}`}`,
+      t('makeAClaim:summary.remove'),
+      additionalClaimantDisplayName(claimant, index, req)
+    );
+    if (claimant.individualOrOrganisation === 'INDIVIDUAL') {
+      builder.add(
+        'additional-claimant-name',
+        'additionalClaimantName',
+        [claimant.firstName, claimant.lastName].filter(Boolean).join(' '),
+        query
+      );
+    } else if (claimant.individualOrOrganisation === 'ORGANISATION') {
+      builder.add(
+        'additional-claimant-organisation-name',
+        'additionalClaimantOrganisationName',
+        claimant.organisationName,
+        query
+      );
+    }
+    const rows = builder
+      .add('additional-claimant-address', 'additionalClaimantAddress', formatCcdAddressLines(claimant.address), query)
+      .add(
+        'additional-claimant-email',
+        'additionalClaimantEmail',
+        claimant.emailAddress === '' ? t('makeAClaim:summary.notProvided') : claimant.emailAddress,
+        query
+      )
+      .add(
+        'additional-claimant-phone',
+        'additionalClaimantPhone',
+        claimant.contactByPhone === 'YES'
+          ? [yesNo(t, 'YES') ?? '', claimant.phoneNumber ?? '']
+          : yesNo(t, claimant.contactByPhone),
+        query
+      )
+      .add(
+        'additional-claimant-text-message',
+        'additionalClaimantTextMessage',
+        claimant.contactByText === 'YES'
+          ? [yesNo(t, 'YES') ?? '', claimant.textMessageNumber ?? '']
+          : yesNo(t, claimant.contactByText),
+        query
+      )
+      .build();
+    return {
+      id: `additionalClaimant${index + 1}`,
+      title: t('makeAClaim:summary.cards.additionalClaimant', { number: index + 1 }),
+      rows,
+    };
+  });
+}
+
+export function defendantsCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const claim = readClaim(req);
+  const defendants = claim.defendants ?? [];
+  const builder = new CardBuilder(req, t);
+  defendants.forEach((defendant, index) => {
+    const query = index > 0 ? `?index=${index}` : '';
+    const nameKnown = defendant.value.nameKnown === 'YES' && defendantDisplayName(defendant.value, req);
+    const nameLabel = t(`makeAClaim:summary.labels.${index > 0 ? 'nextDefendantName' : 'defendantName'}`);
+    const addressLabel = t('makeAClaim:summary.labels.defendantAddress', {
+      name: nameKnown || t('makeAClaim:summary.theDefendant'),
+      address: formatCcdAddress(propertyAddressOf(req)),
+    });
+    const { addressSameAsProperty, address: otherAddress } = defendant.value;
+    builder.add(
+      'defendant-name',
+      'defendantName',
+      defendant.value.nameKnown === 'YES' && nameKnown
+        ? `${yesNo(t, 'YES')}, ${nameKnown}`
+        : yesNo(t, defendant.value.nameKnown),
+      query,
+      nameLabel
+    );
+    if (index > 0) {
+      builder.withAction(
+        `${getStepUrl('remove-defendant', flowConfig, req.res?.locals.validatedCase?.id)}?${defendant.id ? `id=${defendant.id}` : `index=${index}`}`,
+        t('makeAClaim:summary.remove'),
+        t('makeAClaim:summary.removeDefendantHidden', {
+          number: index + 1,
+          name: defendantDisplayName(defendant.value, req),
+        })
+      );
+    }
+    builder.add(
+      'defendant-address',
+      'defendantAddress',
+      addressSameAsProperty === 'NO' && otherAddress
+        ? [yesNo(t, 'NO') ?? '', ...formatCcdAddressLines(otherAddress)]
+        : (yesNo(t, addressSameAsProperty) ?? t('makeAClaim:summary.addressNotAnswered')),
+      query,
+      addressLabel
+    );
+  });
+  if (defendants.length > 0) {
+    builder.add(
+      'additional-defendants',
+      'additionalDefendants',
+      yesNo(t, claim.defendantsConfirmed === 'YES' ? 'NO' : undefined)
+    );
+  }
+  return { id: 'defendants', title: t('makeAClaim:summary.cards.defendants'), rows: builder.build() };
+}
+
+/** The chosen values in the order their page lists them, whatever order pcs-api returned them in. */
+function inListOrder<T extends string>(listed: readonly string[], chosen: readonly T[] | undefined): T[] {
+  return [...(chosen ?? [])].sort((a, b) => listed.indexOf(a) - listed.indexOf(b));
+}
+
+/** The grounds the grounds page words on its own. */
+const GROUNDS_ON_LIST: Record<string, true> = { GROUND_8: true, GROUND_10: true, GROUND_11: true, OTHER: true };
+
+const LISTED_OTHER_GROUNDS: readonly string[] = [
+  ...MANDATORY_GROUNDS_LISTED,
+  ...DISCRETIONARY_GROUNDS_LISTED,
+  OTHER_GROUND,
+];
+
+export function tenancyCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const claim = readClaim(req);
+  const { tenancy = {}, grounds = {} } = claim;
+  const builder = new CardBuilder(req, t)
+    .add(
+      'tenancy-type',
+      'tenancyType',
+      tenancy.tenancyType === 'OTHER'
+        ? [valueOf(t, 'tenancyType', 'OTHER') ?? '', tenancy.otherTenancyTypeDetails ?? '']
+        : valueOf(t, 'tenancyType', tenancy.tenancyType)
+    )
+    .add('tenancy-start-date', 'tenancyStartDate', formatClaimDate(tenancy.tenancyStartDate, req))
+    .add('tenancy-agreement', 'tenancyAgreementAvailable', agreementValue(t, tenancy))
+    .add('excluded-grounds-claim', 'hasExcludedGrounds', yesNo(t, grounds.hasExcludedGrounds))
+    .add('excluded-grounds', 'excludedGrounds', [
+      ...inListOrder(EXCLUDED_GROUNDS, grounds.excludedGrounds).map(g =>
+        t(`makeAClaim:summary.values.excludedGround.${g}`)
+      ),
+      ...(grounds.excludedOtherGroundDetails ? [grounds.excludedOtherGroundDetails] : []),
+    ])
+    .add('excluded-reason', 'excludedReason', grounds.excludedReason)
+    .add(
+      'other-tenancy-grounds',
+      'otherTenancyGrounds',
+      EXCLUDED_GROUNDS.filter(g => grounds.otherTenancyGrounds?.includes(g)).map(g =>
+        t(`makeAClaim:summary.values.excludedGround.${g}`)
+      )
+    )
+    .add('regulated-grounds', 'regulatedGrounds', [
+      ...regulatedGroundsOf(claim).map(g => t(`makeAClaim:grounds.${g}`)),
+      ...(grounds.otherGrounds?.includes(OTHER_GROUND) ? [t('makeAClaim:groundsOnList.OTHER')] : []),
+      ...(grounds.otherGroundsDetails ? [grounds.otherGroundsDetails] : []),
+    ])
+    .add('rent-arrears-claim', 'hasRentArrearsGrounds', yesNo(t, grounds.hasRentArrearsGrounds))
+    .add(
+      'rent-arrears-grounds',
+      'rentArrearsGrounds',
+      inListOrder(RENT_ARREARS_GROUNDS, grounds.rentArrearsGrounds).map(g => t(`makeAClaim:grounds.${g}`))
+    )
+    .add('other-grounds-claim', 'hasOtherGrounds', yesNo(t, grounds.hasOtherGrounds))
+    .add('other-grounds', 'otherGrounds', [
+      ...inListOrder(LISTED_OTHER_GROUNDS, grounds.otherGrounds).map(g =>
+        t(`makeAClaim:${g in GROUNDS_ON_LIST ? 'groundsOnList' : 'grounds'}.${g}`)
+      ),
+      ...(grounds.otherGroundsDetails ? [grounds.otherGroundsDetails] : []),
+    ]);
+  if (isStepShown(req, 'ground-reason')) {
+    for (const ground of groundsNeedingReasons(claim)) {
+      const label = t('makeAClaim:summary.labels.groundReason', { ground: t(reasonGroundLabelKey(claim, ground)) });
+      const reason = groundReasonsOf(claim).find(item => item.value.ground === ground)?.value.reason;
+      builder.add('ground-reason', 'groundReason', reason, `?ground=${ground}`, label);
+    }
+  }
+  return { id: 'tenancy', title: t('makeAClaim:summary.cards.tenancy'), rows: builder.build() };
+}
+
+/** The ways notice was served, with the date and details of each. */
+function addServiceRows(
+  builder: CardBuilder,
+  t: TFunction,
+  req: Request,
+  stepName: string,
+  labelKey: string,
+  methods: readonly string[] | undefined,
+  details: Record<string, unknown>
+): void {
+  builder.add(
+    stepName,
+    labelKey,
+    (methods ?? []).map(method => valueOf(t, 'noticeMethod', method) ?? '')
+  );
+  for (const method of NOTICE_METHODS) {
+    if (!methods?.includes(method)) {
+      continue;
+    }
+    const { date, details: detail } = NOTICE_METHOD_DETAILS[method];
+    if (detail) {
+      builder.add(stepName, detail, details[detail] as string | undefined);
+    }
+    builder.add(stepName, date, formatClaimDate(details[date] as string | undefined, req));
+  }
+}
+
+export function noticeCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const notice = readClaim(req).notice ?? {};
+  const details = notice as Record<string, string | undefined>;
+  const builder = new CardBuilder(req, t)
+    .add('notice-served', 'noticeServed', withDetail(yesNo(t, notice.noticeServed), notice.noNoticeReason))
+    .add(
+      'notice-type',
+      'noticeType',
+      notice.noticeType === 'OTHER'
+        ? [valueOf(t, 'noticeType', 'OTHER') ?? '', notice.noticeTypeOther ?? '']
+        : valueOf(t, 'noticeType', notice.noticeType)
+    )
+    .add('wales-notice-type', 'walesNoticeType', notice.walesNoticeType);
+  addServiceRows(builder, t, req, 'notice-method', 'noticeMethods', notice.noticeMethods, details);
+  const rows = builder
+    .add(
+      'notice-available',
+      'noticeAvailable',
+      withDetail(yesNo(t, notice.noticeAvailable), notice.noticeUnavailableReason)
+    )
+    .add('upload-notice', 'noticeDocuments', documents(notice.noticeDocuments))
+    .build();
+  return { id: 'notice', title: t('makeAClaim:summary.cards.notice'), rows };
+}
+
+/** The day of the month in words, as in 1st, for English; the number alone otherwise. */
+function dayOfMonth(day: number | undefined, req: Request): string | undefined {
+  if (day === undefined) {
+    return undefined;
+  }
+  if (getRequestLanguage(req) === 'cy') {
+    return String(day);
+  }
+  const suffix =
+    day % 100 >= 11 && day % 100 <= 13
+      ? 'th'
+      : (({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[day % 10] ?? 'th');
+  return `${day}${suffix}`;
+}
+
+/** "Rent is due every 3 months", or undefined until the interval is given. */
+function rentIntervalValue(t: TFunction, rentArrears: NonNullable<CitizenPossessionClaim['rentArrears']>) {
+  const { rentIntervalCount: count, rentIntervalUnit: unit } = rentArrears;
+  if (!count || !unit) {
+    return undefined;
+  }
+  const units = count === 1 ? 'rentIntervalUnitSingular' : 'rentIntervalUnit';
+  return t('makeAClaim:values.rentInterval', { number: count, unit: t(`makeAClaim:values.${units}.${unit}`) });
+}
+
+/** What is asked about the rent and the arrears before the rent statement. */
+export function rentSummaryCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const rentArrears = readClaim(req).rentArrears ?? {};
+  const rows = new CardBuilder(req, t)
+    .add('rent-amount', 'rentAmount', money(rentArrears.rentAmount))
+    .add('rent-frequency', 'rentFrequency', valueOf(t, 'rentFrequency', rentArrears.rentFrequency))
+    .add('rent-payment-pattern', 'rentPaymentPattern', valueOf(t, 'rentPaymentPattern', rentArrears.rentPaymentPattern))
+    .add('current-arrears', 'currentArrears', money(rentArrears.currentArrears))
+    .add('arrears-at-notice', 'arrearsAtNoticeDate', money(rentArrears.arrearsAtNoticeDate))
+    .add('money-judgment', 'moneyJudgmentWanted', yesNo(t, rentArrears.moneyJudgmentWanted))
+    .add('recovery-steps', 'recoverySteps', rentArrears.recoverySteps)
+    .build();
+  return { id: 'rentSummary', title: t('makeAClaim:summary.cards.rentSummary'), rows };
+}
+
+/** The proof of the arrears: the rent statement as created, or the files uploaded, and what is asked after it. */
+export function rentStatementCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const rentArrears = readClaim(req).rentArrears ?? {};
+  const creates = usesTable(req);
+  const range = rentStatementRange(readClaim(req), req);
+  const rows = new CardBuilder(req, t)
+    .add('arrears-proof', 'proofType', valueOf(t, 'proofType', rentArrears.proofType))
+    .add('rent-due-day', 'rentDueDay', dayOfMonth(rentArrears.rentDueDay, req))
+    .add('rent-due-weekday', 'rentDueWeekday', valueOf(t, 'rentDueWeekday', rentArrears.rentDueWeekday))
+    .add('rent-interval', 'rentInterval', rentIntervalValue(t, rentArrears))
+    .add('statement-period', 'statementStart', formatClaimDate(range?.statementStart, req))
+    .addRows(creates ? rentStatementRows(req) : [])
+    .add('upload-rent-statement', 'rentStatementDocuments', documents(rentArrears.rentStatementDocuments))
+    .build();
+  const title = t(`makeAClaim:summary.cards.${creates ? 'rentStatement' : 'proofOfRentArrears'}`);
+  return { id: 'rentStatement', title, rows };
 }

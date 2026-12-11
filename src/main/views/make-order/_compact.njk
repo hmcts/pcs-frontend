@@ -159,7 +159,9 @@
   {#
     params.default ({ day, month, year }) fills a date the form has never had; one the judge cleared stays clear.
     params.pills gives the quick dates in days from today. params.workingDays makes a date filled in quickly the
-    next working day on or after it.
+    next working day on or after it. params.pillsFrom "hearing" counts the quick dates from the date of the hearing the
+    order is made at, or today for one made without a hearing. params.defaultPill fills an empty date with that quick
+    date when the date is shown.
   #}
   {% set saved = draftDate(params.id) %}
   {% set unsaved = true %}
@@ -173,7 +175,9 @@
     }]) %}
   {% endfor %}
   <div id="{{ params.id }}-pills" class="pcs-date-with-pills"
-    {%- if params.workingDays %} data-working-days{% endif %}>
+    {%- if params.workingDays %} data-working-days{% endif %}
+    {%- if params.pillsFrom %} data-pills-from="{{ params.pillsFrom }}"{% endif %}
+    {%- if params.defaultPill %} data-default-pill="{{ params.defaultPill }}"{% endif %}>
     {{ govukDateInput({
       id: params.id,
       namePrefix: params.id,
@@ -188,7 +192,9 @@
     }) }}
     <div class="pcs-date-pills" role="group" aria-label="Quick date for {{ params.legend | lower }}">
       {% for days in params.pills or [14, 28, 42] %}
-        <button type="button" class="pcs-date-pill" data-date-pill-days="{{ days }}">{{ days }} days</button>
+        <button type="button" class="pcs-date-pill" data-date-pill-days="{{ days }}">
+          {{- days }} days{% if params.pillsFrom == "hearing" %}<span class="govuk-visually-hidden"> after the hearing</span>{% endif -%}
+        </button>
       {% endfor %}
     </div>
   </div>

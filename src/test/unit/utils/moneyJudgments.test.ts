@@ -64,8 +64,9 @@ describe('moneyJudgments', () => {
         'suspended-arrears': '900',
         'suspended-mj-same-terms': 'yes',
         costs: 'yes',
-        'costs-choice': 'summary-same-terms',
-        'costs-summary-same-terms-amount': '200',
+        'costs-choice': 'def-pay-cl-summary',
+        'costs-def-pay-cl-summary-amount': '200',
+        'costs-same-terms': 'yes',
       },
       sides
     );
@@ -123,6 +124,22 @@ describe('moneyJudgments', () => {
       ['judgment-1-instalment-frequency', 'Select how often instalments of money judgment 1 are paid'],
       ['judgment-1-first-instalment-date-day', 'Enter a real date the first instalment is due for money judgment 1'],
       ['judgment-2-creditors', 'A party cannot both pay and be paid money judgment 2'],
+    ]);
+  });
+
+  it('refuses a decimal comma in a sum court staff record, and records a grouped sum as typed', () => {
+    const ambiguous = { ...blankJudgment(sides), arrears: '12,50', costs: '100,00' };
+    expect(
+      validateMoneyJudgments({ costs: 'NONE', hasMoneyJudgments: 'yes', judgments: [ambiguous] }).map(
+        issue => issue.message
+      )
+    ).toEqual(['Enter a valid arrears for money judgment 1', 'Enter a valid costs for money judgment 1']);
+
+    const grouped = { ...blankJudgment(sides), arrears: '1,000.50', costs: '12.50' };
+    const answers = { costs: 'NONE', hasMoneyJudgments: 'yes' as const, judgments: [grouped] };
+    expect(validateMoneyJudgments(answers)).toEqual([]);
+    expect(moneyJudgmentsRequest(answers).moneyJudgments).toEqual([
+      expect.objectContaining({ arrears: 1000.5, costs: 12.5 }),
     ]);
   });
 

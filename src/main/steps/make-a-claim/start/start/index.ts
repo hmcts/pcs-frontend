@@ -11,7 +11,7 @@ export const step: StepDefinition = createStartStep({
   fields: [],
   customTemplate: 'make-a-claim/templates/start.njk',
   extendGetContent: async (req, formContent) => {
-    const content = { startUrl: '/make-a-claim/claimant-type' };
+    const content = { startUrl: '/make-a-claim/trespass' };
     if (!isRendering(formContent)) {
       return content;
     }

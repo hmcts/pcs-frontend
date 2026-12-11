@@ -1,0 +1,9 @@
+{
+  "pageTitle": "How much are the rent arrears on today’s date?",
+  "question": "How much are the rent arrears on today’s date?",
+  "hint": "Enter the total amount owed to you by the defendants",
+  "errors": {
+    "currentArrears": "Enter the rent arrears today",
+    "currentArrearsInvalid": "Enter the arrears as an amount of money, like 3000 or 3000.50"
+  }
+}

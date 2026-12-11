@@ -1,5 +1,6 @@
 {% extends "template.njk" %}
 {% from "macros/csrf.njk" import csrfProtection %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
 
 {% block pageTitle %}{{ t('accessCode:pageTitle') }}{% endblock %}
 
@@ -28,6 +29,22 @@
             </div>
           </div>
         </div>
+      {% endif %}
+
+      {% if showBanner %}
+        {% set bannerHtml %}
+          <h3 class="govuk-notification-banner__heading">{{ t('accessCode:banner.heading') }}</h3>
+          <p class="govuk-body">{{ t('accessCode:banner.intro') }}</p>
+          <ul class="govuk-list govuk-list--bullet">
+            <li>{{ t('accessCode:banner.claimNumber') }}</li>
+            <li>{{ t('accessCode:banner.accessCode') }}</li>
+          </ul>
+        {% endset %}
+        {{ govukNotificationBanner({
+          titleText: t('accessCode:banner.title'),
+          titleId: 'access-code-banner-title',
+          html: bannerHtml
+        }) }}
       {% endif %}
 
       <h1 class="govuk-heading-l">{{ t('accessCode:pageTitle') }}</h1>

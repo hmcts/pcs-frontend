@@ -1,6 +1,13 @@
 {
   "pageTitle": "Cael mynediad i’ch achos",
   "description": "Cael mynediad a rheoli eich achos yn defnyddio rhif eich hawliad a’ch cod mynediad. Bydd y rhain yn y llythyr, yr e-bost neu’r pecyn a anfonwyd gan y llys.",
+  "banner": {
+    "title": "Pwysig",
+    "heading": "Gwiriwch eich rhif hawliad a’ch cod mynediad",
+    "intro": "Gallwch ddod o hyd i’r ddau yn y pecyn a anfonwyd atoch. Peidiwch â defnyddio cyfeirnod gan eich landlord na’u cyfreithiwr.",
+    "claimNumber": "Rhowch eich rhif hawliad yn union fel y mae’n ymddangos, er enghraifft 1234-5678-9012-3456",
+    "accessCode": "Rhowch eich cod mynediad mewn priflythrennau, er enghraifft ABCD2345EFGH"
+  },
   "claimNumber": {
     "label": "Nodwch rif eich hawliad",
     "hint": "Mae’r rhif hwn yn cynnwys 16 digid"

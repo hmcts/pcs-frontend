@@ -1,4 +1,4 @@
-import { type DocBuilder, type OrderedListBuilder } from '@hmcts-cft/docweave';
+import { type OrderedListBuilder } from '@hmcts-cft/docweave';
 
 import { parseMoney } from '../../../../utils/makeOrderFormat';
 import { type OrderData } from '../data';
@@ -9,7 +9,9 @@ import {
   addPaymentTerm,
   addPossessionDeadline,
   caseManCosts,
+  costsSuspended,
   hasCosts,
+  joinList,
   money,
   partyLabels,
   selected,
@@ -49,65 +51,43 @@ function paymentTerms(data: OrderData, claimant: string): PaymentTerm[] {
 }
 
 /**
- * The opening of a suspended possession order, a list of its own: possession, any money clause, then the condition
- * possession is suspended on, with the payments it asks for as sub-items. An unnumbered paragraph follows, saying what
- * payments go to first, and the claim's clauses number on after it (addSuspendedClauses).
+ * A suspended possession order: possession, the condition possession is suspended on, with the payments it asks for
+ * as sub-items, any money clause, any costs, when enforcement ends, then any warrant on notice. The condition is
+ * possession's alone: a money judgment or costs suspended on the same terms say so in their own clauses.
  */
-export function addSuspendedOpening(order: DocBuilder, data: OrderData): void {
+export function addSuspendedClauses(list: OrderedListBuilder, data: OrderData): void {
   const address = data.propertyAddress || '[property address not provided]';
   const { claimant, defendant, defendantVerb } = partyLabels(data);
   const options = values(data, 'suspended-options');
   const judgment = options.includes('money-judgment-arrears');
+  const judgmentSuspended = judgment && selected(data, 'suspended-mj-same-terms', 'yes');
   const terms = paymentTerms(data, claimant);
+  const costs = caseManCosts(claimant, defendant);
 
-  order.orderedList('suspended-clauses', list => {
-    list.item('suspended-possession', content => {
-      content
-        .text(`${sentenceCase(defendant)} must leave and give up possession of `)
-        .fact('suspended-address', address)
-        .text(` to ${claimant} on or before `);
-      addPossessionDeadline(content, data, 'suspended-deadline', 'suspended-by-date', 'suspended-by-time');
-      content.text('.');
-    });
+  list.item('suspended-possession', content => {
+    content
+      .text(`${sentenceCase(defendant)} must leave and give up possession of `)
+      .fact('suspended-address', address)
+      .text(` to ${claimant} on or before `);
+    addPossessionDeadline(content, data, 'suspended-deadline', 'suspended-by-date', 'suspended-by-time');
+    content.text('.');
+  });
 
-    if (options.includes('money-claim-adjourned')) {
-      list.item('suspended-money-claim-adjourned', 'The money claim is adjourned generally with liberty to restore.');
-    } else if (judgment) {
-      list.item('suspended-money-judgment', content => {
-        content
-          .text(`Judgment is entered for ${claimant} against ${defendant} in the sum of £`)
-          .fact('suspended-money-judgment-amount', money(value(data, 'suspended-arrears')), {
-            sourceId: 'suspended-arrears',
-          })
-          .text('.');
-        if (selected(data, 'suspended-mj-same-terms', 'yes')) {
-          content.text(' Enforcement of the money judgment is suspended on the same terms as the possession order.');
-        }
-      });
-    }
-
-    const condition = `${sentenceCase(claimant)} may not enforce the possession order or any money judgment or costs order suspended on the same terms for as long as ${defendant} ${defendantVerb('pays', 'pay')} the current rent when it is due`;
-    if (!terms.length) {
-      list.item(
-        'suspended-condition',
-        `${condition} and ${defendantVerb('pays', 'pay')} any money judgment or costs order suspended on those terms.`
-      );
-      return;
-    }
-    // Arrears given without a judgment for them are named in the condition, as nothing else orders them.
-    const standaloneArrears = !judgment && parseMoney(value(data, 'suspended-arrears')) !== undefined;
+  const condition = `${sentenceCase(claimant)} may not enforce the possession order for as long as ${defendant} ${defendantVerb('pays', 'pay')} the current rent when it is due`;
+  if (terms.length) {
     list.item(
       'suspended-condition',
       content => {
         content.text(
-          `${condition} and ${defendantVerb('makes', 'make')} the payments listed below towards the arrears`
+          `${condition} and ${defendantVerb('makes', 'make')} the following payments${costsSuspended(data) ? ', first' : ''} towards the arrears`
         );
-        if (standaloneArrears) {
+        // Arrears given without a judgment for them are named in the condition, as nothing else orders them.
+        if (!judgment && parseMoney(value(data, 'suspended-arrears')) !== undefined) {
           content
             .text(' of £')
             .fact('suspended-arrears', money(value(data, 'suspended-arrears')), { sourceId: 'suspended-arrears' });
         }
-        content.text(' and any costs order.');
+        content.text(costsSuspended(data) ? ' and then towards the costs order:' : ':');
       },
       item => {
         item.orderedList('suspended-payment-terms', subList => {
@@ -120,25 +100,43 @@ export function addSuspendedOpening(order: DocBuilder, data: OrderData): void {
         });
       }
     );
-  });
+  } else {
+    // With no payments set, what is suspended with possession is still to be paid.
+    const debts = [
+      ...(judgmentSuspended ? ['the money judgment'] : []),
+      ...(costsSuspended(data) ? ['the costs order'] : []),
+    ];
+    list.item(
+      'suspended-condition',
+      `${condition}${debts.length ? ` and ${defendantVerb('pays', 'pay')} ${joinList(debts)}` : ''}.`
+    );
+  }
 
-  order.paragraph(
-    'suspended-allocation',
-    `Any payments made by ${defendant} in addition to the current rent will first reduce the rent arrears and then any costs order suspended on those terms.`
-  );
-}
+  if (options.includes('money-claim-adjourned')) {
+    list.item('suspended-money-claim-adjourned', 'The money claim is adjourned generally.');
+  } else if (judgment) {
+    list.item('suspended-money-judgment', content => {
+      content
+        .text(`Judgment is entered for ${claimant} against ${defendant} in the sum of £`)
+        .fact('suspended-money-judgment-amount', money(value(data, 'suspended-arrears')), {
+          sourceId: 'suspended-arrears',
+        })
+        .text('.');
+      if (judgmentSuspended) {
+        content.text(
+          ` The judgment may not be enforced while ${defendant} ${defendantVerb('makes', 'make')} the required payments set out above.`
+        );
+      }
+    });
+  }
 
-/** The claim's clauses after the suspension's: when enforcement ends, then any costs and warrant on notice. */
-export function addSuspendedClauses(list: OrderedListBuilder, data: OrderData): void {
-  const { claimant, defendant, defendantVerb } = partyLabels(data);
-  const costs = caseManCosts(claimant, defendant);
+  if (hasCosts(data, costs)) {
+    list.item('costs', content => addCosts(content, data, costs));
+  }
   list.item(
     'suspended-paid-in-full',
     `Once ${defendant} ${defendantVerb('has', 'have')} paid all the sums ordered, ${claimant} may no longer enforce this order.`
   );
-  if (hasCosts(data, costs)) {
-    list.item('costs', content => addCosts(content, data, costs));
-  }
   if (values(data, 'suspended-options').includes('warrant-on-notice')) {
     list.item(
       'suspended-warrant-on-notice',

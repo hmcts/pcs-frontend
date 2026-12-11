@@ -4,6 +4,7 @@
   "options": {
     "PRIVATE_LANDLORD": "cyPrivate landlord",
     "SOCIAL_LANDLORD": "cyRegistered provider of social housing (housing association or local authority)",
+    "COMMUNITY_LANDLORD": "cyRegistered community landlord",
     "MORTGAGE_LENDER": "cyMortgage provider"
   },
   "errors": {

@@ -5,10 +5,12 @@ import {
   MAX_MONEY,
   NOTICE_DATE_PREFIXES,
   exceedsMaxMoney,
+  misplacedComma,
   parseDate,
   parseMoney,
   parseTime,
   timeEstimateOf,
+  timeEstimateTyped,
 } from './makeOrderFormat';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -89,6 +91,9 @@ function moneyError(formData: Record<string, unknown>, name: string, message: st
   if (parseMoney(raw) !== undefined) {
     return undefined;
   }
+  if (misplacedComma(raw)) {
+    return `${message} using numbers and a full stop for pence, like 12.50`;
+  }
   if (!exceedsMaxMoney(raw)) {
     return message;
   }
@@ -141,7 +146,6 @@ function validateCosts(formData: Record<string, unknown>, suspended: boolean): M
     'def-pay-cl-fixed': 'fixed',
     'def-pay-cl-summary': 'summarily assessed',
     'cl-pay-def-summary': 'summarily assessed',
-    ...(suspended ? { 'fixed-same-terms': 'fixed', 'summary-same-terms': 'summarily assessed' } : {}),
   };
   const choice = value(formData, 'costs-choice');
   const amountType = amountTypes[choice];
@@ -170,9 +174,9 @@ function validatePaymentTerms(formData: Record<string, unknown>, prefix: string)
     date(`${prefix}-oneoff-date`, 'Enter a valid one-off payment date');
   }
   if (terms.includes('instalments')) {
-    money(`${prefix}-instalment-amount`, 'Enter a valid instalment amount');
-    frequency(`${prefix}-instalment-frequency`, 'Select weekly, fortnightly or monthly instalments');
-    date(`${prefix}-instalment-date`, 'Enter a valid first instalment date');
+    money(`${prefix}-instalment-amount`, 'Enter a valid regular payment amount');
+    frequency(`${prefix}-instalment-frequency`, 'Select weekly, fortnightly or monthly payments');
+    date(`${prefix}-instalment-date`, 'Enter a valid first payment date');
   }
   return issues;
 }
@@ -188,7 +192,7 @@ function validatePaymentConditions(formData: Record<string, unknown>, prefix: st
   add(
     terms.includes('one-off') || terms.includes('instalments'),
     `${prefix}-payment-terms`,
-    'Select a one-off payment or instalments'
+    'Select a one-off payment or regular payments'
   );
   return [...issues, ...validatePaymentTerms(formData, prefix)];
 }
@@ -249,11 +253,8 @@ function validateOutright(formData: Record<string, unknown>): MakeOrderValidatio
 
   if (options.includes('money-judgment')) {
     const sections = values(formData, 'outright-mj-sections');
-    add(
-      sections.includes('arrears') || sections.includes('payment-plan'),
-      'outright-mj-sections',
-      'Select what the money judgment covers'
-    );
+    // A money judgment is a judgment for arrears; how the sums must be paid is optional.
+    add(sections.includes('arrears'), 'outright-mj-sections', 'Select judgment for arrears');
     if (sections.includes('arrears')) {
       money('outright-mj-arrears', 'Enter a valid arrears amount');
       optionalMoney('outright-mj-interest', 'Enter a valid interest amount');
@@ -263,7 +264,7 @@ function validateOutright(formData: Record<string, unknown>): MakeOrderValidatio
       add(
         plans.includes('lump') || plans.includes('instalments'),
         'outright-mj-plan',
-        'Select initial payment or instalment payments'
+        'Select initial payment or regular payments'
       );
       if (plans.includes('lump')) {
         money('outright-mj-lump-amount', 'Enter a valid payment amount');
@@ -273,9 +274,9 @@ function validateOutright(formData: Record<string, unknown>): MakeOrderValidatio
         }
       }
       if (plans.includes('instalments')) {
-        money('outright-mj-inst-amount', 'Enter a valid instalment amount');
-        frequency('outright-mj-inst-freq', 'Select weekly, fortnightly or monthly instalments');
-        date('outright-mj-inst-date', 'Enter a valid first instalment date');
+        money('outright-mj-inst-amount', 'Enter a valid regular payment amount');
+        frequency('outright-mj-inst-freq', 'Select weekly, fortnightly or monthly payments');
+        date('outright-mj-inst-date', 'Enter a valid first payment date');
       }
     }
   }
@@ -302,18 +303,20 @@ function validateListing(
   if (hasListingOption) {
     date(`${prefix}-hearing-date-${when}`, dateMessage);
   }
+  const answer = (name: string): string => value(formData, name);
+  // Court staff list the next possession list for its usual length, so only that needs no time estimate.
   add(
-    Boolean(timeEstimateOf(name => value(formData, name), prefix)),
+    (when === 'next-list' && !timeEstimateTyped(answer, prefix)) || Boolean(timeEstimateOf(answer, prefix)),
     `${prefix}-time-estimate-days`,
     'Enter the time estimate in whole days, hours and minutes, with minutes under 60'
   );
   if (when === 'specific') {
     const time = value(formData, `${prefix}-specific-time`);
-    if (!time) {
-      add(false, `${prefix}-specific-time`, 'Enter the time of hearing');
-    } else {
-      add(Boolean(parseTime(time)), `${prefix}-specific-time`, 'Enter a valid time of hearing, like 10:30am or 14:30');
-    }
+    add(
+      !time || Boolean(parseTime(time)),
+      `${prefix}-specific-time`,
+      'Enter a valid time of hearing, like 10:30am or 14:30'
+    );
   }
   if (directions.includes('defence')) {
     date(`${prefix}-defence-date`, 'Enter a valid defence date');
@@ -333,7 +336,7 @@ function validateListing(
 }
 
 function validateAdjournment(formData: Record<string, unknown>): MakeOrderValidationIssue[] {
-  const { issues, add, money, date, frequency } = validation(formData);
+  const { issues, add, date } = validation(formData);
   const type = value(formData, 'adj-type');
 
   add(
@@ -346,23 +349,7 @@ function validateAdjournment(formData: Record<string, unknown>): MakeOrderValida
   }
   if (type === 'generally') {
     const conditions = values(formData, 'adj-gen');
-    const validatePayment = (option: string, prefix: string, instalments = true): void => {
-      if (conditions.includes(option)) {
-        money(`${prefix}-amount`, 'Enter a valid payment amount');
-        if (instalments) {
-          frequency(`${prefix}-frequency`, 'Select weekly, fortnightly or monthly payments');
-        }
-        date(`${prefix}-date`, 'Enter a valid payment date');
-      }
-    };
-    validatePayment('current-rent-plus', 'adj-gen-current-rent-plus');
-    validatePayment('payments', 'adj-gen-payments');
-    validatePayment('oneoff', 'adj-gen-oneoff', false);
-    add(
-      !(conditions.includes('current-rent-plus') && conditions.includes('payments')),
-      'adj-gen',
-      'Select either current rent plus instalments or instalment payments, not both'
-    );
+    issues.push(...validatePaymentTerms(formData, 'adj-gen'));
     if (conditions.includes('restore')) {
       date('adj-gen-restore-date', 'Enter a valid restore application date');
     }
