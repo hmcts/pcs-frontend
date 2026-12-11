@@ -96,6 +96,22 @@ describe('claimantClaims', () => {
       expect(ccdCaseService.getCaseById).not.toHaveBeenCalledWith('token', OTHER);
     });
 
+    it("lists the cases it can read when one of the citizen's cases cannot be read", async () => {
+      const THIRD = '1111222233334444';
+      (ccdCaseService.searchOwnCases as jest.Mock).mockResolvedValue([OTHER, CASE, THIRD]);
+      (ccdCaseService.filterCasesCreatedBy as jest.Mock).mockResolvedValue([OTHER, CASE, THIRD]);
+      (ccdCaseService.getCaseById as jest.Mock).mockImplementation(async (_token: string, id: string) => {
+        if (id === CASE) {
+          throw new Error('Case read failed');
+        }
+        return { id, state: 'CASE_ISSUED', data: { citizenPossessionClaim: {} } };
+      });
+
+      const claims = await getClaimantClaims('token', 'user-1');
+
+      expect(claims.map(claim => claim.caseReference)).toEqual([OTHER, THIRD]);
+    });
+
     it('has a null payment status and no address for a draft with neither', async () => {
       (ccdCaseService.getCaseById as jest.Mock).mockResolvedValue({
         id: CASE,
@@ -142,9 +158,9 @@ describe('claimantClaims', () => {
       await expect(getClaimantClaims('token', 'user-1')).rejects.toThrow('search down');
     });
 
-    it('fails when reading a created case fails', async () => {
+    it('lists nothing when every created case fails to read', async () => {
       (ccdCaseService.getCaseById as jest.Mock).mockRejectedValue(new Error('read down'));
-      await expect(getClaimantClaims('token', 'user-1')).rejects.toThrow('read down');
+      expect(await getClaimantClaims('token', 'user-1')).toEqual([]);
     });
   });
 

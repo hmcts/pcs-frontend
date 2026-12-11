@@ -72,13 +72,19 @@ function toClaimantClaim(ccdCase: CcdCase): ClaimantClaimSummary {
  * The claims the citizen created as claimant, newest first. CCD's case search returns every case the citizen holds
  * a role on, including those they defend, so the ones they hold [CREATOR] on are picked out. The search result is
  * not relied on for the row's fields: a decentralised case's data lives in pcs-api, so each created case is read
- * singly, which a claimant has few of.
+ * singly, which a claimant has few of. A case that cannot be read is logged and left out, so it does not hide the rest.
  */
 export async function getClaimantClaims(accessToken: string, userId: string): Promise<ClaimantClaimSummary[]> {
   const ownCases = await ccdCaseService.searchOwnCases(accessToken);
   const created = await ccdCaseService.filterCasesCreatedBy(accessToken, userId, ownCases);
-  const cases = await Promise.all(created.map(caseId => ccdCaseService.getCaseById(accessToken, caseId)));
-  return cases.map(toClaimantClaim);
+  const results = await Promise.allSettled(created.map(caseId => ccdCaseService.getCaseById(accessToken, caseId)));
+  return results.flatMap((result, index) => {
+    if (result.status === 'fulfilled') {
+      return [toClaimantClaim(result.value)];
+    }
+    logger.error(`Failed to read claimant case ${created[index]}`, result.reason);
+    return [];
+  });
 }
 
 /**
