@@ -50,7 +50,7 @@
     ]
   },
   "uploadLabel": "cyUpload rent statement",
-  "uploadHint": "cyYou can upload a PDF, Word (DOCX) or Excel (XLSX) file. Each file must be smaller than 20MB.",
+  "uploadHint": "cyYou can upload the following file types: DOC/DOCX (Word), XLS/XLSX (Excel), PPT/PPTX (PowerPoint), PDF, RTF, TXT, CSV, JPG/JPEG, PNG, BMP, TIF/TIFF. Each file must be smaller than 20MB.",
   "uploadButton": "cyUpload file",
   "filesAddedHeading": "cyFiles added",
   "deleteButton": "cyRemove",

@@ -1,7 +1,9 @@
 import type { Request } from 'express';
 
 import { ccdCaseService } from '../../../../main/services/ccdCaseService';
-import { claimDocumentStorage } from '../../../../main/steps/make-a-claim/claimDocuments';
+import { MAKE_A_CLAIM_UPLOAD, claimDocumentStorage } from '../../../../main/steps/make-a-claim/claimDocuments';
+import { validateFileType } from '../../../../main/utils/documentUploadValidation';
+import { ALLOWED_EXTENSIONS } from '../../../../main/utils/fileExtensionValidation';
 
 jest.mock('../../../../main/services/ccdCaseService', () => ({
   ccdCaseService: { updateDraft: jest.fn(), getCaseByIdForEvent: jest.fn() },
@@ -62,5 +64,39 @@ describe('claimDocumentStorage', () => {
   it('keeps the confirmations when the documents are unchanged', async () => {
     await storage.save(request, []);
     expect(savedClaim()?.confirmedSections).toEqual(['claimant-cya', 'tenancy-cya']);
+  });
+});
+
+describe('MAKE_A_CLAIM_UPLOAD', () => {
+  it('takes the document store extensions except .xlsb, which it refuses anyway, up to 20MB', () => {
+    expect(MAKE_A_CLAIM_UPLOAD.types.map(type => type.extension)).toEqual(
+      [...ALLOWED_EXTENSIONS].filter(extension => extension !== '.xlsb')
+    );
+    expect(MAKE_A_CLAIM_UPLOAD.maxBytes).toBe(20 * 1024 * 1024);
+  });
+
+  it.each([
+    ['a.csv', 'text/csv'],
+    ['a.csv', 'application/vnd.ms-excel'],
+    ['a.rtf', 'application/rtf'],
+    ['a.rtf', 'text/rtf'],
+    ['a.jpg', 'image/jpeg'],
+    ['a.jpeg', 'image/jpeg'],
+    ['a.tif', 'image/tiff'],
+    ['a.tiff', 'image/x-tiff'],
+    ['a.doc', 'application/msword'],
+    ['a.pdf', ''],
+  ])('accepts %s sent as "%s"', (name, mime) => {
+    expect(validateFileType(mime, name, MAKE_A_CLAIM_UPLOAD)).toBe('ok');
+  });
+
+  it.each([
+    ['a.pdf', 'image/png'],
+    ['a.png', 'application/pdf'],
+    ['a.docm', 'application/vnd.ms-word.document.macroEnabled.12'],
+    ['a.xlsm', 'application/vnd.ms-excel.sheet.macroEnabled.12'],
+    ['a.xlsb', 'application/vnd.ms-excel.sheet.binary.macroEnabled.12'],
+  ])('refuses %s sent as "%s"', (name, mime) => {
+    expect(validateFileType(mime, name, MAKE_A_CLAIM_UPLOAD)).toBe('invalid_type');
   });
 });

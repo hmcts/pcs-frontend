@@ -13,7 +13,7 @@ import type { CcdCollectionItem, CcdUploadedDocument } from '@services/ccdCase.i
 import { ccdCaseService } from '@services/ccdCaseService';
 import type { CitizenPossessionClaim, ClaimDocuments } from '@services/citizenPossessionClaim.interface';
 import { toCaseReference16 } from '@utils/caseReference';
-import { type UploadRestriction, bytesToMb } from '@utils/documentUploadValidation';
+import { EXTENSION_MIME_TYPES, type UploadRestriction, bytesToMb } from '@utils/documentUploadValidation';
 
 async function freshClaim(req: Request): Promise<{ caseId: string; claim: CitizenPossessionClaim }> {
   const caseId = toCaseReference16(req.params.caseReference);
@@ -66,16 +66,21 @@ export function claimDocumentStorage(
   };
 }
 
-/** What every make-a-claim upload takes: the other formats the general allowlist accepts can carry macros. */
+/**
+ * Extensions on the document store's extension list that it refuses anyway. dm-store's MIME whitelist
+ * (DM_MULTIPART_WHITELIST, in its defaults and in every environment's overrides) has no entry for .xlsb's type, so
+ * every .xlsb comes back refused. Take it out here so the user is told up front, not that the file is damaged.
+ */
+const REFUSED_BY_DOCUMENT_STORE = new Set(['.xlsb']);
+
+/**
+ * What every make-a-claim upload takes: the document store's allowlist, derived from the shared extension-to-MIME
+ * map so the two cannot drift, less what the document store refuses anyway, at 20MB a file.
+ */
 export const MAKE_A_CLAIM_UPLOAD: UploadRestriction = {
-  types: [
-    { extension: '.pdf', mimeType: 'application/pdf' },
-    {
-      extension: '.docx',
-      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    },
-    { extension: '.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
-  ],
+  types: Object.entries(EXTENSION_MIME_TYPES)
+    .filter(([extension]) => !REFUSED_BY_DOCUMENT_STORE.has(extension))
+    .map(([extension, mimeType]) => ({ extension, mimeType })),
   maxBytes: 20 * 1024 * 1024,
   wrongTypeKey: 'errors.documentUpload.restrictedFileType',
   tooLargeKey: 'errors.documentUpload.restrictedFileTooLarge',
