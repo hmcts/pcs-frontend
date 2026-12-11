@@ -9,7 +9,6 @@ export const wouldYouHaveSomewhereElseToLiveIfYouHadToLeaveYourHome = {
   noRadioOption: `No`,
   defendantNotSureRadioOption: `Defendant is not sure`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   saveAndContinueButton: `Save and continue`,
   selectIfYouHadAlternativeAccommodationErrorMessage: `Select if the defendant would have somewhere else to live if they had to leave their home`,
   whenWouldTheyBeAbleToMoveInHiddenQuestion: `When would they be able to move in? (Optional)`,

@@ -8,7 +8,6 @@ export const areThereAnyReasonsThatThisApplicationShouldNotBeShared = {
   youBelieveList: `rydych yn credu eich bod mewn perygl gan y parti arall`,
   warningText: `Byddwn yn gofyn i chi roi'r rheswm. Bydd y llys yn ystyried eich rheswm, ac efallai na fydd eich cais yn llwyddiannus.`,
   areThereAnyReasonQuestion: `A oes unrhyw resymau pam na ddylid rhannu'r cais hwn â'r partïon eraill?`,
-  cymraegLink: `Cymraeg`,
   backLink: `Yn ôl`,
   feedbackLink: `adborth (yn agor mewn tab newydd)`,
   continueButton: `Parhau`,

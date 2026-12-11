@@ -51,8 +51,8 @@ function paymentTerms(data: OrderData, claimant: string): PaymentTerm[] {
 }
 
 /**
- * A suspended possession order: possession, any money clause, the condition possession is suspended on, with the
- * payments it asks for as sub-items, when enforcement ends, then any costs and warrant on notice. The condition is
+ * A suspended possession order: possession, the condition possession is suspended on, with the payments it asks for
+ * as sub-items, any money clause, any costs, when enforcement ends, then any warrant on notice. The condition is
  * possession's alone: a money judgment or costs suspended on the same terms say so in their own clauses.
  */
 export function addSuspendedClauses(list: OrderedListBuilder, data: OrderData): void {
@@ -72,22 +72,6 @@ export function addSuspendedClauses(list: OrderedListBuilder, data: OrderData): 
     addPossessionDeadline(content, data, 'suspended-deadline', 'suspended-by-date', 'suspended-by-time');
     content.text('.');
   });
-
-  if (options.includes('money-claim-adjourned')) {
-    list.item('suspended-money-claim-adjourned', 'The money claim is adjourned generally.');
-  } else if (judgment) {
-    list.item('suspended-money-judgment', content => {
-      content
-        .text(`Judgment is entered for ${claimant} against ${defendant} in the sum of £`)
-        .fact('suspended-money-judgment-amount', money(value(data, 'suspended-arrears')), {
-          sourceId: 'suspended-arrears',
-        })
-        .text('.');
-      if (judgmentSuspended) {
-        content.text(' Enforcement of the money judgment is suspended on the same terms as the possession order.');
-      }
-    });
-  }
 
   const condition = `${sentenceCase(claimant)} may not enforce the possession order for as long as ${defendant} ${defendantVerb('pays', 'pay')} the current rent when it is due`;
   if (terms.length) {
@@ -128,13 +112,31 @@ export function addSuspendedClauses(list: OrderedListBuilder, data: OrderData): 
     );
   }
 
+  if (options.includes('money-claim-adjourned')) {
+    list.item('suspended-money-claim-adjourned', 'The money claim is adjourned generally.');
+  } else if (judgment) {
+    list.item('suspended-money-judgment', content => {
+      content
+        .text(`Judgment is entered for ${claimant} against ${defendant} in the sum of £`)
+        .fact('suspended-money-judgment-amount', money(value(data, 'suspended-arrears')), {
+          sourceId: 'suspended-arrears',
+        })
+        .text('.');
+      if (judgmentSuspended) {
+        content.text(
+          ` The judgment may not be enforced while ${defendant} ${defendantVerb('makes', 'make')} the required payments set out above.`
+        );
+      }
+    });
+  }
+
+  if (hasCosts(data, costs)) {
+    list.item('costs', content => addCosts(content, data, costs));
+  }
   list.item(
     'suspended-paid-in-full',
     `Once ${defendant} ${defendantVerb('has', 'have')} paid all the sums ordered, ${claimant} may no longer enforce this order.`
   );
-  if (hasCosts(data, costs)) {
-    list.item('costs', content => addCosts(content, data, costs));
-  }
   if (values(data, 'suspended-options').includes('warrant-on-notice')) {
     list.item(
       'suspended-warrant-on-notice',

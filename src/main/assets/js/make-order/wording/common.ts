@@ -183,10 +183,10 @@ export function addPreamble(order: DocBuilder, data: OrderData): void {
   order.paragraph('before', content =>
     content
       // The judge's name is text, so a wrong or missing name can be corrected on the order.
-      .text(`This order is made by ${judge} on `)
-      .fact('before-date', madeOn)
-      .text(' at the ')
+      .text(`This order is made by ${judge} sitting at the `)
       .fact('before-court', court)
+      .text(' on ')
+      .fact('before-date', madeOn)
       .text('.')
   );
   if (data.withoutHearing) {
@@ -312,8 +312,9 @@ export function addCosts(content: InlineBuilder, data: OrderData, wording: Costs
     content.fact('choice', wording.missing ?? '', { sourceId });
   }
   if (costsSuspended(data)) {
+    const { defendant, defendantVerb } = partyLabels(data);
     content.text(
-      ' Enforcement of this costs order is suspended on the same terms as enforcement of the possession order.'
+      ` This order for costs may not be enforced while ${defendant} ${defendantVerb('makes', 'make')} the required payments set out above.`
     );
   }
 }

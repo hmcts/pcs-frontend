@@ -16,7 +16,6 @@ export const contactPreferenceEmailOrPost = {
   missingDomainExtensionTextInput: `user@example.`,
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,
   selectHowYouWantToReceiveUpdatesErrorMessage: `Select how you want to receive updates`,
   enterEmailAddressErrorMessage: `Enter your email address`,

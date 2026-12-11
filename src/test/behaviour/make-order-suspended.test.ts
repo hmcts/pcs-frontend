@@ -103,11 +103,11 @@ describe('make an order: suspended possession', () => {
       [
         'IT IS ORDERED THAT:',
         'The Defendant must leave and give up possession of 10 Test Street, Bristol, BS1 1AA to the Claimant on or before 1 December 2026.',
-        'Judgment is entered for the Claimant against the Defendant in the sum of £1,200.00. Enforcement of the money judgment is suspended on the same terms as the possession order.',
         'The Claimant may not enforce the possession order for as long as the Defendant pays the current rent when it is due and makes the following payments, first towards the arrears and then towards the costs order:',
         'payments of £100.00 to the Claimant every month, the first payment to be made on or before 1 November 2026;',
+        'Judgment is entered for the Claimant against the Defendant in the sum of £1,200.00. The judgment may not be enforced while the Defendant makes the required payments set out above.',
+        "The Defendant shall pay the Claimant's fixed costs of £250.00. This order for costs may not be enforced while the Defendant makes the required payments set out above.",
         'Once the Defendant has paid all the sums ordered, the Claimant may no longer enforce this order.',
-        "The Defendant shall pay the Claimant's fixed costs of £250.00. Enforcement of this costs order is suspended on the same terms as enforcement of the possession order.",
         'Any application for a warrant of possession must be heard on notice to all parties unless the Court orders otherwise.',
       ].join('\n')
     );
@@ -143,8 +143,10 @@ describe('make an order: suspended possession', () => {
     const page = await openPage((await app.get(PAGE)).text);
     selectTab('tab-suspended');
     const costsQuestion = (): HTMLElement => control('[data-costs-suspension]');
-    const judgmentSuspended = 'Enforcement of the money judgment is suspended on the same terms';
-    const costsSuspended = 'Enforcement of this costs order is suspended on the same terms';
+    const judgmentSuspended =
+      'The judgment may not be enforced while the Defendant makes the required payments set out above.';
+    const costsSuspended =
+      'This order for costs may not be enforced while the Defendant makes the required payments set out above.';
     type('suspended-arrears', '900');
     check('suspended-options', 'money-judgment-arrears');
     check('costs', 'yes');
@@ -161,7 +163,7 @@ describe('make an order: suspended possession', () => {
     expect(page.orderText()).not.toContain(judgmentSuspended);
     expect(page.orderText()).toContain('when it is due and pays the costs order.');
     control('[name="costs-same-terms"]').click();
-    expect(page.orderText()).not.toContain('suspended');
+    expect(page.orderText()).not.toContain('may not be enforced while');
     expect(page.orderText()).toContain('when it is due.');
 
     check('suspended-payment-terms', 'one-off');
@@ -169,14 +171,14 @@ describe('make an order: suspended possession', () => {
     expect((await app.post(PAGE, page.body('SAVE_DRAFT'))).status).toBe(302);
     const reopened = await openPage((await app.get(PAGE)).text);
     expect(reopened.orderText()).toContain('costs summarily assessed in the sum of £200.00.');
-    expect(reopened.orderText()).not.toContain('suspended');
+    expect(reopened.orderText()).not.toContain('may not be enforced while');
 
     // Only the claimant's costs can be suspended with possession.
     control('[name="costs-same-terms"]').click();
     expect(reopened.orderText()).toContain(costsSuspended);
     check('costs-choice', 'cl-pay-def-summary');
     expect(costsQuestion().hidden).toBe(true);
-    expect(reopened.orderText()).not.toContain('suspended');
+    expect(reopened.orderText()).not.toContain('may not be enforced while');
   });
 
   it('takes instalments every week, fortnight or month', async () => {

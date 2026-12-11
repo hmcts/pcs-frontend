@@ -15,7 +15,6 @@ export const defendantNameConfirmation = {
   backLink: `Back`,
   firstNameHiddenTextLabel: `First name`,
   lastNameHiddenTextLabel: `Last name`,
-  cymraegLink: `Cymraeg`,
   firstNameInputText: `John`,
   lastNameInputText: `Doe`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,

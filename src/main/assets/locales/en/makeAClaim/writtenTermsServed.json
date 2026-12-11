@@ -1,0 +1,7 @@
+{
+  "pageTitle": "Have you served written terms of the occupation contract on the contract holder?",
+  "question": "Have you served written terms of the occupation contract on the contract holder?",
+  "errors": {
+    "writtenTermsServed": "Select whether you have served written terms of the occupation contract"
+  }
+}

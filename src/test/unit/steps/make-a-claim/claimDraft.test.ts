@@ -161,6 +161,93 @@ describe('normaliseClaim', () => {
     expect(normaliseClaim(claim)).not.toBe(claim);
   });
 
+  describe('the notice', () => {
+    it('keeps only the reason once the claimant says no notice was served', () => {
+      expect(
+        normaliseClaim({
+          notice: {
+            noticeServed: 'NO',
+            noNoticeReason: 'Abandoned',
+            noticeType: 'OTHER',
+            noticeTypeOther: 'A letter',
+            noticeMethods: ['FIRST_CLASS_POST'],
+            postedDate: '2026-01-01',
+            noticeAvailable: 'YES',
+            noticeDocuments: [
+              {
+                id: 'd',
+                value: { document_url: '/d', document_binary_url: '/d/binary', document_filename: 'notice.pdf' },
+              },
+            ],
+          },
+          rentArrears: { arrearsAtNoticeDate: '100' },
+        } as CitizenPossessionClaim)
+      ).toEqual({ notice: { noticeServed: 'NO', noNoticeReason: 'Abandoned' }, rentArrears: {} });
+    });
+
+    it('drops the date and details of each way it was served that is no longer ticked', () => {
+      expect(
+        normaliseClaim({
+          notice: {
+            noticeServed: 'YES',
+            noticeMethods: ['EMAIL'],
+            emailedDate: '2026-01-02',
+            emailedTo: 'a@b.test',
+            postedDate: '2026-01-01',
+            handedDate: '2026-01-03',
+            handedToName: 'A Tenant',
+          },
+        })
+      ).toEqual({
+        notice: { noticeServed: 'YES', noticeMethods: ['EMAIL'], emailedDate: '2026-01-02', emailedTo: 'a@b.test' },
+      });
+    });
+
+    it('drops the other notice type’s details unless Other is chosen', () => {
+      expect(
+        normaliseClaim({
+          notice: { noticeServed: 'YES', noticeType: 'NOTICE_TO_QUIT', noticeTypeOther: 'A letter' },
+        } as CitizenPossessionClaim).notice
+      ).toEqual({ noticeServed: 'YES', noticeType: 'NOTICE_TO_QUIT' });
+    });
+
+    it('keeps only the notice type asked in the property’s country', () => {
+      const notice = { noticeServed: 'YES', noticeType: 'NOTICE_TO_QUIT', walesNoticeType: 'Section 173' } as const;
+      expect(
+        normaliseClaim({ eligibility: { legislativeCountry: 'Wales' }, notice } as CitizenPossessionClaim).notice
+      ).toEqual({ noticeServed: 'YES', walesNoticeType: 'Section 173' });
+      expect(
+        normaliseClaim({ eligibility: { legislativeCountry: 'England' }, notice } as CitizenPossessionClaim).notice
+      ).toEqual({ noticeServed: 'YES', noticeType: 'NOTICE_TO_QUIT' });
+    });
+
+    it('drops the copies of the notice once the claimant says they do not have it, and the reason once they do', () => {
+      const documents = [
+        { id: 'd', value: { document_url: '/d', document_binary_url: '/d/binary', document_filename: 'notice.pdf' } },
+      ];
+      expect(
+        normaliseClaim({
+          notice: {
+            noticeServed: 'YES',
+            noticeAvailable: 'NO',
+            noticeUnavailableReason: 'Lost',
+            noticeDocuments: documents,
+          },
+        } as CitizenPossessionClaim).notice
+      ).toEqual({ noticeServed: 'YES', noticeAvailable: 'NO', noticeUnavailableReason: 'Lost' });
+      expect(
+        normaliseClaim({
+          notice: {
+            noticeServed: 'YES',
+            noticeAvailable: 'YES',
+            noticeUnavailableReason: 'Lost',
+            noticeDocuments: documents,
+          },
+        } as CitizenPossessionClaim).notice
+      ).toEqual({ noticeServed: 'YES', noticeAvailable: 'YES', noticeDocuments: documents });
+    });
+  });
+
   describe('the tenancy and grounds', () => {
     const REASON = (ground: string) => ({ id: ground, value: { ground, reason: 'Because' } });
 
@@ -445,6 +532,49 @@ describe('saveClaimDraft', () => {
       propertyAddress: { AddressLine1: '1' },
       citizenPossessionClaim: { claimant: { firstName: 'Billy' }, draftVersion: 2 },
     });
+  });
+
+  it('tells pcs-api a save made with Save for later was one, without keeping it on the claim', async () => {
+    service.updateDraft.mockResolvedValue({
+      id: CASE,
+      data: { citizenPossessionClaim: { claimant: { firstName: 'Billy' }, draftVersion: 2 } },
+    });
+    const req = request();
+    req.body = { action: 'saveForLater' };
+
+    await saveClaimDraft(req, { claimant: { firstName: 'Billy' } });
+
+    expect(service.updateDraft).toHaveBeenCalledWith(expect.anything(), 'token', CASE, {
+      citizenPossessionClaim: { claimant: { firstName: 'Billy' }, saveForLater: 'YES' },
+    });
+    expect(req.res?.locals.validatedCase?.data?.citizenPossessionClaim).toEqual({
+      claimant: { firstName: 'Billy' },
+      draftVersion: 2,
+    });
+  });
+
+  it('does not say a Save and continue was a Save for later, even from a claim that says so', async () => {
+    service.updateDraft.mockResolvedValue({ id: CASE, data: { citizenPossessionClaim: {} } });
+    const req = request();
+    req.body = { action: 'continue' };
+
+    await saveClaimDraft(req, { claimant: { firstName: 'Billy' }, saveForLater: 'YES' });
+
+    expect(service.updateDraft).toHaveBeenCalledWith(expect.anything(), 'token', CASE, {
+      citizenPossessionClaim: { claimant: { firstName: 'Billy' } },
+    });
+  });
+
+  it('takes a repeat of a Save for later that already went through as done', async () => {
+    service.updateDraft.mockRejectedValue(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
+    service.getCaseByIdForEvent.mockResolvedValue({
+      id: CASE,
+      data: { citizenPossessionClaim: { draftVersion: 5, claimant: { firstName: 'Billy' } } },
+    });
+    const req = request();
+    req.body = { action: 'saveForLater' };
+
+    await expect(saveClaimDraft(req, { draftVersion: 4, claimant: { firstName: 'Billy' } })).resolves.toBeUndefined();
   });
 
   it('takes a repeat of a save that already went through as done', async () => {

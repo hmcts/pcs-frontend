@@ -6,8 +6,8 @@ export const whatRegularIncomeDoYouReceive = {
   incomeFromAllJobsParagraph: `Incwm o bob swydd a wneir gennych`,
   totalAmountReceivedHiddenTextLabel: `Cyfanswm a dderbynnir`,
   incomeFromJobsTextInput: `450.00`,
-  weekHiddenRadioOption: `Received every week`,
-  monthHiddenRadioOption: `Received every month`,
+  weekHiddenRadioOption: `cyReceived every week`, //Might be a bug
+  monthHiddenRadioOption: `cyReceived every month`, //Might be a bug
   pensionStateAndPrivateParagraph: `Pensiwn – gwladol a phreifat`,
   pensionTextInput: `250.00`,
   universalCreditParagraph: `Credyd Cynhwysol`,
@@ -47,7 +47,6 @@ export const whatRegularIncomeDoYouReceive = {
   tooManyCharErrorMessage: `Rhaid i fanylion arian o rywle arall fod yn 500 o nodau neu lai`,
   saveAndContinueButton: `Cadw a pharhau`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
-  cymraegLink: `Cymraeg`,
   backLink: `Yn ôl`,
   feedbackLink: `adborth (yn agor mewn tab newydd)`,
   pageSlug: `what-regular-income-do-you-receive`,

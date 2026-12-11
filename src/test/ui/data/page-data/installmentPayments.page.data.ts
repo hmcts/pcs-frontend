@@ -11,7 +11,6 @@ export const installmentPayments = {
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
   backLink: `Back`,
-  cymraegLink: `Cymraeg`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,
   selectWhetherYouWouldLikeToOfferErrorMessage: `Select whether you would like to offer to pay your arrears in instalments`,
   feedbackLink: `feedback (opens in new tab)`,

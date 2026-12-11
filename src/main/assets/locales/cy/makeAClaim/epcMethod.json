@@ -1,0 +1,102 @@
+{
+  "pageTitle": "cyHow did you serve the energy performance certificate?",
+  "question": "cyHow did you serve the energy performance certificate?",
+  "hint": "cySelect all options that apply",
+  "options": {
+    "FIRST_CLASS_POST": "cyBy first class post or a different service which provides for delivery on the next business day",
+    "PERMITTED_PLACE": "cyBy delivering to or leaving it at a permitted place",
+    "PERSONALLY_HANDED": "cyBy personally handing it to or leaving it with someone",
+    "EMAIL": "cyBy email",
+    "OTHER_ELECTRONIC": "cyBy other electronic method",
+    "OTHER": "cyOther"
+  },
+  "labels": {
+    "postedDate": "cyWhen was the energy performance certificate posted?",
+    "deliveredDate": "cyWhen was the energy performance certificate delivered?",
+    "handedToName": "cyWho was the energy performance certificate left with?",
+    "handedDate": "cyWhen was the energy performance certificate handed over?",
+    "emailedTo": "cyWhat email address was the energy performance certificate sent to?",
+    "emailedDate": "cyWhen was the email sent?",
+    "otherElectronicDetails": "cyHow was the energy performance certificate served by other electronic method?",
+    "otherElectronicDate": "cyWhen was the energy performance certificate sent?",
+    "otherMethodDetails": "cyHow did you serve the energy performance certificate?",
+    "otherMethodDate": "cyWhen was the energy performance certificate served?"
+  },
+  "hints": {
+    "otherElectronicDetails": "cyFor example, in a group text message"
+  },
+  "errors": {
+    "handedToName": "cyEnter who the energy performance certificate was left with",
+    "emailedTo": "cyEnter the email address the energy performance certificate was sent to",
+    "otherElectronicDetails": "cyEnter how the energy performance certificate was sent",
+    "otherMethodDetails": "cyEnter how you served the energy performance certificate",
+    "date": {
+      "required": "cyEnter the date",
+      "notRealDate": "cyThe date must be a real date",
+      "invalidValue": "cyThe date must be a real date",
+      "futureDate": "cyThe date must be today or in the past",
+      "missingOne": "cyThe date must include a {{missingField}}",
+      "missingTwo": "cyThe date must include a {{first}} and {{second}}",
+      "day": "cyDay",
+      "month": "cyMonth",
+      "year": "cyYear"
+    },
+    "emailedToInvalid": "cyEnter an email address in the correct format, like name@example.com",
+    "methods": "cySelect how you served the energy performance certificate"
+  },
+  "dateErrors": {
+    "postedDate": {
+      "required": "cyEnter the date the energy performance certificate was posted",
+      "notRealDate": "cyThe date the energy performance certificate was posted must be a real date",
+      "invalidValue": "cyThe date the energy performance certificate was posted must be a real date",
+      "futureDate": "cyThe date the energy performance certificate was posted must be today or in the past",
+      "missingOne": "cyThe date the energy performance certificate was posted must include a {{missingField}}",
+      "missingTwo": "cyThe date the energy performance certificate was posted must include a {{first}} and {{second}}"
+    },
+    "deliveredDate": {
+      "required": "cyEnter the date the energy performance certificate was delivered",
+      "notRealDate": "cyThe date the energy performance certificate was delivered must be a real date",
+      "invalidValue": "cyThe date the energy performance certificate was delivered must be a real date",
+      "futureDate": "cyThe date the energy performance certificate was delivered must be today or in the past",
+      "missingOne": "cyThe date the energy performance certificate was delivered must include a {{missingField}}",
+      "missingTwo": "cyThe date the energy performance certificate was delivered must include a {{first}} and {{second}}"
+    },
+    "handedDate": {
+      "required": "cyEnter the date the energy performance certificate was handed over",
+      "notRealDate": "cyThe date the energy performance certificate was handed over must be a real date",
+      "invalidValue": "cyThe date the energy performance certificate was handed over must be a real date",
+      "futureDate": "cyThe date the energy performance certificate was handed over must be today or in the past",
+      "missingOne": "cyThe date the energy performance certificate was handed over must include a {{missingField}}",
+      "missingTwo": "cyThe date the energy performance certificate was handed over must include a {{first}} and {{second}}"
+    },
+    "emailedDate": {
+      "required": "cyEnter the date the email was sent",
+      "notRealDate": "cyThe date the email was sent must be a real date",
+      "invalidValue": "cyThe date the email was sent must be a real date",
+      "futureDate": "cyThe date the email was sent must be today or in the past",
+      "missingOne": "cyThe date the email was sent must include a {{missingField}}",
+      "missingTwo": "cyThe date the email was sent must include a {{first}} and {{second}}"
+    },
+    "otherElectronicDate": {
+      "required": "cyEnter the date the energy performance certificate was sent",
+      "notRealDate": "cyThe date the energy performance certificate was sent must be a real date",
+      "invalidValue": "cyThe date the energy performance certificate was sent must be a real date",
+      "futureDate": "cyThe date the energy performance certificate was sent must be today or in the past",
+      "missingOne": "cyThe date the energy performance certificate was sent must include a {{missingField}}",
+      "missingTwo": "cyThe date the energy performance certificate was sent must include a {{first}} and {{second}}"
+    },
+    "otherMethodDate": {
+      "required": "cyEnter the date the energy performance certificate was served",
+      "notRealDate": "cyThe date the energy performance certificate was served must be a real date",
+      "invalidValue": "cyThe date the energy performance certificate was served must be a real date",
+      "futureDate": "cyThe date the energy performance certificate was served must be today or in the past",
+      "missingOne": "cyThe date the energy performance certificate was served must include a {{missingField}}",
+      "missingTwo": "cyThe date the energy performance certificate was served must include a {{first}} and {{second}}"
+    }
+  },
+  "fieldNames": {
+    "handedToName": "cyThe name of who the energy performance certificate was left with",
+    "otherElectronicDetails": "cyHow the energy performance certificate was sent",
+    "otherMethodDetails": "cyHow you served the energy performance certificate"
+  }
+}

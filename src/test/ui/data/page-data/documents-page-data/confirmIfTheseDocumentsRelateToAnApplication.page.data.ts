@@ -9,7 +9,6 @@ export const confirmIfTheseDocumentsRelateToAnApplication = {
   noCounterClaimHiddenRadioOption: `No, the documents I’m uploading relate to the counterclaim`,
   noMainClaimRadioOption: `No, the documents I’m uploading relate to the main claim`,
   continueButton: `Continue`,
-  cymraegLink: `Cymraeg`,
   backLink: `Back`,
   feedbackLink: `feedback (opens in new tab)`,
   confirmIfTheseErrorMessage: `Confirm if these documents relate to an existing application`,

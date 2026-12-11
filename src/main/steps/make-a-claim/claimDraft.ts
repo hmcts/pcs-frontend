@@ -12,13 +12,20 @@ import { CcdCaseModel } from '@services/ccdCaseData.model';
 import { ccdCaseService } from '@services/ccdCaseService';
 import {
   type CitizenPossessionClaim,
+  ESTATE_MANAGEMENT_GROUND,
+  NOTICE_METHOD_DETAILS,
+  type NoticeMethod,
   OTHER_GROUND,
+  WALES_RENT_ARREARS_GROUNDS,
   claimsRentArrears,
+  groundsNeedingReasons,
   hasRegulatedRentArrearsGround,
   isExcludedClaim,
   isOtherTenancyClaim,
   isRegulatedClaim,
+  isWalesClaimData,
   otherTenancyGroundsNeedingReasons,
+  walesMandatoryGroundsOffered,
 } from '@services/citizenPossessionClaim.interface';
 
 export const MAKE_A_CLAIM_EVENT_ID = 'citizenMakePossessionClaim';
@@ -38,13 +45,135 @@ export function draftClaim(req: Request): CitizenPossessionClaim {
   return cloneDeep(readClaim(req));
 }
 
+/** The rent history each way of proving the arrears keeps; the evidence of the others is dropped. */
+const PROOF_EVIDENCE = {
+  UPLOAD_STATEMENT: 'rentStatementDocuments',
+  TABLE: 'rentHistoryTable',
+} as const;
+
+function keepOnlyProof(rentArrears: NonNullable<CitizenPossessionClaim['rentArrears']>): void {
+  for (const [proofType, evidence] of Object.entries(PROOF_EVIDENCE)) {
+    if (proofType !== rentArrears.proofType) {
+      delete rentArrears[evidence];
+    }
+  }
+}
+
+/** Each required document question for a property in Wales, its documents and its reason for having none. */
+const REQUIRED_DOCUMENTS = [
+  ['hasEnergyPerformanceCertificate', 'energyPerformanceDocuments', 'noEnergyPerformanceCertificateReason'],
+  ['hasGasSafetyReport', 'gasSafetyReportDocuments', 'noGasSafetyReportReason'],
+  [
+    'hasElectricalInstallationConditionReport',
+    'electricalInstallationDocuments',
+    'noElectricalInstallationConditionReason',
+  ],
+] as const;
+
+/**
+ * Keeps only the Wales grounds the occupation contract offers, the estate management grounds while section 160 is
+ * chosen, and the reasons of the grounds still asked one, so changing the contract type or unticking a ground drops
+ * what no longer applies. Whether the claim is for rent arrears is worked out again from the grounds kept.
+ */
+function keepOnlyWalesGroundsOffered(
+  claim: CitizenPossessionClaim,
+  grounds: NonNullable<CitizenPossessionClaim['grounds']>
+): void {
+  if (grounds.walesMandatoryGrounds) {
+    const offered = walesMandatoryGroundsOffered(claim);
+    grounds.walesMandatoryGrounds = grounds.walesMandatoryGrounds.filter(ground => offered.includes(ground));
+  }
+  if (!grounds.walesDiscretionaryGrounds?.includes(ESTATE_MANAGEMENT_GROUND)) {
+    delete grounds.walesEstateManagementGrounds;
+  }
+  if (grounds.walesGroundReasons) {
+    const asked = groundsNeedingReasons(claim);
+    grounds.walesGroundReasons = grounds.walesGroundReasons.filter(item => asked.includes(item.value.ground ?? ''));
+  }
+  if (grounds.walesDiscretionaryGrounds || grounds.walesMandatoryGrounds) {
+    const chosen: string[] = [...(grounds.walesDiscretionaryGrounds ?? []), ...(grounds.walesMandatoryGrounds ?? [])];
+    grounds.hasRentArrearsGrounds = chosen.some(ground => WALES_RENT_ARREARS_GROUNDS.includes(ground)) ? 'YES' : 'NO';
+  }
+}
+
+/** For each "Have you served …?" question in Wales: its answer, its reason for not serving, and how it was served. */
+const SERVED_DOCUMENTS = [
+  ['energyPerformanceServed', 'noEnergyPerformanceServedReason', 'energyPerformanceService'],
+  ['gasSafetyReportServed', 'noGasSafetyReportServedReason', 'gasSafetyReportService'],
+  ['electricalInstallationServed', 'noElectricalInstallationServedReason', 'electricalInstallationService'],
+] as const;
+
+type Tenancy = NonNullable<CitizenPossessionClaim['tenancy']>;
+
+/** The Wales written terms, Rent Smart Wales, deposit, HMO and served-document answers a later answer hides. */
+function normaliseWalesLandlordAnswers(tenancy: Tenancy): void {
+  for (const [answer, documents, reason] of REQUIRED_DOCUMENTS) {
+    if (tenancy[answer] === 'NO') {
+      delete tenancy[documents];
+    }
+    if (tenancy[answer] === 'YES') {
+      delete tenancy[reason];
+    }
+  }
+  for (const [served, reason, service] of SERVED_DOCUMENTS) {
+    if (tenancy[served] === 'NO') {
+      delete tenancy[service];
+    }
+    if (tenancy[served] === 'YES') {
+      delete tenancy[reason];
+    }
+  }
+  if (tenancy.writtenTermsServed === 'NO') {
+    delete tenancy.writtenTermsService;
+    delete tenancy.writtenTermsAvailable;
+    delete tenancy.noWrittenTermsReason;
+    delete tenancy.writtenTermsDocuments;
+  }
+  if (tenancy.writtenTermsAvailable === 'NO') {
+    delete tenancy.writtenTermsDocuments;
+  }
+  if (tenancy.writtenTermsAvailable === 'YES') {
+    delete tenancy.noWrittenTermsReason;
+  }
+  if (tenancy.rentSmartWalesLicensed === 'YES') {
+    delete tenancy.licensedAgentAppointed;
+  }
+  if (tenancy.rentSmartWalesLicensed === 'NO') {
+    delete tenancy.landlordRegistrationNumber;
+  }
+  if (tenancy.rentSmartWalesLicensed !== 'NO' || tenancy.licensedAgentAppointed !== 'YES') {
+    delete tenancy.licensedAgentName;
+    delete tenancy.licensedAgentRegistrationNumber;
+  }
+  if (tenancy.depositReceived === 'NO') {
+    delete tenancy.depositProtected;
+  }
+  if (tenancy.depositProtected !== 'YES') {
+    delete tenancy.depositSchemeNumber;
+  }
+  if (tenancy.depositProtected !== 'NO') {
+    delete tenancy.depositNotProtectedReason;
+  }
+  if (tenancy.houseInMultipleOccupation === 'NO') {
+    delete tenancy.hmoLicenceAvailable;
+    delete tenancy.noHmoLicenceReason;
+    delete tenancy.hmoLicenceDocuments;
+  }
+  if (tenancy.hmoLicenceAvailable === 'NO') {
+    delete tenancy.hmoLicenceDocuments;
+  }
+  if (tenancy.hmoLicenceAvailable === 'YES') {
+    delete tenancy.noHmoLicenceReason;
+  }
+}
+
 /**
  * Drops answers a later change made unreachable, so the saved claim never holds details for a question the
  * claimant no longer sees.
  */
 export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossessionClaim {
   const normalised = cloneDeep(claim);
-  const { claimant, tenancy, grounds } = normalised;
+  const { claimant, tenancy, grounds, notice } = normalised;
 
   if (claimant?.individualOrOrganisation === 'INDIVIDUAL') {
     delete claimant.organisationName;
@@ -92,6 +221,9 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   }
   if (tenancy?.tenancyType && tenancy.tenancyType !== 'OTHER') {
     delete tenancy.otherTenancyTypeDetails;
+  }
+  if (tenancy?.occupationContractType && tenancy.occupationContractType !== 'OTHER') {
+    delete tenancy.otherOccupationContractDetails;
   }
   if (tenancy?.tenancyAgreementAvailable === 'NO') {
     delete tenancy.tenancyAgreementDocuments;
@@ -150,6 +282,10 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
       delete grounds.otherGrounds;
       delete grounds.otherGroundsDetails;
       delete grounds.groundReasons;
+      delete grounds.walesDiscretionaryGrounds;
+      delete grounds.walesMandatoryGrounds;
+      delete grounds.walesEstateManagementGrounds;
+      delete grounds.walesGroundReasons;
       if (grounds.otherTenancyGroundReasons) {
         const asked: readonly string[] = otherTenancyGroundsNeedingReasons(normalised);
         grounds.otherTenancyGroundReasons = grounds.otherTenancyGroundReasons.filter(item =>
@@ -163,6 +299,12 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   } else if (grounds) {
     delete grounds.otherTenancyGrounds;
     delete grounds.otherTenancyGroundReasons;
+    if (isWalesClaimData(normalised)) {
+      keepOnlyWalesGroundsOffered(normalised, grounds);
+    }
+  }
+  if (tenancy) {
+    normaliseWalesLandlordAnswers(tenancy);
   }
   if (grounds?.hasRentArrearsGrounds === 'NO') {
     delete grounds.rentArrearsGrounds;
@@ -171,6 +313,7 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
       delete normalised.rentArrears;
     }
   }
+  const { rentArrears } = normalised;
   if (grounds?.otherGrounds && !grounds.otherGrounds.includes(OTHER_GROUND)) {
     delete grounds.otherGroundsDetails;
   }
@@ -178,6 +321,67 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
     delete grounds.otherGrounds;
     delete grounds.otherGroundsDetails;
     delete grounds.groundReasons;
+  }
+  if (notice?.noticeServed === 'NO') {
+    normalised.notice = { noticeServed: 'NO', noNoticeReason: notice.noNoticeReason };
+  }
+  if (rentArrears && (notice?.noticeServed === 'NO' || !claimsRentArrears(normalised))) {
+    delete rentArrears.arrearsAtNoticeDate;
+  }
+  if (notice?.noticeMethods) {
+    const details = notice as Record<string, unknown>;
+    for (const [method, { date, details: detail }] of Object.entries(NOTICE_METHOD_DETAILS)) {
+      if (!notice.noticeMethods.includes(method as NoticeMethod)) {
+        delete details[date];
+        if (detail) {
+          delete details[detail];
+        }
+      }
+    }
+  }
+  if (notice?.noticeType && notice.noticeType !== 'OTHER') {
+    delete notice.noticeTypeOther;
+  }
+  // England and Wales ask different notice types, so a change of country drops the other country's answer
+  if (notice && isWalesClaimData(normalised)) {
+    delete notice.noticeType;
+    delete notice.noticeTypeOther;
+  } else if (notice) {
+    delete notice.walesNoticeType;
+  }
+  if (notice?.noticeAvailable === 'NO') {
+    delete notice.noticeDocuments;
+  }
+  if (notice?.noticeAvailable === 'YES') {
+    delete notice.noticeUnavailableReason;
+  }
+  if (rentArrears) {
+    delete rentArrears.otherFrequencyDetails;
+  }
+  if (rentArrears?.rentFrequency && rentArrears.rentFrequency !== 'OTHER') {
+    delete rentArrears.rentPaymentPattern;
+  }
+  if (rentArrears?.rentFrequency && rentArrears.rentFrequency !== 'MONTHLY') {
+    delete rentArrears.rentDueDay;
+  }
+  if (rentArrears?.rentFrequency && rentArrears.rentFrequency !== 'WEEKLY') {
+    delete rentArrears.rentDueWeekday;
+  }
+  // Only an informal arrangement is proved by upload alone. Until "How do they pay their rent?" is answered, a
+  // statement created for weekly or monthly rent, and its payments, are kept for rent paid at fixed intervals.
+  if (rentArrears?.rentFrequency === 'OTHER' && rentArrears.rentPaymentPattern === 'INFORMAL') {
+    rentArrears.proofType = 'UPLOAD_STATEMENT';
+  }
+  if (rentArrears && rentArrears.proofType !== 'TABLE') {
+    delete rentArrears.rentDueDay;
+    delete rentArrears.rentDueWeekday;
+  }
+  if (rentArrears && (rentArrears.proofType !== 'TABLE' || rentArrears.rentFrequency !== 'OTHER')) {
+    delete rentArrears.rentIntervalCount;
+    delete rentArrears.rentIntervalUnit;
+  }
+  if (rentArrears?.proofType) {
+    keepOnlyProof(rentArrears);
   }
   return normalised;
 }
@@ -238,9 +442,19 @@ export function answeredClaim(req: Request, apply: (claim: CitizenPossessionClai
   };
 }
 
-function sendDraft(accessToken: string, caseId: string, normalised: CitizenPossessionClaim): Promise<CcdCase> {
+function withoutSaveForLater(claim: CitizenPossessionClaim): CitizenPossessionClaim {
+  const { saveForLater: _saveForLater, ...answers } = claim;
+  return answers;
+}
+
+function sendDraft(
+  accessToken: string,
+  caseId: string,
+  normalised: CitizenPossessionClaim,
+  savedForLater: boolean
+): Promise<CcdCase> {
   return ccdCaseService.updateDraft(MAKE_A_CLAIM_DRAFT_EVENT, accessToken, caseId, {
-    citizenPossessionClaim: normalised,
+    citizenPossessionClaim: { ...withoutSaveForLater(normalised), ...(savedForLater ? { saveForLater: 'YES' } : {}) },
   });
 }
 
@@ -250,7 +464,7 @@ export async function saveClaimDraftForCase(
   caseId: string,
   claim: CitizenPossessionClaim
 ): Promise<CcdCase> {
-  return sendDraft(accessToken, caseId, normaliseClaim(claim));
+  return sendDraft(accessToken, caseId, normaliseClaim(claim), false);
 }
 
 /**
@@ -259,7 +473,13 @@ export async function saveClaimDraftForCase(
  * sets and returns them in any order.
  */
 function answersOf(claim: CitizenPossessionClaim | undefined): unknown {
-  const { draftVersion: _version, propertyAddress: _address, confirmedSections: _confirmed, ...answers } = claim ?? {};
+  const {
+    draftVersion: _version,
+    propertyAddress: _address,
+    confirmedSections: _confirmed,
+    saveForLater: _later,
+    ...answers
+  } = claim ?? {};
   const withoutIds = (value: unknown): unknown => {
     if (Array.isArray(value)) {
       const items = value.map(withoutIds);
@@ -286,7 +506,8 @@ export function answersChanged(saved: CitizenPossessionClaim, updated: CitizenPo
  * Saves the claim as the version the page was showing, and keeps the request's case in step with it. A save
  * refused because another tab saved first stays refused, but a repeat of a save that already went through (a
  * double click) is taken as done. The summaries the claimant has confirmed are kept as saved unless
- * `confirmedSections` gives them, never as `claim` holds them.
+ * `confirmedSections` gives them, never as `claim` holds them. A save made with Save for later tells pcs-api so,
+ * which emails the claimant that their claim is saved.
  */
 export async function saveClaimDraft(
   req: Request,
@@ -304,7 +525,8 @@ export async function saveClaimDraft(
   });
   let saved: CitizenPossessionClaim | undefined;
   try {
-    saved = (await sendDraft(accessToken, validatedCase.id, normalised)).data?.citizenPossessionClaim;
+    const savedForLater = req.body?.action === 'saveForLater';
+    saved = (await sendDraft(accessToken, validatedCase.id, normalised, savedForLater)).data?.citizenPossessionClaim;
   } catch (error) {
     if (!(error instanceof CallbackRejectedError && error.reasons.includes('DRAFT_CHANGED'))) {
       throw error;

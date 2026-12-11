@@ -9,7 +9,6 @@ export const confirmIfTheseDocumentsRelateToAnApplication = {
   noCounterClaimHiddenRadioOption: `Nac ydy, mae'r dogfennau rwy'n eu huwchlwytho yn ymwneud â'r gwrth-hawliad`,
   noMainClaimRadioOption: `Nac ydy, mae'r dogfennau rwy'n eu huwchlwytho yn ymwneud â'r prif hawliad`,
   continueButton: `Parhau`,
-  cymraegLink: `Cymraeg`,
   backLink: `Yn ôl`,
   feedbackLink: `adborth (yn agor mewn tab newydd)`,
   confirmIfTheseErrorMessage: `Cadarnhewch a yw'r dogfennau hyn yn ymwneud â chais sy'n bodoli eisoes`,

@@ -104,6 +104,7 @@ describe('makeAClaimSectionConfirmation', () => {
       'notice',
       'rentArrears',
       'circumstances',
+      'walesDocuments',
     ]);
     expect(makeAClaimSectionConfirmation.confirmationCompletes).toBe(false);
   });
