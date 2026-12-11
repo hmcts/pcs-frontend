@@ -27,7 +27,7 @@ import { ccdCaseService } from '@services/ccdCaseService';
 import { getPaymentSessionState, persistPaymentSessionState } from '@services/paymentSessionService';
 import { getPaymentOutcome, paymentService } from '@services/pcsApi/paymentService';
 import { formatCaseReferenceForDisplay, sanitiseCaseReference } from '@utils/caseReference';
-import { isClaimantOfCase } from '@utils/claimantClaims';
+import { findClaimantClaim, isClaimantOfCase, sessionUserId } from '@utils/claimantClaims';
 import { safeRedirect303 } from '@utils/safeRedirect';
 
 const logger = Logger.getLogger('makeAClaim');
@@ -131,6 +131,21 @@ function caseReferenceOf(req: Request): string {
   return caseReference;
 }
 
+/**
+ * The pages of a submitted claim are the claimant's alone, as the claimant dashboard is: a user who can read the
+ * case without having made the claim, such as its defendant, is shown it as not found. It asks CCD for the user's
+ * role on this one case rather than searching, so it holds straight after the claim is submitted.
+ */
+async function requireClaimant(req: Request, caseReference: string): Promise<void> {
+  const accessToken = req.session.user?.accessToken;
+  if (!accessToken) {
+    throw new HTTPError('Authentication required', 401);
+  }
+  if (!(await findClaimantClaim(accessToken, sessionUserId(req), caseReference))) {
+    throw new HTTPError('Case not found', 404);
+  }
+}
+
 function pageContent(req: Request, keys: string[], prefix: string): Record<string, unknown> {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   return {
@@ -144,6 +159,7 @@ function registerSubmittedClaimRoutes(app: Application): void {
   app.get(PAY_CLAIM_FEE_ROUTE, oidcMiddleware, async (req: Request, res: Response, next: NextFunction) => {
     try {
       const caseReference = caseReferenceOf(req);
+      await requireClaimant(req, caseReference);
       const fee = await claimFeeFor(req, caseReference);
       if (!fee || fee.paid || (await cardPaymentSucceeded(req, caseReference))) {
         return res.redirect(303, makeAClaimPath(CLAIM_SUBMITTED_ROUTE, caseReference));
@@ -179,6 +195,7 @@ function registerSubmittedClaimRoutes(app: Application): void {
   app.get(PAY_CLAIM_FEE_START_ROUTE, oidcMiddleware, async (req: Request, res: Response, next: NextFunction) => {
     try {
       const caseReference = caseReferenceOf(req);
+      await requireClaimant(req, caseReference);
       const fee = await claimFeeFor(req, caseReference);
       if (!fee || fee.paid || (await cardPaymentSucceeded(req, caseReference))) {
         return res.redirect(303, makeAClaimPath(CLAIM_SUBMITTED_ROUTE, caseReference));
@@ -204,6 +221,9 @@ function registerSubmittedClaimRoutes(app: Application): void {
       });
       return res.redirect(303, payment.nextUrl);
     } catch (error) {
+      if (error instanceof HTTPError) {
+        return next(error);
+      }
       logger.error('Failed to start the claim fee card payment', error);
       const caseReference = sanitiseCaseReference(String(req.params.caseReference ?? ''));
       return caseReference
@@ -215,6 +235,7 @@ function registerSubmittedClaimRoutes(app: Application): void {
   app.get(CLAIM_SUBMITTED_ROUTE, oidcMiddleware, async (req: Request, res: Response, next: NextFunction) => {
     try {
       const caseReference = caseReferenceOf(req);
+      await requireClaimant(req, caseReference);
       const state = (await ccdCaseService.getCaseById(req.session.user?.accessToken as string, caseReference)).state;
       if (state === AWAITING_SUBMISSION) {
         return res.redirect(303, taskListPath(caseReference));

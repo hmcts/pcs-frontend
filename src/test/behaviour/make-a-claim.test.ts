@@ -3883,18 +3883,26 @@ describe('review fixes', () => {
       expect(close?.getAttribute('href')).toBe(`/case/${CASE_REFERENCE}/claimant-dashboard`);
     });
 
-    it('returns to the claims list and the case documents when there is no claimant dashboard for the case', async () => {
+    it.each([
+      `/case/${CASE_REFERENCE}/pay-claim-fee`,
+      `/case/${CASE_REFERENCE}/pay-claim-fee/start`,
+      `/case/${CASE_REFERENCE}/claim-submitted?status=success`,
+    ])('does not show %s to a user who did not make the claim', async path => {
       app = await bootMakeAClaim();
       givenClaim(FEE, 'CASE_ISSUED');
       ccd.storedCaseIsTheirs = false;
-      const page = new JSDOM((await app.get(`/case/${CASE_REFERENCE}/claim-submitted?status=success`)).text).window
-        .document;
-      const close = [...page.querySelectorAll('a.govuk-button')].find(
-        a => a.textContent?.trim() === 'Close and return to case overview'
-      );
-      expect(close?.getAttribute('href')).toBe('/claims');
-      const link = [...page.querySelectorAll('a.govuk-link')].find(a => a.textContent === 'View your claim form');
-      expect(link?.getAttribute('href')).toBe(`/case/${CASE_REFERENCE}/view-documents`);
+
+      expect((await app.get(path)).status).toBe(404);
+    });
+
+    it('does not loop a user who did not make the claim between a failing journey page and the pay page', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(SUBMITTABLE, 'CASE_ISSUED');
+      ccd.storedCaseIsTheirs = false;
+
+      const submitted = await app.post(claimPath('check-your-answers'), SIGNED);
+      expect(submitted.location).toBe(`/case/${CASE_REFERENCE}/pay-claim-fee`);
+      expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).status).toBe(404);
     });
 
     it('says the payment is being processed while GOV.UK Pay has not finished it', async () => {
