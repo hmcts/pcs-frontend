@@ -3,7 +3,7 @@ import type { Request } from 'express';
 
 import { HTTPError } from '../../HttpError';
 
-import type { CuiRaFlags, CuiRaInvocationRequest } from './cuiRa.interface';
+import type { CuiRaFlagDetailInCollection, CuiRaFlags, CuiRaInvocationRequest } from './cuiRa.interface';
 import { cuiRaService } from './cuiRaService';
 import { toCuiRaFlags } from './flagMapping';
 
@@ -77,20 +77,30 @@ export async function startYourSupport(req: Request): Promise<string> {
 // Adjustments already captured for this defendant, used to pre-populate the microsite.
 async function resolveExistingFlags(accessToken: string, validatedCase: CcdCaseModel): Promise<CuiRaFlags> {
   const partyName = resolveDefendantPartyName(validatedCase);
+  const { supportFlags } = await ccdCaseService.getDefendantSupport(accessToken, validatedCase.id);
+  const partyDetails = supportFlags ? toCuiRaFlags(supportFlags).details : [];
 
   if (isDefendantResponseSubmitted(validatedCase.data)) {
-    const { supportFlags } = await ccdCaseService.getDefendantSupport(accessToken, validatedCase.id);
     return {
       partyName: supportFlags?.partyName || partyName,
       roleOnCase: DEFENDANT_ROLE_ON_CASE,
-      details: supportFlags ? toCuiRaFlags(supportFlags).details : [],
+      details: partyDetails,
     };
   }
 
   const storedFlags = validatedCase.data?.possessionClaimResponse?.defendantFlags;
+  const draftDetails = storedFlags ? toCuiRaFlags(storedFlags).details : [];
   return {
     partyName,
     roleOnCase: DEFENDANT_ROLE_ON_CASE,
-    details: storedFlags ? toCuiRaFlags(storedFlags).details : [],
+    details: mergeWithDraft(partyDetails, draftDetails),
   };
+}
+
+function mergeWithDraft(
+  partyDetails: CuiRaFlagDetailInCollection[],
+  draftDetails: CuiRaFlagDetailInCollection[]
+): CuiRaFlagDetailInCollection[] {
+  const draftIds = new Set(draftDetails.map(detail => detail.id).filter((id): id is string => Boolean(id)));
+  return [...partyDetails.filter(detail => !detail.id || !draftIds.has(detail.id)), ...draftDetails];
 }
