@@ -1095,9 +1095,8 @@ describe('confirm order review', () => {
 
       expect(await recorded()).toEqual([GA1, GA2]);
       expect((await offered()).map(({ checked }) => checked)).toEqual([true, true]);
-      // The Judge's decision is issued as the Judge made it; the one court staff add is in the order's wording.
       expect(await issuedDecisions()).toEqual([
-        { genAppId: 'gen-app-1', decision: 'DISMISSED' },
+        { genAppId: 'gen-app-1', decision: 'DISPOSED' },
         { genAppId: 'gen-app-2', decision: 'DISPOSED' },
       ]);
     });
@@ -1108,7 +1107,7 @@ describe('confirm order review', () => {
       await app.post(RECORD, recordAnswers({ 'final-order': 'yes', 'resolved-applications': 'gen-app-1' }));
 
       expect(await recorded()).toEqual([GA1]);
-      expect(await issuedDecisions()).toEqual([{ genAppId: 'gen-app-1', decision: 'DISMISSED' }]);
+      expect(await issuedDecisions()).toEqual([{ genAppId: 'gen-app-1', decision: 'DISPOSED' }]);
     });
 
     it('leaves open an application the Judge disposed of when court staff clear it', async () => {

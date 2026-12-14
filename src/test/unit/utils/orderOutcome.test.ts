@@ -14,13 +14,12 @@ describe('orderOutcome', () => {
         'outright-possession': 'forthwith',
       })
     ).toEqual([
-      { genAppId: 'a', decision: 'HEARING_ADJOURNED' },
-      { genAppId: 'c', decision: 'STRUCK_OUT' },
+      { genAppId: 'a', decision: 'DISPOSED' },
+      { genAppId: 'c', decision: 'DISPOSED' },
       { genAppId: 'd', decision: 'LISTED' },
-      // A freeform decision is in the order's wording, which alone says how the application is dealt with.
       { genAppId: 'e', decision: 'DISPOSED' },
-      { genAppId: 'f', decision: 'DISMISSED' },
-      { genAppId: 'g', decision: 'ENFORCEMENT_SUSPENDED' },
+      { genAppId: 'f', decision: 'DISPOSED' },
+      { genAppId: 'g', decision: 'DISPOSED' },
     ]);
     expect(applicationDecisions({ 'app-h-decision': 'applicant-wording' })).toEqual([
       { genAppId: 'h', decision: 'DISPOSED' },
@@ -29,9 +28,7 @@ describe('orderOutcome', () => {
 
   it('disposes of an application on any decision but listing it for a hearing', () => {
     expect(disposes('LISTED')).toBe(false);
-    expect(
-      (['DISPOSED', 'DISMISSED', 'STRUCK_OUT', 'HEARING_ADJOURNED', 'ENFORCEMENT_SUSPENDED'] as const).map(disposes)
-    ).toEqual([true, true, true, true, true]);
+    expect(disposes('DISPOSED')).toBe(true);
   });
 
   it('says whether the judge transfers enforcement to the High Court', () => {

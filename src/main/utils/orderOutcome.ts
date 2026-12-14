@@ -6,26 +6,12 @@ import type { FormData } from '@utils/orderCase';
  * This is the only place that reads the make order form's field names to say so; pcs-api never reads them.
  */
 
-/**
- * What an order decides about an application: dismissed, struck out, granted by adjourning the hearing or suspending
- * enforcement, disposed of in the order's own wording, which alone says how, or listed for a hearing. Every decision
- * but listing it disposes of the application, which closes it.
- */
-export type GenAppDecision =
-  'DISPOSED' | 'DISMISSED' | 'STRUCK_OUT' | 'HEARING_ADJOURNED' | 'ENFORCEMENT_SUSPENDED' | 'LISTED';
-
-// The make order form's decisions that say what was decided; a freeform one, or the applicant's wording, does not.
-const DECISIONS: Record<string, GenAppDecision> = {
-  list: 'LISTED',
-  dismiss: 'DISMISSED',
-  'strike-out': 'STRUCK_OUT',
-  adjourn: 'HEARING_ADJOURNED',
-  suspend: 'ENFORCEMENT_SUSPENDED',
-};
+/** Whether an order disposes of an application, which closes it, or lists it for a hearing, which leaves it open. */
+export type GenAppDecision = 'DISPOSED' | 'LISTED';
 
 /** Whether a decision disposes of its application, which closes it. */
 export function disposes(decision: GenAppDecision): boolean {
-  return decision !== 'LISTED';
+  return decision === 'DISPOSED';
 }
 
 export interface ApplicationDecision {
@@ -72,8 +58,8 @@ function isoDate(formData: FormData, prefix: string): string | undefined {
 }
 
 /**
- * What the order decides about each application it deals with, as the judge's answers say. "Not dealt with" leaves one
- * as it is; anything else but listing disposes of it.
+ * The applications the order disposes of or lists for a hearing. "Not dealt with" leaves one as it is; anything else
+ * but listing disposes of it, whatever the order's wording says was decided.
  */
 export function applicationDecisions(formData: FormData = {}): ApplicationDecision[] {
   return Object.entries(formData).flatMap(([field, value]) => {
@@ -82,7 +68,7 @@ export function applicationDecisions(formData: FormData = {}): ApplicationDecisi
     if (!genAppId || !answer || answer === 'none') {
       return [];
     }
-    return [{ genAppId, decision: DECISIONS[answer] ?? 'DISPOSED' }];
+    return [{ genAppId, decision: answer === 'list' ? 'LISTED' : 'DISPOSED' }];
   });
 }
 

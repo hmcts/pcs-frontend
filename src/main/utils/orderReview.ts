@@ -261,7 +261,7 @@ export function validateProceedToIssue(review: OrderReviewSession): ValidationIs
 
 // What the judge's answer on an application did to it, as court staff are told it.
 const DECIDED: Record<string, string> = {
-  adjourn: 'The Judge adjourned this application.',
+  adjourn: 'The Judge granted this application: the hearing is adjourned.',
   suspend: 'The Judge suspended enforcement on conditions.',
   dismiss: 'The Judge dismissed this application.',
   'strike-out': 'The Judge struck out this application.',
@@ -296,17 +296,15 @@ export function resolvableApplications({ order, caseContext }: OrderReviewSessio
 
 /**
  * What the order decides about each application: those the judge listed for a hearing, which stay open, and those
- * court staff say it resolves, which start as the ones the judge's answers dispose of. One the judge decided is
- * resolved as the judge decided it; one court staff add is resolved by the order's wording, which alone says how.
+ * court staff say it resolves, which start as the ones the judge's answers dispose of.
  */
 export function issuedDecisions(review: OrderReviewSession): ApplicationDecision[] {
   const judges = applicationDecisions(review.order.formData);
-  const decided = new Map(judges.map(({ genAppId, decision }) => [genAppId, decision]));
   return [
     ...judges.filter(({ decision }) => !disposes(decision)),
     ...resolvableApplications(review)
       .filter(({ id }) => review.answers.resolvedApplications?.includes(id))
-      .map(({ id }) => ({ genAppId: id, decision: decided.get(id) ?? ('DISPOSED' as const) })),
+      .map(({ id }) => ({ genAppId: id, decision: 'DISPOSED' as const })),
   ];
 }
 
