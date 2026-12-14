@@ -401,12 +401,7 @@ describe('reasonableAdjustmentsCallback routes', () => {
 
     await getHandler()(buildReq(), res);
 
-    expect(mockSafeRedirect303).toHaveBeenCalledWith(
-      res,
-      `${errorUrl}?duplicateFlag=1`,
-      '/case/123',
-      ['/case']
-    );
+    expect(mockSafeRedirect303).toHaveBeenCalledWith(res, `${errorUrl}?duplicateFlag=1`, '/case/123', ['/case']);
   });
 
   describe('after the response has been submitted', () => {
