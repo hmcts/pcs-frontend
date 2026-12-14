@@ -161,6 +161,30 @@ describe('normaliseClaim', () => {
     expect(normaliseClaim(claim)).not.toBe(claim);
   });
 
+  describe('the other information', () => {
+    it('drops the other reasons details once the claimant says there are none', () => {
+      expect(
+        normaliseClaim({ otherInformation: { hasOtherReasons: 'NO', otherReasonsDetail: 'The tenant sublet' } })
+      ).toEqual({ otherInformation: { hasOtherReasons: 'NO' } });
+    });
+
+    it('keeps the other reasons details when there are other reasons', () => {
+      const claim = { otherInformation: { hasOtherReasons: 'YES' as const, otherReasonsDetail: 'The tenant sublet' } };
+      expect(normaliseClaim(claim)).toEqual(claim);
+    });
+
+    it('keeps the files, the general application answer and the Wales checklist', () => {
+      const claim = {
+        otherInformation: {
+          otherDocuments: [],
+          generalApplicationIntent: 'YES' as const,
+          uploadedDocumentChecklist: ['DEPOSIT_SCHEME' as const],
+        },
+      };
+      expect(normaliseClaim(claim)).toEqual(claim);
+    });
+  });
+
   describe('the notice', () => {
     it('keeps only the reason once the claimant says no notice was served', () => {
       expect(
