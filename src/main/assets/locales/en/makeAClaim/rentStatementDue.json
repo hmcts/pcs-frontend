@@ -1,0 +1,27 @@
+{
+  "heading": "Change the date or amount of rent due ({{periodStart}} to {{periodEnd}})",
+  "labels": {
+    "amountDue": "Amount due",
+    "dateDue": "Date due"
+  },
+  "hints": {
+    "dateDue": "For example, 27 9 2022"
+  },
+  "errors": {
+    "amountDue": "Enter the amount of rent due",
+    "amountDueInvalid": "Enter the amount of rent due as an amount of money more than 0, like 1000 or 1000.50",
+    "beforePeriodStart": "The date rent was due must be the same as or after {{periodStart}}, the first day of this period",
+    "afterPeriodEnd": "The date rent was due must be the same as or before {{periodEnd}}, the last day of this period",
+    "date": {
+      "required": "Enter the date the rent was due",
+      "notRealDate": "The date the rent was due must be a real date",
+      "invalidValue": "The date the rent was due must be a real date",
+      "futureDate": "The date the rent was due must be today or in the past",
+      "missingOne": "The date the rent was due must include a {{missingField}}",
+      "missingTwo": "The date the rent was due must include a {{first}} and {{second}}",
+      "day": "Day",
+      "month": "Month",
+      "year": "Year"
+    }
+  }
+}

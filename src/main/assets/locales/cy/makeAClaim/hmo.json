@@ -1,0 +1,7 @@
+{
+  "pageTitle": "cyIs the property a House in Multiple Occupation (HMO)?",
+  "question": "cyIs the property a House in Multiple Occupation (HMO)?",
+  "errors": {
+    "houseInMultipleOccupation": "cySelect whether the property is a House in Multiple Occupation"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "pageTitle": "How often should the defendant pay rent?",
+  "heading": "How often should the defendant pay rent?",
+  "intervalLegend": "Rent is due every",
+  "labels": {
+    "rentIntervalCount": "Number",
+    "rentIntervalUnit": "Interval"
+  },
+  "options": {
+    "CHOOSE": "Choose interval",
+    "DAYS": "Days",
+    "WEEKS": "Weeks",
+    "MONTHS": "Months",
+    "YEARS": "Years"
+  },
+  "errors": {
+    "rentIntervalCount": "Enter how often rent is due",
+    "rentIntervalCountInvalid": "Enter how often rent is due as a whole number from 1 to 999",
+    "rentIntervalUnit": "Select whether rent is due every number of days, weeks, months or years",
+    "tooManyPeriods": "The rent statement would then cover more than {{limit}} rent periods. Change the start date to a later one first"
+  }
+}

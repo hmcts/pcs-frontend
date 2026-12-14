@@ -74,6 +74,25 @@ describe('make an order: switching order type', () => {
     expect(wording).not.toContain('give up possession');
   });
 
+  it('lets the judge add words within the dismissal, which stay when it becomes a strike out', async () => {
+    const page = await openPage((await app.get(PAGE)).text);
+    answerEveryOrderType();
+    selectTab('tab-strike-out');
+    const clause = document.querySelector('#order-editor .ProseMirror > ol > li p')!;
+    const wording = [...clause.childNodes].find(node => node.nodeType === Node.TEXT_NODE);
+    expect(wording?.textContent).toBe("The Claimant's claim is ");
+
+    // As typing does, this changes the text on the page, which the editor then reads.
+    wording!.textContent += 'summarily ';
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(page.documentText()).toContain("The Claimant's claim is summarily dismissed.");
+
+    check('strike-claim-outcome', 'struck-out');
+    expect((await app.post(PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
+    const [sent] = submittedOrders() as unknown as SentOrder[];
+    expect(renderText(sent.order.docweaveSnapshot)).toContain("The Claimant's claim is summarily struck out.");
+  });
+
   /** Saves the strike out/dismiss order, then has the case hold it with its claim's clauses rearranged as given. */
   async function saveRearranged(rearrange: (clauses: ClauseNode[]) => ClauseNode[]): Promise<void> {
     const page = await openPage((await app.get(PAGE)).text);

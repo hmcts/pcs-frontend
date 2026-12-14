@@ -161,6 +161,7 @@ describe('make an order: deciding applications', () => {
       check('claim-order', 'yes');
       selectTab('tab-adjournment');
       check('adj-type', 'generally');
+      uncheck('adj-gen-current-rent', 'yes');
       check('app-gen-app-2-decision', 'dismiss');
 
       const text = page.documentText();
@@ -185,6 +186,7 @@ describe('make an order: deciding applications', () => {
       check('claim-order', 'yes');
       selectTab('tab-adjournment');
       check('adj-type', 'generally');
+      uncheck('adj-gen-current-rent', 'yes');
       expect(ordered(page.documentText())).toEqual([
         'IT IS ORDERED THAT:',
         'The claim is adjourned generally with liberty to restore by application by any party on notice to all other parties.',
@@ -324,8 +326,8 @@ describe('make an order: deciding applications', () => {
       check(`${P}-list-directions`, 'defence');
       typeDate(`${P}-list-defence-date`, '20', '10', '2026');
       expect(ordered(page.orderText()).slice(1)).toEqual([
-        "The Defendant's application dated 1 October 2026 shall be listed for a hearing on notice to all parties on 2 November 2026 at 10:30am with a time estimate of 30 minutes.",
-        'The Defendant must submit a defence to the Court and all other parties by 4pm on 20 October 2026.',
+        "The Defendant's application dated 1 October 2026 shall be listed for a hearing on notice to all parties on 2 November 2026 at 10:30am with a time estimate of 30 minutes. The hearing will be in person.",
+        'The Defendant must, by 4pm on 20 October 2026, submit to the Court a defence.',
       ]);
     });
   });
@@ -358,8 +360,11 @@ describe('make an order: deciding applications', () => {
       type(`${P}-adjourn-specific-time`, '10:30');
       type(`${P}-adjourn-time-estimate-minutes`, '30');
       expect(ordered(page.orderText()).slice(1)).toEqual([
-        'The hearing is adjourned to 2 November 2026 at 10:30am with a time estimate of 30 minutes.',
+        'The hearing is adjourned to 2 November 2026 at 10:30am with a time estimate of 30 minutes. The hearing will be in person.',
       ]);
+      check(`${P}-adjourn-format`, 'video');
+      expect(page.orderText()).toContain('The hearing will be by video.');
+      check(`${P}-adjourn-format`, 'in-person');
       expect((await app.post(TASK_PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
       const [submitted] = submittedOrders() as { order: Record<string, unknown> }[];
       expect(submitted.order.applicationDecisions).toEqual([{ genAppId: 'gen-app-1', decision: 'DISPOSED' }]);
@@ -433,7 +438,7 @@ describe('make an order: deciding applications', () => {
 
       typeDate(`${P}-list-hearing-date-next-list`, '2', '11', '2026');
       expect(ordered(correctedPage.orderText()).slice(1)).toEqual([
-        "The Defendant's application dated 1 October 2026 shall be listed for a hearing without notice to the other parties on the next available possession list after 2 November 2026 with a time estimate of 30 minutes. Further details of the hearing will be provided by the Court.",
+        "The Defendant's application dated 1 October 2026 shall be listed for a hearing without notice to the other parties on the next available possession list after 2 November 2026 with a time estimate of 30 minutes. The hearing will be in person. Further details of the hearing will be provided by the Court.",
       ]);
     });
   });
@@ -461,7 +466,7 @@ describe('make an order: deciding applications', () => {
       expect(conditions.hidden).toBe(false);
       const rejected = await app.post(WARRANT_PAGE, page.body('SUBMIT_FOR_REVIEW'));
       expect(rejected.text).toContain('Enter valid arrears');
-      expect(rejected.text).toContain('Select a one-off payment or instalments');
+      expect(rejected.text).toContain('Select a one-off payment or regular payments');
 
       type(`${W}-suspension-arrears`, '850');
       check(`${W}-suspension-payment-terms`, 'instalments');
@@ -472,8 +477,8 @@ describe('make an order: deciding applications', () => {
         'UPON the Court considering the papers without a hearing',
         "AND UPON considering the Second Defendant's application dated 9 October 2026",
         'IT IS ORDERED THAT:',
-        'Enforcement of the possession order is suspended on condition that the Defendants pay (i) the rent as it falls due plus (ii) the arrears of £850.00 by payments of £25.00 to the Claimant every week, the first instalment to be paid on or before 6 November 2026.',
-        'Payment of the above instalments made to the Claimant shall be applied first to any arrears prior to any order for costs.',
+        'Enforcement of the possession order is suspended on condition that the Defendants pay (i) the rent as it falls due plus (ii) the arrears of £850.00 by payments of £25.00 to the Claimant every week, the first payment to be made on or before 6 November 2026.',
+        'The above payments made to the Claimant shall be applied first to any arrears prior to any order for costs.',
       ]);
       expect((await app.post(WARRANT_PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
     });

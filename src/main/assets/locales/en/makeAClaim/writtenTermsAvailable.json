@@ -1,0 +1,14 @@
+{
+  "pageTitle": "Can you upload a copy of the written terms of the occupation contract?",
+  "question": "Can you upload a copy of the written terms of the occupation contract?",
+  "labels": {
+    "noWrittenTermsReason": "Tell us why you do not have a copy"
+  },
+  "errors": {
+    "writtenTermsAvailable": "Select whether you can upload a copy of the written terms",
+    "noWrittenTermsReason": "Tell us why you do not have a copy of the written terms"
+  },
+  "fieldNames": {
+    "noWrittenTermsReason": "Your reason for not having a copy of the written terms"
+  }
+}
