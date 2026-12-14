@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 
-import { type Page, expect } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 
 import { formatCaseReferenceForDisplay } from '../../../../main/utils/caseReference';
 import { ENABLE_CUI_YOUR_SUPPORT } from '../../../../main/utils/cuiYourSupportFlags';
@@ -639,15 +639,21 @@ export const GENERATED_RENT_STATEMENT: GeneratedDocument = {
  * generated after the payment callback reaches pcs-api, so the page is reloaded until they appear.
  */
 export async function viewGeneratedDocuments(page: Page, documents: GeneratedDocument[] = [CLAIM_FORM]): Promise<void> {
+  const waitMs = 240_000;
+  // The wait comes on top of a whole claim journey, so the test gets that long again rather than timing out first.
+  test.info().setTimeout(test.info().timeout + waitMs);
   const caseReference = caseReferenceOnPage(page);
   await performAction('navigateToUrl', `${process.env.TEST_URL}/case/${caseReference}/${viewDocuments.pageSlug}`);
   await performAction('validateViewDocuments', {
-    timeout: 240_000,
+    timeout: waitMs,
     documents: documents.map(document => ({ ...document, submittedDate: viewDocuments.getSubmittedDate() })),
   });
 
-  for (const { documentName } of documents) {
-    const href = await page.getByRole('link', { name: documentName, exact: true }).getAttribute('href');
+  for (const { sectionHeader, documentName } of documents) {
+    const section = page.locator('.govuk-summary-card').filter({
+      has: page.locator(`.govuk-summary-card__title:text-is("${sectionHeader}")`),
+    });
+    const href = await section.getByRole('link', { name: documentName, exact: true }).getAttribute('href');
     expect(href, `${documentName} link`).toMatch(
       new RegExp(`^/case/${caseReference}/${viewDocuments.pageSlug}/[0-9a-f-]{36}$`)
     );
