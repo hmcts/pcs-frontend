@@ -13,6 +13,8 @@ import { initSessionTimeout } from './session-timeout';
 
 import { initWarrantReturn } from '@utils/warrantReturn';
 
+initClientErrorReporting();
+
 // The order editor is large, so only the make order and review pages load it.
 if (document.querySelector('#make-order-form')) {
   void import(/* webpackChunkName: "make-order" */ './make-order').then(({ initMakeOrder, startWithSavedOrderTab }) => {
