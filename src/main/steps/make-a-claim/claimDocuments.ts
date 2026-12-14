@@ -77,19 +77,20 @@ export function claimDocumentStorage(
 }
 
 /**
- * Extensions on the document store's extension list that it refuses anyway. dm-store's MIME whitelist
- * (DM_MULTIPART_WHITELIST, in its defaults and in every environment's overrides) has no entry for .xlsb's type, so
- * every .xlsb comes back refused. Take it out here so the user is told up front, not that the file is damaged.
+ * Extensions on the document store's list that make a claim refuses:
+ * - the binary Office formats (.doc, .xls, .ppt, their templates and the .xla and .ppa add-ins), which can carry
+ *   macros, unlike their OOXML counterparts
+ * - .xlsb, which dm-store refuses anyway: its MIME whitelist (DM_MULTIPART_WHITELIST) has no entry for its type
  */
-const REFUSED_BY_DOCUMENT_STORE = new Set(['.xlsb']);
+const REFUSED_EXTENSIONS = new Set(['.doc', '.dot', '.xls', '.xlt', '.xla', '.xlsb', '.ppt', '.pot', '.pps', '.ppa']);
 
 /**
  * What every make-a-claim upload takes: the document store's allowlist, derived from the shared extension-to-MIME
- * map so the two cannot drift, less what the document store refuses anyway, at 20MB a file.
+ * map so the two cannot drift, less the refused extensions, at 20MB a file.
  */
 export const MAKE_A_CLAIM_UPLOAD: UploadRestriction = {
   types: Object.entries(EXTENSION_MIME_TYPES)
-    .filter(([extension]) => !REFUSED_BY_DOCUMENT_STORE.has(extension))
+    .filter(([extension]) => !REFUSED_EXTENSIONS.has(extension))
     .map(([extension, mimeType]) => ({ extension, mimeType })),
   maxBytes: 20 * 1024 * 1024,
   wrongTypeKey: 'errors.documentUpload.restrictedFileType',
