@@ -89,6 +89,34 @@ describe('the claimant making an application', () => {
     expect(linkNamed(page, 'Cancel')?.getAttribute('href')).toBe(DASHBOARD);
   });
 
+  it('is not offered the defendant application to stop or delay the eviction', async () => {
+    app = await bootMakeAClaim({ flags: { 'defendant-general-applications-r-2': true } });
+    givenClaim(PAID, 'CASE_ISSUED');
+
+    const page = await pageOf(MAKE_AN_APPLICATION);
+
+    const options = [...page.querySelectorAll('input[name="typeOfApplication"]')].map(input =>
+      input.getAttribute('value')
+    );
+    expect(options.length).toBeGreaterThan(0);
+    expect(options).not.toContain('SUSPEND');
+  });
+
+  it('still offers a defendant the application to stop or delay the eviction', async () => {
+    app = await bootMakeAClaim({
+      flags: { 'cui-respond-to-claim-enabled': true, 'defendant-general-applications-r-2': true },
+    });
+    givenClaim(PAID, 'CASE_ISSUED');
+    ccd.storedCaseIsTheirs = false;
+
+    const page = await pageOf(MAKE_AN_APPLICATION);
+
+    const options = [...page.querySelectorAll('input[name="typeOfApplication"]')].map(input =>
+      input.getAttribute('value')
+    );
+    expect(options).toContain('SUSPEND');
+  });
+
   it('is still sent to the case dashboard when it is someone else, such as a defendant, and their flag is off', async () => {
     app = await bootMakeAClaim();
     givenClaim(PAID, 'CASE_ISSUED');
