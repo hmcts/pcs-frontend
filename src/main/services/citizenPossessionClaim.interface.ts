@@ -450,8 +450,12 @@ export interface CitizenPossessionClaim {
     recoverySteps?: string;
   };
   otherInformation?: {
+    otherDocuments?: ClaimDocuments;
     /** Wales only: which documents the claimant says they have uploaded. */
     uploadedDocumentChecklist?: UploadedDocumentChecklistItem[];
+    hasOtherReasons?: YesNo;
+    otherReasonsDetail?: string;
+    generalApplicationIntent?: YesNo;
   };
 }
 
