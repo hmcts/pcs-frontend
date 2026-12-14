@@ -1,0 +1,17 @@
+{
+  "pageTitle": "Was the deposit protected in an authorised tenancy deposit scheme?",
+  "question": "Was the deposit protected in an authorised tenancy deposit scheme?",
+  "labels": {
+    "depositSchemeNumber": "Deposit scheme number",
+    "depositNotProtectedReason": "Explain why the deposit was not protected"
+  },
+  "errors": {
+    "depositProtected": "Select whether the deposit was protected",
+    "depositSchemeNumber": "Enter the deposit scheme number",
+    "depositNotProtectedReason": "Explain why the deposit was not protected"
+  },
+  "fieldNames": {
+    "depositSchemeNumber": "The deposit scheme number",
+    "depositNotProtectedReason": "Your reason the deposit was not protected"
+  }
+}

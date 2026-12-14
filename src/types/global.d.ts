@@ -48,6 +48,10 @@ interface CustomSessionData extends SessionData {
   orderReviews?: Record<string, import('../main/utils/orderReview').OrderReviewSession>;
   warrantReturn?: Record<string, WarrantReturn>;
   payment?: PaymentSessionState;
+  // The date each private landlord claim's rent statement starts, which the claim has no field for, keyed by case reference.
+  rentStatementPeriods?: Record<string, { statementStart: string }>;
+  // The groups of the other grounds page "Others" was last ticked in, keyed by case reference.
+  otherGroundsGroups?: Record<string, string[]>;
   destroy(callback: (err?: Error) => void): void;
   clientContext?: ClientContextHeaders;
 }

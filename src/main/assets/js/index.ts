@@ -2,6 +2,7 @@
 import '../scss/main.scss';
 import { initAll } from 'govuk-frontend';
 
+import { initClientErrorReporting } from './client-error';
 import { initCounterClaimPaymentChoice } from './counter-claim-payment-choice';
 import { initMultiFileUpload } from './multi-file-upload';
 import { initOrderPanel } from './order-panel';

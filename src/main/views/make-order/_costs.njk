@@ -13,11 +13,8 @@
   { value: "def-pay-cl-summary", text: "Defendant pays claimant's summarily assessed costs", amountLabel: "Summarily assessed costs of" }
 ] %}
 
-{% set suspendedCostsChoices = [
-  { value: "same-terms", text: "Costs payable on the same terms as the suspension" },
-  { value: "fixed-same-terms", text: "Defendant pays claimant's fixed costs, payable on the same terms as the suspension", amountLabel: "Fixed costs of" },
-  { value: "summary-same-terms", text: "Defendant pays claimant's summarily assessed costs, payable on the same terms as the suspension", amountLabel: "Summarily assessed costs of" }
-] %}
+{# Ticked unless the judge unticked it when a suspended order last asked. #}
+{% set costsSuspensionAsked = draftOrderType == "SUSPENDED_POSSESSION" and (draftChecked("costs-choice", "def-pay-cl-fixed") or draftChecked("costs-choice", "def-pay-cl-summary")) %}
 
 {% set defendantCostsChoices = [
   { value: "cl-pay-def-summary", text: "Claimant pays defendant's summarily assessed costs", amountLabel: "Summarily assessed costs of" },
@@ -45,8 +42,7 @@
       value: choice.value,
       text: choice.text,
       checked: draftChecked("costs-choice", choice.value),
-      disabled: params.disabled,
-      attributes: { required: true } if not params.disabled,
+      attributes: { required: true },
       conditional: { html: fields } if choice.amountLabel or choice.value == "other"
     }]) %}
   {% endfor %}
@@ -69,8 +65,11 @@
           legend: "Claimant's costs",
           errorMessage: validationErrors["costs-choice"]
         }) }}
-        <div data-suspended-costs-column{% if draftOrderType != "SUSPENDED_POSSESSION" %} hidden{% endif %}>
-          {{ costRadios(suspendedCostsChoices, "suspended-costs-choice", { disabled: draftOrderType != "SUSPENDED_POSSESSION" }) }}
+        <div data-costs-suspension hidden>
+          {{ compact.checkboxes("costs-same-terms", {
+            default: "yes" if not costsSuspensionAsked,
+            items: [{ value: "yes", text: "Suspended on the same terms as the possession order", disabled: true }]
+          }) }}
         </div>
         {{ costRadios(otherCostsChoices, "other-costs-choice", { legend: "Neither party" }) }}
       </div>

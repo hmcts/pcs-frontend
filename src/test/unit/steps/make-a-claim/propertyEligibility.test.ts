@@ -5,7 +5,6 @@ import {
   PROPERTY_COUNTRY_URL,
   PROPERTY_INELIGIBLE_URL,
   PROPERTY_NO_COURT_URL,
-  WALES_CLAIMANT_TYPE_URL,
 } from '../../../../main/steps/make-a-claim/start/createClaim';
 import { offeredCountries, propertyCountry } from '../../../../main/steps/make-a-claim/start/propertyCountry';
 import { propertyEligibilityRedirect } from '../../../../main/steps/make-a-claim/start/propertyEligibility';
@@ -32,7 +31,7 @@ describe('propertyEligibilityRedirect', () => {
 
   it.each([
     [{ status: 'ELIGIBLE', legislativeCountry: 'England' }, undefined],
-    [{ status: 'ELIGIBLE', legislativeCountry: 'Wales' }, WALES_CLAIMANT_TYPE_URL],
+    [{ status: 'ELIGIBLE', legislativeCountry: 'Wales' }, undefined],
     [{ status: 'NOT_ENGLAND_OR_WALES' }, PROPERTY_INELIGIBLE_URL],
     [{ status: 'NO_COURT' }, PROPERTY_NO_COURT_URL],
     [{ status: 'LEGISLATIVE_COUNTRY_REQUIRED' }, PROPERTY_COUNTRY_URL],

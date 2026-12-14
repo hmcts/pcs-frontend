@@ -1,0 +1,14 @@
+{
+  "pageTitle": "cyContact by text message",
+  "heading": "cyContact by text message",
+  "paragraphs": ["cyWe might also send updates about the case by text message."],
+  "question": "cyAre they happy to be contacted by text message?",
+  "labels": {
+    "textMessageNumber": "cyUK mobile number"
+  },
+  "errors": {
+    "contactByText": "cySelect if they want to be contacted by text message.",
+    "textMessageNumber": "cyEnter a UK mobile number",
+    "textMessageNumberInvalid": "cyEnter a UK mobile number, like 07700 900 982"
+  }
+}

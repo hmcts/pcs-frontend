@@ -1,0 +1,13 @@
+{% extends "make-a-claim/templates/question.njk" %}
+{% from "make-a-claim/templates/fields.njk" import formField %}
+
+{% block formFields %}
+  <fieldset class="govuk-fieldset" role="group">
+    <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ intervalLegend }}</legend>
+    <div class="govuk-input__wrapper">
+      {% for field in fields %}
+        <div class="govuk-!-margin-right-3">{{ formField(field) }}</div>
+      {% endfor %}
+    </div>
+  </fieldset>
+{% endblock %}
