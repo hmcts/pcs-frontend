@@ -90,9 +90,10 @@ async function claimFeeFor(req: Request, caseReference: string): Promise<ClaimFe
 }
 
 /**
- * Whether the card payment last started for this claim's fee went through. pcs-api learns of it from Payments a
- * little later, so until then the claim's own payment status would still offer to take the fee again. A payment
- * not yet finished, or one the claimant abandoned, does not count, so they can always pay.
+ * Whether the card payment the claimant last came back from GOV.UK Pay with went through. pcs-api learns of it from
+ * Payments a little later, so until then the claim's own payment status would still offer to take the fee again. A
+ * payment they did not come back from is not known here; Payments itself refuses a second card payment once one has
+ * succeeded.
  */
 async function cardPaymentSucceeded(req: Request, caseReference: string): Promise<boolean> {
   const internalReference = req.session.claimFeeInternalReferences?.[caseReference];
