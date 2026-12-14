@@ -619,31 +619,45 @@ export async function viewClaimantDashboardAndAccount(page: Page): Promise<void>
   await expect(page).toHaveURL(new RegExp(`/case/${caseReference}/claimant-dashboard$`));
 }
 
-/**
- * The claim form pcs-api renders once the claim is paid: listed under Statements of case on View documents, and served
- * as a PDF. It is rendered in the background, so the page is reloaded until it appears.
- */
-export async function viewGeneratedClaimForm(page: Page): Promise<void> {
-  const caseReference = caseReferenceOnPage(page);
-  const statementsOfCase = page.locator('.govuk-summary-card').filter({
-    has: page.getByRole('heading', { level: 2, name: viewDocuments.statementsOfCaseSubHeader }),
-  });
-  const claimForm = statementsOfCase.getByRole('link', { name: viewDocuments.claimFormLink, exact: true });
-  await expect(async () => {
-    await page.goto(`${process.env.TEST_URL}/case/${caseReference}/${viewDocuments.pageSlug}`, { timeout: 15000 });
-    await expect(page.getByRole('heading', { level: 1, name: viewDocuments.mainHeader })).toBeVisible();
-    await expect(claimForm).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 180000, intervals: [10000] });
+export interface GeneratedDocument {
+  sectionHeader: string;
+  documentName: string;
+}
 
-  await expect(claimForm).toHaveAttribute(
-    'href',
-    new RegExp(`^/case/${caseReference}/${viewDocuments.pageSlug}/[0-9a-f-]{36}$`)
-  );
-  const href = (await claimForm.getAttribute('href')) ?? '';
-  const response = await page.request.get(new URL(href, page.url()).href);
-  expect(response.status()).toBe(200);
-  expect(response.headers()['content-type']).toContain('application/pdf');
-  expect((await response.body()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+export const CLAIM_FORM: GeneratedDocument = {
+  sectionHeader: viewDocuments.statementsOfCaseSubHeader,
+  documentName: viewDocuments.claimFormLink,
+};
+
+export const GENERATED_RENT_STATEMENT: GeneratedDocument = {
+  sectionHeader: viewDocuments.propertyDocumentsSubHeader,
+  documentName: viewDocuments.generatedRentStatementLink,
+};
+
+/**
+ * The documents pcs-api generates once the claim is paid, listed on View documents and served as PDFs. They are
+ * generated after the payment callback reaches pcs-api, so the page is reloaded until they appear.
+ */
+export async function viewGeneratedDocuments(page: Page, documents: GeneratedDocument[] = [CLAIM_FORM]): Promise<void> {
+  const caseReference = caseReferenceOnPage(page);
+  await performAction('navigateToUrl', `${process.env.TEST_URL}/case/${caseReference}/${viewDocuments.pageSlug}`);
+  await performAction('validateViewDocuments', {
+    timeout: 240_000,
+    documents: documents.map(document => ({ ...document, submittedDate: viewDocuments.getSubmittedDate() })),
+  });
+
+  for (const { documentName } of documents) {
+    const href = await page.getByRole('link', { name: documentName, exact: true }).getAttribute('href');
+    expect(href, `${documentName} link`).toMatch(
+      new RegExp(`^/case/${caseReference}/${viewDocuments.pageSlug}/[0-9a-f-]{36}$`)
+    );
+    const response = await page.request.get(new URL(href as string, page.url()).href);
+    const body = await response.body();
+    const got = `${response.status()} ${response.headers()['content-type']} from ${response.url()}, starting ${JSON.stringify(body.subarray(0, 40).toString('latin1'))}`;
+    expect(response.status(), `${documentName}: ${got}`).toBe(200);
+    expect(response.headers()['content-type'], `${documentName}: ${got}`).toContain('application/pdf');
+    expect(body.subarray(0, 5).toString('latin1'), `${documentName}: ${got}`).toBe('%PDF-');
+  }
 }
 
 /** A declined card returns the claimant to the claim fee page, told it failed, with the payment to try again. */
