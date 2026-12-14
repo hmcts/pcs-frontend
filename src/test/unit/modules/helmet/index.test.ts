@@ -59,6 +59,23 @@ describe('securityHeaders', () => {
     jest.clearAllMocks();
   });
 
+  it('allows form submissions to redirect to the IDAM sign-in host when it differs from the issuer', () => {
+    useConfig({
+      ...validConfig,
+      'oidc.issuer': 'https://idam-web-public.aat.platform.hmcts.net/o',
+      'oidc.signInOrigin': 'https://hmcts-access.aat.platform.hmcts.net',
+    });
+
+    securityHeaders(false);
+
+    expect(helmetDirectives().formAction).toEqual(
+      expect.arrayContaining([
+        'https://idam-web-public.aat.platform.hmcts.net',
+        'https://hmcts-access.aat.platform.hmcts.net',
+      ])
+    );
+  });
+
   it('sets the nonce before the helmet headers', () => {
     useConfig(validConfig);
 
