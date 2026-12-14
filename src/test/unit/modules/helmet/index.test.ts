@@ -25,6 +25,34 @@ describe('securityHeaders', () => {
     jest.clearAllMocks();
   });
 
+  it('allows form submissions to redirect to the IDAM sign-in host when it differs from the issuer', () => {
+    mockConfigGet.mockImplementation((key: string) => {
+      if (key === 'oidc.issuer') {
+        return 'https://idam-web-public.aat.platform.hmcts.net/o';
+      }
+      if (key === 'oidc.signInOrigin') {
+        return 'https://hmcts-access.aat.platform.hmcts.net';
+      }
+      if (key === 'redirects.manageCaseReturnURL') {
+        return 'https://manage.example.com/return';
+      }
+      if (key === 'cuiRa.url') {
+        return 'https://cui-ra.example.com';
+      }
+      return undefined;
+    });
+
+    securityHeaders(false);
+
+    const { formAction } = (helmet as unknown as jest.Mock).mock.calls[0][0].contentSecurityPolicy.directives;
+    expect(formAction).toEqual(
+      expect.arrayContaining([
+        'https://idam-web-public.aat.platform.hmcts.net',
+        'https://hmcts-access.aat.platform.hmcts.net',
+      ])
+    );
+  });
+
   describe('Development Mode', () => {
     it('should configure helmet with unsafe-eval and unsafe-inline for development', () => {
       mockConfigGet.mockImplementation((key: string) => {
