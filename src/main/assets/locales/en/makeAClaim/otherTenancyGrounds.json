@@ -1,0 +1,15 @@
+{
+  "pageTitle": "What are your grounds for possession?",
+  "question": "What are your grounds for possession?",
+  "hint": "Select all that apply",
+  "options": {
+    "RENT_ARREARS": "Rent arrears",
+    "ANTI_SOCIAL": "Antisocial behaviour",
+    "BREACH_OF_THE_TENANCY": "Breach of the tenancy",
+    "ABSOLUTE_GROUNDS": "Absolute grounds",
+    "OTHER": "Other"
+  },
+  "errors": {
+    "otherTenancyGrounds": "Select at least one ground for possession"
+  }
+}
