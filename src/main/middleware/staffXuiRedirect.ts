@@ -27,6 +27,8 @@ const FLAGGED_STAFF_JOURNEYS: readonly { flag: string; paths: readonly RegExp[] 
 
 const NON_PAGE_PATHS = [
   /^\/active$/,
+  // Browser errors reported from the make order and order review pages.
+  /^\/client-error$/,
   /^\/assets(?:\/.*)?$/,
   /^\/(?:health|info|ready|readiness|liveness)(?:\/.*)?$/,
 ] as const;
