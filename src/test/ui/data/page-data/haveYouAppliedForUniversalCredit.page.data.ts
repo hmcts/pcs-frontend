@@ -13,7 +13,6 @@ export const haveYouAppliedForUniversalCredit = {
   pageSlug: `have-you-applied-for-universal-credit`,
   forExampleHiddenHintText: `For example, 27 9 2022`,
   backLink: `Back`,
-  cymraegLink: `Cymraeg`,
   errorValidationHeader: `There is a problem`,
   selectIfYouHaveErrorMessage: `Select if you’ve applied for Universal Credit`,
   enterTheDateYouAppliedErrorMessage: `Enter the date you applied for Universal Credit`,

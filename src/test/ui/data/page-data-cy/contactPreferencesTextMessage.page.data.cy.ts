@@ -8,7 +8,6 @@ export const contactPreferencesTextMessage = {
   ukMobileNumberHiddenTextLabel: `Rhif ffôn symudol yn y DU`,
   ukMobileNumberTextInput: `07459444434`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
-  cymraegLink: `Cymraeg`,
   backLink: `Yn ôl`,
   thereIsAProblemErrorMessageHeader: `Mae yna broblem`,
   selectIfYouWantErrorMessage: `Dewiswch a ydych chi eisiau i ni gysylltu â chi drwy neges testun.`,

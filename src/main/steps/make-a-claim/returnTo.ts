@@ -1,16 +1,18 @@
 import type { Request } from 'express';
 
-import { SECTION_SUMMARY_STEPS, type SectionCya } from './sections.config';
+import { SECTION_SUMMARY_STEPS } from './sections.config';
 import type { SummaryCard } from './summary';
 
 /**
  * The summary pages a Change link can return to. `?returnTo=` names one of these steps, never a URL, so it cannot
  * send the claimant anywhere outside the journey.
  */
-export type ReturnToStep = SectionCya;
+const RETURN_TO_STEPS = [...SECTION_SUMMARY_STEPS, 'rent-summary'] as const;
+
+export type ReturnToStep = (typeof RETURN_TO_STEPS)[number];
 
 export function isReturnToStep(stepName: string | undefined): stepName is ReturnToStep {
-  return (SECTION_SUMMARY_STEPS as readonly string[]).includes(stepName ?? '');
+  return (RETURN_TO_STEPS as readonly string[]).includes(stepName ?? '');
 }
 
 /** The summary page the request came from a Change link on, if it names one. */

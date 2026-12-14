@@ -62,14 +62,16 @@ function buildErrorList(errors: FormErrors, blockedMessage?: string): ErrorListI
 
 function renderForm(res: Response, options: RenderFormOptions = {}): void {
   const { errors = {}, claimNumber = '', accessCode = '', respondToClaimBlocked = false, blockedMessage } = options;
+  const errorList = buildErrorList(errors, blockedMessage);
 
   res.render('accessCode', {
     errors,
-    errorList: buildErrorList(errors, blockedMessage),
+    errorList,
     claimNumber,
     accessCode,
     respondToClaimBlocked,
     blockedMessage,
+    showBanner: errorList.length === 0,
   });
 }
 

@@ -1,0 +1,10 @@
+{
+  "pageTitle": "How much is the current rent?",
+  "question": "How much is the current rent?",
+  "hint": "This is the amount that was agreed to be paid to you by the defendant",
+  "errors": {
+    "rentAmount": "Enter how much the rent is",
+    "rentAmountInvalid": "Enter the rent as an amount of money, like 1000 or 1000.50",
+    "tooManyPeriods": "The rent statement would then cover more than {{limit}} rent periods. Change the start date to a later one first"
+  }
+}

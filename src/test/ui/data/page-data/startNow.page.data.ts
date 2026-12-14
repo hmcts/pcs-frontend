@@ -22,7 +22,6 @@ export const startNow = {
   startNowButton: `Start now`,
   contactUsForHelpText: `Contact us for help`,
   backLink: `Back`,
-  cymraegLink: `Cymraeg`,
   feedbackLink: `feedback (opens in new tab)`,
   pageSlug: `start-now`,
 };

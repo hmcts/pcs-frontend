@@ -4,6 +4,7 @@ import cookieManager from '@hmcts/cookie-manager';
 import { initAll } from 'govuk-frontend';
 
 import { trackCookiePreferences } from './analytics';
+import { initClientErrorReporting } from './client-error';
 import { initCounterClaimPaymentChoice } from './counter-claim-payment-choice';
 import { initMultiFileUpload } from './multi-file-upload';
 import { initOrderPanel } from './order-panel';
@@ -11,6 +12,8 @@ import { initPostcodeLookup } from './postcode-lookup';
 import { initPostcodeSelection } from './postcode-select';
 import { initRedirectOnBack } from './redirect-on-back';
 import { initSessionTimeout } from './session-timeout';
+
+initClientErrorReporting();
 
 // The order editor is large, so only the make order and review pages load it.
 if (document.querySelector('#make-order-form')) {

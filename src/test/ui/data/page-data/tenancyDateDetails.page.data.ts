@@ -21,7 +21,6 @@ export const tenancyDateDetails = {
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
   signOutLink: `Sign out`,
-  cymraegLink: `Cymraeg`,
   errorValidationHeader: `There is a problem`,
   selectIfTheseTenancyDetailsAreCorrectErrorMessage: `Select if the tenancy, licence or occupation contract details are correct`,
   realDateErrorMessage: `Tenancy start date must be a real date`,
