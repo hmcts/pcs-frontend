@@ -33,7 +33,6 @@ const UNTRANSLATED_ALLOWLIST = new Set([
   'respondToClaim/legalrep/tenancyTypeDetails.json::tenancyTypeOther',
 
   // Private landlord make a claim upload limits, awaiting the Welsh Language Unit
-  'common.json::errors.documentUpload.restrictedFileType',
   'common.json::errors.documentUpload.restrictedFileTooLarge',
 
   // HDPI-1234: Awaiting approved Welsh translation.
@@ -486,6 +485,10 @@ const AWAITING_TRANSLATION = new Set<string>([
   'makeAClaim/recoverySteps.json',
   'makeAClaim/arrearsCya.json',
   'makeAClaim/claimantCya.json',
+  'makeAClaim/otherInformation.json',
+  'makeAClaim/uploadOtherDocuments.json',
+  'makeAClaim/otherReasons.json',
+  'makeAClaim/generalApplication.json',
 ]);
 
 type Json = string | number | boolean | null | Json[] | { [k: string]: Json };

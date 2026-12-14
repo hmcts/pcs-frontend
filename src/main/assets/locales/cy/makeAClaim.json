@@ -210,6 +210,15 @@
       "EMAIL": "cyBy email",
       "OTHER_ELECTRONIC": "cyBy other electronic method",
       "OTHER": "cyOther"
+    },
+    "uploadedDocument": {
+      "OCCUPATION_LICENCE": "cyOccupation contract or licence",
+      "WRITTEN_TERMS_OF_OCCUPATION_CONTRACT": "cyWritten terms of the occupation contract",
+      "ENERGY_PERFORMANCE_CERTIFICATE": "cyEnergy performance certificate",
+      "CURRENT_GAS_SAFETY_REPORT": "cyCurrent gas safety report",
+      "CURRENT_EICR_REPORT": "cyCurrent Electrical Installation Condition Report (EICR)",
+      "DEPOSIT_SCHEME": "cyDeposit scheme",
+      "NOTICE_SERVED": "cyThe notice you served, for example RHW20"
     }
   },
   "summary": {
@@ -321,7 +330,11 @@
         "otherMethodDetails": "cyHow did you serve the document?",
         "otherMethodDate": "cyWhen was the document served?"
       },
-      "walesNoticeType": "cyType of notice served"
+      "walesNoticeType": "cyType of notice served",
+      "otherDocuments": "cyUpload files (optional)",
+      "hasOtherReasons": "cyIs there any other information you want to provide about your reasons for possession?",
+      "generalApplicationIntent": "cyDo you need to make a general application before the court schedules a hearing?",
+      "uploadedDocumentChecklist": "cyDocuments you have uploaded"
     },
     "cards": {
       "aboutYou": "cyAbout you and your contact preferences",
@@ -332,7 +345,9 @@
       "rentStatement": "cyRent statement",
       "proofOfRentArrears": "cyProof of rent arrears",
       "walesDocuments": "cyDeposit, licence and mandatory documents",
-      "notice": "cyAbout the notice you served"
+      "notice": "cyAbout the notice you served",
+      "uploadDocuments": "cyUpload documents",
+      "otherInformation": "cyOther information"
     },
     "values": {
       "excludedGround": {
