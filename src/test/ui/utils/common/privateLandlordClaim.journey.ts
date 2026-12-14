@@ -5,6 +5,7 @@ import { type Page, expect } from '@playwright/test';
 import { formatCaseReferenceForDisplay } from '../../../../main/utils/caseReference';
 import { ENABLE_CUI_YOUR_SUPPORT } from '../../../../main/utils/cuiYourSupportFlags';
 import { ENABLE_CUI_PCQ, RELEASE_1_3_ENABLED } from '../../../../main/utils/featureFlags';
+import { viewDocuments } from '../../data/page-data/documents-page-data/viewDocuments.page.data';
 import { paymentDetails } from '../../data/page-data/paymentDetails.page.data';
 import { getLdFlag } from '../actions/custom-actions/launchDarkly.action';
 import { performAction, performValidation } from '../controller';
@@ -625,15 +626,21 @@ export async function viewClaimantDashboardAndAccount(page: Page): Promise<void>
 export async function viewGeneratedClaimForm(page: Page): Promise<void> {
   const caseReference = caseReferenceOnPage(page);
   const statementsOfCase = page.locator('.govuk-summary-card').filter({
-    has: page.getByRole('heading', { level: 2, name: 'Statements of case' }),
+    has: page.getByRole('heading', { level: 2, name: viewDocuments.statementsOfCaseSubHeader }),
   });
-  const claimForm = statementsOfCase.getByRole('link', { name: 'Claim - Claimant 1.pdf', exact: true });
+  const claimForm = statementsOfCase.getByRole('link', { name: viewDocuments.claimFormLink, exact: true });
   await expect(async () => {
-    await page.goto(`${process.env.TEST_URL}/case/${caseReference}/view-documents`);
+    await page.goto(`${process.env.TEST_URL}/case/${caseReference}/${viewDocuments.pageSlug}`, { timeout: 15000 });
+    await expect(page.getByRole('heading', { level: 1, name: viewDocuments.mainHeader })).toBeVisible();
     await expect(claimForm).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 180000, intervals: [10000] });
 
-  const response = await page.request.get(new URL((await claimForm.getAttribute('href')) as string, page.url()).href);
+  await expect(claimForm).toHaveAttribute(
+    'href',
+    new RegExp(`^/case/${caseReference}/${viewDocuments.pageSlug}/[0-9a-f-]{36}$`)
+  );
+  const href = (await claimForm.getAttribute('href')) ?? '';
+  const response = await page.request.get(new URL(href, page.url()).href);
   expect(response.status()).toBe(200);
   expect(response.headers()['content-type']).toContain('application/pdf');
   expect((await response.body()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
