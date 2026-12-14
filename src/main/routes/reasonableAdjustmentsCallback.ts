@@ -1,5 +1,6 @@
 import type { Application, Request, Response } from 'express';
 
+import { CallbackRejectedError } from '../HttpError';
 import { citizenOnlyStepsAccessMiddleware } from '../middleware/citizenOnlyStepsAccess';
 import { cuiYourSupportFeatureMiddleware } from '../middleware/cuiYourSupportFeatureMiddleware';
 import { oidcMiddleware } from '../middleware/oidc';
@@ -11,8 +12,6 @@ import {
   isYourSupportSectionComplete,
 } from '../steps/respond-to-claim/yourSupportSection';
 import { type DraftDefendantResponse, toDefendantDraftSlice } from '../steps/utils/buildDraftDefendantResponse';
-
-import { CallbackRejectedError } from '../HttpError';
 
 import { http } from '@modules/http';
 import { Logger } from '@modules/logger';
