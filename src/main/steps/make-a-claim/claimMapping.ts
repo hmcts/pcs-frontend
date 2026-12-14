@@ -1073,6 +1073,17 @@ export const claimMappings: Record<string, StepMapping> = {
 
   'eicr-method': howServedStep('electricalInstallationService'),
 
+  'upload-other-documents': {
+    fromForm: (claim, body) => {
+      if (body.action !== 'saveForLater') {
+        setNested(claim, 'otherInformation', otherInformation => {
+          otherInformation.otherDocuments = otherInformation.otherDocuments ?? [];
+        });
+      }
+    },
+    isAnswered: claim => Array.isArray(claim.otherInformation?.otherDocuments),
+  },
+
   'uploaded-documents': {
     toForm: claim => ({ uploadedDocumentChecklist: claim.otherInformation?.uploadedDocumentChecklist ?? [] }),
     fromForm: (claim, body) =>
@@ -1084,6 +1095,26 @@ export const claimMappings: Record<string, StepMapping> = {
       }),
     isAnswered: claim => Array.isArray(claim.otherInformation?.uploadedDocumentChecklist),
   },
+
+  'other-reasons': {
+    toForm: claim => ({
+      hasOtherReasons: fromYesNo(claim.otherInformation?.hasOtherReasons),
+      'hasOtherReasons.otherReasonsDetail': claim.otherInformation?.otherReasonsDetail,
+    }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'otherInformation', otherInformation => {
+        otherInformation.hasOtherReasons = toYesNo(body.hasOtherReasons);
+        otherInformation.otherReasonsDetail =
+          otherInformation.hasOtherReasons === 'YES' ? text(body['hasOtherReasons.otherReasonsDetail']) : undefined;
+      }),
+    isAnswered: claim => claim.otherInformation?.hasOtherReasons !== undefined,
+  },
+
+  'general-application': yesNoStep(
+    'otherInformation',
+    'generalApplicationIntent',
+    claim => claim.otherInformation?.generalApplicationIntent
+  ),
 
   'rent-arrears-claim': yesNoStep('grounds', 'hasRentArrearsGrounds', claim => claim.grounds?.hasRentArrearsGrounds),
 

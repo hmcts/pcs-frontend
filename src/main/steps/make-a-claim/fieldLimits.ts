@@ -4,6 +4,7 @@
  */
 const NAME = 60;
 const REASON = 500;
+const OTHER_REASONS = 6400;
 const ADDRESS_LINE = 100;
 const POSTCODE = 14;
 const SHORT_TEXT = 250;
@@ -32,6 +33,7 @@ export const FIELD_LIMITS = {
   otherGroundsDetails: REASON,
   groundReason: REASON,
   recoverySteps: REASON,
+  otherReasonsDetail: OTHER_REASONS,
   walesNoticeType: 60,
   noNoticeReason: REASON,
   noticeTypeOther: 60,

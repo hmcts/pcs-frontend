@@ -11,7 +11,7 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 const WRONG_TYPE = 'The selected file must be a PDF, DOCX or XLSX';
 const TOO_LARGE = 'The selected file must be smaller than 20MB';
 const HINT = 'You can upload a PDF, Word (DOCX) or Excel (XLSX) file. Each file must be smaller than 20MB.';
-const UPLOAD_STEPS = ['upload-tenancy-agreement'];
+const UPLOAD_STEPS = ['upload-tenancy-agreement', 'upload-other-documents'];
 
 const small = (name: string, type: string) => ({ name, type, content: Buffer.from('content') });
 

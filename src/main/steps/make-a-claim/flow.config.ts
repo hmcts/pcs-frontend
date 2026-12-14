@@ -49,6 +49,9 @@ export const MAKE_A_CLAIM_JOURNEY = 'makeAClaim';
 /** The pages the claimant is sent to by a redirect, never as the next page in order. */
 const REACHED_BY_REDIRECT_ONLY = (): boolean => false;
 
+/** The last pages of Check your answers and submit, not built yet: no page leads to them. */
+const NOT_YET_BUILT = (): boolean => false;
+
 export const flowConfig: JourneyFlowConfig = {
   basePath: MAKE_A_CLAIM_ROUTE,
   journeyName: MAKE_A_CLAIM_JOURNEY,
@@ -82,6 +85,10 @@ export const flowConfig: JourneyFlowConfig = {
     'upload-hmo-licence': { showCondition: hasHmoLicenceCopy },
     'wales-documents-cya': { showCondition: isWalesClaim },
     'uploaded-documents': { showCondition: isWalesClaim },
+    'your-support': { showCondition: NOT_YET_BUILT },
+    'equality-and-diversity': { showCondition: NOT_YET_BUILT },
+    'language-used': { showCondition: NOT_YET_BUILT },
+    'check-your-answers': { showCondition: NOT_YET_BUILT },
     'excluded-grounds-claim': { showCondition: isExcludedTenancy },
     'excluded-grounds': { showCondition: hasExcludedGrounds },
     'excluded-reason': { showCondition: isExcludedTenancy },
