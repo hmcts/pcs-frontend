@@ -102,6 +102,13 @@ describe('Upload files (optional)', () => {
     expect(storedClaim().otherInformation?.uploadedDocumentChecklist).toBeUndefined();
     expect(await taskListText()).not.toContain('Upload documents Done');
   });
+
+  it('clears saved ticks when every box is unticked and the claim is saved for later', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...WALES_CLAIM, otherInformation: { uploadedDocumentChecklist: ['DEPOSIT_SCHEME'] } });
+    await app.post(claimPath('uploaded-documents'), { action: 'saveForLater' });
+    expect(storedClaim().otherInformation?.uploadedDocumentChecklist).toBeUndefined();
+  });
 });
 
 describe('Other information about the claim', () => {

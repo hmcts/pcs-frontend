@@ -1088,12 +1088,10 @@ export const claimMappings: Record<string, StepMapping> = {
     toForm: claim => ({ uploadedDocumentChecklist: claim.otherInformation?.uploadedDocumentChecklist ?? [] }),
     fromForm: (claim, body) => {
       const ticked = checkedValues(body.uploadedDocumentChecklist, UPLOADED_DOCUMENT_CHECKLIST);
-      // Nothing ticked is an answer only on Save and continue, so Save for later does not finish the task
-      if (body.action === 'saveForLater' && ticked.length === 0) {
-        return;
-      }
       setNested(claim, 'otherInformation', otherInformation => {
-        otherInformation.uploadedDocumentChecklist = ticked;
+        // Nothing ticked is an answer only on Save and continue, so Save for later leaves the task unfinished
+        otherInformation.uploadedDocumentChecklist =
+          body.action === 'saveForLater' && ticked.length === 0 ? undefined : ticked;
       });
     },
     isAnswered: claim => Array.isArray(claim.otherInformation?.uploadedDocumentChecklist),
@@ -1110,7 +1108,9 @@ export const claimMappings: Record<string, StepMapping> = {
         otherInformation.otherReasonsDetail =
           otherInformation.hasOtherReasons === 'YES' ? text(body['hasOtherReasons.otherReasonsDetail']) : undefined;
       }),
-    isAnswered: claim => claim.otherInformation?.hasOtherReasons !== undefined,
+    isAnswered: claim =>
+      claim.otherInformation?.hasOtherReasons === 'NO' ||
+      (claim.otherInformation?.hasOtherReasons === 'YES' && Boolean(claim.otherInformation.otherReasonsDetail)),
   },
 
   'general-application': yesNoStep(

@@ -1160,6 +1160,10 @@ describe('the upload files and other information pages', () => {
     expect(roundTrip('other-reasons', {}).answered).toBe(false);
   });
 
+  it('leaves other reasons unanswered for Yes until the details are given', () => {
+    expect(roundTrip('other-reasons', { hasOtherReasons: 'yes' }).answered).toBe(false);
+  });
+
   it('keeps the Wales checklist when the other reasons are saved', () => {
     const { saved } = roundTrip(
       'other-reasons',
