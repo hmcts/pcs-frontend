@@ -13,6 +13,9 @@
   "data-session-check-interval": sessionTimeout.checkIntervalSeconds
 } %}
 
+{# Legal reps get the Manage Cases header. ui-component-lib's theme class (theme-solicitor etc.) colours it through govuk-overrides.css. #}
+{% set bodyClasses = headerModel.theme.bodyClass if isLegalRepresentative and headerModel and headerModel.theme %}
+
 {% block head %}
   {{ super() }}
   {% include "webpack/css.njk" %}

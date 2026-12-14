@@ -8,6 +8,8 @@
 {% from "footer/macro.njk" import hmctsUiFooter %}
 
 {% set containerClasses = "pcs-wide" %}
+{# ui-component-lib picks the theme from the user's roles (theme-judicial, theme-solicitor, theme-legalops); govuk-overrides.css colours the header from this class. #}
+{% set bodyClasses = headerModel.theme.bodyClass if headerModel and headerModel.theme %}
 
 {% block pageTitle %}
   {% if errorSummary %}Error: {% endif %}{{ pageHeading }} - HM Courts &amp; Tribunals Service &ndash; GOV.UK
@@ -16,7 +18,7 @@
 {% block head %}
   {{ super() }}
   <link rel="stylesheet" href="/assets/ui-component-lib/ui-component-lib.css">
-    <link rel="stylesheet" href="/assets/ui-component-lib/govuk-overrides.css">
+  <link rel="stylesheet" href="/assets/ui-component-lib/govuk-overrides.css">
 {% endblock %}
 
 {% block header %}
