@@ -34,6 +34,11 @@ export function securityHeaders(developmentMode: boolean): express.RequestHandle
   if (idamDomain) {
     formAction.push(idamDomain);
   }
+  // IDAM's sign-in pages can be on a different host from the issuer (hmcts-access outside prod).
+  const idamSignInOrigin: string | undefined = config.get('oidc.signInOrigin');
+  if (idamSignInOrigin && idamSignInOrigin !== idamDomain) {
+    formAction.push(new URL(idamSignInOrigin).origin);
+  }
 
   const manageCaseReturnURL: string = new URL(config.get<string>('redirects.manageCaseReturnURL')).origin;
   if (manageCaseReturnURL) {
