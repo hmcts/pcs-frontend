@@ -618,6 +618,27 @@ export async function viewClaimantDashboardAndAccount(page: Page): Promise<void>
   await expect(page).toHaveURL(new RegExp(`/case/${caseReference}/claimant-dashboard$`));
 }
 
+/**
+ * The claim form pcs-api renders once the claim is paid: listed under Statements of case on View documents, and served
+ * as a PDF. It is rendered in the background, so the page is reloaded until it appears.
+ */
+export async function viewGeneratedClaimForm(page: Page): Promise<void> {
+  const caseReference = caseReferenceOnPage(page);
+  const statementsOfCase = page.locator('.govuk-summary-card').filter({
+    has: page.getByRole('heading', { level: 2, name: 'Statements of case' }),
+  });
+  const claimForm = statementsOfCase.getByRole('link', { name: 'Claim - Claimant 1.pdf', exact: true });
+  await expect(async () => {
+    await page.goto(`${process.env.TEST_URL}/case/${caseReference}/view-documents`);
+    await expect(claimForm).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 180000, intervals: [10000] });
+
+  const response = await page.request.get(new URL((await claimForm.getAttribute('href')) as string, page.url()).href);
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('application/pdf');
+  expect((await response.body()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+}
+
 /** A declined card returns the claimant to the claim fee page, told it failed, with the payment to try again. */
 export async function declineClaimFeeCard(page: Page): Promise<void> {
   const caseReference = caseReferenceOnPage(page);
