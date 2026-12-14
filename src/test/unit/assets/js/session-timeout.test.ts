@@ -277,3 +277,79 @@ describe('initSessionTimeout', () => {
     expect(text).toContain('second');
   });
 });
+
+describe('the server session while the user stays on one page', () => {
+  const MINUTE = 60 * 1000;
+  const originalFetch = global.fetch;
+  let expiresAt: number;
+  let requests: number;
+  let online: boolean;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    document.body.innerHTML = '<div id="timeout-modal-container" hidden><div id="timeout-modal"></div></div>';
+    Object.assign(document.body.dataset, { sessionTimeout: '60', sessionWarning: '10', sessionCheckInterval: '10' });
+
+    // A session that lasts an hour from the last request, and cannot be extended once it has ended.
+    expiresAt = Date.now() + 60 * MINUTE;
+    requests = 0;
+    online = true;
+    global.fetch = (async () => {
+      requests++;
+      if (!online) {
+        throw new TypeError('Failed to fetch');
+      }
+      const ok = Date.now() < expiresAt;
+      if (ok) {
+        expiresAt = Date.now() + 60 * MINUTE;
+      }
+      return { ok };
+    }) as unknown as typeof fetch;
+    initSessionTimeout();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    global.fetch = originalFetch;
+  });
+
+  const work = async (minutes: number) => {
+    for (let minute = 0; minute < minutes; minute++) {
+      document.dispatchEvent(new Event('keydown'));
+      await jest.advanceTimersByTimeAsync(MINUTE);
+    }
+  };
+  const warningShown = () => !document.getElementById('timeout-modal-container')!.hidden;
+
+  it('stays alive for as long as they are working, without a request for every action', async () => {
+    await work(180);
+
+    expect(expiresAt).toBeGreaterThan(Date.now() + 50 * MINUTE);
+    expect(requests).toBeLessThanOrEqual(36);
+  });
+
+  it('outlasts the whole timeout warning after they stop', async () => {
+    await work(4);
+    const stoppedAt = Date.now() - MINUTE;
+    await jest.advanceTimersByTimeAsync(50 * MINUTE);
+
+    expect(warningShown()).toBe(true);
+    expect(expiresAt).toBeGreaterThanOrEqual(stoppedAt + 60 * MINUTE);
+  });
+
+  it('is not extended while they are away', async () => {
+    await jest.advanceTimersByTimeAsync(55 * MINUTE);
+
+    expect(warningShown()).toBe(true);
+    expect(requests).toBe(0);
+  });
+
+  it('is extended once the connection returns', async () => {
+    online = false;
+    await work(20);
+    online = true;
+    await work(6);
+
+    expect(expiresAt).toBeGreaterThan(Date.now() + 50 * MINUTE);
+  });
+});

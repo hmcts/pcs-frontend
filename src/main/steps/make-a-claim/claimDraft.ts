@@ -10,7 +10,16 @@ import type { CcdDraftEvent } from '@modules/documents/storage';
 import type { CcdCase } from '@services/ccdCase.interface';
 import { CcdCaseModel } from '@services/ccdCaseData.model';
 import { ccdCaseService } from '@services/ccdCaseService';
-import type { CitizenPossessionClaim } from '@services/citizenPossessionClaim.interface';
+import {
+  type CitizenPossessionClaim,
+  OTHER_GROUND,
+  claimsRentArrears,
+  hasRegulatedRentArrearsGround,
+  isExcludedClaim,
+  isOtherTenancyClaim,
+  isRegulatedClaim,
+  otherTenancyGroundsNeedingReasons,
+} from '@services/citizenPossessionClaim.interface';
 
 export const MAKE_A_CLAIM_EVENT_ID = 'citizenMakePossessionClaim';
 
@@ -35,7 +44,7 @@ export function draftClaim(req: Request): CitizenPossessionClaim {
  */
 export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossessionClaim {
   const normalised = cloneDeep(claim);
-  const { claimant } = normalised;
+  const { claimant, tenancy, grounds } = normalised;
 
   if (claimant?.individualOrOrganisation === 'INDIVIDUAL') {
     delete claimant.organisationName;
@@ -53,6 +62,25 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
       delete defendant.value.address;
     }
   }
+  if (claimant?.multipleClaimants === 'NO') {
+    delete normalised.additionalClaimants;
+    delete normalised.additionalClaimantsConfirmed;
+  }
+  for (const { value } of normalised.additionalClaimants ?? []) {
+    if (value.individualOrOrganisation === 'INDIVIDUAL') {
+      delete value.organisationName;
+    }
+    if (value.individualOrOrganisation === 'ORGANISATION') {
+      delete value.firstName;
+      delete value.lastName;
+    }
+    if (value.contactByPhone === 'NO') {
+      delete value.phoneNumber;
+    }
+    if (value.contactByText === 'NO') {
+      delete value.textMessageNumber;
+    }
+  }
   if (normalised.defendants?.length) {
     normalised.additionalDefendants = normalised.defendants.length > 1 ? 'YES' : 'NO';
   }
@@ -61,6 +89,95 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   }
   if (claimant?.contactByPhone === 'NO') {
     delete claimant.phoneNumber;
+  }
+  if (tenancy?.tenancyType && tenancy.tenancyType !== 'OTHER') {
+    delete tenancy.otherTenancyTypeDetails;
+  }
+  if (tenancy?.tenancyAgreementAvailable === 'NO') {
+    delete tenancy.tenancyAgreementDocuments;
+  }
+  if (tenancy?.tenancyAgreementAvailable === 'YES') {
+    delete tenancy.noTenancyAgreementReason;
+  }
+  if (isRegulatedClaim(normalised)) {
+    if (grounds) {
+      delete grounds.rentArrearsGrounds;
+      delete grounds.hasOtherGrounds;
+      delete grounds.groundReasons;
+      if (!hasRegulatedRentArrearsGround(normalised)) {
+        delete grounds.hasRentArrearsGrounds;
+      }
+      if (grounds.otherGrounds) {
+        grounds.otherGrounds = grounds.otherGrounds.filter(ground => ground === OTHER_GROUND);
+      }
+    }
+    if (!claimsRentArrears(normalised)) {
+      delete normalised.rentArrears;
+    }
+  } else if (grounds) {
+    delete grounds.regulatedGrounds;
+    delete grounds.regulatedGroundReasons;
+  }
+  if (isExcludedClaim(normalised)) {
+    if (grounds) {
+      delete grounds.hasRentArrearsGrounds;
+      delete grounds.rentArrearsGrounds;
+      delete grounds.hasOtherGrounds;
+      delete grounds.otherGrounds;
+      delete grounds.otherGroundsDetails;
+      delete grounds.groundReasons;
+      if (grounds.hasExcludedGrounds !== 'YES') {
+        delete grounds.excludedGrounds;
+      }
+      if (!grounds.excludedGrounds?.includes('OTHER')) {
+        delete grounds.excludedOtherGroundDetails;
+      }
+    }
+    if (!claimsRentArrears(normalised)) {
+      delete normalised.rentArrears;
+    }
+  } else if (grounds) {
+    delete grounds.hasExcludedGrounds;
+    delete grounds.excludedGrounds;
+    delete grounds.excludedOtherGroundDetails;
+    delete grounds.excludedReason;
+  }
+  if (isOtherTenancyClaim(normalised)) {
+    if (grounds) {
+      delete grounds.hasRentArrearsGrounds;
+      delete grounds.rentArrearsGrounds;
+      delete grounds.hasOtherGrounds;
+      delete grounds.otherGrounds;
+      delete grounds.otherGroundsDetails;
+      delete grounds.groundReasons;
+      if (grounds.otherTenancyGroundReasons) {
+        const asked: readonly string[] = otherTenancyGroundsNeedingReasons(normalised);
+        grounds.otherTenancyGroundReasons = grounds.otherTenancyGroundReasons.filter(item =>
+          asked.includes(item.value.ground ?? '')
+        );
+      }
+    }
+    if (!claimsRentArrears(normalised)) {
+      delete normalised.rentArrears;
+    }
+  } else if (grounds) {
+    delete grounds.otherTenancyGrounds;
+    delete grounds.otherTenancyGroundReasons;
+  }
+  if (grounds?.hasRentArrearsGrounds === 'NO') {
+    delete grounds.rentArrearsGrounds;
+    delete grounds.hasOtherGrounds;
+    if (!claimsRentArrears(normalised)) {
+      delete normalised.rentArrears;
+    }
+  }
+  if (grounds?.otherGrounds && !grounds.otherGrounds.includes(OTHER_GROUND)) {
+    delete grounds.otherGroundsDetails;
+  }
+  if (grounds?.hasOtherGrounds === 'NO') {
+    delete grounds.otherGrounds;
+    delete grounds.otherGroundsDetails;
+    delete grounds.groundReasons;
   }
   return normalised;
 }
@@ -125,6 +242,15 @@ function sendDraft(accessToken: string, caseId: string, normalised: CitizenPosse
   return ccdCaseService.updateDraft(MAKE_A_CLAIM_DRAFT_EVENT, accessToken, caseId, {
     citizenPossessionClaim: normalised,
   });
+}
+
+/** Saves the whole claim as the case's draft. The draft save replaces what was saved before. */
+export async function saveClaimDraftForCase(
+  accessToken: string,
+  caseId: string,
+  claim: CitizenPossessionClaim
+): Promise<CcdCase> {
+  return sendDraft(accessToken, caseId, normaliseClaim(claim));
 }
 
 /**

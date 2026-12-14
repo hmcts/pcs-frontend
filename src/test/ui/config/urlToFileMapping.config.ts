@@ -2,6 +2,7 @@ export default {
   claims: 'claims',
   'start-now': 'startNow',
   'free-legal-advice': 'freeLegalAdvice',
+  'access-your-case': 'accessYourCase',
   home: 'home',
   solicitor: 'doYouHaveASolicitor',
   'ask-your-solicitor': 'askYourSolicitorToRespond',
