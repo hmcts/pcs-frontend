@@ -11,11 +11,12 @@ const MB = 1024 * 1024;
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const WRONG_TYPE =
-  'The selected file must be a DOC/DOT/DOCX/DOTX, XLS/XLT/XLA/XLSX/XLTX, PPT/POT/PPS/PPA/PPTX/POTX/PPSX, PDF, TXT/RTF/CSV, JPG/JPEG, PNG, BMP, TIF/TIFF';
+  'The selected file must be a DOCX/DOTX, XLSX/XLTX, PPTX/POTX/PPSX, PDF, TXT/RTF/CSV, JPG/JPEG, PNG, BMP, TIF/TIFF';
 const TOO_LARGE = 'The selected file must be smaller than 20MB';
 const HINT =
-  'You can upload the following file types: DOC/DOCX (Word), XLS/XLSX (Excel), PPT/PPTX (PowerPoint), PDF, RTF, TXT, CSV, JPG/JPEG, PNG, BMP, TIF/TIFF. Each file must be smaller than 20MB.';
-const ACCEPTED_EXTENSIONS = [...ALLOWED_EXTENSIONS].filter(extension => extension !== '.xlsb').join(',');
+  'You can upload the following file types: DOCX (Word), XLSX (Excel), PPTX (PowerPoint), PDF, RTF, TXT, CSV, JPG/JPEG, PNG, BMP, TIF/TIFF. Each file must be smaller than 20MB.';
+const REFUSED = new Set(['.doc', '.dot', '.xls', '.xlt', '.xla', '.xlsb', '.ppt', '.pot', '.pps', '.ppa']);
+const ACCEPTED_EXTENSIONS = [...ALLOWED_EXTENSIONS].filter(extension => !REFUSED.has(extension)).join(',');
 const UPLOAD_STEPS = ['upload-tenancy-agreement', 'upload-other-documents'];
 
 const small = (name: string, type: string) => ({ name, type, content: Buffer.from('content') });
@@ -80,6 +81,11 @@ describe('uploading a tenancy agreement', () => {
     ['statement.xlsm', 'application/vnd.ms-excel'],
     ['statement.docm', 'application/vnd.ms-word.document.macroEnabled.12'],
     ['statement.xlsb', 'application/vnd.ms-excel.sheet.binary.macroEnabled.12'],
+    ['statement.doc', 'application/msword'],
+    ['statement.xls', 'application/vnd.ms-excel'],
+    ['statement.xla', 'application/vnd.ms-excel'],
+    ['statement.ppt', 'application/vnd.ms-powerpoint'],
+    ['statement.ppa', 'application/vnd.ms-powerpoint'],
     ['statement.exe', 'application/octet-stream'],
     ['statement.mp4', 'video/mp4'],
     ['statement.pdf', DOCX],
@@ -104,14 +110,11 @@ describe('uploading a tenancy agreement', () => {
     ['statement.pdf', 'application/pdf'],
     ['statement.docx', DOCX],
     ['statement.xlsx', XLSX],
-    ['statement.doc', 'application/msword'],
-    ['statement.xls', 'application/vnd.ms-excel'],
     ['statement.csv', 'text/csv'],
     ['statement.csv', 'application/vnd.ms-excel'],
     ['statement.rtf', 'text/rtf'],
     ['statement.rtf', 'application/msword'],
     ['statement.txt', 'text/plain'],
-    ['statement.ppt', 'application/vnd.ms-powerpoint'],
     ['statement.jpg', 'image/jpeg'],
     ['statement.png', 'image/png'],
     ['statement.tif', 'image/tiff'],

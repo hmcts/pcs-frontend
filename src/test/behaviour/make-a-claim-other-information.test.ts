@@ -40,7 +40,7 @@ describe('Upload files (optional)', () => {
     );
     expect(body).toContain('Upload files');
     expect(body).toContain(
-      'You can upload the following file types: DOC/DOCX (Word), XLS/XLSX (Excel), PPT/PPTX (PowerPoint), PDF, RTF, TXT, CSV, JPG/JPEG, PNG, BMP, TIF/TIFF. Each file must be smaller than 20MB.'
+      'You can upload the following file types: DOCX (Word), XLSX (Excel), PPTX (PowerPoint), PDF, RTF, TXT, CSV, JPG/JPEG, PNG, BMP, TIF/TIFF. Each file must be smaller than 20MB.'
     );
     expect(backHref(document)).toBe(claimPath('task-list'));
     expect(document.querySelector('a[href$="/task-list"]')).not.toBeNull();
