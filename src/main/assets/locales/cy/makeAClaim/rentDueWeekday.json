@@ -1,0 +1,17 @@
+{
+  "pageTitle": "cyWhich day of the week is rent due?",
+  "question": "cyWhich day of the week is rent due?",
+  "options": {
+    "MONDAY": "cyMonday",
+    "TUESDAY": "cyTuesday",
+    "WEDNESDAY": "cyWednesday",
+    "THURSDAY": "cyThursday",
+    "FRIDAY": "cyFriday",
+    "SATURDAY": "cySaturday",
+    "SUNDAY": "cySunday"
+  },
+  "errors": {
+    "rentDueWeekday": "cySelect the day of the week rent is due",
+    "tooManyPeriods": "cyThe rent statement would then cover more than {{limit}} rent periods. Change the start date to a later one first"
+  }
+}

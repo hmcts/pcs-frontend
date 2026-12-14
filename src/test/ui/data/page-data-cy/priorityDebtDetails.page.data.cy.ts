@@ -3,8 +3,8 @@ export const priorityDebtDetails = {
   whatIsTheTotalAmountQuestion: `Beth yw’r cyfanswm sy’n ddyledus gennych ar gyfer eich holl ddyledion blaenoriaeth?`,
   howMuchDoYouPayQuestion: `Faint ydych yn ei dalu tuag at eich dyledion blaenoriaeth bob wythnos neu fis?`,
   enterTotalAmountHintText: `Rhowch y cyfanswm mewn punnoedd a cheiniogau, er enghraifft £148 neu £148.50`,
-  weekRadioOption: `Paid every week`,
-  monthRadioOption: `Paid every month`,
+  weekRadioOption: `cyPaid every week`, //Might be a bug
+  monthRadioOption: `cyPaid every month`, //Might be a bug
   saveAndContinueButton: `Cadw a pharhau`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
   backLink: `Yn ôl`,

@@ -14,6 +14,29 @@ import type { StepFormData } from '@modules/steps/stepFormData.interface';
 
 const logger = Logger.getLogger('form-builder-helpers');
 
+const DATE_ERROR_PREFIX = 'errors.date.';
+
+/**
+ * A translation function for one date field, which uses the step's `dateErrors.<field>.<key>` message in place of
+ * `errors.date.<key>` when it has one, so pages with several dates can word each one's errors.
+ */
+function dateFieldTranslation(t: TFunction | undefined, fieldName: string): TFunction | undefined {
+  if (!t) {
+    return t;
+  }
+  const baseName = fieldName.split('.').pop() ?? fieldName;
+  return ((key: string | string[], options?: unknown) => {
+    if (typeof key === 'string' && key.startsWith(DATE_ERROR_PREFIX)) {
+      const scopedKey = `dateErrors.${baseName}.${key.slice(DATE_ERROR_PREFIX.length)}`;
+      const scoped = (t as (k: string, o?: unknown) => unknown)(scopedKey, options);
+      if (typeof scoped === 'string' && scoped !== scopedKey) {
+        return scoped;
+      }
+    }
+    return (t as (k: string | string[], o?: unknown) => unknown)(key, options);
+  }) as TFunction;
+}
+
 export function getTranslation(
   t: TFunction,
   key: string,
@@ -380,7 +403,7 @@ export function validateForm(
         month,
         year,
         isRequired || anyValueProvided,
-        t,
+        dateFieldTranslation(t, fieldName),
         field.noFutureDate,
         field.noCurrentDate,
         field.noPastDate,
