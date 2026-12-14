@@ -1187,7 +1187,8 @@ describe('proof of rent arrears', () => {
 const MB = 1024 * 1024;
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const WRONG_TYPE = 'The selected file must be a PDF, DOCX or XLSX';
+const WRONG_TYPE =
+  'The selected file must be a DOCX/DOTX, XLSX/XLTX, PPTX/POTX/PPSX, PDF, TXT/RTF/CSV, JPG/JPEG, PNG, BMP, TIF/TIFF';
 const TOO_LARGE = 'The selected file must be smaller than 20MB';
 
 const small = (name: string, type: string) => ({ name, type, content: Buffer.from('content') });
@@ -1202,12 +1203,16 @@ describe('uploading a rent statement', () => {
     app.upload(`${claimPath('upload-rent-statement')}/upload`, file);
 
   it.each([
-    ['statement.doc', 'application/msword'],
-    ['statement.xls', 'application/vnd.ms-excel'],
     ['statement.xlsm', 'application/vnd.ms-excel'],
     ['statement.docm', 'application/vnd.ms-word.document.macroEnabled.12'],
-    ['statement.csv', 'text/csv'],
-    ['statement.jpg', 'image/jpeg'],
+    ['statement.xlsb', 'application/vnd.ms-excel.sheet.binary.macroEnabled.12'],
+    ['statement.doc', 'application/msword'],
+    ['statement.xls', 'application/vnd.ms-excel'],
+    ['statement.xla', 'application/vnd.ms-excel'],
+    ['statement.ppt', 'application/vnd.ms-powerpoint'],
+    ['statement.ppa', 'application/vnd.ms-powerpoint'],
+    ['statement.exe', 'application/octet-stream'],
+    ['statement.mp4', 'video/mp4'],
     ['statement.pdf', DOCX],
     ['statement.docx', 'application/pdf'],
   ])('refuses %s sent as %s', async (name, type) => {
@@ -1230,11 +1235,28 @@ describe('uploading a rent statement', () => {
     ['statement.pdf', 'application/pdf'],
     ['statement.docx', DOCX],
     ['statement.xlsx', XLSX],
-  ])('accepts %s', async (name, type) => {
+    ['statement.csv', 'text/csv'],
+    ['statement.csv', 'application/vnd.ms-excel'],
+    ['statement.rtf', 'text/rtf'],
+    ['statement.rtf', 'application/msword'],
+    ['statement.txt', 'text/plain'],
+    ['statement.jpg', 'image/jpeg'],
+    ['statement.png', 'image/png'],
+    ['statement.tif', 'image/tiff'],
+    ['statement.tiff', 'image/x-tiff'],
+    ['statement.bmp', 'image/bmp'],
+    ['statement.pdf', 'application/octet-stream'],
+  ])('accepts %s sent as %s', async (name, type) => {
     await bootWithClaim();
     const response = await upload(small(name, type));
     expect(response.status).toBe(200);
     expect(ccd.cdamUploads).toBe(1);
+  });
+
+  it('accepts a PDF of exactly 20MB', async () => {
+    await bootWithClaim();
+    const response = await upload({ name: 'statement.pdf', type: 'application/pdf', content: Buffer.alloc(20 * MB) });
+    expect(response.status).toBe(200);
   });
 });
 
