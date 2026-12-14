@@ -85,6 +85,16 @@ describe('Upload files (optional)', () => {
     expect(storedClaim().otherInformation.uploadedDocumentChecklist).toEqual([]);
   });
 
+  it('does not show a claim in England the documents checklist', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(ENGLAND_CLAIM);
+    expect((await app.get(claimPath('uploaded-documents'))).location).toBe(claimPath('task-list'));
+    expect(
+      (await app.post(claimPath('uploaded-documents'), { uploadedDocumentChecklist: ['DEPOSIT_SCHEME'] })).location
+    ).toBe(claimPath('task-list'));
+    expect(storedClaim().otherInformation?.uploadedDocumentChecklist).toBeUndefined();
+  });
+
   it('leaves the Wales checklist unanswered when saved for later with nothing ticked', async () => {
     app = await bootMakeAClaim();
     givenClaim(WALES_CLAIM);
