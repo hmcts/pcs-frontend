@@ -387,6 +387,13 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   if (otherInformation?.hasOtherReasons === 'NO') {
     delete otherInformation.otherReasonsDetail;
   }
+  const helpWithFees = normalised.helpWithFees;
+  if (helpWithFees && helpWithFees.needHwf !== 'YES') {
+    delete helpWithFees.appliedForHwf;
+  }
+  if (helpWithFees && helpWithFees.appliedForHwf !== 'YES') {
+    delete helpWithFees.hwfReference;
+  }
   return normalised;
 }
 
@@ -485,7 +492,13 @@ function answersOf(claim: CitizenPossessionClaim | undefined): unknown {
     submission,
     ...answers
   } = claim ?? {};
-  const { serviceRequestReference: _reference, feeAmount: _fee, paymentStatus: _status, ...signed } = submission ?? {};
+  const {
+    serviceRequestReference: _reference,
+    feeAmount: _fee,
+    paymentStatus: _status,
+    helpWithFeesReference: _helpWithFees,
+    ...signed
+  } = submission ?? {};
   const withoutIds = (value: unknown): unknown => {
     if (Array.isArray(value)) {
       const items = value.map(withoutIds);
@@ -595,16 +608,24 @@ interface ClaimFee {
   feeAmount: string;
 }
 
+/** What pcs-api's submit confirmation says; it takes no payment when Help with Fees covers the claim fee. */
+interface SubmitConfirmation extends Partial<ClaimFee> {
+  paymentRequired?: boolean;
+}
+
 /** The claim fee pcs-api's submit created, from the confirmation it answers with or the claim it returns. */
 function claimFeeFrom(submitted: CcdCase): ClaimFee | undefined {
   const body = submitted.after_submit_callback_response?.confirmation_body;
-  let confirmation: Partial<ClaimFee> = {};
+  let confirmation: SubmitConfirmation = {};
   if (body) {
     try {
-      confirmation = JSON.parse(body) as Partial<ClaimFee>;
+      confirmation = JSON.parse(body) as SubmitConfirmation;
     } catch {
       confirmation = {};
     }
+  }
+  if (confirmation.paymentRequired === false) {
+    return undefined;
   }
   const submission = submitted.data?.citizenPossessionClaim?.submission;
   const serviceRequestReference = confirmation.serviceRequestReference ?? submission?.serviceRequestReference;

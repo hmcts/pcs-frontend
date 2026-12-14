@@ -346,6 +346,53 @@ describe('excluded tenancy grounds', () => {
 });
 const DOCUMENT = { document_url: 'u', document_binary_url: 'b', document_filename: 'f.pdf' };
 
+describe('the Help with fees pages', () => {
+  it('saves whether the claimant needs help paying the fee and reads it back', () => {
+    const { saved, form, answered } = roundTrip('do-you-need-help-paying-the-fee', { helpWithFeesNeeded: 'yes' });
+    expect(saved).toEqual({ helpWithFees: { needHwf: 'YES' } });
+    expect(form).toEqual({ helpWithFeesNeeded: 'yes' });
+    expect(answered).toBe(true);
+  });
+
+  it('leaves the question unanswered when it is saved for later without an answer', () => {
+    const { saved, answered } = roundTrip('do-you-need-help-paying-the-fee', { action: 'saveForLater' });
+    expect(saved).toEqual({ helpWithFees: { needHwf: undefined } });
+    expect(answered).toBe(false);
+  });
+
+  it('saves the reference of a claimant who has applied, trimmed, and reads it back', () => {
+    const { saved, form, answered } = roundTrip(
+      'have-you-already-applied-for-help-with-fees',
+      { alreadyAppliedForHwf: 'yes', 'alreadyAppliedForHwf.hwfReference': ' HWF-A1B-23C ' },
+      { helpWithFees: { needHwf: 'YES' } }
+    );
+    expect(saved).toEqual({ helpWithFees: { needHwf: 'YES', appliedForHwf: 'YES', hwfReference: 'HWF-A1B-23C' } });
+    expect(form).toEqual({ alreadyAppliedForHwf: 'yes', 'alreadyAppliedForHwf.hwfReference': 'HWF-A1B-23C' });
+    expect(answered).toBe(true);
+  });
+
+  it('drops a reference typed before No was chosen, and does not count No as answered', () => {
+    const { saved, answered } = roundTrip('have-you-already-applied-for-help-with-fees', {
+      alreadyAppliedForHwf: 'no',
+      'alreadyAppliedForHwf.hwfReference': 'HWF-A1B-23C',
+    });
+    expect(saved.helpWithFees).toEqual({ appliedForHwf: 'NO', hwfReference: undefined });
+    expect(answered).toBe(false);
+  });
+
+  it('does not count Yes without a reference as answered', () => {
+    const { answered } = roundTrip('have-you-already-applied-for-help-with-fees', {
+      action: 'saveForLater',
+      alreadyAppliedForHwf: 'yes',
+    });
+    expect(answered).toBe(false);
+  });
+
+  it('has nothing to save on the page that tells the claimant to apply', () => {
+    expect(claimMappings['you-need-to-apply-for-help-with-your-claim-fee']).toBeUndefined();
+  });
+});
+
 describe('a page saved for later without the detail its choice needs', () => {
   const answered = (step: string, claim: CitizenPossessionClaim) => claimMappings[step].isAnswered!(claim, request());
 

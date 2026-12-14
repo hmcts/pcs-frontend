@@ -247,6 +247,28 @@ describe('submitErrorItems', () => {
     ]);
   });
 
+  it.each([
+    ['REQUIRED:helpWithFees.needHwf', 'do-you-need-help-paying-the-fee'],
+    ['REQUIRED:helpWithFees.appliedForHwf', 'have-you-already-applied-for-help-with-fees'],
+    ['REQUIRED:helpWithFees.hwfReference', 'have-you-already-applied-for-help-with-fees'],
+    ['TOO_LONG:helpWithFees.hwfReference', 'have-you-already-applied-for-help-with-fees'],
+  ])('links %s to the Help with fees page that asks it', (code, step) => {
+    expect(items(code)[0].href).toBe(withReturnTo(claimPage(step), 'check-your-answers'));
+  });
+
+  it('sends a claimant who has not applied for Help with Fees back to say whether they have', () => {
+    expect(submitRefusalOutcome(refused('MUST_APPLY_FOR_HELP_WITH_FEES'))).toEqual({
+      codes: ['MUST_APPLY_FOR_HELP_WITH_FEES'],
+    });
+    expect(submitErrorCodes('MUST_APPLY_FOR_HELP_WITH_FEES')).toEqual(['MUST_APPLY_FOR_HELP_WITH_FEES']);
+    expect(items('MUST_APPLY_FOR_HELP_WITH_FEES')).toEqual([
+      {
+        text: 'makeAClaim:submitErrors.mustApplyForHelpWithFees',
+        href: withReturnTo(claimPage('have-you-already-applied-for-help-with-fees'), 'check-your-answers'),
+      },
+    ]);
+  });
+
   it('shows the same problem once', () => {
     expect(items('REQUIRED:claimant.firstName', 'REQUIRED:claimant.lastName')).toHaveLength(1);
   });

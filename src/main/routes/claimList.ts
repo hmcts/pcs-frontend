@@ -90,7 +90,7 @@ export default function claimListRoutes(app: Application): void {
           const reference = claim.caseReference as string;
           const draft = isDraftClaim(claim);
           const href = draft ? taskListPath(reference) : makeAClaimPath(CLAIMANT_DASHBOARD_ROUTE, reference);
-          const unpaid = !draft && claim.paymentStatus !== 'PAID';
+          const unpaid = !draft && claim.paymentStatus !== 'PAID' && !claim.helpWithFeesReference;
           const labelKey = draft ? 'draftClaim' : unpaid ? 'unpaidClaim' : 'submittedClaim';
           const label = t(`claimList:claimsMade.${labelKey}`);
           return [

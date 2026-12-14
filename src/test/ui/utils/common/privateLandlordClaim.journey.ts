@@ -176,6 +176,13 @@ export async function completeAboutYou(page: Page, additionalClaimant = false): 
   await expectTaskStatus(page, 'About you and your contact preferences', 'Done');
 }
 
+/** Says the claimant needs no help paying the claim fee, which is the first task of the claim. */
+export async function completeHelpWithFees(page: Page): Promise<void> {
+  await openTask(page, 'Help with fees');
+  await answer(page, 'I do not need help paying the fee');
+  await expectTaskStatus(page, 'Help with fees', 'Done');
+}
+
 export async function completeDefendants(page: Page): Promise<void> {
   await openTask(page, 'About the defendants');
   await continueOn(page);

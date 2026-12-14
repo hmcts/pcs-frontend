@@ -42,6 +42,20 @@ function request(): Request {
 const DOCUMENT = { document_url: 'u', document_binary_url: 'b', document_filename: 'f.pdf' };
 
 describe('normaliseClaim', () => {
+  it.each([
+    [{ needHwf: 'NO', appliedForHwf: 'YES', hwfReference: 'HWF-A1B-23C' }, { needHwf: 'NO' }],
+    [
+      { needHwf: 'YES', appliedForHwf: 'NO', hwfReference: 'HWF-A1B-23C' },
+      { needHwf: 'YES', appliedForHwf: 'NO' },
+    ],
+    [
+      { needHwf: 'YES', appliedForHwf: 'YES', hwfReference: 'HWF-A1B-23C' },
+      { needHwf: 'YES', appliedForHwf: 'YES', hwfReference: 'HWF-A1B-23C' },
+    ],
+  ] as const)('keeps only the Help with Fees answers that still apply to %j', (helpWithFees, kept) => {
+    expect(normaliseClaim({ helpWithFees: { ...helpWithFees } }).helpWithFees).toEqual(kept);
+  });
+
   it('drops the details of an occupation contract that is not Other', () => {
     expect(
       normaliseClaim({ tenancy: { occupationContractType: 'SECURE_CONTRACT', otherOccupationContractDetails: 'Old' } })
@@ -885,6 +899,15 @@ describe('submitClaim', () => {
       after_submit_callback_response: { confirmation_body: 'not json' },
     });
     await expect(submitClaim(request(), {})).resolves.toEqual({ serviceRequestReference: 'SR-2', feeAmount: '40400' });
+  });
+
+  it('gives no fee when Help with Fees covers it, even if the claim shows an earlier fee', async () => {
+    service.submitCaseEvent.mockResolvedValue({
+      id: CASE,
+      data: { citizenPossessionClaim: { submission: { serviceRequestReference: 'SR-2', feeAmount: '40400' } } },
+      after_submit_callback_response: { confirmation_body: JSON.stringify({ paymentRequired: false }) },
+    });
+    await expect(submitClaim(request(), {})).resolves.toBeUndefined();
   });
 
   it('gives no fee when pcs-api asks for none', async () => {

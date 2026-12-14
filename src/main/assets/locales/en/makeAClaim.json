@@ -200,6 +200,7 @@
       "reviewAndSubmit": "Review and submit"
     },
     "sections": {
+      "helpWithFees": "Help with fees",
       "aboutYou": "About you and your contact preferences",
       "defendants": "About the defendants",
       "tenancyAndGrounds": "About the tenancy and your grounds for possession",
@@ -239,6 +240,7 @@
     "problem": "There is a problem",
     "cards": {
       "property": "The property",
+      "helpWithFees": "Help with fees",
       "aboutYou": "About you and your contact preferences",
       "defendants": "About the defendants",
       "tenancy": "About the tenancy and your grounds for possession",
@@ -324,6 +326,9 @@
       "otherDocuments": "Upload files (optional)",
       "hasOtherReasons": "Is there any other information you want to provide about your reasons for possession?",
       "generalApplicationIntent": "Do you need to make a general application before the court schedules a hearing?",
+      "needHwf": "Do you need help paying the claim fee?",
+      "appliedForHwf": "Have you already applied for help with fees?",
+      "hwfReference": "Help with Fees reference number",
       "languageUsed": "Which language did you use to complete this claim?",
       "additionalClaimantType": "Is the next claimant an individual or a registered company?",
       "additionalClaimantName": "What is their name?",
@@ -411,8 +416,11 @@
     "draftChanged": "Your claim was changed in another tab or window. Check your answers below, then submit your claim again",
     "sectionDraftChanged": "Your claim was changed in another tab or window. Check your answers below, then continue",
     "paymentServiceUnavailable": "Your claim could not be submitted because a service we need is not available. Try again later",
+    "mustApplyForHelpWithFees": "You need to apply for Help with Fees before you can submit your claim",
     "failed": "Your claim could not be submitted. Try again",
     "pages": {
+      "do-you-need-help-paying-the-fee": "Do you need help paying the claim fee?",
+      "have-you-already-applied-for-help-with-fees": "Have you already applied for help with fees?",
       "individual-or-organisation": "Are you claiming as an individual or a registered company?",
       "claimant-name": "What is your name?",
       "organisation-name": "What is your company or organisation’s name?",

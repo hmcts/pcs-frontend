@@ -505,6 +505,8 @@ export interface ClaimantClaimSummary {
   state?: string;
   /** The claim fee's payment status; absent until a fee has been requested. */
   paymentStatus?: string | null;
+  /** The Help with Fees reference that covers the claim fee, if one does. */
+  helpWithFeesReference?: string | null;
   propertyAddress?: {
     addressLine1?: string;
     addressLine2?: string;

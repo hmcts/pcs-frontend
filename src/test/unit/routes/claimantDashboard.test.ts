@@ -127,6 +127,25 @@ describe('claimantDashboard route', () => {
     expect(JSON.stringify(tasks)).not.toContain('make-an-application');
   });
 
+  it('offers no payment when Help with Fees covers the claim fee', async () => {
+    (findClaimantClaim as jest.Mock).mockResolvedValue({
+      caseReference: CASE,
+      state: 'CASE_ISSUED',
+      paymentStatus: null,
+      helpWithFeesReference: 'HWF-A1B-23C',
+    });
+    const response = res();
+
+    await handler()(req(), response, next);
+
+    const tasks = (response.render as jest.Mock).mock.calls[0][1].taskGroups.flatMap(
+      (group: { tasks: unknown[] }) => group.tasks
+    );
+    expect(JSON.stringify(tasks)).not.toContain('payClaimFee');
+    expect(JSON.stringify(tasks)).not.toContain('pay-claim-fee');
+    expect(tasks).toHaveLength(2);
+  });
+
   it('shows no claim panel for a state the court has moved past', async () => {
     (findClaimantClaim as jest.Mock).mockResolvedValue({ caseReference: CASE, state: 'HEARING_READINESS' });
     const response = res();

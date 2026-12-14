@@ -200,6 +200,7 @@
       "reviewAndSubmit": "cyReview and submit"
     },
     "sections": {
+      "helpWithFees": "cyHelp with fees",
       "aboutYou": "cyAbout you and your contact preferences",
       "defendants": "cyAbout the defendants",
       "tenancyAndGrounds": "cyAbout the tenancy and your grounds for possession",
@@ -239,6 +240,7 @@
     "problem": "cyThere is a problem",
     "cards": {
       "property": "cyThe property",
+      "helpWithFees": "cyHelp with fees",
       "aboutYou": "cyAbout you and your contact preferences",
       "defendants": "cyAbout the defendants",
       "tenancy": "cyAbout the tenancy and your grounds for possession",
@@ -324,6 +326,9 @@
       "otherDocuments": "cyUpload files (optional)",
       "hasOtherReasons": "cyIs there any other information you want to provide about your reasons for possession?",
       "generalApplicationIntent": "cyDo you need to make a general application before the court schedules a hearing?",
+      "needHwf": "cyDo you need help paying the claim fee?",
+      "appliedForHwf": "cyHave you already applied for help with fees?",
+      "hwfReference": "cyHelp with Fees reference number",
       "languageUsed": "cyWhich language did you use to complete this claim?",
       "additionalClaimantType": "cyIs the next claimant an individual or a registered company?",
       "additionalClaimantName": "cyWhat is their name?",
@@ -411,8 +416,11 @@
     "draftChanged": "cyYour claim was changed in another tab or window. Check your answers below, then submit your claim again",
     "sectionDraftChanged": "cyYour claim was changed in another tab or window. Check your answers below, then continue",
     "paymentServiceUnavailable": "cyYour claim could not be submitted because a service we need is not available. Try again later",
+    "mustApplyForHelpWithFees": "cyYou need to apply for Help with Fees before you can submit your claim",
     "failed": "cyYour claim could not be submitted. Try again",
     "pages": {
+      "do-you-need-help-paying-the-fee": "cyDo you need help paying the claim fee?",
+      "have-you-already-applied-for-help-with-fees": "cyHave you already applied for help with fees?",
       "individual-or-organisation": "cyAre you claiming as an individual or a registered company?",
       "claimant-name": "cyWhat is your name?",
       "organisation-name": "cyWhat is your company or organisation’s name?",

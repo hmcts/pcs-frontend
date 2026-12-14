@@ -76,6 +76,7 @@ describe('claimantClaims', () => {
           caseReference: CASE,
           state: 'CASE_ISSUED',
           paymentStatus: 'PAID',
+          helpWithFeesReference: null,
           propertyAddress: expect.objectContaining({
             addressLine1: '15 Garden Drive',
             postTown: 'Luton',
@@ -84,6 +85,18 @@ describe('claimantClaims', () => {
         },
       ]);
       expect(ccdCaseService.filterCasesCreatedBy).toHaveBeenCalledWith('token', 'user-1', [OTHER, CASE]);
+    });
+
+    it('reads the Help with Fees reference that covers the claim fee', async () => {
+      (ccdCaseService.getCaseById as jest.Mock).mockResolvedValue({
+        id: CASE,
+        state: 'CASE_ISSUED',
+        data: { citizenPossessionClaim: { submission: { helpWithFeesReference: 'HWF-A1B-23C' } } },
+      });
+
+      expect(await getClaimantClaims('token', 'user-1')).toEqual([
+        expect.objectContaining({ paymentStatus: null, helpWithFeesReference: 'HWF-A1B-23C' }),
+      ]);
     });
 
     it('drops cases the citizen holds only as a defendant, without reading them', async () => {
@@ -120,7 +133,13 @@ describe('claimantClaims', () => {
       });
 
       expect(await getClaimantClaims('token', 'user-1')).toEqual([
-        { caseReference: CASE, state: 'AWAITING_SUBMISSION_TO_HMCTS', paymentStatus: null, propertyAddress: undefined },
+        {
+          caseReference: CASE,
+          state: 'AWAITING_SUBMISSION_TO_HMCTS',
+          paymentStatus: null,
+          helpWithFeesReference: null,
+          propertyAddress: undefined,
+        },
       ]);
     });
 

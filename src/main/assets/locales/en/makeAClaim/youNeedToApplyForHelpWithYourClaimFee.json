@@ -1,0 +1,10 @@
+{
+  "pageTitle": "You need to apply for help with your claim fee",
+  "heading": "You need to apply for help with your claim fee",
+  "paragraphs": [
+    "You need to apply for <a href=\"https://www.gov.uk/get-help-with-court-fees\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"govuk-link\">Help with Fees (GOV.UK, opens in a new tab)</a> before you can continue with this claim.",
+    "After you have applied you will receive a Help with Fees reference number. You should enter the reference number when you return to this claim.",
+    "If you receive any benefit that qualifies you for Help with Fees, you must include evidence of it when you apply online for Help with Fees.",
+    "If you have your Help with Fees reference number you can <a href=\"./have-you-already-applied-for-help-with-fees\" rel=\"noopener noreferrer\" class=\"govuk-link\">enter it here</a>."
+  ]
+}

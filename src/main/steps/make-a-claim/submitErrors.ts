@@ -97,6 +97,8 @@ const STEP_FOR_PATH: [pattern: RegExp, step: string][] = [
   ],
   [/^circumstances\.defendantCircumstances$/, 'defendant-circumstances'],
   [/^circumstances\.claimantCircumstances$/, 'claimant-circumstances'],
+  [/^helpWithFees\.needHwf$/, 'do-you-need-help-paying-the-fee'],
+  [/^helpWithFees\.(appliedForHwf|hwfReference)$/, 'have-you-already-applied-for-help-with-fees'],
   [/^otherInformation\.languageUsed$/, 'language-used'],
   [/^otherInformation\.otherReasonsDetail$/, 'other-reasons'],
   [/^otherInformation\.otherDocuments(\[\d+\])?$/, 'upload-other-documents'],
@@ -142,12 +144,14 @@ const ANSWER_REFUSAL = /^(REQUIRED|TOO_LONG|INVALID_FORMAT):([A-Za-z]+(?:\[\d+\]
 export const DRAFT_CHANGED = 'DRAFT_CHANGED';
 
 const RENT_ARREARS_GROUND_NOT_ALLOWED = 'RENT_ARREARS_GROUND_NOT_ALLOWED';
+const MUST_APPLY_FOR_HELP_WITH_FEES = 'MUST_APPLY_FOR_HELP_WITH_FEES';
 
 const MESSAGE_REFUSALS = [
   'DRAFT_NOT_FOUND',
   DRAFT_CHANGED,
   'PAYMENT_SERVICE_UNAVAILABLE',
   RENT_ARREARS_GROUND_NOT_ALLOWED,
+  MUST_APPLY_FOR_HELP_WITH_FEES,
 ];
 
 const SUBMIT_FAILED = 'failed';
@@ -260,6 +264,12 @@ export function submitErrorItems(req: Request, codes: string[]): ErrorSummaryIte
       return {
         text: t('makeAClaim:submitErrors.rentArrearsGroundNotAllowed'),
         href: answerUrl('rent-arrears-grounds', caseId),
+      };
+    }
+    if (code === MUST_APPLY_FOR_HELP_WITH_FEES) {
+      return {
+        text: t('makeAClaim:submitErrors.mustApplyForHelpWithFees'),
+        href: answerUrl('have-you-already-applied-for-help-with-fees', caseId),
       };
     }
     if (code === 'PAYMENT_SERVICE_UNAVAILABLE') {

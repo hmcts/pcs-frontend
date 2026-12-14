@@ -50,7 +50,7 @@ export default function claimantDashboardRoutes(app: Application): void {
 
       await req.i18n?.loadNamespaces(['claimantDashboard']);
       const t = getTranslationFunction(req, ['claimantDashboard', 'common']);
-      const feePaid = claim.paymentStatus === 'PAID';
+      const feePaid = claim.paymentStatus === 'PAID' || Boolean(claim.helpWithFeesReference);
       const viewDocumentsUrl = makeAClaimPath(VIEW_DOCUMENTS_ROUTE, caseReference);
       const available = { text: t('claimantDashboard:tags.available'), classes: 'govuk-tag--blue' };
 

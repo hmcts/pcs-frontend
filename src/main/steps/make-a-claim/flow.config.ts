@@ -30,7 +30,9 @@ import {
   isOtherTenancy,
   isRegulatedTenancy,
   isWalesClaim,
+  mustApplyForHelpWithFees,
   needsGroundReasons,
+  needsHelpWithFees,
   noticeServed,
   servedWrittenTerms,
   uploadsRentStatement,
@@ -59,6 +61,8 @@ export const flowConfig: JourneyFlowConfig = {
   nonSectionStepOrder: ['eligible', 'task-list', 'remove-defendant', 'remove-claimant', 'cannot-continue'],
   hubStepName: 'task-list',
   steps: {
+    'have-you-already-applied-for-help-with-fees': { showCondition: needsHelpWithFees },
+    'you-need-to-apply-for-help-with-your-claim-fee': { showCondition: mustApplyForHelpWithFees },
     'claimant-name': { showCondition: isIndividual },
     'organisation-name': { showCondition: isOrganisation },
     'tenancy-type': { showCondition: isEnglandClaim },

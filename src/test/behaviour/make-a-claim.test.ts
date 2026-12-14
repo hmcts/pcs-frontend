@@ -49,6 +49,7 @@ const ANSWERED_CLAIM = {
       },
     },
   ],
+  helpWithFees: { needHwf: 'NO' },
   additionalDefendants: 'NO',
   defendantsConfirmed: 'YES',
   tenancy: {
@@ -1062,7 +1063,7 @@ describe('the task list', () => {
     expect(page).not.toContain('Check you’re eligible');
     expect(page).not.toContain('Other information');
     expect(page).toMatch(
-      /Your claim.*About you and your contact preferences Available.*About the defendants Available.*About the tenancy and your grounds for possession In progress.*About the notice you served Available.*Circumstances Available.*Provide evidence.*Upload documents Available.*Review and submit.*Check your answers and submit Not available yet/
+      /Your claim.*Help with fees Available.*About you and your contact preferences Available.*About the defendants Available.*About the tenancy and your grounds for possession In progress.*About the notice you served Available.*Circumstances Available.*Provide evidence.*Upload documents Available.*Review and submit.*Check your answers and submit Not available yet/
     );
     expect(page).not.toContain('Proof of rent arrears');
   });
@@ -3240,6 +3241,7 @@ describe('submitting the claim', () => {
       [...document.querySelectorAll('.govuk-summary-card__title')].map(title => title.textContent?.trim())
     ).toEqual([
       'The property',
+      'Help with fees',
       'About you and your contact preferences',
       'About the defendants',
       'About the tenancy and your grounds for possession',
@@ -3300,6 +3302,7 @@ describe('submitting the claim', () => {
       [...document.querySelectorAll('.govuk-summary-card__title')].map(title => title.textContent?.trim())
     ).toEqual([
       'The property',
+      'Help with fees',
       'About you and your contact preferences',
       'Additional claimant 1',
       'About the defendants',
@@ -5006,5 +5009,193 @@ describe('the About you and defendants pages', () => {
       // An empty action posts back to the page's own address, query and all.
       expect(document.querySelector('form')?.getAttribute('action')).toBe('');
     });
+  });
+});
+
+describe('Help with Fees for the claim fee', () => {
+  const SIGNED = {
+    statementOfTruth: ['contempt', 'belief'],
+    statementOfTruthFullName: 'Billy Wright',
+    statementOfTruthPosition: '',
+  };
+  const WITH_REFERENCE = {
+    ...COMPLETE_CLAIM,
+    helpWithFees: { needHwf: 'YES', appliedForHwf: 'YES', hwfReference: 'HWF-A1B-23C' },
+  };
+  const card = (html: string) =>
+    [...new JSDOM(html).window.document.querySelectorAll('.govuk-summary-card')].find(
+      candidate => candidate.querySelector('.govuk-summary-card__title')?.textContent?.trim() === 'Help with fees'
+    );
+
+  it('shows the answer of a claimant who needs no help on the final check your answers page', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(COMPLETE_CLAIM);
+
+    const rows = text(card((await app.get(claimPath('check-your-answers'))).text)?.outerHTML ?? '');
+
+    expect(rows).toContain('Do you need help paying the claim fee? No');
+    expect(rows).not.toContain('Help with Fees reference number');
+    expect(rows).not.toContain('Have you already applied');
+  });
+
+  it('shows whether the claimant applied and the reference, each with a Change link back to check your answers', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WITH_REFERENCE);
+
+    const html = (await app.get(claimPath('check-your-answers'))).text;
+    const rows = text(card(html)?.outerHTML ?? '');
+
+    expect(rows).toContain('Do you need help paying the claim fee? Yes');
+    expect(rows).toContain('Have you already applied for help with fees? Yes');
+    expect(rows).toContain('Help with Fees reference number HWF-A1B-23C');
+    const hrefs = [...(card(html)?.querySelectorAll('a') ?? [])].map(link => link.getAttribute('href'));
+    expect(hrefs).toEqual([
+      `${claimPath('do-you-need-help-paying-the-fee')}?returnTo=check-your-answers`,
+      `${claimPath('have-you-already-applied-for-help-with-fees')}?returnTo=check-your-answers`,
+      `${claimPath('have-you-already-applied-for-help-with-fees')}?returnTo=check-your-answers`,
+    ]);
+  });
+
+  it('returns to check your answers after the reference is changed', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WITH_REFERENCE);
+
+    const changed = await app.post(
+      `${claimPath('have-you-already-applied-for-help-with-fees')}?returnTo=check-your-answers`,
+      {
+        alreadyAppliedForHwf: 'yes',
+        'alreadyAppliedForHwf.hwfReference': 'HWF-Z9Y-87X',
+      }
+    );
+
+    expect(changed.location).toBe(claimPath('check-your-answers'));
+    expect(storedClaim().helpWithFees.hwfReference).toBe('HWF-Z9Y-87X');
+  });
+
+  it('asks whether the claimant applied when a change to Yes needs it, then returns to check your answers', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(COMPLETE_CLAIM);
+
+    const changed = await app.post(`${claimPath('do-you-need-help-paying-the-fee')}?returnTo=check-your-answers`, {
+      helpWithFeesNeeded: 'yes',
+    });
+
+    expect(changed.location).toBe(
+      `${claimPath('have-you-already-applied-for-help-with-fees')}?returnTo=check-your-answers`
+    );
+  });
+
+  it('shows the page that says to apply when a change to not having applied needs it', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WITH_REFERENCE);
+
+    const changed = await app.post(
+      `${claimPath('have-you-already-applied-for-help-with-fees')}?returnTo=check-your-answers`,
+      { alreadyAppliedForHwf: 'no' }
+    );
+
+    expect(changed.location).toBe(
+      `${claimPath('you-need-to-apply-for-help-with-your-claim-fee')}?returnTo=check-your-answers`
+    );
+  });
+
+  it('takes no fee when a reference was given: the claim is submitted, not sent to pay', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WITH_REFERENCE);
+
+    const submitted = await app.post(claimPath('check-your-answers'), SIGNED);
+
+    expect(submitted.location).toBe(`/case/${CASE_REFERENCE}/claim-submitted`);
+    expect(ccd.draftSaves.at(-1)).toMatchObject({
+      event_data: {
+        citizenPossessionClaim: {
+          helpWithFees: { needHwf: 'YES', appliedForHwf: 'YES', hwfReference: 'HWF-A1B-23C' },
+        },
+      },
+    });
+    expect(ccd.submissions).toHaveLength(1);
+    expect(ccd.cardPayments).toEqual([]);
+  });
+
+  it('shows the claim submitted page, with no payment taken or shown', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WITH_REFERENCE);
+    await app.post(claimPath('check-your-answers'), SIGNED);
+
+    const page = text((await app.get(`/case/${CASE_REFERENCE}/claim-submitted`)).text);
+
+    expect(page).toContain('Claim submitted');
+    expect(page).toContain('1777-0276-0001-7761');
+    expect(page).not.toContain('Payment summary');
+    expect(page).not.toContain('Your payment was successful');
+  });
+
+  it('does not send the claimant to pay, from the pay page, the card payment or a second click on Submit', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WITH_REFERENCE);
+    await app.post(claimPath('check-your-answers'), SIGNED);
+
+    expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).location).toBe(
+      `/case/${CASE_REFERENCE}/claim-submitted`
+    );
+    expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee/start`)).location).toBe(
+      `/case/${CASE_REFERENCE}/claim-submitted`
+    );
+    expect((await app.post(claimPath('check-your-answers'), SIGNED)).location).toBe(
+      `/case/${CASE_REFERENCE}/claim-submitted`
+    );
+    expect(ccd.submissions).toHaveLength(1);
+    expect(ccd.cardPayments).toEqual([]);
+  });
+
+  it('still sends a claimant who needs no help on to pay the claim fee', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(COMPLETE_CLAIM);
+
+    expect((await app.post(claimPath('check-your-answers'), SIGNED)).location).toBe(
+      `/case/${CASE_REFERENCE}/pay-claim-fee`
+    );
+  });
+
+  it('refuses to submit a claim from a claimant who needs help but has not applied, and says which answer to change', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...COMPLETE_CLAIM, helpWithFees: { needHwf: 'YES', appliedForHwf: 'NO' } });
+
+    expect((await app.get(claimPath('check-your-answers'))).location).toBe(
+      claimPath('have-you-already-applied-for-help-with-fees')
+    );
+    ccd.refuseSubmit = ['MUST_APPLY_FOR_HELP_WITH_FEES'];
+    givenClaim(WITH_REFERENCE);
+    const refused = await app.post(claimPath('check-your-answers'), SIGNED);
+    expect(refused.location).toBe(`${claimPath('check-your-answers')}?submitError=MUST_APPLY_FOR_HELP_WITH_FEES`);
+
+    const page = new JSDOM((await app.get(refused.location as string)).text).window.document;
+    const link = page.querySelector<HTMLAnchorElement>('.govuk-error-summary__list a');
+    expect(link?.textContent).toBe('You need to apply for Help with Fees before you can submit your claim');
+    expect(link?.getAttribute('href')).toBe(
+      `${claimPath('have-you-already-applied-for-help-with-fees')}?returnTo=check-your-answers`
+    );
+  });
+
+  it('is not offered to pay on the claimant dashboard of a claim whose fee Help with Fees covers', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WITH_REFERENCE);
+    await app.post(claimPath('check-your-answers'), SIGNED);
+
+    const page = new JSDOM((await app.get(`/case/${CASE_REFERENCE}/claimant-dashboard`)).text).window.document;
+    const links = [...page.querySelectorAll('a')].map(link => link.textContent?.trim());
+
+    expect(links).not.toContain('Pay the claim fee');
+    expect(links).toContain('View the claim');
+  });
+
+  it('is offered to pay on the claimant dashboard of a claim submitted without it', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(COMPLETE_CLAIM);
+    await app.post(claimPath('check-your-answers'), SIGNED);
+
+    const page = new JSDOM((await app.get(`/case/${CASE_REFERENCE}/claimant-dashboard`)).text).window.document;
+
+    expect([...page.querySelectorAll('a')].map(link => link.textContent?.trim())).toContain('Pay the claim fee');
   });
 });

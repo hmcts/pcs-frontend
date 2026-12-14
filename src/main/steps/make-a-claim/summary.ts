@@ -734,6 +734,20 @@ function uploadDocumentsCard(req: Request): SummaryCard {
   return { id: 'uploadDocuments', title: t('makeAClaim:summary.cards.uploadDocuments'), rows };
 }
 
+/** Whether the claimant needs help paying the claim fee, and the Help with Fees reference they gave. */
+function helpWithFeesCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const helpWithFees = readClaim(req).helpWithFees ?? {};
+  const builder = new CardBuilder(req, t)
+    .add('do-you-need-help-paying-the-fee', 'needHwf', yesNo(t, helpWithFees.needHwf))
+    .add('have-you-already-applied-for-help-with-fees', 'appliedForHwf', yesNo(t, helpWithFees.appliedForHwf));
+  if (helpWithFees.appliedForHwf === 'YES') {
+    builder.add('have-you-already-applied-for-help-with-fees', 'hwfReference', helpWithFees.hwfReference);
+  }
+  const rows = builder.build();
+  return { id: 'helpWithFees', title: t('makeAClaim:summary.cards.helpWithFees'), rows };
+}
+
 function otherInformationCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const otherInformation = readClaim(req).otherInformation ?? {};
@@ -808,6 +822,7 @@ function propertyCard(req: Request): SummaryCard {
 
 /** The cards each task list section adds to the final check your answers page, in order. */
 const SECTION_CARDS: Record<string, readonly ((req: Request) => SummaryCard | SummaryCard[])[]> = {
+  helpWithFees: [helpWithFeesCard],
   aboutYou: [aboutYouCard, additionalClaimantCards],
   defendants: [req => defendantsCard(req, true)],
   tenancyAndGrounds: [req => tenancyCard(req)],

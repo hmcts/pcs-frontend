@@ -28,6 +28,7 @@ import { step as defendantName } from './defendant-name';
 import { step as deleteRentStatement } from './delete-rent-statement';
 import { step as depositProtected } from './deposit-protected';
 import { step as depositReceived } from './deposit-received';
+import { step as doYouNeedHelpPayingTheFee } from './do-you-need-help-paying-the-fee';
 import { step as eicrAvailable } from './eicr-available';
 import { step as eicrMethod } from './eicr-method';
 import { step as eicrServed } from './eicr-served';
@@ -44,6 +45,7 @@ import { step as gasSafetyMethod } from './gas-safety-method';
 import { step as gasSafetyServed } from './gas-safety-served';
 import { step as generalApplication } from './general-application';
 import { step as groundReason } from './ground-reason';
+import { step as haveYouAlreadyAppliedForHelpWithFees } from './have-you-already-applied-for-help-with-fees';
 import { step as hmo } from './hmo';
 import { step as hmoLicenceAvailable } from './hmo-licence-available';
 import { step as individualOrOrganisation } from './individual-or-organisation';
@@ -112,12 +114,16 @@ import { step as walesNoticeType } from './wales-notice-type';
 import { step as writtenTermsAvailable } from './written-terms-available';
 import { step as writtenTermsMethod } from './written-terms-method';
 import { step as writtenTermsServed } from './written-terms-served';
+import { step as youNeedToApplyForHelpWithYourClaimFee } from './you-need-to-apply-for-help-with-your-claim-fee';
 import { step as yourDetails } from './your-details';
 import { step as yourSupport } from './your-support';
 
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 
 export const stepRegistry: Record<string, StepDefinition> = {
+  'do-you-need-help-paying-the-fee': doYouNeedHelpPayingTheFee,
+  'have-you-already-applied-for-help-with-fees': haveYouAlreadyAppliedForHelpWithFees,
+  'you-need-to-apply-for-help-with-your-claim-fee': youNeedToApplyForHelpWithYourClaimFee,
   'your-details': yourDetails,
   'individual-or-organisation': individualOrOrganisation,
   'claimant-name': claimantName,

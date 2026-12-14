@@ -351,6 +351,22 @@ describe('claimList route', () => {
       expect(res.render).not.toHaveBeenCalled();
     });
 
+    it('does not say a claim whose fee Help with Fees covers is unpaid', async () => {
+      (getClaimantClaims as jest.Mock).mockResolvedValue([
+        {
+          caseReference: '1111222233334444',
+          state: 'CASE_ISSUED',
+          paymentStatus: null,
+          helpWithFeesReference: 'HWF-A1B-23C',
+        },
+      ]);
+
+      const view = await renderPage();
+
+      expect(JSON.stringify(view.claimsMadeRows)).toContain('claimList:claimsMade.submittedClaim');
+      expect(JSON.stringify(view.claimsMadeRows)).not.toContain('unpaidClaim');
+    });
+
     it.each([['NOT_PAID'], [null], [undefined]])(
       'says a submitted claim whose payment status is %s is unpaid',
       async paymentStatus => {

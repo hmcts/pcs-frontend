@@ -566,6 +566,12 @@ export interface CitizenPossessionClaim {
     equalityQuestionsChoice?: EqualityQuestionsChoice;
     pcqId?: string;
   };
+  /** Whether the claim fee is to be paid with Help with Fees, named as pcs-api names a general application's answers. */
+  helpWithFees?: {
+    needHwf?: YesNo;
+    appliedForHwf?: YesNo;
+    hwfReference?: string;
+  };
   submission?: {
     statementOfTruthAgreed?: YesNo;
     statementOfTruthFullName?: string;
@@ -573,6 +579,8 @@ export interface CitizenPossessionClaim {
     serviceRequestReference?: string;
     feeAmount?: string;
     paymentStatus?: 'PAID' | 'NOT_PAID' | 'PARTIALLY_PAID';
+    /** Set by pcs-api when Help with Fees covers the claim fee, so no fee is to be paid. */
+    helpWithFeesReference?: string;
   };
 }
 

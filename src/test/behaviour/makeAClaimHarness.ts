@@ -198,6 +198,24 @@ function ccdStub(): Express {
       return res.status(422).json({ callbackErrors: ['DRAFT_CHANGED'] });
     }
     const draft = ccd.stored?.citizenPossessionClaim ?? {};
+    const helpWithFees = draft.helpWithFees as
+      { needHwf?: string; appliedForHwf?: string; hwfReference?: string } | undefined;
+    if (helpWithFees?.needHwf === 'YES' && helpWithFees.appliedForHwf === 'YES' && helpWithFees.hwfReference) {
+      // As pcs-api does for a Help with Fees reference: no service request, and the claim is issued
+      ccd.stored = {
+        ...ccd.stored,
+        state: 'CASE_ISSUED',
+        citizenPossessionClaim: {
+          ...draft,
+          submission: { ...(draft.submission as object), helpWithFeesReference: helpWithFees.hwfReference },
+        },
+      };
+      return res.json({
+        id: CASE_REFERENCE,
+        data: {},
+        after_submit_callback_response: { confirmation_body: JSON.stringify({ paymentRequired: false }) },
+      });
+    }
     const fee = { serviceRequestReference: '2026-1777027600017', feeAmount: '40400' };
     ccd.stored = {
       ...ccd.stored,

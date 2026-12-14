@@ -510,6 +510,11 @@ const AWAITING_TRANSLATION = new Set<string>([
   'makeAClaim/removeDefendant.json',
   'makeAClaim/removeClaimant.json',
   'makeAClaim/checkYourAnswers.json',
+  // Private landlord make a claim, Help with fees for the claim fee: where the general application's Welsh says the
+  // same it is copied, the rest awaits the Welsh Language Unit
+  'makeAClaim/doYouNeedHelpPayingTheFee.json',
+  'makeAClaim/haveYouAlreadyAppliedForHelpWithFees.json',
+  'makeAClaim/youNeedToApplyForHelpWithYourClaimFee.json',
   'claimantDashboard.json',
 ]);
 

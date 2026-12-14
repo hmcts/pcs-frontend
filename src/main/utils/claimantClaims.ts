@@ -57,6 +57,7 @@ function toClaimantClaim(ccdCase: CcdCase): ClaimantClaimSummary {
     caseReference: ccdCase.id,
     state: ccdCase.state,
     paymentStatus: claim?.submission?.paymentStatus ?? null,
+    helpWithFeesReference: claim?.submission?.helpWithFeesReference ?? null,
     propertyAddress: address && {
       addressLine1: address.AddressLine1,
       addressLine2: address.AddressLine2,

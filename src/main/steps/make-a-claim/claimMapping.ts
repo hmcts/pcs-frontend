@@ -592,6 +592,30 @@ function documentsAnswered(documents: unknown[] | undefined): boolean {
 }
 
 export const claimMappings: Record<string, StepMapping> = {
+  'do-you-need-help-paying-the-fee': {
+    toForm: claim => ({ helpWithFeesNeeded: fromYesNo(claim.helpWithFees?.needHwf) }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'helpWithFees', helpWithFees => {
+        helpWithFees.needHwf = toYesNo(body.helpWithFeesNeeded);
+      }),
+    isAnswered: claim => claim.helpWithFees?.needHwf !== undefined,
+  },
+
+  'have-you-already-applied-for-help-with-fees': {
+    toForm: claim => ({
+      alreadyAppliedForHwf: fromYesNo(claim.helpWithFees?.appliedForHwf),
+      'alreadyAppliedForHwf.hwfReference': claim.helpWithFees?.hwfReference,
+    }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'helpWithFees', helpWithFees => {
+        helpWithFees.appliedForHwf = toYesNo(body.alreadyAppliedForHwf);
+        helpWithFees.hwfReference =
+          helpWithFees.appliedForHwf === 'YES' ? text(body['alreadyAppliedForHwf.hwfReference']) : undefined;
+      }),
+    /** Answered only once the claimant has applied and given the reference: having not applied stops the claim. */
+    isAnswered: claim => claim.helpWithFees?.appliedForHwf === 'YES' && Boolean(claim.helpWithFees.hwfReference),
+  },
+
   'individual-or-organisation': {
     toForm: claim => ({ individualOrOrganisation: claim.claimant?.individualOrOrganisation }),
     fromForm: (claim, body) =>

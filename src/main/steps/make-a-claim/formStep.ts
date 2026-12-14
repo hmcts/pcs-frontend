@@ -110,7 +110,7 @@ function redirectGuard(redirectWhen: NonNullable<MakeAClaimStepConfig['redirectW
 }
 
 /** Pages with nothing to answer that a change must still show when it leads to them. */
-const SHOWN_AFTER_CHANGE = new Set(['notice-warning']);
+const SHOWN_AFTER_CHANGE = new Set(['notice-warning', 'you-need-to-apply-for-help-with-your-claim-fee']);
 
 /**
  * Whether a page counts as answered for a return from a change: pages with nothing to answer always do, except a

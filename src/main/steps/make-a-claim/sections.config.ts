@@ -13,6 +13,17 @@ export const MAKE_A_CLAIM_SECTION_GROUPS = [
 
 export const makeAClaimSections: readonly SectionConfig[] = [
   {
+    // Declared first so it comes first in the task list; move it to move the whole task.
+    id: 'helpWithFees',
+    groupId: 'yourClaim',
+    titleKey: 'taskList.sections.helpWithFees',
+    steps: [
+      'do-you-need-help-paying-the-fee',
+      'have-you-already-applied-for-help-with-fees',
+      'you-need-to-apply-for-help-with-your-claim-fee',
+    ],
+  },
+  {
     id: 'aboutYou',
     groupId: 'yourClaim',
     titleKey: 'taskList.sections.aboutYou',
@@ -175,6 +186,7 @@ export const makeAClaimSections: readonly SectionConfig[] = [
       'check-your-answers',
     ],
     dependsOn: [
+      'helpWithFees',
       'aboutYou',
       'defendants',
       'tenancyAndGrounds',
