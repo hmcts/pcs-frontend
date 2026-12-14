@@ -17,12 +17,6 @@ import { findClaimantClaim, formatClaimantPropertyAddress, isDraftClaim, session
 /** The states in which the claim is made and the court has yet to schedule a hearing. */
 const AWAITING_HEARING_STATES = ['PENDING_CASE_ISSUED', 'CASE_ISSUED'];
 
-/**
- * A submitted claim is in this state until its fee is paid. Only an issued claim takes applications and documents, so
- * the claimant is not offered them before then.
- */
-const PENDING_CASE_ISSUED = 'PENDING_CASE_ISSUED';
-
 const HELP_AND_SUPPORT_LINKS = [
   { key: 'helpWithFees', href: 'https://www.gov.uk/get-help-with-court-fees' },
   { key: 'mediation', href: 'https://www.gov.uk/guidance/a-guide-to-civil-mediation' },
@@ -35,7 +29,7 @@ const HELP_AND_SUPPORT_LINKS = [
   { key: 'findInformationAboutMyCourt', href: 'https://www.gov.uk/find-court-tribunal' },
 ] as const;
 
-/** The same "I want to..." links as the defendant's dashboard. */
+/** The same "I want to..." links as the defendant's dashboard, offered from submission, while the fee is unpaid too. */
 function iWantToLinks(caseReference: string): { key: string; href: string }[] {
   return [
     { key: 'askCourtToMakeOrder', href: makeAClaimPath(MAKE_GENERAL_APPLICATION_ROUTE, caseReference) },
@@ -112,7 +106,7 @@ export default function claimantDashboardRoutes(app: Application): void {
         caseNumber: formatCaseReferenceForDisplay(caseReference),
         claimMade: AWAITING_HEARING_STATES.includes(claim.state ?? ''),
         taskGroups,
-        iWantToLinks: claim.state === PENDING_CASE_ISSUED ? [] : iWantToLinks(caseReference),
+        iWantToLinks: iWantToLinks(caseReference),
         helpAndSupportLinks: HELP_AND_SUPPORT_LINKS,
       });
     } catch (error) {

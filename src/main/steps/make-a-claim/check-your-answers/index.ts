@@ -31,16 +31,17 @@ import { persistPaymentSessionState } from '@services/paymentSessionService';
 import { getAllSectionStatuses, getFirstVisibleStep, safeIsAnswered } from '@services/sectionStatus';
 
 const CHECK_AND_SUBMIT = 'checkAndSubmit';
+const HELP_WITH_FEES_STEPS = ['do-you-need-help-paying-the-fee', 'have-you-already-applied-for-help-with-fees'];
 
 const logger = Logger.getLogger('makeAClaimCheckYourAnswers');
 
 /**
  * Where to send a claimant who opens check your answers before it is available: the first question not yet
  * answered in the first section that is not done, else the first of its summaries not yet confirmed, which then
- * returns here, or else that section's first page. Once it is available, a final question of its own task not yet
- * answered, such as the language used, is asked first. A page sent back with submit errors, such as a claim changed in
- * another tab, is still shown, so the claimant is told what happened. A claim for a property in Wales that cannot go
- * ahead goes to the page that says why.
+ * returns here, or else that section's first page. Once it is available, a Help with Fees answer the claim does not
+ * have yet, then a final question of its own task not yet answered, such as the language used, is asked first. A page
+ * sent back with submit errors, such as a claim changed in another tab, is still shown, so the claimant is told what
+ * happened. A claim for a property in Wales that cannot go ahead goes to the page that says why.
  */
 async function firstUnfinishedQuestion(req: Request): Promise<string | undefined> {
   if (req.method !== 'GET' || submitErrorCodes(req.query?.submitError).length > 0) {
@@ -58,6 +59,10 @@ async function firstUnfinishedQuestion(req: Request): Promise<string | undefined
       return step?.isAnswered !== undefined && isStepVisible(flowConfig, stepName, req) && !safeIsAnswered(step, req);
     });
   if (statuses.get(CHECK_AND_SUBMIT) !== 'NOT_AVAILABLE_YET') {
+    const helpWithFeesQuestion = unansweredIn(HELP_WITH_FEES_STEPS);
+    if (helpWithFeesQuestion) {
+      return withReturnTo(unansweredStepUrl(req, helpWithFeesQuestion), 'check-your-answers');
+    }
     const finalQuestion = unansweredIn(
       makeAClaimSections
         .find(candidate => candidate.id === CHECK_AND_SUBMIT)

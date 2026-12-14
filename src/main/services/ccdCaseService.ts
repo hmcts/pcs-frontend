@@ -265,7 +265,8 @@ const CREATE_POSSESSION_CLAIM_TIMEOUT_MS = 30_000;
 
 /** What the citizen create event takes: the property and eligibility answers, inside the claim pcs-api starts. */
 export interface CitizenCreatePossessionClaimData {
-  citizenPossessionClaim: Required<Pick<CitizenPossessionClaim, 'propertyAddress' | 'eligibility'>>;
+  citizenPossessionClaim: Required<Pick<CitizenPossessionClaim, 'propertyAddress' | 'eligibility'>> &
+    Pick<CitizenPossessionClaim, 'helpWithFees'>;
 }
 
 export interface DefendantSupport {

@@ -371,6 +371,15 @@ describe('the Help with fees pages', () => {
     expect(answered).toBe(true);
   });
 
+  it('saves the reference in the format Help with Fees issues it', () => {
+    const { saved } = roundTrip(
+      'have-you-already-applied-for-help-with-fees',
+      { alreadyAppliedForHwf: 'yes', 'alreadyAppliedForHwf.hwfReference': 'hwf a1b23c' },
+      { helpWithFees: { needHwf: 'YES' } }
+    );
+    expect(saved.helpWithFees?.hwfReference).toBe('HWF-A1B-23C');
+  });
+
   it('drops a reference typed before No was chosen, and does not count No as answered', () => {
     const { saved, answered } = roundTrip('have-you-already-applied-for-help-with-fees', {
       alreadyAppliedForHwf: 'no',

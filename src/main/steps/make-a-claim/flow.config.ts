@@ -58,7 +58,18 @@ export const flowConfig: JourneyFlowConfig = {
   useSessionFormData: false,
   eventId: MAKE_A_CLAIM_EVENT_ID,
   sections: makeAClaimSections,
-  nonSectionStepOrder: ['eligible', 'task-list', 'remove-defendant', 'remove-claimant', 'cannot-continue'],
+  nonSectionStepOrder: [
+    'eligible',
+    'task-list',
+    'remove-defendant',
+    'remove-claimant',
+    'cannot-continue',
+    // Asked before the claim exists; here to correct the claim's answers from check your answers, or to answer them on
+    // a claim started before they were asked first.
+    'do-you-need-help-paying-the-fee',
+    'have-you-already-applied-for-help-with-fees',
+    'you-need-to-apply-for-help-with-your-claim-fee',
+  ],
   hubStepName: 'task-list',
   steps: {
     'have-you-already-applied-for-help-with-fees': { showCondition: needsHelpWithFees },

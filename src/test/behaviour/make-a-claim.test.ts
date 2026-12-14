@@ -130,9 +130,17 @@ afterEach(() => app?.close());
 
 const CHECK_YOUR_ANSWERS = '/make-a-claim/check-your-answers';
 
-/** Answers "Myself" and continues from the check page, where the claim is created. */
-async function confirmMyself(): Promise<string | undefined> {
+const NEED_HELP_WITH_FEES = '/make-a-claim/do-you-need-help-paying-the-fee';
+
+/** Answers "Myself", then that no help is needed paying the fee, and gives where that goes: the check page. */
+async function claimForMyself(): Promise<string | undefined> {
   await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+  return (await app.post(NEED_HELP_WITH_FEES, { helpWithFeesNeeded: 'no' })).location;
+}
+
+/** Answers "Myself" and the Help with Fees question, and continues from the check page, where the claim is created. */
+async function confirmMyself(): Promise<string | undefined> {
+  await claimForMyself();
   return (await app.post(CHECK_YOUR_ANSWERS, {})).location;
 }
 
@@ -393,15 +401,19 @@ describe('before a claim exists', () => {
         href: '/make-a-claim/who-is-claiming',
         hidden: 'Who are you making this claim for?',
       },
+      {
+        key: 'Do you need help paying the claim fee?',
+        value: ['I do not need help paying the fee'],
+        href: NEED_HELP_WITH_FEES,
+        hidden: 'Do you need help paying the claim fee?',
+      },
     ];
 
     it('is reached by answering Myself, and creates nothing', async () => {
       app = await bootMakeAClaim();
       await answer();
       await app.post('/make-a-claim/property-address', PROPERTY);
-      expect((await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' })).location).toBe(
-        CHECK_YOUR_ANSWERS
-      );
+      expect(await claimForMyself()).toBe(CHECK_YOUR_ANSWERS);
       expect(ccd.createRequests).toEqual([]);
       expect(ccd.searches).toEqual([]);
     });
@@ -410,7 +422,7 @@ describe('before a claim exists', () => {
       app = await bootMakeAClaim();
       await answer();
       await app.post('/make-a-claim/property-address', PROPERTY);
-      await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+      await claimForMyself();
       const shown = await app.get(CHECK_YOUR_ANSWERS);
       const page = new JSDOM(shown.text).window.document;
 
@@ -423,7 +435,7 @@ describe('before a claim exists', () => {
       const button = page.querySelector('form button[value="continue"]');
       expect(button?.textContent?.trim()).toBe('Continue');
       expect(button?.getAttribute('data-prevent-double-click')).toBe('true');
-      expect(page.querySelector('.govuk-back-link')?.getAttribute('href')).toBe('/make-a-claim/who-is-claiming');
+      expect(page.querySelector('.govuk-back-link')?.getAttribute('href')).toBe(NEED_HELP_WITH_FEES);
       expect(text(shown.text)).not.toContain('Save for later');
     });
 
@@ -434,7 +446,7 @@ describe('before a claim exists', () => {
       await app.post('/make-a-claim/property-address', PROPERTY);
       ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'England' };
       await app.post('/make-a-claim/property-country', { legislativeCountry: 'England' });
-      await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+      await claimForMyself();
 
       expect(await rowsOf()).toEqual([
         ...england.slice(0, 2),
@@ -453,7 +465,7 @@ describe('before a claim exists', () => {
       await answer();
       ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'Wales' };
       await app.post('/make-a-claim/property-address', PROPERTY);
-      await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+      await claimForMyself();
 
       expect(await rowsOf()).toEqual(england);
     });
@@ -465,7 +477,7 @@ describe('before a claim exists', () => {
       await app.post('/make-a-claim/property-address', PROPERTY);
       ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'Wales' };
       await app.post('/make-a-claim/property-country', { legislativeCountry: 'Wales' });
-      await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+      await claimForMyself();
 
       expect((await app.post('/make-a-claim/property-country', { legislativeCountry: 'Wales' })).location).toBe(
         CHECK_YOUR_ANSWERS
@@ -477,7 +489,7 @@ describe('before a claim exists', () => {
       app = await bootMakeAClaim();
       await answer();
       await app.post('/make-a-claim/property-address', PROPERTY);
-      await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+      await claimForMyself();
 
       const change = (await rowsOf()).find(row => row.key === 'Property address')?.href;
       expect(change).toBe('/make-a-claim/property-address');
@@ -488,9 +500,7 @@ describe('before a claim exists', () => {
       expect((await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' })).location).toBe(
         '/make-a-claim/who-is-claiming'
       );
-      expect((await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' })).location).toBe(
-        CHECK_YOUR_ANSWERS
-      );
+      expect(await claimForMyself()).toBe(CHECK_YOUR_ANSWERS);
       expect((await rowsOf())[1].value).toEqual(['17 Garden Drive', 'Luton', 'LU1 1AB']);
     });
 
@@ -498,7 +508,7 @@ describe('before a claim exists', () => {
       app = await bootMakeAClaim();
       await answer();
       await app.post('/make-a-claim/property-address', PROPERTY);
-      await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+      await claimForMyself();
       expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe(claimPath('eligible'));
       expect(ccd.createRequests).toHaveLength(1);
     });
@@ -508,7 +518,7 @@ describe('before a claim exists', () => {
       givenClaim(ANSWERED_CLAIM);
       await answer();
       await app.post('/make-a-claim/property-address', PROPERTY);
-      await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+      await claimForMyself();
       expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe(claimPath('eligible'));
       expect(ccd.createRequests).toHaveLength(1);
       expect(ccd.searches).toEqual([]);
@@ -519,7 +529,7 @@ describe('before a claim exists', () => {
       ccd.refuseCreate = 'POSTCODE_NOT_ASSIGNED_TO_COURT';
       await answer();
       await app.post('/make-a-claim/property-address', PROPERTY);
-      await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+      await claimForMyself();
       expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe('/make-a-claim/property-no-court');
     });
 
@@ -539,14 +549,14 @@ describe('before a claim exists', () => {
           await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
           await app.post('/make-a-claim/trespass', { isTrespass: 'yes' });
           await app.post('/make-a-claim/property-address', PROPERTY);
-          await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+          await claimForMyself();
         },
       ],
       [
         'no property address',
         async () => {
           await answer();
-          await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+          await claimForMyself();
         },
       ],
     ])('sends answers that do not make the claimant eligible (%s) back to the start', async (_name, given) => {
@@ -581,9 +591,7 @@ describe('before a claim exists', () => {
     await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
     expect((await app.post('/make-a-claim/property-address', PROPERTY)).location).toBe('/make-a-claim/claimant-type');
 
-    expect((await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' })).location).toBe(
-      CHECK_YOUR_ANSWERS
-    );
+    expect(await claimForMyself()).toBe(CHECK_YOUR_ANSWERS);
     expect(ccd.createRequests).toEqual([]);
 
     expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe(claimPath('eligible'));
@@ -594,6 +602,7 @@ describe('before a claim exists', () => {
           citizenPossessionClaim: {
             propertyAddress: { AddressLine1: '15 Garden Drive', PostTown: 'Luton', PostCode: 'LU1 1AB' },
             eligibility: { claimantType: 'PRIVATE_LANDLORD', isTrespass: 'NO', whoIsClaiming: 'MYSELF' },
+            helpWithFees: { needHwf: 'NO' },
           },
         },
       }),
@@ -615,6 +624,7 @@ describe('before a claim exists', () => {
         whoIsClaiming: 'MYSELF',
         legislativeCountry: 'England',
       },
+      helpWithFees: { needHwf: 'NO' },
       claimant: { individualOrOrganisation: 'INDIVIDUAL' },
       draftVersion: 2,
     });
@@ -626,7 +636,7 @@ describe('before a claim exists', () => {
     await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
     await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
     await app.post('/make-a-claim/property-address', PROPERTY);
-    await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+    await claimForMyself();
     expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe('/make-a-claim/property-country');
     expect(text((await app.get('/make-a-claim/property-country')).text)).toContain(
       'Is the property in England or Wales?'
@@ -646,7 +656,7 @@ describe('before a claim exists', () => {
     await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
     await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
     await app.post('/make-a-claim/property-address', PROPERTY);
-    await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+    await claimForMyself();
     await app.post(CHECK_YOUR_ANSWERS, {});
     await app.post('/make-a-claim/property-country', { legislativeCountry: 'England' });
     expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe(claimPath('eligible'));
@@ -656,7 +666,7 @@ describe('before a claim exists', () => {
     await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
     await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
     await app.post('/make-a-claim/property-address', { ...PROPERTY, 'property-addressLine1': '17 Garden Drive' });
-    await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+    await claimForMyself();
     expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe('/make-a-claim/property-country');
   });
 
@@ -666,7 +676,7 @@ describe('before a claim exists', () => {
     await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
     await app.post('/make-a-claim/property-address', PROPERTY);
     ccd.refuseCreate = 'LEGISLATIVE_COUNTRY_REQUIRED';
-    await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+    await claimForMyself();
     await app.post(CHECK_YOUR_ANSWERS, {});
     for (const page of [CHECK_YOUR_ANSWERS, '/make-a-claim/property-country']) {
       const shown = await app.get(page);
@@ -700,7 +710,7 @@ describe('before a claim exists', () => {
     await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
     await app.post('/make-a-claim/property-address', { ...PROPERTY, 'property-postcode': 'AB10 1XG' });
 
-    await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+    await claimForMyself();
 
     expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe(page);
   });
@@ -1063,7 +1073,7 @@ describe('the task list', () => {
     expect(page).not.toContain('Check you’re eligible');
     expect(page).not.toContain('Other information');
     expect(page).toMatch(
-      /Your claim.*Help with fees Available.*About you and your contact preferences Available.*About the defendants Available.*About the tenancy and your grounds for possession In progress.*About the notice you served Available.*Circumstances Available.*Provide evidence.*Upload documents Available.*Review and submit.*Check your answers and submit Not available yet/
+      /Your claim.*About you and your contact preferences Available.*About the defendants Available.*About the tenancy and your grounds for possession In progress.*About the notice you served Available.*Circumstances Available.*Provide evidence.*Upload documents Available.*Review and submit.*Check your answers and submit Not available yet/
     );
     expect(page).not.toContain('Proof of rent arrears');
   });
@@ -5157,12 +5167,62 @@ describe('Help with Fees for the claim fee', () => {
     );
   });
 
+  it('asks a claim started before Help with Fees was asked first for the answer, then returns to check your answers', async () => {
+    app = await bootMakeAClaim();
+    const { helpWithFees: _helpWithFees, ...startedBefore } = COMPLETE_CLAIM;
+    givenClaim(startedBefore);
+
+    expect((await app.get(claimPath('check-your-answers'))).location).toBe(
+      `${claimPath('do-you-need-help-paying-the-fee')}?returnTo=check-your-answers`
+    );
+    const answered = await app.post(`${claimPath('do-you-need-help-paying-the-fee')}?returnTo=check-your-answers`, {
+      helpWithFeesNeeded: 'no',
+    });
+
+    expect(answered.location).toBe(claimPath('check-your-answers'));
+    expect(storedClaim().helpWithFees).toEqual({ needHwf: 'NO' });
+    expect((await app.get(claimPath('check-your-answers'))).status).toBe(200);
+  });
+
+  it('refuses a reference not in the Help with Fees format when it is changed', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WITH_REFERENCE);
+
+    const page = await app.post(
+      `${claimPath('have-you-already-applied-for-help-with-fees')}?returnTo=check-your-answers`,
+      { alreadyAppliedForHwf: 'yes', 'alreadyAppliedForHwf.hwfReference': '12345' }
+    );
+
+    expect(page.status).toBe(400);
+    expect(text(page.text)).toContain(
+      'Enter your Help with Fees reference number in the correct format, for example HWF-A1B-23C'
+    );
+    expect(storedClaim().helpWithFees.hwfReference).toBe('HWF-A1B-23C');
+  });
+
+  it('links a reference pcs-api refuses as not in the Help with Fees format to the page that asks it', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WITH_REFERENCE);
+    ccd.refuseSubmit = ['INVALID_FORMAT:helpWithFees.hwfReference'];
+
+    const refused = await app.post(claimPath('check-your-answers'), SIGNED);
+    const page = new JSDOM((await app.get(refused.location as string)).text).window.document;
+    const link = page.querySelector<HTMLAnchorElement>('.govuk-error-summary__list a');
+
+    expect(link?.textContent).toBe(
+      'Your answer on ‘Have you already applied for help with fees?’ is not in the correct format. Check it and try again'
+    );
+    expect(link?.getAttribute('href')).toBe(
+      `${claimPath('have-you-already-applied-for-help-with-fees')}?returnTo=check-your-answers`
+    );
+  });
+
   it('refuses to submit a claim from a claimant who needs help but has not applied, and says which answer to change', async () => {
     app = await bootMakeAClaim();
     givenClaim({ ...COMPLETE_CLAIM, helpWithFees: { needHwf: 'YES', appliedForHwf: 'NO' } });
 
     expect((await app.get(claimPath('check-your-answers'))).location).toBe(
-      claimPath('have-you-already-applied-for-help-with-fees')
+      `${claimPath('have-you-already-applied-for-help-with-fees')}?returnTo=check-your-answers`
     );
     ccd.refuseSubmit = ['MUST_APPLY_FOR_HELP_WITH_FEES'];
     givenClaim(WITH_REFERENCE);

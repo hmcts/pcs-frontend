@@ -100,15 +100,23 @@ export async function giveProperty(page: Page, startUrl: string, property = ENGL
   await continueOn(page);
 }
 
+/** Says the claimant needs no help paying the claim fee, asked in the start questions after who the claim is for. */
+export async function completeHelpWithFees(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { level: 1, name: 'Do you need help paying the claim fee?' })).toBeVisible();
+  await page.getByRole('radio', { name: 'I do not need help paying the fee', exact: true }).check();
+  await continueOn(page);
+}
+
 /**
- * Answers the questions asked before the claim exists, then continues from the page that checks them, ending on
- * "You're eligible" for a new claim.
+ * Answers the questions asked before the claim exists, Help with Fees last, then continues from the page that checks
+ * them, ending on "You're eligible" for a new claim.
  */
 export async function becomeEligible(page: Page, startUrl: string, property = ENGLISH_PROPERTY): Promise<void> {
   await giveProperty(page, startUrl, property);
   await choosePrivateLandlord(page);
   await page.getByRole('radio', { name: 'Myself – I’m the claimant', exact: true }).check();
   await continueOn(page);
+  await completeHelpWithFees(page);
   await expect(
     page.getByRole('heading', { level: 1, name: 'Check your answers before you start your claim' })
   ).toBeVisible();
@@ -174,13 +182,6 @@ export async function completeAboutYou(page: Page, additionalClaimant = false): 
   }
   await saveAndContinue(page);
   await expectTaskStatus(page, 'About you and your contact preferences', 'Done');
-}
-
-/** Says the claimant needs no help paying the claim fee, which is the first task of the claim. */
-export async function completeHelpWithFees(page: Page): Promise<void> {
-  await openTask(page, 'Help with fees');
-  await answer(page, 'I do not need help paying the fee');
-  await expectTaskStatus(page, 'Help with fees', 'Done');
 }
 
 export async function completeDefendants(page: Page): Promise<void> {

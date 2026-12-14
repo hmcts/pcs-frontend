@@ -155,10 +155,14 @@ describe('claimantDashboard route', () => {
     expect((response.render as jest.Mock).mock.calls[0][1].claimMade).toBe(false);
   });
 
-  it.each(['CASE_ISSUED', 'HEARING_READINESS'])(
+  it.each([
+    ['PENDING_CASE_ISSUED', 'NOT_PAID'],
+    ['CASE_ISSUED', 'PAID'],
+    ['HEARING_READINESS', 'PAID'],
+  ])(
     'links to making an application and uploading documents, as the defendant dashboard does, once the claim is %s',
-    async state => {
-      (findClaimantClaim as jest.Mock).mockResolvedValue({ caseReference: CASE, state, paymentStatus: 'PAID' });
+    async (state, paymentStatus) => {
+      (findClaimantClaim as jest.Mock).mockResolvedValue({ caseReference: CASE, state, paymentStatus });
       const response = res();
 
       await handler()(req(), response, next);
@@ -169,15 +173,6 @@ describe('claimantDashboard route', () => {
       ]);
     }
   );
-
-  it('offers no application or upload before the claim is issued', async () => {
-    (findClaimantClaim as jest.Mock).mockResolvedValue({ caseReference: CASE, state: 'PENDING_CASE_ISSUED' });
-    const response = res();
-
-    await handler()(req(), response, next);
-
-    expect((response.render as jest.Mock).mock.calls[0][1].iWantToLinks).toEqual([]);
-  });
 
   it('passes a failure to next', async () => {
     const error = new Error('CCD down');

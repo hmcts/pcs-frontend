@@ -7,7 +7,8 @@
   },
   "errors": {
     "haveYouAlreadyApplied": "cyConfirm whether you have already applied for help with fees",
-    "hwfReference": "Rhaid i chi roi cyfeirnod ar gyfer Help i Dalu Ffioedd"
+    "hwfReference": "Rhaid i chi roi cyfeirnod ar gyfer Help i Dalu Ffioedd",
+    "hwfReferenceFormat": "cyEnter your Help with Fees reference number in the correct format, for example HWF-A1B-23C"
   },
   "options": {
     "yes": "Do",

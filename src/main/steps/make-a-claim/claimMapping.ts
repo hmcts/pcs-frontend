@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import type { Request } from 'express';
 
 import { penceToPounds, strictPoundsToPence } from '../utils/currencyConversion';
+import { normaliseHwfReference } from '../utils/helpWithFeesFields';
 
 import { offeredProofTypes } from './conditions';
 import { FIELD_LIMITS } from './fieldLimits';
@@ -610,7 +611,9 @@ export const claimMappings: Record<string, StepMapping> = {
       setNested(claim, 'helpWithFees', helpWithFees => {
         helpWithFees.appliedForHwf = toYesNo(body.alreadyAppliedForHwf);
         helpWithFees.hwfReference =
-          helpWithFees.appliedForHwf === 'YES' ? text(body['alreadyAppliedForHwf.hwfReference']) : undefined;
+          helpWithFees.appliedForHwf === 'YES'
+            ? normaliseHwfReference(text(body['alreadyAppliedForHwf.hwfReference']) ?? '') || undefined
+            : undefined;
       }),
     /** Answered only once the claimant has applied and given the reference: having not applied stops the claim. */
     isAnswered: claim => claim.helpWithFees?.appliedForHwf === 'YES' && Boolean(claim.helpWithFees.hwfReference),

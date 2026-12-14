@@ -252,6 +252,7 @@ describe('submitErrorItems', () => {
     ['REQUIRED:helpWithFees.appliedForHwf', 'have-you-already-applied-for-help-with-fees'],
     ['REQUIRED:helpWithFees.hwfReference', 'have-you-already-applied-for-help-with-fees'],
     ['TOO_LONG:helpWithFees.hwfReference', 'have-you-already-applied-for-help-with-fees'],
+    ['INVALID_FORMAT:helpWithFees.hwfReference', 'have-you-already-applied-for-help-with-fees'],
   ])('links %s to the Help with fees page that asks it', (code, step) => {
     expect(items(code)[0].href).toBe(withReturnTo(claimPage(step), 'check-your-answers'));
   });

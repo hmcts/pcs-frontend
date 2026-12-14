@@ -822,7 +822,6 @@ function propertyCard(req: Request): SummaryCard {
 
 /** The cards each task list section adds to the final check your answers page, in order. */
 const SECTION_CARDS: Record<string, readonly ((req: Request) => SummaryCard | SummaryCard[])[]> = {
-  helpWithFees: [helpWithFeesCard],
   aboutYou: [aboutYouCard, additionalClaimantCards],
   defendants: [req => defendantsCard(req, true)],
   tenancyAndGrounds: [req => tenancyCard(req)],
@@ -834,9 +833,12 @@ const SECTION_CARDS: Record<string, readonly ((req: Request) => SummaryCard | Su
   checkAndSubmit: [otherInformationCard, supportCard, equalityCard, languageUsedCard],
 };
 
-/** Every card the final check your answers page shows: the property, then a card for each task list section. */
+/**
+ * Every card the final check your answers page shows: the property and Help with Fees, answered before the claim
+ * existed, then a card for each task list section.
+ */
 export async function allCards(req: Request): Promise<SummaryCard[]> {
-  const cards = [propertyCard(req)];
+  const cards = [propertyCard(req), helpWithFeesCard(req)];
   for (const section of makeAClaimSections) {
     if (section.isApplicable && !(await section.isApplicable(req))) {
       continue;

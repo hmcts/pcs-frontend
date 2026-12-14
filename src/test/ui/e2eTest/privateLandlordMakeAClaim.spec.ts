@@ -11,7 +11,6 @@ import {
   completeAboutYou,
   completeCircumstances,
   completeDefendants,
-  completeHelpWithFees,
   completeNotice,
   completeOccupationContractAndGrounds,
   completeRentArrearsWithTable,
@@ -49,7 +48,6 @@ test.describe('Private landlord makes a possession claim @privateLandlord', () =
     await createLandlord();
     await becomeEligible(page, startUrl);
     await startClaim(page);
-    await completeHelpWithFees(page);
     await completeAboutYou(page);
     await completeDefendants(page);
     await completeTenancyAndGrounds(page, GROUND_1A_AND_14);
@@ -69,7 +67,6 @@ test.describe('Private landlord makes a possession claim @privateLandlord', () =
     await createLandlord();
     await becomeEligible(page, startUrl, WELSH_PROPERTY);
     await startClaim(page);
-    await completeHelpWithFees(page);
     await completeAboutYou(page);
     await completeDefendants(page);
     await completeOccupationContractAndGrounds(page);
@@ -87,7 +84,6 @@ test.describe('Private landlord makes a possession claim @privateLandlord', () =
     await createLandlord();
     await becomeEligible(page, startUrl);
     await startClaim(page);
-    await completeHelpWithFees(page);
     await completeAboutYou(page, true);
   });
 
@@ -95,7 +91,6 @@ test.describe('Private landlord makes a possession claim @privateLandlord', () =
     await createLandlord();
     await becomeEligible(page, startUrl);
     await startClaim(page);
-    await completeHelpWithFees(page);
     await completeAboutYou(page);
     await completeDefendants(page);
     await completeTenancyAndGrounds(page);
@@ -119,7 +114,6 @@ test.describe('Private landlord claim fee card declined @privateLandlord', () =>
     await createLandlord();
     await becomeEligible(page, startUrl);
     await startClaim(page);
-    await completeHelpWithFees(page);
     await completeAboutYou(page);
     await completeDefendants(page);
     await completeTenancyAndGrounds(page);
