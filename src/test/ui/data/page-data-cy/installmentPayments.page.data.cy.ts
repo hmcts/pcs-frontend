@@ -11,7 +11,6 @@ export const installmentPayments = {
   saveAndContinueButton: `Cadw a pharhau`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
   backLink: `Yn ôl`,
-  cymraegLink: `Cymraeg`,
   thereIsAProblemErrorMessageHeader: `Mae yn broblem`,
   selectWhetherYouWouldLikeToOfferErrorMessage: `Dewiswch a hoffech chi gynnig talu eich ôl-ddyledion mewn rhandaliadau`,
   feedbackLink: `adborth (yn agor mewn tab newydd)`,

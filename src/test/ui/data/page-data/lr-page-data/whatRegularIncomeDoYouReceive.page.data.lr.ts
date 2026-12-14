@@ -49,7 +49,6 @@ const whatRegularIncomeDoYouReceiveDefault = {
   tooManyCharErrorMessage: `Details of money from somewhere else must be 500 characters or less`,
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   backLink: `Back`,
   feedbackLink: `feedback`,
   pageSlug: `what-regular-income-do-you-receive`,

@@ -23,7 +23,6 @@ export const startEvidenceUpload = {
   tifList: `TIF/TIFF`,
   youCannotUploadParagraph: `You cannot upload video or audio files.`,
   startNowButton: `Start now`,
-  cymraegLink: `Cymraeg`,
   backLink: `Back`,
   feedbackLink: `feedback (opens in new tab)`,
   pageSlug: `start-evidence-upload`,

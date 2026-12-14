@@ -82,14 +82,18 @@ describe('About the tenancy and your grounds for possession', () => {
     expect(link?.getAttribute('href')).toBe(claimPath('tenancy-details'));
   });
 
-  it('is not yet available for a property in Wales, which has no link to it', async () => {
+  it('is available for a property in Wales, and continues to the occupation contract', async () => {
     app = await bootMakeAClaim();
     givenClaim({ eligibility: { ...STARTED.eligibility, legislativeCountry: 'Wales' } });
-    expect(await tenancyStatus()).toBe('Not available yet');
+    expect(await tenancyStatus()).toBe('Available');
     const list = await page(claimPath('task-list'));
-    expect(
-      [...list.querySelectorAll('a')].some(a => a.textContent?.includes('About the tenancy and your grounds'))
-    ).toBe(false);
+    const link = [...list.querySelectorAll('a')].find(a =>
+      a.textContent?.includes('About the tenancy and your grounds for possession')
+    );
+    expect(link?.getAttribute('href')).toBe(claimPath('tenancy-details'));
+    expect((await app.post(claimPath('tenancy-details'), {})).location).toBe(
+      `${claimPath('occupation-contract-type')}?nav=1`
+    );
   });
 });
 

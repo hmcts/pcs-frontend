@@ -1,0 +1,9 @@
+{% extends "make-a-claim/templates/question.njk" %}
+{% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
+
+{% block beforeForm %}
+  {{ govukWarningText({ text: warningText, iconFallbackText: warningFallback }) }}
+  {% for paragraph in body %}
+    <p class="govuk-body">{{ paragraph | safe }}</p>
+  {% endfor %}
+{% endblock %}

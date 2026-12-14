@@ -123,7 +123,6 @@ const whatOtherRegularExpensesDoYouHaveDefault = {
   testInputZero: `0.00`,
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   feedbackLink: `feedback (opens in new tab)`,
   pageSlug: `what-regular-income-do-you-receive`,
 };

@@ -117,6 +117,11 @@ export function timeEstimateOf(answer: (name: string) => string, prefix: string)
   });
 }
 
+/** Whether anything is typed in the time estimate fields of the listing with the prefix, valid or not. */
+export function timeEstimateTyped(answer: (name: string) => string, prefix: string): boolean {
+  return TIME_ESTIMATE_PARTS.some(part => answer(`${prefix}-time-estimate-${part}`).trim());
+}
+
 /** "3 days, 4 hours and 30 minutes", leaving out the parts that are nought. */
 export function formatTimeEstimate(estimate: TimeEstimate): string {
   const named = TIME_ESTIMATE_PARTS.filter(part => estimate[part] > 0).map(part =>
