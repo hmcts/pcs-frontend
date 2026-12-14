@@ -9,6 +9,7 @@ import { type AddressInfo } from 'node:net';
 import express, { type Express, type Request, type Response } from 'express';
 
 export const CASE_REFERENCE = '1777027600017761';
+export const CARD_PAYMENT_INTERNAL_REFERENCE = 'internal-1';
 
 export interface StoredCase {
   state?: string;
@@ -239,7 +240,12 @@ function ccdStub(): Express {
     ccd.pcqHealthChecks += 1;
     res.json({ status: ccd.pcqStatus });
   });
-  stub.get('/payment/card-payment/:reference/status', (_req: Request, res: Response) => {
+  // Payments finds a card payment by GOV.UK Pay's internal reference, the one in the return URL, not by its RC reference.
+  stub.get('/payment/card-payment/:reference/status', (req: Request, res: Response) => {
+    if (req.params.reference !== CARD_PAYMENT_INTERNAL_REFERENCE) {
+      res.status(404).json({ message: 'The internal Reference is not found' });
+      return;
+    }
     res.json({ status: ccd.cardPaymentStatus });
   });
   stub.post('/payment/service-request/:reference/card-payment', (req: Request, res: Response) => {

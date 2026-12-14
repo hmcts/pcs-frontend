@@ -143,6 +143,57 @@ describe('paymentReturn routes', () => {
       });
     });
 
+    it('keeps the internal reference of a claim fee payment, which its status is looked up by', async () => {
+      const handler = mockRouterGet.mock.calls[0][2] as (req: Request, res: Response) => Promise<void>;
+      mockGetCardPaymentStatus.mockResolvedValue({ status: 'Success' });
+      const req = {
+        session: {
+          user: { accessToken: 'token-123' },
+          claimFeePayments: { '1234567890123456': 'RC-123' },
+          payment: {
+            paymentReference: 'RC-123',
+            caseReference: '1234567890123456',
+            successRedirectUrl: '/case/1234567890123456/claim-submitted?status=success',
+          },
+          save: jest.fn(callback => {
+            callback?.(undefined);
+            return req.session;
+          }),
+        },
+        params: { internalReference: 'e44c5090-e207-48ac-b8dd-344a63829deb' },
+      } as unknown as Request;
+
+      await handler(req, { redirect: jest.fn() } as unknown as Response);
+
+      expect(req.session.claimFeeInternalReferences).toEqual({
+        '1234567890123456': 'e44c5090-e207-48ac-b8dd-344a63829deb',
+      });
+    });
+
+    it('keeps no claim fee reference for a payment that is not a claim fee', async () => {
+      const handler = mockRouterGet.mock.calls[0][2] as (req: Request, res: Response) => Promise<void>;
+      mockGetCardPaymentStatus.mockResolvedValue({ status: 'Success' });
+      const req = {
+        session: {
+          user: { accessToken: 'token-123' },
+          payment: {
+            paymentReference: 'RC-123',
+            caseReference: '1234567890123456',
+            successRedirectUrl: '/case/1234567890123456/respond-to-claim/payment-successful',
+          },
+          save: jest.fn(callback => {
+            callback?.(undefined);
+            return req.session;
+          }),
+        },
+        params: { internalReference: 'e44c5090-e207-48ac-b8dd-344a63829deb' },
+      } as unknown as Request;
+
+      await handler(req, { redirect: jest.fn() } as unknown as Response);
+
+      expect(req.session.claimFeeInternalReferences).toBeUndefined();
+    });
+
     it('redirects to success URL when Demo-style confirmation token is present in path', async () => {
       const handler = mockRouterGet.mock.calls[0][2] as (req: Request, res: Response) => Promise<void>;
 

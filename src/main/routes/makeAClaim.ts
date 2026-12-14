@@ -95,14 +95,14 @@ async function claimFeeFor(req: Request, caseReference: string): Promise<ClaimFe
  * not yet finished, or one the claimant abandoned, does not count, so they can always pay.
  */
 async function cardPaymentSucceeded(req: Request, caseReference: string): Promise<boolean> {
-  const paymentReference = req.session.claimFeePayments?.[caseReference];
-  if (!paymentReference) {
+  const internalReference = req.session.claimFeeInternalReferences?.[caseReference];
+  if (!internalReference) {
     return false;
   }
   try {
     const { status } = await paymentService.getCardPaymentStatus(
       req.session.user?.accessToken as string,
-      paymentReference
+      internalReference
     );
     return getPaymentOutcome(status) === 'success';
   } catch (error) {
@@ -214,6 +214,9 @@ function registerSubmittedClaimRoutes(app: Application): void {
       });
       const submitted = makeAClaimPath(CLAIM_SUBMITTED_ROUTE, caseReference);
       req.session.claimFeePayments = { ...req.session.claimFeePayments, [caseReference]: payment.paymentReference };
+      if (req.session.claimFeeInternalReferences) {
+        delete req.session.claimFeeInternalReferences[caseReference];
+      }
       await persistPaymentSessionState(req, {
         caseReference,
         serviceRequestReference: fee.serviceRequestReference,

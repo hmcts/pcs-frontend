@@ -29,6 +29,14 @@ async function handlePaymentReturnConfirmation(req: Request, res: Response): Pro
     return res.status(401).render('error', { error: 'Authentication required' });
   }
 
+  const caseReference = paymentSession.caseReference;
+  if (caseReference && req.session.claimFeePayments?.[caseReference]) {
+    req.session.claimFeeInternalReferences = {
+      ...req.session.claimFeeInternalReferences,
+      [caseReference]: internalPaymentReference,
+    };
+  }
+
   const defaultReturnPath = getDefaultReturnPath(paymentSession.caseReference);
 
   try {

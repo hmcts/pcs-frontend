@@ -3880,7 +3880,7 @@ describe('review fixes', () => {
       app = await bootMakeAClaim();
       givenClaim(FEE, SUBMITTED);
       await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee/start`);
-      const back = await app.get('/payment/return/RC-1111/confirmation');
+      const back = await app.get('/payment/return/internal-1/confirmation');
       expect(back.location).toBe(`/case/${CASE_REFERENCE}/claim-submitted?status=success`);
       const page = text((await app.get(back.location as string)).text);
       expect(page).toContain('Your payment was successful');
@@ -3931,7 +3931,7 @@ describe('review fixes', () => {
       givenClaim(FEE, SUBMITTED);
       ccd.cardPaymentStatus = 'Initiated';
       await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee/start`);
-      const back = await app.get('/payment/return/RC-1111/confirmation');
+      const back = await app.get('/payment/return/internal-1/confirmation');
       expect(back.location).toBe(`/case/${CASE_REFERENCE}/claim-submitted?status=pending`);
       expect(text((await app.get(back.location as string)).text)).toContain('Your payment is being processed');
       expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).status).toBe(200);
@@ -3942,7 +3942,7 @@ describe('review fixes', () => {
       givenClaim(FEE, SUBMITTED);
       ccd.cardPaymentStatus = 'Failed';
       await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee/start`);
-      const back = await app.get('/payment/return/RC-1111/confirmation');
+      const back = await app.get('/payment/return/internal-1/confirmation');
       expect(back.location).toBe(`/case/${CASE_REFERENCE}/pay-claim-fee?payment=failed`);
       const page = text((await app.get(back.location as string)).text);
       expect(page).toContain('Your payment was not successful');
@@ -4382,7 +4382,7 @@ describe('build observation fixes', () => {
     givenClaim({ submission: { serviceRequestReference: 'SR-1', feeAmount: '40400' } }, 'PENDING_CASE_ISSUED');
     ccd.cardPaymentStatus = 'Declined';
     await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee/start`);
-    const back = await app.get('/payment/return/RC-1111/confirmation');
+    const back = await app.get('/payment/return/internal-1/confirmation');
     expect(back.location).toBe(`/case/${CASE_REFERENCE}/pay-claim-fee?payment=declined`);
     const declined = await page(back.location as string);
     expect(declined.body.textContent).toContain(
