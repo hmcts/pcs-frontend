@@ -675,3 +675,33 @@ export function rentStatementCard(req: Request): SummaryCard {
   const title = t(`makeAClaim:summary.cards.${creates ? 'rentStatement' : 'proofOfRentArrears'}`);
   return { id: 'rentStatement', title, rows };
 }
+
+export function uploadDocumentsCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const otherInformation = readClaim(req).otherInformation ?? {};
+  const rows = new CardBuilder(req, t)
+    .add('upload-other-documents', 'otherDocuments', documents(otherInformation.otherDocuments))
+    .add(
+      'uploaded-documents',
+      'uploadedDocumentChecklist',
+      (otherInformation.uploadedDocumentChecklist ?? []).map(item => valueOf(t, 'uploadedDocument', item) ?? '')
+    )
+    .build();
+  return { id: 'uploadDocuments', title: t('makeAClaim:summary.cards.uploadDocuments'), rows };
+}
+
+export function otherInformationCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const otherInformation = readClaim(req).otherInformation ?? {};
+  const rows = new CardBuilder(req, t)
+    .add(
+      'other-reasons',
+      'hasOtherReasons',
+      otherInformation.hasOtherReasons === 'YES'
+        ? [yesNo(t, 'YES') ?? '', otherInformation.otherReasonsDetail ?? '']
+        : yesNo(t, otherInformation.hasOtherReasons)
+    )
+    .add('general-application', 'generalApplicationIntent', yesNo(t, otherInformation.generalApplicationIntent))
+    .build();
+  return { id: 'otherInformation', title: t('makeAClaim:summary.cards.otherInformation'), rows };
+}

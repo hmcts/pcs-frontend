@@ -36,6 +36,7 @@ import { step as excludedReason } from './excluded-reason';
 import { step as gasSafetyAvailable } from './gas-safety-available';
 import { step as gasSafetyMethod } from './gas-safety-method';
 import { step as gasSafetyServed } from './gas-safety-served';
+import { step as generalApplication } from './general-application';
 import { step as groundReason } from './ground-reason';
 import { step as hmo } from './hmo';
 import { step as hmoLicenceAvailable } from './hmo-licence-available';
@@ -57,6 +58,8 @@ import { step as occupationContractType } from './occupation-contract-type';
 import { step as organisationName } from './organisation-name';
 import { step as otherGrounds } from './other-grounds';
 import { step as otherGroundsClaim } from './other-grounds-claim';
+import { step as otherInformation } from './other-information';
+import { step as otherReasons } from './other-reasons';
 import { step as otherTenancyGrounds } from './other-tenancy-grounds';
 import { step as recoverySteps } from './recovery-steps';
 import { step as regulatedGrounds } from './regulated-grounds';
@@ -90,6 +93,7 @@ import { step as uploadGasSafety } from './upload-gas-safety';
 import { step as uploadHmoLicence } from './upload-hmo-licence';
 import { step as uploadNotice } from './upload-notice';
 import { step as uploadOccupationContract } from './upload-occupation-contract';
+import { step as uploadOtherDocuments } from './upload-other-documents';
 import { step as uploadRentStatement } from './upload-rent-statement';
 import { step as uploadTenancyAgreement } from './upload-tenancy-agreement';
 import { step as uploadWrittenTerms } from './upload-written-terms';
@@ -204,7 +208,11 @@ export const stepRegistry: Record<string, StepDefinition> = {
   'eicr-served': eicrServed,
   'eicr-method': eicrMethod,
   'wales-documents-cya': walesDocumentsCya,
+  'upload-other-documents': uploadOtherDocuments,
   'uploaded-documents': uploadedDocuments,
+  'other-information': otherInformation,
+  'other-reasons': otherReasons,
+  'general-application': generalApplication,
   'remove-defendant': removeDefendant,
   'remove-claimant': removeClaimant,
   'cannot-continue': cannotContinue,

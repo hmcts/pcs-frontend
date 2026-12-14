@@ -48,6 +48,7 @@
   },
   "oidc": {
     "issuer": "OIDC_ISSUER",
+    "signInOrigin": "OIDC_SIGN_IN_ORIGIN",
     "clientId": "OIDC_CLIENT_ID",
     "redirectUri": "OIDC_REDIRECT_URI",
     "scope": "OIDC_SCOPE",
