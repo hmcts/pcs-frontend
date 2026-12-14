@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  CLAIM_FORM,
   ENGLISH_PROPERTY,
+  GENERATED_RENT_STATEMENT,
   GROUND_1A_AND_14,
   SCOTTISH_PROPERTY,
   WELSH_PROPERTY,
@@ -29,6 +31,7 @@ import {
   startClaim,
   submitClaim,
   viewClaimantDashboardAndAccount,
+  viewGeneratedDocuments,
 } from '../utils/common/privateLandlordClaim.journey';
 import { finaliseAllValidations, initializeExecutor } from '../utils/controller';
 
@@ -59,6 +62,7 @@ test.describe('Private landlord makes a possession claim @privateLandlord', () =
     await submitClaim(page);
     await payClaimFee(page);
     await viewClaimantDashboardAndAccount(page);
+    await viewGeneratedDocuments(page);
   });
 
   test('Rent arrears claim for a property in Wales, with the occupation contract, written terms, Rent Smart Wales, mandatory documents and Wales grounds', async ({
@@ -78,6 +82,7 @@ test.describe('Private landlord makes a possession claim @privateLandlord', () =
     await answerFinalQuestions(page);
     await submitClaim(page);
     await payClaimFee(page);
+    await viewGeneratedDocuments(page);
   });
 
   test('A claim with a second claimant shows them on the About you check your answers', async ({ page }) => {
@@ -101,6 +106,7 @@ test.describe('Private landlord makes a possession claim @privateLandlord', () =
     await answerFinalQuestions(page);
     await submitClaim(page);
     await payClaimFee(page);
+    await viewGeneratedDocuments(page, [CLAIM_FORM, GENERATED_RENT_STATEMENT]);
   });
 });
 

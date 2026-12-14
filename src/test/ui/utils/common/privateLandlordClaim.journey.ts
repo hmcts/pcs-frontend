@@ -1,10 +1,11 @@
 import { randomUUID } from 'crypto';
 
-import { type Page, expect } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 
 import { formatCaseReferenceForDisplay } from '../../../../main/utils/caseReference';
 import { ENABLE_CUI_YOUR_SUPPORT } from '../../../../main/utils/cuiYourSupportFlags';
 import { ENABLE_CUI_PCQ, RELEASE_1_3_ENABLED } from '../../../../main/utils/featureFlags';
+import { viewDocuments } from '../../data/page-data/documents-page-data/viewDocuments.page.data';
 import { paymentDetails } from '../../data/page-data/paymentDetails.page.data';
 import { getLdFlag } from '../actions/custom-actions/launchDarkly.action';
 import { performAction, performValidation } from '../controller';
@@ -616,6 +617,57 @@ export async function viewClaimantDashboardAndAccount(page: Page): Promise<void>
   );
   await page.getByRole('link', { name: 'Submitted claim' }).click();
   await expect(page).toHaveURL(new RegExp(`/case/${caseReference}/claimant-dashboard$`));
+}
+
+export interface GeneratedDocument {
+  sectionHeader: string;
+  documentName: string;
+}
+
+export const CLAIM_FORM: GeneratedDocument = {
+  sectionHeader: viewDocuments.statementsOfCaseSubHeader,
+  documentName: viewDocuments.claimFormLink,
+};
+
+export const GENERATED_RENT_STATEMENT: GeneratedDocument = {
+  sectionHeader: viewDocuments.propertyDocumentsSubHeader,
+  documentName: viewDocuments.generatedRentStatementLink,
+};
+
+/**
+ * The documents pcs-api generates once the claim is paid, listed on View documents and served as PDFs. They are
+ * generated after the payment callback reaches pcs-api, so the page is reloaded until they appear.
+ */
+export async function viewGeneratedDocuments(page: Page, documents: GeneratedDocument[] = [CLAIM_FORM]): Promise<void> {
+  const waitMs = 240_000;
+  // The wait comes on top of a whole claim journey, so the test gets that long again rather than timing out first.
+  if (test.info().timeout > 0) {
+    test.info().setTimeout(test.info().timeout + waitMs);
+  }
+  const caseReference = caseReferenceOnPage(page);
+  await performAction('navigateToUrl', `${process.env.TEST_URL}/case/${caseReference}/${viewDocuments.pageSlug}`);
+  await performAction('validateViewDocuments', {
+    timeout: waitMs,
+    documents: documents.map(document => ({ ...document, submittedDate: viewDocuments.getSubmittedDate() })),
+  });
+
+  for (const { sectionHeader, documentName } of documents) {
+    const section = page.locator('.govuk-summary-card').filter({
+      has: page.locator(`.govuk-summary-card__title:text-is("${sectionHeader}")`),
+    });
+    const href = await section
+      .getByRole('link', { name: documentName, exact: true })
+      .getAttribute('href', { timeout: 10_000 });
+    expect(href, `${documentName} link`).toMatch(
+      new RegExp(`^/case/${caseReference}/${viewDocuments.pageSlug}/[0-9a-f-]{36}$`)
+    );
+    const response = await page.request.get(new URL(href as string, page.url()).href);
+    const body = await response.body();
+    const got = `${response.status()} ${response.headers()['content-type']} from ${response.url()}, starting ${JSON.stringify(body.subarray(0, 40).toString('latin1'))}`;
+    expect(response.status(), `${documentName}: ${got}`).toBe(200);
+    expect(response.headers()['content-type'], `${documentName}: ${got}`).toContain('application/pdf');
+    expect(body.subarray(0, 5).toString('latin1'), `${documentName}: ${got}`).toBe('%PDF-');
+  }
 }
 
 /** A declined card returns the claimant to the claim fee page, told it failed, with the payment to try again. */
