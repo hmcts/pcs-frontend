@@ -84,6 +84,14 @@ describe('Upload files (optional)', () => {
     expect((await app.post(claimPath('uploaded-documents'), {})).location).toBe(claimPath('task-list'));
     expect(storedClaim().otherInformation.uploadedDocumentChecklist).toEqual([]);
   });
+
+  it('leaves the Wales checklist unanswered when saved for later with nothing ticked', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(WALES_CLAIM);
+    await app.post(claimPath('uploaded-documents'), { action: 'saveForLater' });
+    expect(storedClaim().otherInformation?.uploadedDocumentChecklist).toBeUndefined();
+    expect(await taskListText()).not.toContain('Upload documents Done');
+  });
 });
 
 describe('Other information about the claim', () => {
