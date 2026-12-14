@@ -641,7 +641,9 @@ export const GENERATED_RENT_STATEMENT: GeneratedDocument = {
 export async function viewGeneratedDocuments(page: Page, documents: GeneratedDocument[] = [CLAIM_FORM]): Promise<void> {
   const waitMs = 240_000;
   // The wait comes on top of a whole claim journey, so the test gets that long again rather than timing out first.
-  test.info().setTimeout(test.info().timeout + waitMs);
+  if (test.info().timeout > 0) {
+    test.info().setTimeout(test.info().timeout + waitMs);
+  }
   const caseReference = caseReferenceOnPage(page);
   await performAction('navigateToUrl', `${process.env.TEST_URL}/case/${caseReference}/${viewDocuments.pageSlug}`);
   await performAction('validateViewDocuments', {
@@ -653,7 +655,9 @@ export async function viewGeneratedDocuments(page: Page, documents: GeneratedDoc
     const section = page.locator('.govuk-summary-card').filter({
       has: page.locator(`.govuk-summary-card__title:text-is("${sectionHeader}")`),
     });
-    const href = await section.getByRole('link', { name: documentName, exact: true }).getAttribute('href');
+    const href = await section
+      .getByRole('link', { name: documentName, exact: true })
+      .getAttribute('href', { timeout: 10_000 });
     expect(href, `${documentName} link`).toMatch(
       new RegExp(`^/case/${caseReference}/${viewDocuments.pageSlug}/[0-9a-f-]{36}$`)
     );
