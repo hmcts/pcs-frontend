@@ -225,4 +225,4 @@ Please follow this confluence page for detailed instructions and guidelines- htt
 
 ## 11. Accessibility Audits
 
-Accessibility audits run on PCS application pages. When a journey navigates to a page on a different origin, such as the third-party payment page, the axe audit is skipped for that external page because its markup is outside PCS automation ownership. Audits resume when the journey returns to a PCS page.
+Accessibility audits run on PCS application pages. When a journey navigates to a page on a different origin, such as the third-party payment page, the axe audit is skipped for that external page, because its markup is outside PCS automation ownership. Audits resume when the journey returns to a PCS page.
