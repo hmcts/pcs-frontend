@@ -8,7 +8,6 @@ export const areThereAnyReasonsThatThisApplicationShouldNotBeShared = {
   youBelieveList: `you believe you are at risk from the other party`,
   warningText: `We will ask you to provide the reason. The court will consider your reason, and you may not be successful.`,
   areThereAnyReasonQuestion: `Are there any reasons that this application should not be shared with the other parties?`,
-  cymraegLink: `Cymraeg`,
   backLink: `Back`,
   feedbackLink: `feedback (opens in new tab)`,
   continueButton: `Continue`,

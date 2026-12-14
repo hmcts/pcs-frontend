@@ -46,10 +46,14 @@ import {
   type CitizenDefendant,
   type CitizenPossessionClaim,
   DISCRETIONARY_GROUNDS_LISTED,
+  ESTATE_MANAGEMENT_GROUND,
   EXCLUDED_GROUNDS,
   type ExcludedGround,
   type GroundReason,
   MANDATORY_GROUNDS_LISTED,
+  NOTICE_METHODS,
+  NOTICE_METHOD_DETAILS,
+  type NoticeMethod,
   OTHER_GROUND,
   type OtherGround,
   type ProofType,
@@ -65,6 +69,11 @@ import {
   type RentPaymentPattern,
   type RentTableRow,
   type RentWeekday,
+  type ServiceDetails,
+  UPLOADED_DOCUMENT_CHECKLIST,
+  WALES_DISCRETIONARY_GROUNDS,
+  WALES_ESTATE_MANAGEMENT_GROUNDS,
+  WALES_RENT_ARREARS_GROUNDS,
   groundReasonsKeyOf,
   groundReasonsOf,
   groundsNeedingReasons,
@@ -72,6 +81,7 @@ import {
   isOtherTenancyClaim,
   isRegulatedClaim,
   isRentArrearsGround,
+  walesMandatoryGroundsOffered,
 } from '@services/citizenPossessionClaim.interface';
 import { todayInLondon } from '@utils/formatLocalisedDate';
 
@@ -130,7 +140,10 @@ function groundsPageForm(
   };
 }
 
-/** Which list of grounds the tenancy is asked: a regulated or excluded tenancy's, the "Other" short list, or the assured tenancy's. */
+/**
+ * Which list of grounds the tenancy or occupation contract is asked: a regulated or excluded tenancy's, the "Other"
+ * short list, or the assured tenancy's or Wales occupation contract's.
+ */
 function groundsListOf(claim: CitizenPossessionClaim): 'regulated' | 'excluded' | 'otherTenancy' | 'standard' {
   if (isRegulatedClaim(claim)) {
     return 'regulated';
@@ -142,8 +155,9 @@ function groundsListOf(claim: CitizenPossessionClaim): 'regulated' | 'excluded' 
 }
 
 /**
- * A regulated, an excluded and an "Other" tenancy each have their own grounds, so changing to or from one deletes the grounds
- * chosen for the other type, their reasons, whether rent is owed and the rent arrears answers that followed from them.
+ * A regulated, an excluded and an "Other" tenancy or occupation contract each have their own grounds, so changing to
+ * or from one deletes the grounds chosen for the other type, their reasons, whether rent is owed and the rent arrears
+ * answers that followed from them.
  */
 function forgetGroundsOfOtherTenancyType(claim: CitizenPossessionClaim): void {
   if (claim.grounds) {
@@ -158,6 +172,10 @@ function forgetGroundsOfOtherTenancyType(claim: CitizenPossessionClaim): void {
       regulatedGroundReasons: _regulatedGroundReasons,
       otherTenancyGrounds: _otherTenancyGrounds,
       otherTenancyGroundReasons: _otherTenancyGroundReasons,
+      walesDiscretionaryGrounds: _walesDiscretionaryGrounds,
+      walesMandatoryGrounds: _walesMandatoryGrounds,
+      walesEstateManagementGrounds: _walesEstateManagementGrounds,
+      walesGroundReasons: _walesGroundReasons,
       ...kept
     } = claim.grounds;
     claim.grounds = kept;
@@ -166,13 +184,17 @@ function forgetGroundsOfOtherTenancyType(claim: CitizenPossessionClaim): void {
 }
 
 /**
- * Applies a change of tenancy type, deleting the grounds of the old type when the new one asks a different list. A
- * page saved for later without a type changes nothing.
+ * Applies a change of tenancy or contract type, deleting the grounds of the old type when the new one asks a
+ * different list. A page saved for later without a type changes nothing.
  */
-function changeTenancyType(claim: CitizenPossessionClaim, change: () => void): void {
+function changeTenancyType(
+  claim: CitizenPossessionClaim,
+  change: () => void,
+  answered: (tenancy: NonNullable<CitizenPossessionClaim['tenancy']>) => boolean
+): void {
   const before = groundsListOf(claim);
   change();
-  if (claim.tenancy?.tenancyType !== undefined && groundsListOf(claim) !== before) {
+  if (claim.tenancy && answered(claim.tenancy) && groundsListOf(claim) !== before) {
     forgetGroundsOfOtherTenancyType(claim);
   }
 }
@@ -196,7 +218,9 @@ interface StepMapping {
   unansweredQuery?: (claim: CitizenPossessionClaim) => string | undefined;
 }
 
+export const NOTICE_TYPES = ['NOTICE_SEEKING_POSSESSION', 'NOTICE_TO_QUIT', 'OTHER'] as const;
 export const TENANCY_TYPES = ['ASSURED', 'EXCLUDED', 'REGULATED', 'OTHER'] as const;
+export const OCCUPATION_CONTRACT_TYPES = ['STANDARD_CONTRACT', 'SECURE_CONTRACT', 'OTHER'] as const;
 export const RENT_FREQUENCIES: readonly RentFrequency[] = ['WEEKLY', 'MONTHLY', 'OTHER'];
 export const RENT_PAYMENT_PATTERNS: readonly RentPaymentPattern[] = ['FIXED_INTERVALS', 'INFORMAL'];
 export const RENT_WEEKDAY_VALUES: readonly RentWeekday[] = RENT_WEEKDAYS;
@@ -379,24 +403,89 @@ function yesNoStep<K extends keyof CitizenPossessionClaim>(
   };
 }
 
-/** A yes or no question about the tenancy whose No answer asks why, as for a document the claimant cannot upload. */
-function withReason(field: string, reasonField: string): StepMapping {
-  const read = (claim: CitizenPossessionClaim) => claim.tenancy as Record<string, string | undefined> | undefined;
+/** A yes or no question whose No answer asks why, as for a document the claimant cannot upload or did not serve. */
+function withReason(key: 'tenancy' | 'notice', field: string, reasonField: string): StepMapping {
+  const read = (claim: CitizenPossessionClaim) => claim[key] as Record<string, string | undefined> | undefined;
   return {
     toForm: claim => ({
       [field]: fromYesNo(read(claim)?.[field] as 'YES' | 'NO' | undefined),
       [`${field}.${reasonField}`]: read(claim)?.[reasonField],
     }),
     fromForm: (claim, body) =>
-      setNested(claim, 'tenancy', value => {
+      setNested(claim, key, value => {
         const writable = value as Record<string, unknown>;
         writable[field] = toYesNo(body[field]);
         writable[reasonField] = body[field] === 'no' ? text(body[`${field}.${reasonField}`]) : undefined;
       }),
     isAnswered: claim => {
-      const tenancy = read(claim);
-      return tenancy?.[field] === 'YES' || (tenancy?.[field] === 'NO' && Boolean(tenancy[reasonField]));
+      const answers = read(claim);
+      return answers?.[field] === 'YES' || (answers?.[field] === 'NO' && Boolean(answers[reasonField]));
     },
+  };
+}
+
+type ServiceFields = Record<string, string | NoticeMethod[] | undefined>;
+
+/** The how-served answers, from the stored ways, dates and details, to the page's form under `field`. */
+function serviceToForm(field: string, methods: NoticeMethod[] | undefined, details: ServiceFields): FormBody {
+  const form: FormBody = { [field]: methods ?? [] };
+  for (const { date, details: detail } of Object.values(NOTICE_METHOD_DETAILS)) {
+    form[`${field}.${date}`] = toDateParts(details[date] as string | undefined);
+    if (detail) {
+      form[`${field}.${detail}`] = details[detail];
+    }
+  }
+  return form;
+}
+
+/** The ways chosen on a how-served page, with the date and details of each and nothing for the others. */
+function serviceFromBody(
+  body: FormBody,
+  field: string
+): { methods: NoticeMethod[]; details: Record<string, string | undefined> } {
+  const methods = checkedValues(body[field], NOTICE_METHODS);
+  const details: Record<string, string | undefined> = {};
+  for (const [method, { date, details: detail }] of Object.entries(NOTICE_METHOD_DETAILS)) {
+    const chosen = methods.includes(method as NoticeMethod);
+    details[date] = chosen ? readDate(body, `${field}.${date}`) : undefined;
+    if (detail) {
+      details[detail] = chosen ? text(body[`${field}.${detail}`]) : undefined;
+    }
+  }
+  return { methods, details };
+}
+
+/**
+ * Each way a notice or document was served has its date, and its details where it asks for them, as the how-served
+ * page requires before it can be saved.
+ */
+function serviceDetailed(methods: NoticeMethod[] | undefined, service: object | undefined): boolean {
+  const fields = (service ?? {}) as ServiceFields;
+  return (
+    (methods ?? []).length > 0 &&
+    (methods ?? []).every(method => {
+      const { date, details } = NOTICE_METHOD_DETAILS[method];
+      return Boolean(fields[date]) && (!details || Boolean(fields[details]));
+    })
+  );
+}
+
+type ServedDocument =
+  'writtenTermsService' | 'energyPerformanceService' | 'gasSafetyReportService' | 'electricalInstallationService';
+
+/** "How did you serve …?" for a document served on the contract holder in Wales. */
+function howServedStep(key: ServedDocument): StepMapping {
+  return {
+    toForm: claim => {
+      const service = claim.tenancy?.[key] ?? {};
+      return serviceToForm('methods', service.methods, service as ServiceFields);
+    },
+    fromForm: (claim, body) =>
+      setNested(claim, 'tenancy', tenancy => {
+        const { methods, details } = serviceFromBody(body, 'methods');
+        tenancy[key] = { methods, ...details } as ServiceDetails;
+      }),
+    isAnswered: claim => serviceDetailed(claim.tenancy?.[key]?.methods, claim.tenancy?.[key]),
   };
 }
 
@@ -799,12 +888,15 @@ export const claimMappings: Record<string, StepMapping> = {
       'tenancyType.otherTenancyTypeDetails': claim.tenancy?.otherTenancyTypeDetails,
     }),
     fromForm: (claim, body) =>
-      changeTenancyType(claim, () =>
-        setNested(claim, 'tenancy', tenancy => {
-          tenancy.tenancyType = oneOf(body.tenancyType, TENANCY_TYPES);
-          tenancy.otherTenancyTypeDetails =
-            tenancy.tenancyType === 'OTHER' ? text(body['tenancyType.otherTenancyTypeDetails']) : undefined;
-        })
+      changeTenancyType(
+        claim,
+        () =>
+          setNested(claim, 'tenancy', tenancy => {
+            tenancy.tenancyType = oneOf(body.tenancyType, TENANCY_TYPES);
+            tenancy.otherTenancyTypeDetails =
+              tenancy.tenancyType === 'OTHER' ? text(body['tenancyType.otherTenancyTypeDetails']) : undefined;
+          }),
+        tenancy => tenancy.tenancyType !== undefined
       ),
     isAnswered: claim =>
       claim.tenancy?.tenancyType !== undefined &&
@@ -820,10 +912,177 @@ export const claimMappings: Record<string, StepMapping> = {
     isAnswered: claim => claim.tenancy?.tenancyStartDate !== undefined,
   },
 
-  'tenancy-agreement': withReason('tenancyAgreementAvailable', 'noTenancyAgreementReason'),
+  'tenancy-agreement': withReason('tenancy', 'tenancyAgreementAvailable', 'noTenancyAgreementReason'),
 
   'upload-tenancy-agreement': {
     isAnswered: claim => documentsAnswered(claim.tenancy?.tenancyAgreementDocuments),
+  },
+
+  'occupation-contract-type': {
+    toForm: claim => ({
+      occupationContractType: claim.tenancy?.occupationContractType,
+      'occupationContractType.otherOccupationContractDetails': claim.tenancy?.otherOccupationContractDetails,
+    }),
+    fromForm: (claim, body) =>
+      changeTenancyType(
+        claim,
+        () =>
+          setNested(claim, 'tenancy', tenancy => {
+            tenancy.occupationContractType = oneOf(body.occupationContractType, OCCUPATION_CONTRACT_TYPES);
+            tenancy.otherOccupationContractDetails =
+              tenancy.occupationContractType === 'OTHER'
+                ? text(body['occupationContractType.otherOccupationContractDetails'])
+                : undefined;
+          }),
+        tenancy => tenancy.occupationContractType !== undefined
+      ),
+    isAnswered: claim =>
+      claim.tenancy?.occupationContractType !== undefined &&
+      (claim.tenancy.occupationContractType !== 'OTHER' || Boolean(claim.tenancy.otherOccupationContractDetails)),
+  },
+
+  'occupation-contract-start-date': {
+    toForm: claim => ({ occupationContractStartDate: toDateParts(claim.tenancy?.tenancyStartDate) }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'tenancy', tenancy => {
+        tenancy.tenancyStartDate = readDate(body, 'occupationContractStartDate');
+      }),
+    isAnswered: claim => claim.tenancy?.tenancyStartDate !== undefined,
+  },
+
+  'occupation-contract-agreement': withReason('tenancy', 'tenancyAgreementAvailable', 'noTenancyAgreementReason'),
+
+  'upload-occupation-contract': {
+    isAnswered: claim => documentsAnswered(claim.tenancy?.tenancyAgreementDocuments),
+  },
+
+  'written-terms-served': yesNoStep('tenancy', 'writtenTermsServed', claim => claim.tenancy?.writtenTermsServed),
+
+  'written-terms-method': howServedStep('writtenTermsService'),
+
+  'written-terms-available': withReason('tenancy', 'writtenTermsAvailable', 'noWrittenTermsReason'),
+
+  'upload-written-terms': {
+    isAnswered: claim => documentsAnswered(claim.tenancy?.writtenTermsDocuments),
+  },
+
+  'rent-smart-wales': {
+    toForm: claim => ({
+      rentSmartWalesLicensed: fromYesNo(claim.tenancy?.rentSmartWalesLicensed),
+      'rentSmartWalesLicensed.landlordRegistrationNumber': claim.tenancy?.landlordRegistrationNumber,
+    }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'tenancy', tenancy => {
+        tenancy.rentSmartWalesLicensed = toYesNo(body.rentSmartWalesLicensed);
+        const licensed = tenancy.rentSmartWalesLicensed === 'YES';
+        tenancy.landlordRegistrationNumber = licensed
+          ? text(body['rentSmartWalesLicensed.landlordRegistrationNumber'])
+          : undefined;
+        if (licensed) {
+          tenancy.licensedAgentAppointed = undefined;
+          tenancy.licensedAgentName = undefined;
+          tenancy.licensedAgentRegistrationNumber = undefined;
+        }
+      }),
+    isAnswered: claim =>
+      claim.tenancy?.rentSmartWalesLicensed === 'NO' ||
+      (claim.tenancy?.rentSmartWalesLicensed === 'YES' && Boolean(claim.tenancy.landlordRegistrationNumber)),
+  },
+
+  'licensed-agent': {
+    toForm: claim => ({
+      licensedAgentAppointed: fromYesNo(claim.tenancy?.licensedAgentAppointed),
+      'licensedAgentAppointed.licensedAgentName': claim.tenancy?.licensedAgentName,
+      'licensedAgentAppointed.licensedAgentRegistrationNumber': claim.tenancy?.licensedAgentRegistrationNumber,
+    }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'tenancy', tenancy => {
+        tenancy.licensedAgentAppointed = toYesNo(body.licensedAgentAppointed);
+        const appointed = tenancy.licensedAgentAppointed === 'YES';
+        tenancy.licensedAgentName = appointed ? text(body['licensedAgentAppointed.licensedAgentName']) : undefined;
+        tenancy.licensedAgentRegistrationNumber = appointed
+          ? text(body['licensedAgentAppointed.licensedAgentRegistrationNumber'])
+          : undefined;
+      }),
+    isAnswered: claim =>
+      claim.tenancy?.licensedAgentAppointed === 'NO' ||
+      (claim.tenancy?.licensedAgentAppointed === 'YES' &&
+        Boolean(claim.tenancy.licensedAgentName && claim.tenancy.licensedAgentRegistrationNumber)),
+  },
+
+  'deposit-received': yesNoStep('tenancy', 'depositReceived', claim => claim.tenancy?.depositReceived),
+
+  'deposit-protected': {
+    toForm: claim => ({
+      depositProtected: fromYesNo(claim.tenancy?.depositProtected),
+      'depositProtected.depositSchemeNumber': claim.tenancy?.depositSchemeNumber,
+      'depositProtected.depositNotProtectedReason': claim.tenancy?.depositNotProtectedReason,
+    }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'tenancy', tenancy => {
+        tenancy.depositProtected = toYesNo(body.depositProtected);
+        tenancy.depositSchemeNumber =
+          tenancy.depositProtected === 'YES' ? text(body['depositProtected.depositSchemeNumber']) : undefined;
+        tenancy.depositNotProtectedReason =
+          tenancy.depositProtected === 'NO' ? text(body['depositProtected.depositNotProtectedReason']) : undefined;
+      }),
+    isAnswered: claim =>
+      (claim.tenancy?.depositProtected === 'YES' && Boolean(claim.tenancy.depositSchemeNumber)) ||
+      (claim.tenancy?.depositProtected === 'NO' && Boolean(claim.tenancy.depositNotProtectedReason)),
+  },
+
+  hmo: yesNoStep('tenancy', 'houseInMultipleOccupation', claim => claim.tenancy?.houseInMultipleOccupation),
+
+  'hmo-licence-available': withReason('tenancy', 'hmoLicenceAvailable', 'noHmoLicenceReason'),
+
+  'upload-hmo-licence': {
+    isAnswered: claim => documentsAnswered(claim.tenancy?.hmoLicenceDocuments),
+  },
+
+  'epc-available': withReason('tenancy', 'hasEnergyPerformanceCertificate', 'noEnergyPerformanceCertificateReason'),
+
+  'upload-epc': {
+    isAnswered: claim => documentsAnswered(claim.tenancy?.energyPerformanceDocuments),
+  },
+
+  'epc-served': withReason('tenancy', 'energyPerformanceServed', 'noEnergyPerformanceServedReason'),
+
+  'epc-method': howServedStep('energyPerformanceService'),
+
+  'gas-safety-available': withReason('tenancy', 'hasGasSafetyReport', 'noGasSafetyReportReason'),
+
+  'upload-gas-safety': {
+    isAnswered: claim => documentsAnswered(claim.tenancy?.gasSafetyReportDocuments),
+  },
+
+  'gas-safety-served': withReason('tenancy', 'gasSafetyReportServed', 'noGasSafetyReportServedReason'),
+
+  'gas-safety-method': howServedStep('gasSafetyReportService'),
+
+  'eicr-available': withReason(
+    'tenancy',
+    'hasElectricalInstallationConditionReport',
+    'noElectricalInstallationConditionReason'
+  ),
+
+  'upload-eicr': {
+    isAnswered: claim => documentsAnswered(claim.tenancy?.electricalInstallationDocuments),
+  },
+
+  'eicr-served': withReason('tenancy', 'electricalInstallationServed', 'noElectricalInstallationServedReason'),
+
+  'eicr-method': howServedStep('electricalInstallationService'),
+
+  'uploaded-documents': {
+    toForm: claim => ({ uploadedDocumentChecklist: claim.otherInformation?.uploadedDocumentChecklist ?? [] }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'otherInformation', otherInformation => {
+        otherInformation.uploadedDocumentChecklist = checkedValues(
+          body.uploadedDocumentChecklist,
+          UPLOADED_DOCUMENT_CHECKLIST
+        );
+      }),
+    isAnswered: claim => Array.isArray(claim.otherInformation?.uploadedDocumentChecklist),
   },
 
   'rent-arrears-claim': yesNoStep('grounds', 'hasRentArrearsGrounds', claim => claim.grounds?.hasRentArrearsGrounds),
@@ -915,6 +1174,61 @@ export const claimMappings: Record<string, StepMapping> = {
       Boolean(claim.grounds?.regulatedGrounds?.length || claim.grounds?.otherGrounds?.length) && othersDetailed(claim),
   },
 
+  'wales-grounds': {
+    toForm: claim => {
+      const grounds = claim.grounds;
+      return {
+        walesDiscretionaryGrounds: [
+          ...(grounds?.walesDiscretionaryGrounds ?? []),
+          ...(grounds?.otherGrounds?.includes(OTHER_GROUND) ? [OTHER_GROUND] : []),
+        ],
+        'walesDiscretionaryGrounds.otherGroundsDetails': grounds?.otherGroundsDetails,
+        'walesDiscretionaryGrounds.walesEstateManagementGrounds': grounds?.walesEstateManagementGrounds ?? [],
+        walesMandatoryGrounds: grounds?.walesMandatoryGrounds ?? [],
+      };
+    },
+    fromForm: (claim, body) =>
+      setNested(claim, 'grounds', grounds => {
+        const discretionary = checkedValues(body.walesDiscretionaryGrounds, [
+          ...WALES_DISCRETIONARY_GROUNDS,
+          OTHER_GROUND,
+        ] as const);
+        grounds.walesDiscretionaryGrounds = discretionary.filter(ground => ground !== OTHER_GROUND);
+        grounds.walesMandatoryGrounds = checkedValues(body.walesMandatoryGrounds, walesMandatoryGroundsOffered(claim));
+        grounds.walesEstateManagementGrounds = discretionary.includes(ESTATE_MANAGEMENT_GROUND)
+          ? checkedValues(
+              body['walesDiscretionaryGrounds.walesEstateManagementGrounds'],
+              WALES_ESTATE_MANAGEMENT_GROUNDS
+            )
+          : [];
+        grounds.otherGrounds = discretionary.includes(OTHER_GROUND) ? [OTHER_GROUND] : [];
+        grounds.otherGroundsDetails = discretionary.includes(OTHER_GROUND)
+          ? text(body['walesDiscretionaryGrounds.otherGroundsDetails'])
+          : undefined;
+        const chosen: string[] = [...grounds.walesDiscretionaryGrounds, ...grounds.walesMandatoryGrounds];
+        grounds.hasRentArrearsGrounds = chosen.some(ground => WALES_RENT_ARREARS_GROUNDS.includes(ground))
+          ? 'YES'
+          : 'NO';
+        const asked = groundsNeedingReasons({ ...claim, grounds });
+        grounds.walesGroundReasons = (grounds.walesGroundReasons ?? []).filter(
+          item => item.value.ground && asked.includes(item.value.ground)
+        );
+      }),
+    // A ground chosen, the details of Others, and an estate management ground under section 160, as the page requires
+    isAnswered: claim => {
+      const grounds = claim.grounds;
+      const chosen = Boolean(
+        grounds?.walesDiscretionaryGrounds?.length ||
+        grounds?.walesMandatoryGrounds?.length ||
+        grounds?.otherGrounds?.length
+      );
+      const estateManagementChosen =
+        !grounds?.walesDiscretionaryGrounds?.includes(ESTATE_MANAGEMENT_GROUND) ||
+        Boolean(grounds.walesEstateManagementGrounds?.length);
+      return chosen && othersDetailed(claim) && estateManagementChosen;
+    },
+  },
+
   'ground-reason': {
     toForm: (claim, req) => {
       const ground = groundForReasonOf(req, claim);
@@ -984,6 +1298,49 @@ export const claimMappings: Record<string, StepMapping> = {
         );
       }),
     isAnswered: claim => Boolean(claim.grounds?.otherTenancyGrounds?.length),
+  },
+
+  'notice-served': withReason('notice', 'noticeServed', 'noNoticeReason'),
+
+  'notice-type': {
+    toForm: claim => ({
+      noticeType: claim.notice?.noticeType,
+      'noticeType.noticeTypeOther': claim.notice?.noticeTypeOther,
+    }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'notice', notice => {
+        notice.noticeType = oneOf(body.noticeType, NOTICE_TYPES);
+        notice.noticeTypeOther = notice.noticeType === 'OTHER' ? text(body['noticeType.noticeTypeOther']) : undefined;
+      }),
+    isAnswered: claim =>
+      claim.notice?.noticeType !== undefined &&
+      (claim.notice.noticeType !== 'OTHER' || Boolean(claim.notice.noticeTypeOther)),
+  },
+
+  'notice-method': {
+    toForm: claim => serviceToForm('noticeMethods', claim.notice?.noticeMethods, (claim.notice ?? {}) as ServiceFields),
+    fromForm: (claim, body) =>
+      setNested(claim, 'notice', notice => {
+        const { methods, details } = serviceFromBody(body, 'noticeMethods');
+        Object.assign(notice, details);
+        notice.noticeMethods = methods;
+      }),
+    isAnswered: claim => serviceDetailed(claim.notice?.noticeMethods, claim.notice),
+  },
+
+  'wales-notice-type': {
+    toForm: claim => ({ walesNoticeType: claim.notice?.walesNoticeType }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'notice', notice => {
+        notice.walesNoticeType = text(body.walesNoticeType);
+      }),
+    isAnswered: claim => claim.notice?.walesNoticeType !== undefined,
+  },
+
+  'notice-available': withReason('notice', 'noticeAvailable', 'noticeUnavailableReason'),
+
+  'upload-notice': {
+    isAnswered: claim => documentsAnswered(claim.notice?.noticeDocuments),
   },
 
   'rent-amount': {

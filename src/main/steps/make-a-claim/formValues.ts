@@ -57,6 +57,14 @@ export function emailValidator(errorKey: string) {
     typeof value === 'string' && value.trim() && !EMAIL.test(value.trim()) ? errorKey : true;
 }
 
+/** Checks a value starts with the given prefix, ignoring case and surrounding spaces, when one is given. */
+export function prefixValidator(prefix: string, errorKey: string) {
+  return (value: unknown): boolean | string =>
+    typeof value === 'string' && value.trim() !== '' && !value.trim().toUpperCase().startsWith(prefix)
+      ? errorKey
+      : true;
+}
+
 /** A date field from the submitted body: top level fields arrive as {day, month, year}, nested ones as parts. */
 export function dateFromBody(body: FormBody, name: string): string | undefined {
   const consolidated = body[name];

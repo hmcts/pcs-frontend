@@ -6,7 +6,6 @@ import {
   PROPERTY_COUNTRY_URL,
   PROPERTY_INELIGIBLE_URL,
   PROPERTY_NO_COURT_URL,
-  WALES_CLAIMANT_TYPE_URL,
   createClaimFromStartAnswers,
   refusedClaimRedirect,
 } from '../../../../main/steps/make-a-claim/start/createClaim';
@@ -101,7 +100,6 @@ describe('createClaimFromStartAnswers', () => {
       request({
         ...ELIGIBLE,
         'property-country': { legislativeCountry: 'Wales' },
-        'wales-claimant-type': { walesClaimantType: 'PRIVATE_LANDLORD' },
       })
     );
     expect(create.mock.calls[0][1].citizenPossessionClaim.eligibility).toEqual({
@@ -110,21 +108,11 @@ describe('createClaimFromStartAnswers', () => {
     });
   });
 
-  it.each([
-    ['has not answered', {}],
-    ['is a community landlord', { 'wales-claimant-type': { walesClaimantType: 'COMMUNITY_LANDLORD' } }],
-  ])('asks the Wales claimant type of a claimant with a property in Wales who %s', async (_case, extra) => {
-    const answers = { ...ELIGIBLE, 'property-eligibility': { legislativeCountry: 'Wales' }, ...extra };
-    await expect(createClaimFromStartAnswers(request(answers))).resolves.toBe(WALES_CLAIMANT_TYPE_URL);
-    expect(create).not.toHaveBeenCalled();
-  });
-
   it('creates the claim for a private landlord with a property in Wales', async () => {
     create.mockResolvedValue({ id: 1777027600017761, data: {} });
     const answers = {
       ...ELIGIBLE,
       'property-eligibility': { legislativeCountry: 'Wales' },
-      'wales-claimant-type': { walesClaimantType: 'PRIVATE_LANDLORD' },
     };
     await expect(createClaimFromStartAnswers(request(answers))).resolves.toBe(
       '/case/1777027600017761/make-a-claim/eligible'
