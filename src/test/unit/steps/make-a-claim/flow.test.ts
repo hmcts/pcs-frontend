@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 
-import { getNextStep, getPreviousStep } from '../../../../main/modules/steps/flow';
+import { getNextStep, getPreviousStep, isStepVisible } from '../../../../main/modules/steps/flow';
 import { CcdCaseModel } from '../../../../main/services/ccdCaseData.model';
 import type { CitizenPossessionClaim } from '../../../../main/services/citizenPossessionClaim.interface';
 import { flowConfig } from '../../../../main/steps/make-a-claim/flow.config';
@@ -17,6 +17,7 @@ function requestFor(claim: CitizenPossessionClaim): Request {
 }
 
 const next = (claim: CitizenPossessionClaim, step: string) => getNextStep(requestFor(claim), step, flowConfig, {});
+const visible = (claim: CitizenPossessionClaim, step: string) => isStepVisible(flowConfig, step, requestFor(claim));
 
 const previous = (claim: CitizenPossessionClaim, step: string) =>
   getPreviousStep(requestFor(claim), step, flowConfig, {});
@@ -222,6 +223,35 @@ describe('the notice questions', () => {
     await expect(next({ notice: { ...served, noticeAvailable: 'NO' } }, 'notice-available')).resolves.toBe(
       'notice-cya'
     );
-    await expect(next({ notice: { noticeServed: 'NO' } }, 'notice-served')).resolves.toBe('notice-cya');
+    await expect(next({ notice: { noticeServed: 'NO' } }, 'notice-served')).resolves.toBe('notice-warning');
+    await expect(next({ ...wales, notice: { noticeServed: 'NO' } }, 'notice-served')).resolves.toBe('notice-cya');
+    await expect(next({ notice: { noticeServed: 'NO' } }, 'notice-warning')).resolves.toBe('notice-cya');
+  });
+
+  describe('the notice section', () => {
+    const served = { notice: { noticeServed: 'YES' as const } };
+    const rentArrears = { ...served, grounds: { hasRentArrearsGrounds: 'YES' as const } };
+
+    it('warns that notice should be served after No, in England only', () => {
+      expect(visible({ notice: { noticeServed: 'NO' } }, 'notice-warning')).toBe(true);
+      expect(visible(served, 'notice-warning')).toBe(false);
+      expect(visible({ ...wales, notice: { noticeServed: 'NO' } }, 'notice-warning')).toBe(false);
+    });
+
+    it('asks the arrears at the time notice was served only when notice was served for a rent arrears ground', () => {
+      expect(visible(rentArrears, 'arrears-at-notice')).toBe(true);
+      expect(visible(served, 'arrears-at-notice')).toBe(false);
+      expect(
+        visible({ grounds: { hasRentArrearsGrounds: 'YES' }, notice: { noticeServed: 'NO' } }, 'arrears-at-notice')
+      ).toBe(false);
+    });
+
+    it('asks the arrears after how notice was served and before whether a copy can be uploaded', async () => {
+      await expect(next(rentArrears, 'notice-method')).resolves.toBe('arrears-at-notice');
+      await expect(next(served, 'notice-method')).resolves.toBe('notice-available');
+      await expect(next(rentArrears, 'arrears-at-notice')).resolves.toBe('notice-available');
+      await expect(previous(rentArrears, 'notice-available')).resolves.toBe('arrears-at-notice');
+      await expect(previous(rentArrears, 'arrears-at-notice')).resolves.toBe('notice-method');
+    });
   });
 });

@@ -152,7 +152,8 @@ function serviceSubFields(method: NoticeMethod): Record<string, FormFieldConfig>
 
 /**
  * "How did you serve …?": the ways of serving, each revealing its date and any details, asked as the page's heading.
- * Its wording comes from the step's `options`, `labels` and `dateErrors`.
+ * Serving notice and serving the written terms, EPC, gas safety report and EICR in Wales all ask it, each with its
+ * own wording in its step's `options`, `labels` and `dateErrors`.
  */
 export function howServedQuestion(name: string): FormFieldConfig {
   return {

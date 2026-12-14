@@ -95,4 +95,16 @@ describe('normaliseClaim for the rent arrears answers', () => {
     };
     expect(normaliseClaim(claim).rentArrears).toEqual({ rentAmount: '100000' });
   });
+
+  it('keeps the arrears at the time notice was served only when notice was served for a rent arrears ground', () => {
+    const claim = (noticeServed: 'YES' | 'NO', hasRentArrearsGrounds: 'YES' | 'NO'): CitizenPossessionClaim => ({
+      grounds: { hasRentArrearsGrounds, rentArrearsGrounds: ['GROUND_8'] },
+      notice: { noticeServed },
+      rentArrears: { rentAmount: '1', arrearsAtNoticeDate: '300000' },
+    });
+
+    expect(normaliseClaim(claim('YES', 'YES')).rentArrears?.arrearsAtNoticeDate).toBe('300000');
+    expect(normaliseClaim(claim('NO', 'YES')).rentArrears?.arrearsAtNoticeDate).toBeUndefined();
+    expect(normaliseClaim(claim('YES', 'NO')).rentArrears?.arrearsAtNoticeDate).toBeUndefined();
+  });
 });
