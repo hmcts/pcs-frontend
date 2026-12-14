@@ -3907,7 +3907,9 @@ describe('review fixes', () => {
         .document;
       const link = [...page.querySelectorAll('a.govuk-link')].find(a => a.textContent === 'View your claim form');
       expect(link?.getAttribute('href')).toBe(`/case/${CASE_REFERENCE}/claimant-dashboard`);
-      expect(text(page.body.innerHTML)).toContain('Your claim form will be ready a few minutes after your payment');
+      expect(text(page.body.innerHTML)).toContain(
+        'Your claim form will be ready in a few minutes. You can view it with the documents you uploaded.'
+      );
       const close = [...page.querySelectorAll('a.govuk-button')].find(
         a => a.textContent?.trim() === 'Close and return to case overview'
       );
