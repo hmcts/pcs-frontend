@@ -191,6 +191,10 @@
       "CURRENT_EICR_REPORT": "cyCurrent Electrical Installation Condition Report (EICR)",
       "DEPOSIT_SCHEME": "cyDeposit scheme",
       "NOTICE_SERVED": "cyThe notice you served, for example RHW20"
+    },
+    "needHwf": {
+      "YES": "Rwyf angen help i dalu’r ffi",
+      "NO": "Nid wyf angen help i dalu’r ffi"
     }
   },
   "taskList": {

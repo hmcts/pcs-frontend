@@ -191,6 +191,10 @@
       "CURRENT_EICR_REPORT": "Current Electrical Installation Condition Report (EICR)",
       "DEPOSIT_SCHEME": "Deposit scheme",
       "NOTICE_SERVED": "The notice you served, for example RHW20"
+    },
+    "needHwf": {
+      "YES": "I need help paying the fee",
+      "NO": "I do not need help paying the fee"
     }
   },
   "taskList": {

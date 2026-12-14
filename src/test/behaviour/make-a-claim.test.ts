@@ -5033,7 +5033,7 @@ describe('Help with Fees for the claim fee', () => {
 
     const rows = text(card((await app.get(claimPath('check-your-answers'))).text)?.outerHTML ?? '');
 
-    expect(rows).toContain('Do you need help paying the claim fee? No');
+    expect(rows).toContain('Do you need help paying the claim fee? I do not need help paying the fee');
     expect(rows).not.toContain('Help with Fees reference number');
     expect(rows).not.toContain('Have you already applied');
   });
@@ -5045,7 +5045,7 @@ describe('Help with Fees for the claim fee', () => {
     const html = (await app.get(claimPath('check-your-answers'))).text;
     const rows = text(card(html)?.outerHTML ?? '');
 
-    expect(rows).toContain('Do you need help paying the claim fee? Yes');
+    expect(rows).toContain('Do you need help paying the claim fee? I need help paying the fee');
     expect(rows).toContain('Have you already applied for help with fees? Yes');
     expect(rows).toContain('Help with Fees reference number HWF-A1B-23C');
     const hrefs = [...(card(html)?.querySelectorAll('a') ?? [])].map(link => link.getAttribute('href'));

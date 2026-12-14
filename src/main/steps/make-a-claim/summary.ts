@@ -739,7 +739,7 @@ function helpWithFeesCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const helpWithFees = readClaim(req).helpWithFees ?? {};
   const builder = new CardBuilder(req, t)
-    .add('do-you-need-help-paying-the-fee', 'needHwf', yesNo(t, helpWithFees.needHwf))
+    .add('do-you-need-help-paying-the-fee', 'needHwf', valueOf(t, 'needHwf', helpWithFees.needHwf))
     .add('have-you-already-applied-for-help-with-fees', 'appliedForHwf', yesNo(t, helpWithFees.appliedForHwf));
   if (helpWithFees.appliedForHwf === 'YES') {
     builder.add('have-you-already-applied-for-help-with-fees', 'hwfReference', helpWithFees.hwfReference);

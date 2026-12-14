@@ -298,8 +298,21 @@ describe('you need to apply for help with your claim fee', () => {
     );
     const links = [...documentOf(page.text).querySelectorAll('main a')].map(link => link.getAttribute('href'));
     expect(links).toContain('https://www.gov.uk/get-help-with-court-fees');
-    expect(links).toContain('./have-you-already-applied-for-help-with-fees');
+    expect(links).toContain(APPLIED);
+    expect(links).toContain(TASK_LIST);
+    expect(text(page.text)).toContain('Return to your claim');
     expect(documentOf(page.text).querySelector('main form')).toBeNull();
     expect(backLink(page.text)).toBe(APPLIED);
+  });
+
+  it('keeps the way back to check your answers on the link to enter the reference', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ eligibility: ELIGIBILITY, helpWithFees: { needHwf: 'YES', appliedForHwf: 'NO' } });
+
+    const page = await app.get(`${MUST_APPLY}?returnTo=check-your-answers`);
+
+    const links = [...documentOf(page.text).querySelectorAll('main a')].map(link => link.getAttribute('href'));
+    expect(links).toContain(`${APPLIED}?returnTo=check-your-answers`);
+    expect(backLink(page.text)).toBe(`${APPLIED}?returnTo=check-your-answers`);
   });
 });
