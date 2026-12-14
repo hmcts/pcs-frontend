@@ -173,7 +173,7 @@ function normaliseWalesLandlordAnswers(tenancy: Tenancy): void {
  */
 export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossessionClaim {
   const normalised = cloneDeep(claim);
-  const { claimant, tenancy, grounds, notice } = normalised;
+  const { claimant, tenancy, grounds, notice, otherInformation } = normalised;
 
   if (claimant?.individualOrOrganisation === 'INDIVIDUAL') {
     delete claimant.organisationName;
@@ -382,6 +382,9 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   }
   if (rentArrears?.proofType) {
     keepOnlyProof(rentArrears);
+  }
+  if (otherInformation?.hasOtherReasons === 'NO') {
+    delete otherInformation.otherReasonsDetail;
   }
   return normalised;
 }
