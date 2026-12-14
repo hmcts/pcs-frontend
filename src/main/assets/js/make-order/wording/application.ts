@@ -25,7 +25,7 @@ export function describeApplication(data: OrderData, application: OrderApplicati
 function addHearingAdjournment(list: OrderedListBuilder, data: OrderData, prefix: string): void {
   const adjournment = value(data, `${prefix}-adjourn-type`);
   if (adjournment === 'further-hearing') {
-    addListing(list, data, `${prefix}-adjourn`, `${prefix}-adjourn`, 'The hearing is adjourned to ');
+    addListing(list, data, `${prefix}-adjourn`, `${prefix}-adjourn`, 'The hearing is adjourned to ', { formats: true });
   } else if (adjournment === 'generally') {
     list.item(
       `${prefix}-adjourn-generally`,
@@ -68,7 +68,9 @@ function addApplicationClauses(list: OrderedListBuilder, data: OrderData, applic
     });
   } else if (decision === 'list') {
     const notice = application.listWithoutNotice ? 'without notice to the other parties' : 'on notice to all parties';
-    addListing(list, data, `${prefix}-list`, prefix, `${described} shall be listed for a hearing ${notice} on `);
+    addListing(list, data, `${prefix}-list`, prefix, `${described} shall be listed for a hearing ${notice} on `, {
+      formats: true,
+    });
   }
 }
 

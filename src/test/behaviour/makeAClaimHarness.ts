@@ -33,6 +33,8 @@ export const ccd = {
   /** The service tokens the claim issue fee was asked with. */
   claimIssueFeeRequests: [] as (string | undefined)[],
   searches: [] as Record<string, unknown>[],
+  /** Files CDAM was asked to store. */
+  cdamUploads: 0,
 };
 
 /** pcs-api's draft version: every save that names the stored version moves it on; a stale one is refused. */
@@ -90,7 +92,8 @@ function ccdStub(): Express {
     if (!ccd.stored) {
       return res.status(404).json({ message: 'No case' });
     }
-    const sent = req.body.event_data.citizenPossessionClaim;
+    // As pcs-api does, the Save for later flag is never stored.
+    const { saveForLater: _saveForLater, ...sent } = req.body.event_data.citizenPossessionClaim;
     if (ccd.changeDraftBeforeNextSave) {
       ccd.changeDraftBeforeNextSave = false;
       const saved = ccd.stored.citizenPossessionClaim ?? {};
@@ -119,6 +122,24 @@ function ccdStub(): Express {
     }
     res.json({ token: `${req.params.event}-token`, case_details: { case_data: ccd.stored } });
   });
+  stub.post('/cases/documents', (req: Request, res: Response) => {
+    req.on('data', () => undefined);
+    req.on('end', () => {
+      ccd.cdamUploads += 1;
+      const href = `http://cdam.test/documents/doc-${ccd.cdamUploads}`;
+      res.json({
+        documents: [
+          {
+            originalDocumentName: 'statement.pdf',
+            hashToken: 'hash',
+            mimeType: 'application/pdf',
+            size: 1,
+            _links: { self: { href }, binary: { href: `${href}/binary` } },
+          },
+        ],
+      });
+    });
+  });
   stub.get('/cases/:id', (req: Request, res: Response) => {
     if (!ccd.stored || req.params.id !== CASE_REFERENCE) {
       return res.status(404).json({ message: 'Case not found' });
@@ -143,6 +164,8 @@ export interface HttpResponse {
 export interface TestApp {
   get(path: string): Promise<HttpResponse>;
   post(path: string, body: Record<string, string | string[]>): Promise<HttpResponse>;
+  /** Posts one file as the browser does from an upload page: multipart, in the `documents` field. */
+  upload(path: string, file: { name: string; type: string; content: Buffer }): Promise<HttpResponse>;
   close(): Promise<void>;
 }
 
@@ -162,10 +185,12 @@ export async function bootMakeAClaim(
   ccd.claimIssueFee = { amount: '404.00', code: 'FEE0412', version: 4 };
   ccd.claimIssueFeeRequests = [];
   ccd.searches = [];
+  ccd.cdamUploads = 0;
   backend ??= await listen(ccdStub());
   const backendUrl = `http://127.0.0.1:${(backend.address() as AddressInfo).port}`;
   process.env.CCD_URL = backendUrl;
   process.env.PCS_API_URL = backendUrl;
+  process.env.CDAM_URL = backendUrl;
 
   const [
     { Nunjucks },
@@ -174,6 +199,7 @@ export async function bootMakeAClaim(
     { setupErrorHandlers },
     { registerAllJourneys },
     { default: makeAClaimRoutes },
+    { default: documentProxyRoutes },
     middleware,
   ] = await Promise.all([
     import('../../main/modules/nunjucks'),
@@ -182,6 +208,7 @@ export async function bootMakeAClaim(
     import('../../main/modules/error-handler'),
     import('../../main/routes/registerSteps'),
     import('../../main/routes/makeAClaim'),
+    import('../../main/routes/documentProxy'),
     import('../../main/middleware'),
   ]);
   httpService.setToken('s2s-token', Date.now() + 60 * 60 * 1000);
@@ -193,6 +220,26 @@ export async function bootMakeAClaim(
   const i18n = new I18n();
   i18n.enableFor(app);
   await i18n.ready;
+  // Document writes take a Redis lock on the case; one process needs only the two calls the lock makes.
+  const locks = new Map<string, string>();
+  app.locals.redisClient = {
+    set: async (key: string, token: string, ..._options: unknown[]) => {
+      if (locks.has(key)) {
+        return null;
+      }
+      locks.set(key, token);
+      return 'OK';
+    },
+    eval: async (script: string, _keys: number, key: string, token: string) => {
+      if (locks.get(key) !== token) {
+        return 0;
+      }
+      if (script.includes('"del"')) {
+        locks.delete(key);
+      }
+      return 1;
+    },
+  };
   // LaunchDarkly as the Test environment is set up: the journey on.
   app.locals.launchDarklyClient = {
     variation: async (flag: string, _context: unknown, fallback: unknown) =>
@@ -221,6 +268,7 @@ export async function bootMakeAClaim(
   app.param('caseReference', middleware.caseReferenceParamMiddleware);
   registerAllJourneys(app);
   makeAClaimRoutes(app);
+  documentProxyRoutes(app);
   setupErrorHandlers(app, 'test');
   const server = await listen(app);
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -259,6 +307,15 @@ export async function bootMakeAClaim(
   return {
     get: path => request('GET', path),
     post: (path, body) => request('POST', path, encode({ action: 'continue', ...body })),
+    upload: (path, file) => {
+      const boundary = '----pcs-test-boundary';
+      const head = Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="documents"; filename="${file.name}"\r\n` +
+          `Content-Type: ${file.type}\r\n\r\n`
+      );
+      const body = Buffer.concat([head, file.content, Buffer.from(`\r\n--${boundary}--\r\n`)]);
+      return request('POST', path, body, `multipart/form-data; boundary=${boundary}`);
+    },
     close: () => {
       server.closeAllConnections();
       return new Promise<void>(resolve => server.close(() => resolve()));

@@ -68,7 +68,7 @@ describe("make an order: the judge's one draft on a case", () => {
     writeInPreview(OWN_WORDING);
     expect(submittedOrders()).toEqual([]);
     expect(page.documentText()).toContain(OWN_WORDING);
-    expect(page.documentText()).not.toContain('without a hearing');
+    expect(page.documentText()).not.toContain('considering the papers without a hearing');
 
     expect((await app.post(FROM_APPLICATION, page.body('SAVE_DRAFT'))).status).toBe(302);
     const [saved] = submittedOrders() as unknown as Saved[];
@@ -84,7 +84,9 @@ describe("make an order: the judge's one draft on a case", () => {
       expect(control('[name="order-notice"][value="without-notice"]').checked).toBe(true);
       expect(control('[name="without-notice-by-day"]').value).toBe(due.day);
       expect(page.documentText()).toContain(OWN_WORDING);
-      expect(page.documentText()).toContain('If you were not notified of the application before this order was made');
+      expect(page.documentText()).toContain(
+        'If you were not notified of the application or the order was made without a hearing'
+      );
       expect(document.querySelector('#other-draft-warning')).toBeNull();
     }
     const draftId = orderId();
@@ -92,7 +94,7 @@ describe("make an order: the judge's one draft on a case", () => {
 
     // Moved to no hearing and back, saving each time, it stays the same draft with the judge's own wording.
     check('made-at', 'without-hearing');
-    expect(page.documentText()).toContain('without a hearing');
+    expect(page.documentText()).toContain('considering the papers without a hearing');
     expect(page.documentText()).toContain(OWN_WORDING);
     expect((await app.post(PAGE, page.body('SAVE_DRAFT'))).status).toBe(302);
     page = await openPage((await app.get(`${PAGE}?hearingId=2`)).text);

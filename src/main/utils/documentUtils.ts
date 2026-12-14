@@ -117,8 +117,8 @@ export function extractCaseDocuments(caseData: CaseDataRecord): CaseDocumentLook
     'rentArrears_StatementDocuments'
   );
   addDocumentsFromCollection(documents, seen, caseData.rentStatement, 'rentStatement');
-  // The case bundle, which CCD gives judges only.
-  addDocumentsFromCollection(documents, seen, caseData.bundleTab_Bundle, 'bundleTab_Bundle');
+  // The case bundle's versions, which CCD gives only to those allowed to read it. Each carries just a document_url.
+  addDocumentsFromCollection(documents, seen, caseData.caseBundles, 'caseBundles');
 
   for (const path of CASE_DETAILS_DOCUMENT_PATHS) {
     addDocumentsFromCollection(documents, seen, get(caseData, path), path);
