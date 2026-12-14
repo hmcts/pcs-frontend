@@ -465,7 +465,7 @@ export async function bootApp(
     res.locals.csrfToken = 'csrf-test';
     next();
   });
-  app.use(middleware.judgeXuiRedirectMiddleware);
+  app.use(middleware.staffXuiRedirectMiddleware);
   app.param('caseReference', middleware.caseReferenceParamMiddleware);
   makeOrderRoutes(app);
   confirmOrderReviewRoutes(app);
