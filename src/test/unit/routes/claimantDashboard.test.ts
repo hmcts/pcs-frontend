@@ -110,7 +110,7 @@ describe('claimantDashboard route', () => {
     ]);
   });
 
-  it('offers no payment and no general application once the fee is paid', async () => {
+  it('offers no payment, and no application among the tasks, once the fee is paid', async () => {
     (findClaimantClaim as jest.Mock).mockResolvedValue({
       caseReference: CASE,
       state: 'CASE_ISSUED',
@@ -153,6 +153,30 @@ describe('claimantDashboard route', () => {
     await handler()(req(), response, next);
 
     expect((response.render as jest.Mock).mock.calls[0][1].claimMade).toBe(false);
+  });
+
+  it.each(['CASE_ISSUED', 'HEARING_READINESS'])(
+    'links to making an application and uploading documents, as the defendant dashboard does, once the claim is %s',
+    async state => {
+      (findClaimantClaim as jest.Mock).mockResolvedValue({ caseReference: CASE, state, paymentStatus: 'PAID' });
+      const response = res();
+
+      await handler()(req(), response, next);
+
+      expect((response.render as jest.Mock).mock.calls[0][1].iWantToLinks).toEqual([
+        { key: 'askCourtToMakeOrder', href: `/case/${CASE}/make-an-application/choose-an-application` },
+        { key: 'uploadAdditionalDocuments', href: `/case/${CASE}/upload-additional-documents/start-evidence-upload` },
+      ]);
+    }
+  );
+
+  it('offers no application or upload before the claim is issued', async () => {
+    (findClaimantClaim as jest.Mock).mockResolvedValue({ caseReference: CASE, state: 'PENDING_CASE_ISSUED' });
+    const response = res();
+
+    await handler()(req(), response, next);
+
+    expect((response.render as jest.Mock).mock.calls[0][1].iWantToLinks).toEqual([]);
   });
 
   it('passes a failure to next', async () => {

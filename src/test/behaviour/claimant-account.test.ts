@@ -177,19 +177,6 @@ describe('claimant dashboard', () => {
     );
   });
 
-  it('never offers the claimant a general application, which the case does not allow them', async () => {
-    app = await bootMakeAClaim();
-    const name = 'Ask the court to make an order (make a general application)';
-
-    givenClaim(SUBMISSION, 'PENDING_CASE_ISSUED');
-    expect(linkNamed(await pageOf(`/case/${CASE_REFERENCE}/claimant-dashboard`), name)).toBeUndefined();
-
-    givenClaim(PAID, 'CASE_ISSUED');
-    const page = await pageOf(`/case/${CASE_REFERENCE}/claimant-dashboard`);
-    expect(linkNamed(page, name)).toBeUndefined();
-    expect(page.body.textContent).not.toContain('Applications');
-  });
-
   it('links an unpaid submitted claim to its fee payment, and stops once it is paid', async () => {
     app = await bootMakeAClaim();
 

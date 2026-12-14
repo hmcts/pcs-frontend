@@ -1,7 +1,11 @@
 import type { Application, NextFunction, Request, Response } from 'express';
 
 import { HTTPError } from '../HttpError';
-import { VIEW_DOCUMENTS_ROUTE } from '../constants/caseRoutes';
+import {
+  MAKE_GENERAL_APPLICATION_ROUTE,
+  UPLOAD_ADDITIONAL_DOCUMENTS_ROUTE,
+  VIEW_DOCUMENTS_ROUTE,
+} from '../constants/caseRoutes';
 import { CLAIMANT_DASHBOARD_ROUTE, PAY_CLAIM_FEE_ROUTE, makeAClaimPath } from '../constants/makeAClaimRoutes';
 import { oidcMiddleware } from '../middleware/oidc';
 import { taskListPath } from '../steps/make-a-claim/flow.config';
@@ -12,6 +16,12 @@ import { findClaimantClaim, formatClaimantPropertyAddress, isDraftClaim, session
 
 /** The states in which the claim is made and the court has yet to schedule a hearing. */
 const AWAITING_HEARING_STATES = ['PENDING_CASE_ISSUED', 'CASE_ISSUED'];
+
+/**
+ * A submitted claim is in this state until its fee is paid. Only an issued claim takes applications and documents, so
+ * the claimant is not offered them before then.
+ */
+const PENDING_CASE_ISSUED = 'PENDING_CASE_ISSUED';
 
 const HELP_AND_SUPPORT_LINKS = [
   { key: 'helpWithFees', href: 'https://www.gov.uk/get-help-with-court-fees' },
@@ -24,6 +34,14 @@ const HELP_AND_SUPPORT_LINKS = [
   { key: 'findLegalAdvice', href: 'https://www.gov.uk/find-legal-advice' },
   { key: 'findInformationAboutMyCourt', href: 'https://www.gov.uk/find-court-tribunal' },
 ] as const;
+
+/** The same "I want to..." links as the defendant's dashboard. */
+function iWantToLinks(caseReference: string): { key: string; href: string }[] {
+  return [
+    { key: 'askCourtToMakeOrder', href: makeAClaimPath(MAKE_GENERAL_APPLICATION_ROUTE, caseReference) },
+    { key: 'uploadAdditionalDocuments', href: makeAClaimPath(UPLOAD_ADDITIONAL_DOCUMENTS_ROUTE, caseReference) },
+  ];
+}
 
 /**
  * The claimant's dashboard for a submitted claim. Only the citizen who created the case may open it: they hold
@@ -48,8 +66,8 @@ export default function claimantDashboardRoutes(app: Application): void {
         return res.redirect(303, taskListPath(caseReference));
       }
 
-      await req.i18n?.loadNamespaces(['claimantDashboard']);
-      const t = getTranslationFunction(req, ['claimantDashboard', 'common']);
+      await req.i18n?.loadNamespaces(['claimantDashboard', 'dashboard']);
+      const t = getTranslationFunction(req, ['claimantDashboard', 'dashboard', 'common']);
       const feePaid = claim.paymentStatus === 'PAID' || Boolean(claim.helpWithFeesReference);
       const viewDocumentsUrl = makeAClaimPath(VIEW_DOCUMENTS_ROUTE, caseReference);
       const available = { text: t('claimantDashboard:tags.available'), classes: 'govuk-tag--blue' };
@@ -94,6 +112,7 @@ export default function claimantDashboardRoutes(app: Application): void {
         caseNumber: formatCaseReferenceForDisplay(caseReference),
         claimMade: AWAITING_HEARING_STATES.includes(claim.state ?? ''),
         taskGroups,
+        iWantToLinks: claim.state === PENDING_CASE_ISSUED ? [] : iWantToLinks(caseReference),
         helpAndSupportLinks: HELP_AND_SUPPORT_LINKS,
       });
     } catch (error) {

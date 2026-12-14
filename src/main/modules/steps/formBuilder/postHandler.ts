@@ -30,7 +30,7 @@ import type {
   TranslationKeys,
 } from '@modules/steps/formBuilder/formFieldConfig.interface';
 import type { JourneyFlowConfig } from '@modules/steps/stepFlow.interface';
-import { getDashboardUrl } from '@routes/dashboard';
+import { caseDashboardUrl } from '@utils/caseDashboardUrl';
 import { buildManageCaseDetailsRedirect } from '@utils/manageCaseRedirect';
 import { safeRedirect303 } from '@utils/safeRedirect';
 
@@ -43,7 +43,7 @@ function defaultSaveForLaterRedirect(req: Request, flowConfig: JourneyFlowConfig
   if (flowConfig?.hubStepName && caseId) {
     return getStepUrl(flowConfig.hubStepName, flowConfig, caseId);
   }
-  return (caseId && getDashboardUrl(caseId)) || '/';
+  return (caseId && caseDashboardUrl(req, caseId)) || '/';
 }
 
 /** The posted form with every CRLF line break as LF, at any depth. */
