@@ -23,7 +23,7 @@ jest.mock('@services/pcsApi/paymentService', () => ({
   mapRequestLanguageToPaymentLanguage: jest.fn(() => 'en'),
 }));
 
-import type { Request } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 
 import { step } from '../../../../../main/steps/make-an-application/pay-for-your-application';
 
@@ -32,6 +32,7 @@ type StepHooks = {
   beforeRedirect: (req: Request) => Promise<void>;
 };
 const { extendGetContent, beforeRedirect } = step as unknown as StepHooks;
+const getMiddleware = (step.middleware ?? []).slice(-1)[0] as (req: Request, res: Response, next: NextFunction) => void;
 
 const CASE_REFERENCE = '1234567890123456';
 
@@ -123,6 +124,61 @@ describe('pay-for-your-application', () => {
       failureRedirectUrl: `${base}/payment-unsuccessful`,
     });
     expect(req.session.save).toHaveBeenCalled();
+    expect(req.session.applicationFeePayments).toEqual({ [CASE_REFERENCE]: 'RC-1' });
+  });
+
+  describe('after the fee has been paid', () => {
+    // What the payment return leaves once the payment comes back paid or pending.
+    const paidReq = () => {
+      const built = buildReq({ paymentReference: 'RC-1' });
+      built.req.session.applicationFeePayments = { [CASE_REFERENCE]: 'RC-1' };
+      return built;
+    };
+    const submitted = '/case/1234567890123456/make-an-application/application-submitted';
+
+    it('sends Continue to payment to "Application submitted" without starting another payment', async () => {
+      const { req, redirect } = paidReq();
+
+      await beforeRedirect(req);
+
+      expect(mockCreateCardPaymentRequest).not.toHaveBeenCalled();
+      expect(redirect).toHaveBeenCalledWith(303, submitted);
+    });
+
+    it('sends the page to "Application submitted" when the user comes Back to it', () => {
+      const { req } = paidReq();
+      const res = { locals: { validatedCase: { id: CASE_REFERENCE } }, redirect: jest.fn() } as unknown as Response;
+      const next = jest.fn();
+
+      getMiddleware(req, res, next);
+
+      expect(res.redirect).toHaveBeenCalledWith(303, submitted);
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it("still shows the page for a payment that isn't this case's application fee", () => {
+      const { req } = paidReq();
+      req.session.applicationFeePayments = { [CASE_REFERENCE]: 'RC-OLDER' };
+      const res = { locals: { validatedCase: { id: CASE_REFERENCE } }, redirect: jest.fn() } as unknown as Response;
+      const next = jest.fn();
+
+      getMiddleware(req, res, next);
+
+      expect(next).toHaveBeenCalled();
+      expect(res.redirect).not.toHaveBeenCalled();
+    });
+
+    it('shows the page again after a failed payment, so the user can try again', () => {
+      // A failed payment drops only its payment reference, keeping the fee.
+      const { req } = buildReq();
+      req.session.applicationFeePayments = { [CASE_REFERENCE]: 'RC-1' };
+      const res = { locals: { validatedCase: { id: CASE_REFERENCE } }, redirect: jest.fn() } as unknown as Response;
+      const next = jest.fn();
+
+      getMiddleware(req, res, next);
+
+      expect(next).toHaveBeenCalled();
+    });
   });
 
   it('does not redirect when the user is not signed in', async () => {

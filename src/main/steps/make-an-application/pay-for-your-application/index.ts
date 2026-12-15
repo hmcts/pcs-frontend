@@ -1,5 +1,5 @@
 import config from 'config';
-import { Request } from 'express';
+import { NextFunction, Request, Response } from 'express';
 
 import { HTTPError } from '../../../HttpError';
 import { createFormStep } from '../../../modules/steps';
@@ -19,12 +19,34 @@ const STEP_NAME = 'pay-for-your-application';
 
 const logger = Logger.getLogger(STEP_NAME);
 
+// Paying twice for one application:
+// - Once the fee is paid, pcs-api refuses to start another card payment on it (PaymentService.verifyNotPaidFee).
+// - Once a payment comes back paid or pending, the session keeps only its payment reference, so this page can't start
+//   another; going Back to it after paying is sent to "Application submitted" instead (applicationFeePaymentFinished).
+// - Back from GOV.UK Pay before paying, then Continue again, starts a second payment; the first is never completed,
+//   so it expires unpaid.
+// - Still open: two payments started (two tabs) and both completed before the first callback marks the fee paid.
+//   Ask Linus whether the payments service cancels an unfinished payment when another is started on the same service
+//   request; if not, the guard belongs in pcs-api, for the claim and counterclaim fees too (15 Dec 2026).
+
+// Whether the card payment last started for this case's application fee has come back paid or pending: the payment
+// return then keeps only its payment reference (retainPaymentReferenceOnly), dropping the fee.
+function applicationFeePaymentFinished(req: Request, caseReference: string | undefined): boolean {
+  const started = caseReference ? req.session.applicationFeePayments?.[caseReference] : undefined;
+  const payment = getPaymentSessionState(req);
+  return !!started && payment?.paymentReference === started && !payment.serviceRequestReference;
+}
+
+function applicationSubmittedUrl(caseReference: string): string {
+  return getStepUrl('application-submitted', flowConfig, caseReference);
+}
+
 // The application fee the payment session was set up with when the application on this case was submitted.
 // The session holds one payment, so an application submitted on another case in another tab replaces it:
 // refuse it rather than show or charge that case's fee here.
 function requirePaymentSession(
   req: Request
-): PaymentSessionState & { serviceRequestReference: string; feeAmount: number } {
+): PaymentSessionState & { caseReference: string; serviceRequestReference: string; feeAmount: number } {
   const paymentSessionState = getPaymentSessionState(req);
   if (!paymentSessionState) {
     throw new HTTPError('No payment session set up', 500);
@@ -43,7 +65,7 @@ function requirePaymentSession(
     logger.warn('No fee amount found in session');
     throw new HTTPError('Payment error', 500);
   }
-  return { ...paymentSessionState, serviceRequestReference, feeAmount };
+  return { ...paymentSessionState, caseReference: String(caseReference), serviceRequestReference, feeAmount };
 }
 
 export const step: StepDefinition = createFormStep({
@@ -75,6 +97,12 @@ export const step: StepDefinition = createFormStep({
       throw new HTTPError('Authentication required', 401);
     }
 
+    const caseReference = req.res?.locals.validatedCase?.id;
+    if (caseReference && applicationFeePaymentFinished(req, caseReference)) {
+      req.res?.redirect(303, applicationSubmittedUrl(caseReference));
+      return;
+    }
+
     const paymentSessionState = requirePaymentSession(req);
 
     const paymentReturnUrl = config.get('payment.returnUrl') as string;
@@ -83,7 +111,6 @@ export const step: StepDefinition = createFormStep({
       throw new HTTPError('Payment error', 500);
     }
 
-    const caseReference = req.res?.locals.validatedCase?.id;
     const createCardPaymentResponse = await paymentService.createCardPaymentRequest(
       accessToken,
       paymentSessionState.serviceRequestReference,
@@ -94,9 +121,13 @@ export const step: StepDefinition = createFormStep({
       }
     );
 
-    const paymentConfirmationUrl = getStepUrl('application-submitted', flowConfig, caseReference);
-    const paymentUnsuccessfulUrl = getStepUrl('payment-unsuccessful', flowConfig, caseReference);
+    const paymentConfirmationUrl = applicationSubmittedUrl(paymentSessionState.caseReference);
+    const paymentUnsuccessfulUrl = getStepUrl('payment-unsuccessful', flowConfig, paymentSessionState.caseReference);
 
+    req.session.applicationFeePayments = {
+      ...req.session.applicationFeePayments,
+      [paymentSessionState.caseReference]: createCardPaymentResponse.paymentReference,
+    };
     await persistPaymentSessionState(req, {
       ...paymentSessionState,
       paymentReference: createCardPaymentResponse.paymentReference,
@@ -108,3 +139,16 @@ export const step: StepDefinition = createFormStep({
     req.res?.redirect(303, createCardPaymentResponse.nextUrl); // postHandler short-circuits on res.headersSent
   },
 });
+
+// Back to this page after the fee is paid goes to "Application submitted" rather than an error, as the fee has gone
+// from the session. registerSteps runs step middleware on GET, after the case is loaded.
+step.middleware = [
+  ...(step.middleware ?? []),
+  (req: Request, res: Response, next: NextFunction) => {
+    const caseReference = res.locals.validatedCase?.id;
+    if (caseReference && applicationFeePaymentFinished(req, caseReference)) {
+      return res.redirect(303, applicationSubmittedUrl(caseReference));
+    }
+    return next();
+  },
+];
