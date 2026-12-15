@@ -36,12 +36,18 @@ import {
   NOTICE_METHOD_DETAILS,
   OTHER_GROUND,
   RENT_ARREARS_GROUNDS,
+  type RentStatementDetails,
+  type ServiceDetails,
   WALES_DISCRETIONARY_GROUNDS,
   WALES_ESTATE_MANAGEMENT_GROUNDS,
   WALES_MANDATORY_GROUNDS,
+  type WalesDocumentsFields,
+  type WelshCompliance,
   type YesNo,
+  fromNoticeServiceMethod,
   groundReasonsOf,
   groundsNeedingReasons,
+  groundsOf,
   noNoticeReasonOf,
   noticeMethodsOf,
   noticeServedOf,
@@ -51,7 +57,6 @@ import {
 } from '@services/citizenPossessionClaim.interface';
 
 type CitizenClaimant = NonNullable<CitizenPossessionClaim['claimant']>;
-type CitizenTenancy = NonNullable<CitizenPossessionClaim['tenancy']>;
 
 export interface SummaryRow {
   key: { text: string };
@@ -362,7 +367,8 @@ const LISTED_OTHER_GROUNDS: readonly string[] = [
 export function tenancyCard(req: Request, agreementFilesOnQuestion = false): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const claim = readClaim(req);
-  const { tenancy = {}, grounds = {} } = claim;
+  const { welshCompliance = {} } = claim;
+  const grounds = groundsOf(claim);
   const occupation = claim.occupationLicenceDetailsWales ?? {};
   const tenancyType = tenancyTypeOf(claim);
   const builder = new CardBuilder(req, t)
@@ -423,7 +429,7 @@ export function tenancyCard(req: Request, agreementFilesOnQuestion = false): Sum
   if (!agreementFilesOnQuestion) {
     builder.add('upload-occupation-contract', 'occupationContractDocuments', documents(occupation.licenceDocuments));
   }
-  addWrittenTermsAndLicence(builder, t, tenancy, req);
+  addWrittenTermsAndLicence(builder, t, welshCompliance, req);
   builder
     .add('excluded-grounds-claim', 'hasExcludedGrounds', yesNo(t, grounds.hasExcludedGrounds))
     .add('excluded-grounds', 'excludedGrounds', [
@@ -518,36 +524,41 @@ function addServiceRows(
 }
 
 /** Wales: the written terms of the occupation contract and the Rent Smart Wales licence. */
-function addWrittenTermsAndLicence(builder: CardBuilder, t: TFunction, tenancy: CitizenTenancy, req: Request): void {
-  builder.add('written-terms-served', 'writtenTermsServed', yesNo(t, tenancy.writtenTermsServed));
+function addWrittenTermsAndLicence(
+  builder: CardBuilder,
+  t: TFunction,
+  compliance: WelshCompliance,
+  req: Request
+): void {
+  builder.add('written-terms-served', 'writtenTermsServed', yesNo(t, compliance.writtenTermsServed));
   addServiceRows(
     builder,
     t,
     req,
     'written-terms-method',
     'writtenTermsMethods',
-    tenancy.writtenTermsService?.methods,
-    { ...tenancy.writtenTermsService },
+    compliance.writtenTermsService?.methods?.map(fromNoticeServiceMethod),
+    { ...compliance.writtenTermsService },
     'documentService.'
   );
   builder
     .add(
       'written-terms-available',
       'writtenTermsAvailable',
-      withDetail(yesNo(t, tenancy.writtenTermsAvailable), tenancy.noWrittenTermsReason)
+      withDetail(yesNo(t, compliance.writtenTermsAvailable), compliance.noWrittenTermsReason)
     )
-    .add('upload-written-terms', 'writtenTermsDocuments', documents(tenancy.writtenTermsDocuments))
+    .add('upload-written-terms', 'writtenTermsDocuments', documents(compliance.writtenTermsDocuments))
     .add(
       'rent-smart-wales',
       'rentSmartWalesLicensed',
-      withDetail(yesNo(t, tenancy.rentSmartWalesLicensed), tenancy.landlordRegistrationNumber)
+      withDetail(yesNo(t, compliance.rentSmartWalesLicensed), compliance.landlordRegistrationNumber)
     )
     .add(
       'licensed-agent',
       'licensedAgentAppointed',
-      tenancy.licensedAgentAppointed === 'YES'
-        ? [yesNo(t, 'YES') ?? '', tenancy.licensedAgentName ?? '', tenancy.licensedAgentRegistrationNumber ?? '']
-        : yesNo(t, tenancy.licensedAgentAppointed)
+      compliance.licensedAgentAppointed === 'YES'
+        ? [yesNo(t, 'YES') ?? '', compliance.licensedAgentName ?? '', compliance.licensedAgentRegistrationNumber ?? '']
+        : yesNo(t, compliance.licensedAgentAppointed)
     );
 }
 
@@ -557,9 +568,14 @@ type WalesDocument = {
   served: string;
   method: string;
   key: 'energyPerformance' | 'gasSafetyReport' | 'electricalInstallation';
-  has: keyof CitizenTenancy;
-  noReason: keyof CitizenTenancy;
-  files: keyof CitizenTenancy;
+  has: string;
+  noReason: string;
+  files: string;
+  stored: {
+    has: keyof WalesDocumentsFields;
+    noReason: keyof WalesDocumentsFields;
+    files: keyof WalesDocumentsFields;
+  };
 };
 
 const WALES_DOCUMENTS: WalesDocument[] = [
@@ -572,6 +588,11 @@ const WALES_DOCUMENTS: WalesDocument[] = [
     has: 'hasEnergyPerformanceCertificate',
     noReason: 'noEnergyPerformanceCertificateReason',
     files: 'energyPerformanceDocuments',
+    stored: {
+      has: 'walesDocs_HasEnergyPerformanceCertificate',
+      noReason: 'walesDocs_NoEpcReason',
+      files: 'walesDocs_EnergyPerformance',
+    },
   },
   {
     available: 'gas-safety-available',
@@ -582,6 +603,11 @@ const WALES_DOCUMENTS: WalesDocument[] = [
     has: 'hasGasSafetyReport',
     noReason: 'noGasSafetyReportReason',
     files: 'gasSafetyReportDocuments',
+    stored: {
+      has: 'walesDocs_HasGasSafetyReport',
+      noReason: 'walesDocs_NoGasReportReason',
+      files: 'walesDocs_GasSafetyReport',
+    },
   },
   {
     available: 'eicr-available',
@@ -592,37 +618,49 @@ const WALES_DOCUMENTS: WalesDocument[] = [
     has: 'hasElectricalInstallationConditionReport',
     noReason: 'noElectricalInstallationConditionReason',
     files: 'electricalInstallationDocuments',
+    stored: {
+      has: 'walesDocs_HasElectricalInstallationConditionReport',
+      noReason: 'walesDocs_NoEicrReason',
+      files: 'walesDocs_ElectricalInstallation',
+    },
   },
 ];
 
 /** Wales: the deposit, a House in Multiple Occupation and the three documents a landlord must provide and serve. */
 export function walesDocumentsCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
-  const tenancy: CitizenTenancy = readClaim(req).tenancy ?? {};
+  const claim = readClaim(req);
+  const compliance: WelshCompliance = claim.welshCompliance ?? {};
   const builder = new CardBuilder(req, t)
-    .add('deposit-received', 'depositReceived', yesNo(t, tenancy.depositReceived))
+    .add('deposit-received', 'depositReceived', yesNo(t, compliance.depositReceived))
     .add(
       'deposit-protected',
       'depositProtected',
-      withDetail(yesNo(t, tenancy.depositProtected), tenancy.depositSchemeNumber ?? tenancy.depositNotProtectedReason)
+      withDetail(
+        yesNo(t, compliance.depositProtected),
+        compliance.depositSchemeNumber ?? compliance.depositNotProtectedReason
+      )
     )
-    .add('hmo', 'houseInMultipleOccupation', yesNo(t, tenancy.houseInMultipleOccupation))
+    .add('hmo', 'houseInMultipleOccupation', yesNo(t, compliance.houseInMultipleOccupation))
     .add(
       'hmo-licence-available',
       'hmoLicenceAvailable',
-      withDetail(yesNo(t, tenancy.hmoLicenceAvailable), tenancy.noHmoLicenceReason)
+      withDetail(yesNo(t, compliance.hmoLicenceAvailable), compliance.noHmoLicenceReason)
     )
-    .add('upload-hmo-licence', 'hmoLicenceDocuments', documents(tenancy.hmoLicenceDocuments));
+    .add('upload-hmo-licence', 'hmoLicenceDocuments', documents(compliance.hmoLicenceDocuments));
   for (const document of WALES_DOCUMENTS) {
-    const record = tenancy as Record<string, unknown>;
-    const service = record[`${document.key}Service`] as Record<string, unknown> | undefined;
+    const record = compliance as Record<string, unknown>;
+    const service = record[`${document.key}Service`] as ServiceDetails | undefined;
     builder
       .add(
         document.available,
         document.has,
-        withDetail(yesNo(t, record[document.has] as YesNo | undefined), record[document.noReason] as string | undefined)
+        withDetail(
+          yesNo(t, claim[document.stored.has] as YesNo | undefined),
+          claim[document.stored.noReason] as string | undefined
+        )
       )
-      .add(document.upload, document.files, documents(record[document.files] as ClaimDocuments | undefined));
+      .add(document.upload, document.files, documents(claim[document.stored.files] as ClaimDocuments | undefined));
     const servedField = `${document.key}Served`;
     const notServedReason = {
       energyPerformance: 'noEnergyPerformanceServedReason',
@@ -640,7 +678,7 @@ export function walesDocumentsCard(req: Request): SummaryCard {
       req,
       document.method,
       `${document.key}Methods`,
-      service?.methods as string[],
+      service?.methods?.map(fromNoticeServiceMethod),
       { ...service },
       'documentService.'
     );
@@ -671,7 +709,7 @@ export function noticeCard(req: Request): SummaryCard {
     noticeServiceDetailsOf(claim)
   );
   const rows = builder
-    .add('arrears-at-notice', 'arrearsAtNoticeDate', money(claim.rentArrears?.arrearsAtNoticeDate))
+    .add('arrears-at-notice', 'arrearsAtNoticeDate', money(claim.rentArrears_ArrearsAtNoticeDate))
     .add(
       'notice-available',
       'noticeAvailable',
@@ -698,8 +736,8 @@ function dayOfMonth(day: number | undefined, req: Request): string | undefined {
 }
 
 /** "Rent is due every 3 months", or undefined until the interval is given. */
-function rentIntervalValue(t: TFunction, rentArrears: NonNullable<CitizenPossessionClaim['rentArrears']>) {
-  const { rentIntervalCount: count, rentIntervalUnit: unit } = rentArrears;
+function rentIntervalValue(t: TFunction, statement: RentStatementDetails) {
+  const { rentIntervalCount: count, rentIntervalUnit: unit } = statement;
   if (!count || !unit) {
     return undefined;
   }
@@ -710,14 +748,18 @@ function rentIntervalValue(t: TFunction, rentArrears: NonNullable<CitizenPossess
 /** What is asked about the rent and the arrears before the rent statement. */
 export function rentSummaryCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
-  const rentArrears = readClaim(req).rentArrears ?? {};
+  const claim = readClaim(req);
   const rows = new CardBuilder(req, t)
-    .add('rent-amount', 'rentAmount', money(rentArrears.rentAmount))
-    .add('rent-frequency', 'rentFrequency', valueOf(t, 'rentFrequency', rentArrears.rentFrequency))
-    .add('rent-payment-pattern', 'rentPaymentPattern', valueOf(t, 'rentPaymentPattern', rentArrears.rentPaymentPattern))
-    .add('current-arrears', 'currentArrears', money(rentArrears.currentArrears))
-    .add('money-judgment', 'moneyJudgmentWanted', yesNo(t, rentArrears.moneyJudgmentWanted))
-    .add('recovery-steps', 'recoverySteps', rentArrears.recoverySteps)
+    .add('rent-amount', 'rentAmount', money(claim.rentDetails_CurrentRent))
+    .add('rent-frequency', 'rentFrequency', valueOf(t, 'rentFrequency', claim.rentDetails_Frequency))
+    .add(
+      'rent-payment-pattern',
+      'rentPaymentPattern',
+      valueOf(t, 'rentPaymentPattern', claim.rentStatement?.rentPaymentPattern)
+    )
+    .add('current-arrears', 'currentArrears', money(claim.rentArrears_Total))
+    .add('money-judgment', 'moneyJudgmentWanted', yesNo(t, claim.arrearsJudgmentWanted))
+    .add('recovery-steps', 'recoverySteps', claim.rentArrears_RecoveryAttemptDetails)
     .build();
   return { id: 'rentSummary', title: t('makeAClaim:summary.cards.rentSummary'), rows };
 }
@@ -725,17 +767,18 @@ export function rentSummaryCard(req: Request): SummaryCard {
 /** The proof of the arrears: the rent statement as created, or the files uploaded, and what is asked after it. */
 export function rentStatementCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
-  const rentArrears = readClaim(req).rentArrears ?? {};
+  const claim = readClaim(req);
+  const statement = claim.rentStatement ?? {};
   const creates = usesTable(req);
-  const range = rentStatementRange(readClaim(req), req);
+  const range = rentStatementRange(claim, req);
   const rows = new CardBuilder(req, t)
-    .add('arrears-proof', 'proofType', valueOf(t, 'proofType', rentArrears.proofType))
-    .add('rent-due-day', 'rentDueDay', dayOfMonth(rentArrears.rentDueDay, req))
-    .add('rent-due-weekday', 'rentDueWeekday', valueOf(t, 'rentDueWeekday', rentArrears.rentDueWeekday))
-    .add('rent-interval', 'rentInterval', rentIntervalValue(t, rentArrears))
+    .add('arrears-proof', 'proofType', valueOf(t, 'proofType', claim.rentArrears_ProofType))
+    .add('rent-due-day', 'rentDueDay', dayOfMonth(statement.rentDueDay, req))
+    .add('rent-due-weekday', 'rentDueWeekday', valueOf(t, 'rentDueWeekday', statement.rentDueWeekday))
+    .add('rent-interval', 'rentInterval', rentIntervalValue(t, statement))
     .add('statement-period', 'statementStart', formatClaimDate(range?.statementStart, req))
     .addRows(creates ? rentStatementRows(req) : [])
-    .add('upload-rent-statement', 'rentStatementDocuments', documents(rentArrears.rentStatementDocuments))
+    .add('upload-rent-statement', 'rentStatementDocuments', documents(claim.rentArrears_StatementDocuments))
     .build();
   const title = t(`makeAClaim:summary.cards.${creates ? 'rentStatement' : 'proofOfRentArrears'}`);
   return { id: 'rentStatement', title, rows };
@@ -747,11 +790,7 @@ export function circumstancesCard(req: Request): SummaryCard {
   // A blank answer says "Not answered", as on every other summary, though the page still counts as answered.
   const answerOf = (answer: string | undefined) => answer || undefined;
   const rows = new CardBuilder(req, t)
-    .add(
-      'defendant-circumstances',
-      'defendantCircumstances',
-      answerOf(claim.defendantCircumstances?.defendantCircumstancesInfo)
-    )
+    .add('defendant-circumstances', 'defendantCircumstances', answerOf(claim.defendantCircumstancesInfo))
     .add(
       'claimant-circumstances',
       'claimantCircumstances',

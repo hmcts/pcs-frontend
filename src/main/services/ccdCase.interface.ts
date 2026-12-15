@@ -336,6 +336,15 @@ export interface CcdCaseData {
   licenceStartDate?: string;
   possessionClaimResponse?: PossessionClaimResponse;
   citizenPossessionClaim?: CitizenPossessionClaim;
+  /** Read only, and only on a case read: the main claim's fee, set by pcs-api once the claim is submitted. */
+  claimFee?: {
+    serviceRequestReference?: string;
+    /** Pence. */
+    feeAmount?: string;
+    paymentStatus?: 'PAID' | 'NOT_PAID' | 'PARTIALLY_PAID';
+    /** Set when Help with Fees covers the claim fee, so no fee is to be paid. */
+    helpWithFeesReference?: string;
+  };
   // Narrowed by pcs-api to the defendant parties the logged-in user owns (requestSupport START).
   partySupport?: CcdPartySupportEntry[];
   submitDraftAnswers?: string;

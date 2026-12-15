@@ -4,41 +4,44 @@
 import { JSDOM } from 'jsdom';
 
 import { type TestApp, bootMakeAClaim, claimPath, givenClaim, storedClaim } from './makeAClaimHarness';
+import { withGrounds } from './makeAClaimHarness';
 
 const ALL_SECTION_CYAS = ['claimant-cya', 'defendant-cya', 'tenancy-cya', 'notice-cya', 'arrears-cya', 'situation-cya'];
 
 /** Every question answered up to the notice, and every section summary but the notice's continued from. */
-const BEFORE_NOTICE = {
-  confirmedSections: ALL_SECTION_CYAS.filter(section => section !== 'notice-cya'),
-  eligibility: { isTrespass: 'NO', whoIsClaiming: 'MYSELF' },
-  claimant: {
-    clientClaimantType: 'INDIVIDUAL',
-    firstName: 'Billy',
-    lastName: 'Wright',
-    address: { AddressLine1: '12 High Street', PostTown: 'London', PostCode: 'NW1 1AA' },
-    emailAddress: 'pl-0001@example.test',
-    contactByPhone: 'NO',
-    contactByText: 'NO',
-  },
-  hasAdditionalClaimants: 'NO',
-  defendants: [
-    {
-      value: {
-        nameKnown: 'YES',
-        firstName: 'Brian',
-        lastName: 'Springford',
-        addressKnown: 'YES',
-        addressSameAsPossession: 'YES',
-      },
+const BEFORE_NOTICE = withGrounds(
+  {
+    confirmedSections: ALL_SECTION_CYAS.filter(section => section !== 'notice-cya'),
+    eligibility: { isTrespass: 'NO', whoIsClaiming: 'MYSELF' },
+    claimant: {
+      clientClaimantType: 'INDIVIDUAL',
+      firstName: 'Billy',
+      lastName: 'Wright',
+      address: { AddressLine1: '12 High Street', PostTown: 'London', PostCode: 'NW1 1AA' },
+      emailAddress: 'pl-0001@example.test',
+      contactByPhone: 'NO',
+      contactByText: 'NO',
     },
-  ],
-  additionalDefendants: 'NO',
-  defendantsConfirmed: 'YES',
-  tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
-  tenancy_TenancyLicenceDate: '2018-01-15',
-  tenancy_HasCopyOfTenancyLicence: 'NO',
-  grounds: { hasRentArrearsGrounds: 'NO', hasOtherGrounds: 'YES', otherGrounds: ['GROUND_7A'] },
-};
+    hasAdditionalClaimants: 'NO',
+    defendants: [
+      {
+        value: {
+          nameKnown: 'YES',
+          firstName: 'Brian',
+          lastName: 'Springford',
+          addressKnown: 'YES',
+          addressSameAsPossession: 'YES',
+        },
+      },
+    ],
+    additionalDefendants: 'NO',
+    defendantsConfirmed: 'YES',
+    tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+    tenancy_TenancyLicenceDate: '2018-01-15',
+    tenancy_HasCopyOfTenancyLicence: 'NO',
+  },
+  { hasRentArrearsGrounds: 'NO', hasOtherGrounds: 'YES', otherGrounds: ['GROUND_7A'] }
+);
 
 const WALES_BEFORE_NOTICE = {
   ...BEFORE_NOTICE,

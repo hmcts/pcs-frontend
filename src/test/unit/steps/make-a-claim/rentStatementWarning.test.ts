@@ -28,9 +28,11 @@ function request(
 }
 
 describe('the rent statement deletion warning', () => {
-  const created: CitizenPossessionClaim = { rentArrears: { proofType: 'TABLE', rentHistoryTable: ROWS } };
+  const created: CitizenPossessionClaim = { rentArrears_ProofType: 'TABLE', rentStatement: { rentHistoryTable: ROWS } };
   const fixed: CitizenPossessionClaim = {
-    rentArrears: { ...created.rentArrears, rentFrequency: 'OTHER', rentPaymentPattern: 'FIXED_INTERVALS' },
+    ...created,
+    rentDetails_Frequency: 'OTHER',
+    rentStatement: { ...created.rentStatement, rentPaymentPattern: 'FIXED_INTERVALS' },
   };
   const warnOnProof = warnBeforeClearingStatement('arrears-proof');
   const warnOnPattern = warnBeforeClearingStatement('rent-payment-pattern');
@@ -49,7 +51,9 @@ describe('the rent statement deletion warning', () => {
 
   it('counts a statement as created only when it has a period', () => {
     expect(hasCreatedStatement(created)).toBe(true);
-    expect(hasCreatedStatement({ rentArrears: { proofType: 'TABLE', rentHistoryTable: [] } })).toBe(false);
+    expect(hasCreatedStatement({ rentArrears_ProofType: 'TABLE', rentStatement: { rentHistoryTable: [] } })).toBe(
+      false
+    );
     expect(hasCreatedStatement({})).toBe(false);
   });
 
@@ -71,14 +75,14 @@ describe('the rent statement deletion warning', () => {
     [
       'a statement with no periods',
       warnOnProof,
-      { rentArrears: { proofType: 'TABLE' as const, rentHistoryTable: [] } },
+      { rentArrears_ProofType: 'TABLE' as const, rentStatement: { rentHistoryTable: [] } },
       { proofType: 'UPLOAD_STATEMENT' },
     ],
     ['fixed intervals', warnOnPattern, fixed, { rentPaymentPattern: 'FIXED_INTERVALS' }],
     [
       'an informal arrangement for rent that is not at another frequency',
       warnOnPattern,
-      { rentArrears: { ...created.rentArrears, rentFrequency: 'MONTHLY' as const } },
+      { ...created, rentDetails_Frequency: 'MONTHLY' as const },
       { rentPaymentPattern: 'INFORMAL' },
     ],
     ['a confirmed change', warnOnProof, created, { proofType: 'UPLOAD_STATEMENT', confirmDeleteStatement: 'yes' }],

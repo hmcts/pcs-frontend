@@ -30,13 +30,13 @@ const STATEMENT_DELETING_ANSWERS: Record<string, StatementDeletingAnswer> = {
     field: 'rentPaymentPattern',
     value: 'INFORMAL',
     // Only rent at some other frequency is asked, and only an informal arrangement is proved by upload alone.
-    clears: claim => claim.rentArrears?.rentFrequency === 'OTHER',
+    clears: claim => claim.rentDetails_Frequency === 'OTHER',
   },
 };
 
 /** A created statement with at least one period; an empty one is dropped without a warning. */
 export const hasCreatedStatement = (claim: CitizenPossessionClaim): boolean =>
-  (claim.rentArrears?.rentHistoryTable?.length ?? 0) > 0;
+  (claim.rentStatement?.rentHistoryTable?.length ?? 0) > 0;
 
 /** The page named by `?from=` that the warning is for, if it is one that can clear a statement. */
 export function warnedStepOf(req: Request): string | undefined {

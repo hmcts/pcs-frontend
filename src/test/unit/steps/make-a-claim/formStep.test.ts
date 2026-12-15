@@ -106,7 +106,7 @@ describe('the walk after a change from a summary page (HDPI-10524)', () => {
     const req = {
       query: { returnTo: 'rent-summary' },
       session: { user: {} },
-      res: { locals: { validatedCase: { id: '1', data: { citizenPossessionClaim: { rentArrears: {} } } } } },
+      res: { locals: { validatedCase: { id: '1', data: { citizenPossessionClaim: {} } } } },
     } as unknown as Request;
     return built!.resolveRedirectAfterPost!(req);
   };

@@ -7,11 +7,13 @@ import {
   type ProofType,
   claimsRentArrears,
   groundsNeedingReasons,
+  groundsOf,
   hasRegulatedRentArrearsGround,
   isExcludedClaim,
   isOtherTenancyClaim,
   isRegulatedClaim,
   noticeServedOf,
+  rentTermsOf,
 } from '@services/citizenPossessionClaim.interface';
 
 export const isIndividual = (req: Request): boolean => readClaim(req).claimant?.clientClaimantType === 'INDIVIDUAL';
@@ -36,7 +38,7 @@ export const hasTenancyAgreement = (req: Request): boolean => {
 export const isExcludedTenancy = (req: Request): boolean => isExcludedClaim(readClaim(req));
 
 export const hasExcludedGrounds = (req: Request): boolean =>
-  isExcludedTenancy(req) && readClaim(req).grounds?.hasExcludedGrounds === 'YES';
+  isExcludedTenancy(req) && groundsOf(readClaim(req)).hasExcludedGrounds === 'YES';
 
 export const isRegulatedTenancy = (req: Request): boolean => isRegulatedClaim(readClaim(req));
 
@@ -56,11 +58,11 @@ export const asksOwedRent = (req: Request): boolean =>
   isEnglandClaim(req) && (asksAssuredGrounds(req) || asksRegulatedOwedRent(req));
 
 export const hasRentArrearsGrounds = (req: Request): boolean =>
-  asksAssuredGrounds(req) && readClaim(req).grounds?.hasRentArrearsGrounds === 'YES';
+  asksAssuredGrounds(req) && groundsOf(readClaim(req)).hasRentArrearsGrounds === 'YES';
 
 /** The England grounds page is asked when no rent arrears grounds were claimed, or other grounds were. A Wales claim answers all its grounds on one page. */
 const asksOtherGrounds = (req: Request): boolean => {
-  const grounds = readClaim(req).grounds;
+  const grounds = groundsOf(readClaim(req));
   return (
     asksWalesGrounds(req) ||
     (asksAssuredGrounds(req) && (grounds?.hasRentArrearsGrounds === 'NO' || grounds?.hasOtherGrounds === 'YES'))
@@ -73,9 +75,14 @@ export const asksEnglandRentArrearsGrounds = (req: Request): boolean =>
 export const asksEnglandOtherGrounds = (req: Request): boolean => isEnglandClaim(req) && asksOtherGrounds(req);
 
 export const hasWalesDocument =
-  (answer: 'hasEnergyPerformanceCertificate' | 'hasGasSafetyReport' | 'hasElectricalInstallationConditionReport') =>
+  (
+    answer:
+      | 'walesDocs_HasEnergyPerformanceCertificate'
+      | 'walesDocs_HasGasSafetyReport'
+      | 'walesDocs_HasElectricalInstallationConditionReport'
+  ) =>
   (req: Request): boolean =>
-    isWalesClaim(req) && readClaim(req).tenancy?.[answer] === 'YES';
+    isWalesClaim(req) && readClaim(req)[answer] === 'YES';
 
 export const noticeServed = (req: Request): boolean => noticeServedOf(readClaim(req)) === 'YES';
 
@@ -105,29 +112,29 @@ type WalesTenancyAnswer =
 export const walesAnswered =
   (answer: WalesTenancyAnswer, value: 'YES' | 'NO' = 'YES') =>
   (req: Request): boolean =>
-    isWalesClaim(req) && readClaim(req).tenancy?.[answer] === value;
+    isWalesClaim(req) && readClaim(req).welshCompliance?.[answer] === value;
 
 /** The written terms were served, so how, and whether a copy can be uploaded, are asked. */
 export const servedWrittenTerms = walesAnswered('writtenTermsServed');
 
 export const hasWrittenTermsCopy = (req: Request): boolean =>
-  servedWrittenTerms(req) && readClaim(req).tenancy?.writtenTermsAvailable === 'YES';
+  servedWrittenTerms(req) && readClaim(req).welshCompliance?.writtenTermsAvailable === 'YES';
 
 /** Not licensed by Rent Smart Wales, so whether a licensed agent acts for them is asked. */
 export const asksLicensedAgent = (req: Request): boolean =>
-  isWalesClaim(req) && readClaim(req).tenancy?.rentSmartWalesLicensed === 'NO';
+  isWalesClaim(req) && readClaim(req).welshCompliance?.rentSmartWalesLicensed === 'NO';
 
 export const isHouseInMultipleOccupation = walesAnswered('houseInMultipleOccupation');
 
 export const hasHmoLicenceCopy = (req: Request): boolean =>
-  isHouseInMultipleOccupation(req) && readClaim(req).tenancy?.hmoLicenceAvailable === 'YES';
+  isHouseInMultipleOccupation(req) && readClaim(req).welshCompliance?.hmoLicenceAvailable === 'YES';
 
 export const hasNoticeCopy = (req: Request): boolean =>
   noticeServed(req) && readClaim(req).notice_PrivateLandlordAbleToUploadDocument === 'YES';
 
-const rentArrearsOf = (req: Request) => readClaim(req).rentArrears;
+const rentArrearsOf = (req: Request) => rentTermsOf(readClaim(req));
 
-const proofTypeOf = (req: Request) => rentArrearsOf(req)?.proofType;
+const proofTypeOf = (req: Request) => readClaim(req).rentArrears_ProofType;
 
 /** Rent paid at some other frequency is asked whether it falls at fixed intervals, which a created statement can follow. */
 export const asksRentPaymentPattern = (req: Request): boolean => rentArrearsOf(req)?.rentFrequency === 'OTHER';
@@ -174,7 +181,7 @@ export const asksRentInterval = (req: Request): boolean =>
   usesTable(req) && rentArrearsOf(req)?.rentFrequency === 'OTHER';
 
 export const needsGroundReasons = (req: Request): boolean =>
-  (asksOtherGrounds(req) || isRegulatedTenancy(req) || isOtherTenancy(req)) &&
+  (asksOtherGrounds(req) || isRegulatedTenancy(req) || isOtherTenancy(req) || hasExcludedGrounds(req)) &&
   groundsNeedingReasons(readClaim(req)).length > 0;
 
 /** Whether the claimant needs help paying the claim fee, which asks whether they have already applied for it. */

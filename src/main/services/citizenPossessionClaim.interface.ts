@@ -29,6 +29,15 @@ export const RENT_ARREARS_GROUNDS = ['GROUND_8', 'GROUND_10', 'GROUND_11'] as co
 
 export type RentArrearsGround = (typeof RENT_ARREARS_GROUNDS)[number];
 
+/** The rent arrears grounds, as the legal rep journey's AssuredRentArrearsPossessionGrounds names them. */
+const ASSURED_RENT_ARREARS_GROUNDS = {
+  GROUND_8: 'SERIOUS_RENT_ARREARS_GROUND8',
+  GROUND_10: 'RENT_ARREARS_GROUND10',
+  GROUND_11: 'PERSISTENT_DELAY_GROUND11',
+} as const;
+
+export type AssuredRentArrearsGround = (typeof ASSURED_RENT_ARREARS_GROUNDS)[RentArrearsGround];
+
 export const MANDATORY_OTHER_GROUNDS = [
   'GROUND_1',
   'GROUND_1A',
@@ -201,6 +210,9 @@ export const WALES_RENT_ARREARS_GROUNDS: readonly string[] = [
   'SERIOUS_ARREARS_FIXED_TERM_S187',
 ];
 
+/** The Wales rent arrears ground that needs no reason; sections 181 and 187 each need one. */
+const WALES_RENT_ARREARS_GROUND = 'RENT_ARREARS_S157';
+
 /** Every Wales ground in the order the Wales grounds page lists them, the estate management grounds after section 160. */
 const LISTED_WALES_GROUNDS: readonly string[] = [
   ...WALES_DISCRETIONARY_GROUNDS,
@@ -272,10 +284,10 @@ export const NOTICE_METHOD_DETAILS: Record<NoticeMethod, { date: string; details
 
 /**
  * How a document was served on the contract holder in Wales: the same ways, dates and details as serving notice,
- * held in pcs-api's CitizenClaimServiceDetails.
+ * held in pcs-api's DocumentServiceDetails.
  */
 export interface ServiceDetails {
-  methods?: NoticeMethod[];
+  methods?: NoticeServiceMethod[];
   postedDate?: string;
   deliveredDate?: string;
   handedToName?: string;
@@ -417,6 +429,172 @@ export const NOTICE_SERVED_FIELDS: readonly (keyof NoticeServedFields)[] = [
   'notice_Documents',
 ];
 
+/** The rent and the arrears, as the case data's RentDetails and RentArrearsSection unwrap them. Money is pence. */
+export interface RentFields {
+  rentDetails_CurrentRent?: string;
+  rentDetails_Frequency?: RentFrequency;
+  rentArrears_Total?: string;
+  rentArrears_TotalDate?: string;
+  rentArrears_ArrearsAtNoticeDate?: string;
+  rentArrears_ProofType?: ProofType;
+  rentArrears_StatementDocuments?: ClaimDocuments;
+  rentArrears_RecoveryAttemptDetails?: string;
+  arrearsJudgmentWanted?: YesNo;
+}
+
+export const RENT_FIELDS: readonly (keyof RentFields)[] = [
+  'rentDetails_CurrentRent',
+  'rentDetails_Frequency',
+  'rentArrears_Total',
+  'rentArrears_TotalDate',
+  'rentArrears_ArrearsAtNoticeDate',
+  'rentArrears_ProofType',
+  'rentArrears_StatementDocuments',
+  'rentArrears_RecoveryAttemptDetails',
+  'arrearsJudgmentWanted',
+];
+
+/** Draft only: the answers that lay out a created rent statement or work out an unusual payment pattern. */
+export interface RentStatementDetails {
+  rentPaymentPattern?: RentPaymentPattern;
+  rentDueDay?: number;
+  rentDueWeekday?: RentWeekday;
+  rentIntervalCount?: number;
+  rentIntervalUnit?: RentIntervalUnit;
+  rentHistoryTable?: CcdCollectionItem<RentTableRow>[];
+}
+
+/** The rent and how it falls due, under the names the rent statement works them out from. */
+export interface RentTerms extends RentStatementDetails {
+  rentAmount?: string;
+  rentFrequency?: RentFrequency;
+}
+
+export function rentTermsOf(claim: CitizenPossessionClaim): RentTerms {
+  return {
+    ...claim.rentStatement,
+    rentAmount: claim.rentDetails_CurrentRent,
+    rentFrequency: claim.rentDetails_Frequency,
+  };
+}
+
+/** Drops every rent and arrears answer. */
+export function deleteRentAnswers(claim: CitizenPossessionClaim): void {
+  for (const field of RENT_FIELDS) {
+    delete claim[field];
+  }
+  delete claim.rentStatement;
+}
+
+/** The Wales landlord answers but the mandatory documents, as the case data's WelshCompliance holds them. */
+export interface WelshCompliance {
+  energyPerformanceServed?: YesNo;
+  noEnergyPerformanceServedReason?: string;
+  energyPerformanceService?: ServiceDetails;
+  gasSafetyReportServed?: YesNo;
+  noGasSafetyReportServedReason?: string;
+  gasSafetyReportService?: ServiceDetails;
+  electricalInstallationServed?: YesNo;
+  noElectricalInstallationServedReason?: string;
+  electricalInstallationService?: ServiceDetails;
+  writtenTermsServed?: YesNo;
+  writtenTermsService?: ServiceDetails;
+  writtenTermsAvailable?: YesNo;
+  noWrittenTermsReason?: string;
+  writtenTermsDocuments?: ClaimDocuments;
+  rentSmartWalesLicensed?: YesNo;
+  landlordRegistrationNumber?: string;
+  licensedAgentAppointed?: YesNo;
+  licensedAgentName?: string;
+  licensedAgentRegistrationNumber?: string;
+  depositReceived?: YesNo;
+  depositProtected?: YesNo;
+  depositSchemeNumber?: string;
+  depositNotProtectedReason?: string;
+  houseInMultipleOccupation?: YesNo;
+  hmoLicenceAvailable?: YesNo;
+  noHmoLicenceReason?: string;
+  hmoLicenceDocuments?: ClaimDocuments;
+}
+
+/** The Wales mandatory documents, as the case data's WalesDocuments unwraps them. */
+export interface WalesDocumentsFields {
+  walesDocs_HasEnergyPerformanceCertificate?: YesNo;
+  walesDocs_EnergyPerformance?: ClaimDocuments;
+  walesDocs_NoEpcReason?: string;
+  walesDocs_HasGasSafetyReport?: YesNo;
+  walesDocs_GasSafetyReport?: ClaimDocuments;
+  walesDocs_NoGasReportReason?: string;
+  walesDocs_HasElectricalInstallationConditionReport?: YesNo;
+  walesDocs_ElectricalInstallation?: ClaimDocuments;
+  walesDocs_NoEicrReason?: string;
+}
+
+/**
+ * The grounds as the grounds pages ask them. The claim holds them as the legal rep journey's own fields
+ * (GroundsFields), which groundsOf and writeGrounds translate from and to.
+ */
+export interface CitizenGrounds {
+  hasRentArrearsGrounds?: YesNo;
+  rentArrearsGrounds?: RentArrearsGround[];
+  hasOtherGrounds?: YesNo;
+  otherGrounds?: OtherGround[];
+  otherGroundsDetails?: string;
+  groundReasons?: CcdCollectionItem<GroundReason>[];
+  hasExcludedGrounds?: YesNo;
+  excludedGrounds?: ExcludedGround[];
+  excludedOtherGroundDetails?: string;
+  excludedReason?: string;
+  otherTenancyGrounds?: ExcludedGround[];
+  otherTenancyGroundReasons?: CcdCollectionItem<GroundReason>[];
+  walesDiscretionaryGrounds?: (typeof WALES_DISCRETIONARY_GROUNDS)[number][];
+  walesMandatoryGrounds?: WalesMandatoryGround[];
+  walesEstateManagementGrounds?: WalesEstateManagementGround[];
+  walesGroundReasons?: CcdCollectionItem<GroundReason>[];
+  regulatedGrounds?: RegulatedGround[];
+  regulatedGroundReasons?: CcdCollectionItem<GroundReason>[];
+  /** An excluded tenancy's reason for each ground chosen, as an "Other" tenancy's are kept. */
+  excludedGroundReasons?: CcdCollectionItem<GroundReason>[];
+}
+
+/** The grounds and their reasons, flat on the claim under the legal rep journey's ids. */
+export interface GroundsFields {
+  claimDueToRentArrears?: YesOrNo;
+  rentArrears_RentArrearsGrounds?: AssuredRentArrearsGround[];
+  hasOtherAdditionalGrounds?: YesOrNo;
+  plGrounds_AdditionalMandatoryGrounds?: string[];
+  plGrounds_AdditionalDiscretionaryGrounds?: string[];
+  plGrounds_AdditionalOtherGround?: 'OTHER'[];
+  plGrounds_AdditionalOtherGroundDescription?: string;
+  plGrounds_NoArrearsMandatoryGrounds?: string[];
+  plGrounds_NoArrearsDiscretionaryGrounds?: string[];
+  plGrounds_NoArrearsOtherGround?: 'OTHER'[];
+  plGrounds_NoArrearsOtherGroundDescription?: string;
+  plGrounds_RegulatedMandatoryGrounds?: string[];
+  plGrounds_RegulatedDiscretionaryGrounds?: string[];
+  plGrounds_RegulatedOtherGroundDescription?: string;
+  plGrounds_RegulatedOwedRent?: YesNo;
+  introGrounds_HasIntroductoryDemotedOtherGroundsForPossession?: YesNo;
+  introGrounds_IntroductoryDemotedOrOtherGrounds?: ExcludedGround[];
+  introGrounds_OtherGroundDescription?: string;
+  antiSocialBehaviourGround?: string;
+  breachOfTheTenancyGround?: string;
+  absoluteGrounds?: string;
+  otherGround?: string;
+  noGrounds?: string;
+  possessionGroundsWales_PrivateLandlordDiscretionaryGrounds?: string[];
+  possessionGroundsWales_PrivateLandlordOtherGroundsDetails?: string;
+  possessionGroundsWales_MandatoryGrounds?: string[];
+  possessionGroundsWales_EstateManagementGrounds?: WalesEstateManagementGround[];
+  secureGroundsWales_PrivateLandlordDiscretionaryGrounds?: string[];
+  secureGroundsWales_PrivateLandlordOtherGroundsDetails?: string;
+  secureGroundsWales_MandatoryGrounds?: string[];
+  secureGroundsWales_EstateManagementGrounds?: WalesEstateManagementGround[];
+  [assuredReason: `plAssuredReasons_Ground${string}`]: string | undefined;
+  [regulatedReason: `plRegulatedReasons_Ground${string}`]: string | undefined;
+  [walesReason: `wales${string}Reason`]: string | undefined;
+}
+
 /** The statement of truth, as pcs-api's shared StatementOfTruthDetails holds it. */
 export interface StatementOfTruthDetails {
   agreementClaimant?: 'BELIEVE_TRUE'[];
@@ -434,7 +612,8 @@ export interface OccupationLicenceDetailsWales {
   licenceDocuments?: ClaimDocuments;
 }
 
-export interface CitizenPossessionClaim extends TenancyLicenceFields, NoticeServedFields {
+export interface CitizenPossessionClaim
+  extends TenancyLicenceFields, NoticeServedFields, RentFields, WalesDocumentsFields, GroundsFields {
   /** The section check your answers pages the claimant has continued from since last changing those answers. */
   confirmedSections?: string[];
   /** The version of the stored draft these answers were read from, which a save sends back. */
@@ -458,65 +637,8 @@ export interface CitizenPossessionClaim extends TenancyLicenceFields, NoticeServ
   /** Draft only: YES once the claimant has said there are no more defendants to add. */
   defendantsConfirmed?: YesNo;
   occupationLicenceDetailsWales?: OccupationLicenceDetailsWales;
-  /** The Wales documents and landlord answers. */
-  tenancy?: {
-    hasEnergyPerformanceCertificate?: YesNo;
-    energyPerformanceDocuments?: ClaimDocuments;
-    noEnergyPerformanceCertificateReason?: string;
-    hasGasSafetyReport?: YesNo;
-    gasSafetyReportDocuments?: ClaimDocuments;
-    noGasSafetyReportReason?: string;
-    hasElectricalInstallationConditionReport?: YesNo;
-    electricalInstallationDocuments?: ClaimDocuments;
-    noElectricalInstallationConditionReason?: string;
-    energyPerformanceServed?: YesNo;
-    noEnergyPerformanceServedReason?: string;
-    energyPerformanceService?: ServiceDetails;
-    gasSafetyReportServed?: YesNo;
-    noGasSafetyReportServedReason?: string;
-    gasSafetyReportService?: ServiceDetails;
-    electricalInstallationServed?: YesNo;
-    noElectricalInstallationServedReason?: string;
-    electricalInstallationService?: ServiceDetails;
-    writtenTermsServed?: YesNo;
-    writtenTermsService?: ServiceDetails;
-    writtenTermsAvailable?: YesNo;
-    noWrittenTermsReason?: string;
-    writtenTermsDocuments?: ClaimDocuments;
-    rentSmartWalesLicensed?: YesNo;
-    landlordRegistrationNumber?: string;
-    licensedAgentAppointed?: YesNo;
-    licensedAgentName?: string;
-    licensedAgentRegistrationNumber?: string;
-    depositReceived?: YesNo;
-    depositProtected?: YesNo;
-    depositSchemeNumber?: string;
-    depositNotProtectedReason?: string;
-    houseInMultipleOccupation?: YesNo;
-    hmoLicenceAvailable?: YesNo;
-    noHmoLicenceReason?: string;
-    hmoLicenceDocuments?: ClaimDocuments;
-  };
-  grounds?: {
-    hasRentArrearsGrounds?: YesNo;
-    rentArrearsGrounds?: RentArrearsGround[];
-    hasOtherGrounds?: YesNo;
-    otherGrounds?: OtherGround[];
-    otherGroundsDetails?: string;
-    groundReasons?: CcdCollectionItem<GroundReason>[];
-    hasExcludedGrounds?: YesNo;
-    excludedGrounds?: ExcludedGround[];
-    excludedOtherGroundDetails?: string;
-    excludedReason?: string;
-    otherTenancyGrounds?: ExcludedGround[];
-    otherTenancyGroundReasons?: CcdCollectionItem<GroundReason>[];
-    walesDiscretionaryGrounds?: (typeof WALES_DISCRETIONARY_GROUNDS)[number][];
-    walesMandatoryGrounds?: WalesMandatoryGround[];
-    walesEstateManagementGrounds?: WalesEstateManagementGround[];
-    walesGroundReasons?: CcdCollectionItem<GroundReason>[];
-    regulatedGrounds?: RegulatedGround[];
-    regulatedGroundReasons?: CcdCollectionItem<GroundReason>[];
-  };
+  welshCompliance?: WelshCompliance;
+
   /** England: whether notice was served, and why not. */
   noticeServed?: YesOrNo;
   noticeNotServedReason?: string;
@@ -524,27 +646,9 @@ export interface CitizenPossessionClaim extends TenancyLicenceFields, NoticeServ
   walesNoticeServed?: YesOrNo;
   walesTypeOfNoticeServed?: string;
   walesNoticeStatement?: string;
-  rentArrears?: {
-    rentAmount?: string;
-    rentFrequency?: RentFrequency;
-    /** No longer asked or written; kept so drafts that hold it still read. */
-    otherFrequencyDetails?: string;
-    rentPaymentPattern?: RentPaymentPattern;
-    rentDueDay?: number;
-    rentDueWeekday?: RentWeekday;
-    rentIntervalCount?: number;
-    rentIntervalUnit?: RentIntervalUnit;
-    arrearsAtNoticeDate?: string;
-    currentArrears?: string;
-    currentArrearsDate?: string;
-    proofType?: ProofType;
-    rentStatementDocuments?: ClaimDocuments;
-    rentHistoryTable?: CcdCollectionItem<RentTableRow>[];
-    moneyJudgmentWanted?: YesNo;
-    recoverySteps?: string;
-  };
+  rentStatement?: RentStatementDetails;
   claimantCircumstances?: { claimantCircumstancesDetails?: string };
-  defendantCircumstances?: { defendantCircumstancesInfo?: string };
+  defendantCircumstancesInfo?: string;
   /** Draft only: that Save and continue was pressed on each page, so a blank answer still counts as answered. */
   claimantCircumstancesAnswered?: YesNo;
   defendantCircumstancesAnswered?: YesNo;
@@ -565,14 +669,6 @@ export interface CitizenPossessionClaim extends TenancyLicenceFields, NoticeServ
     hwfReference?: string;
   };
   statementOfTruth?: StatementOfTruthDetails;
-  /** Read only: set by pcs-api in the case view after submit; anything sent here is dropped. */
-  submission?: {
-    serviceRequestReference?: string;
-    feeAmount?: string;
-    paymentStatus?: 'PAID' | 'NOT_PAID' | 'PARTIALLY_PAID';
-    /** Set by pcs-api when Help with Fees covers the claim fee, so no fee is to be paid. */
-    helpWithFeesReference?: string;
-  };
 }
 
 /** Whether the claim is for a property in Wales, whose tenancy and grounds pages are asked differently. */
@@ -636,11 +732,24 @@ export function walesMandatoryGroundsOffered(claim: CitizenPossessionClaim): rea
 export type OtherTenancyReasonGround = Exclude<ExcludedGround, 'RENT_ARREARS'>;
 
 /** The chosen grounds of an "Other" tenancy or occupation contract given a reason, in the grounds page order. */
-export function otherTenancyGroundsNeedingReasons(claim: CitizenPossessionClaim): OtherTenancyReasonGround[] {
+export function otherTenancyGroundsNeedingReasons(
+  claim: CitizenPossessionClaim,
+  grounds: CitizenGrounds = groundsOf(claim)
+): OtherTenancyReasonGround[] {
   return EXCLUDED_GROUNDS.filter(
     (ground): ground is OtherTenancyReasonGround =>
-      ground !== 'RENT_ARREARS' && Boolean(claim.grounds?.otherTenancyGrounds?.includes(ground))
+      ground !== 'RENT_ARREARS' && Boolean(grounds.otherTenancyGrounds?.includes(ground))
   );
+}
+
+/** The chosen grounds of an excluded tenancy given a reason, in the grounds page order; none when it has no grounds. */
+export function excludedGroundsNeedingReasons(grounds: CitizenGrounds): OtherTenancyReasonGround[] {
+  return grounds.hasExcludedGrounds === 'YES'
+    ? EXCLUDED_GROUNDS.filter(
+        (ground): ground is OtherTenancyReasonGround =>
+          ground !== 'RENT_ARREARS' && Boolean(grounds.excludedGrounds?.includes(ground))
+      )
+    : [];
 }
 
 /** Whether the tenancy is a regulated tenancy in England, which asks its own grounds and whether rent is owed after them. */
@@ -649,13 +758,19 @@ export function isRegulatedClaim(claim: CitizenPossessionClaim): boolean {
 }
 
 /** Whether a regulated tenancy claim has Ground 1, rent arrears or breach of the tenancy, which asks whether rent is owed. */
-export function hasRegulatedRentArrearsGround(claim: CitizenPossessionClaim): boolean {
-  return isRegulatedClaim(claim) && Boolean(claim.grounds?.regulatedGrounds?.includes(REGULATED_RENT_ARREARS_GROUND));
+export function hasRegulatedRentArrearsGround(
+  claim: CitizenPossessionClaim,
+  grounds: CitizenGrounds = groundsOf(claim)
+): boolean {
+  return isRegulatedClaim(claim) && Boolean(grounds.regulatedGrounds?.includes(REGULATED_RENT_ARREARS_GROUND));
 }
 
 /** The regulated tenancy grounds chosen, in the order the grounds page lists them. Each needs a reason. */
-export function regulatedGroundsOf(claim: CitizenPossessionClaim): RegulatedGround[] {
-  return [...(claim.grounds?.regulatedGrounds ?? [])].sort(
+export function regulatedGroundsOf(
+  claim: CitizenPossessionClaim,
+  grounds: CitizenGrounds = groundsOf(claim)
+): RegulatedGround[] {
+  return [...(grounds.regulatedGrounds ?? [])].sort(
     (a, b) => LISTED_REGULATED_GROUNDS.indexOf(a) - LISTED_REGULATED_GROUNDS.indexOf(b)
   );
 }
@@ -664,25 +779,30 @@ export function regulatedGroundsOf(claim: CitizenPossessionClaim): RegulatedGrou
  * The grounds pcs-api needs a reason for, in the order the grounds page lists them, whatever order the saved
  * claim holds them in.
  */
-export function groundsNeedingReasons(claim: CitizenPossessionClaim): string[] {
+export function groundsNeedingReasons(
+  claim: CitizenPossessionClaim,
+  grounds: CitizenGrounds = groundsOf(claim)
+): string[] {
   if (isOtherTenancyClaim(claim)) {
-    return otherTenancyGroundsNeedingReasons(claim);
+    return otherTenancyGroundsNeedingReasons(claim, grounds);
   }
   if (isRegulatedClaim(claim)) {
-    return regulatedGroundsOf(claim);
+    return regulatedGroundsOf(claim, grounds);
+  }
+  if (isExcludedClaim(claim)) {
+    return excludedGroundsNeedingReasons(grounds);
   }
   if (isWalesClaimData(claim)) {
-    const grounds = claim.grounds;
-    const discretionary = grounds?.walesDiscretionaryGrounds ?? [];
+    const discretionary = grounds.walesDiscretionaryGrounds ?? [];
     return [
       ...discretionary,
-      ...(discretionary.includes(ESTATE_MANAGEMENT_GROUND) ? (grounds?.walesEstateManagementGrounds ?? []) : []),
-      ...(grounds?.walesMandatoryGrounds ?? []),
+      ...(discretionary.includes(ESTATE_MANAGEMENT_GROUND) ? (grounds.walesEstateManagementGrounds ?? []) : []),
+      ...(grounds.walesMandatoryGrounds ?? []),
     ]
-      .filter(ground => !WALES_RENT_ARREARS_GROUNDS.includes(ground) && ground !== ESTATE_MANAGEMENT_GROUND)
+      .filter(ground => ground !== WALES_RENT_ARREARS_GROUND && ground !== ESTATE_MANAGEMENT_GROUND)
       .sort((a, b) => LISTED_WALES_GROUNDS.indexOf(a) - LISTED_WALES_GROUNDS.indexOf(b));
   }
-  return (claim.grounds?.otherGrounds ?? [])
+  return (grounds.otherGrounds ?? [])
     .filter(ground => !GROUNDS_WITHOUT_REASON.includes(ground))
     .sort((a, b) => LISTED_GROUNDS.indexOf(a) - LISTED_GROUNDS.indexOf(b));
 }
@@ -690,19 +810,30 @@ export function groundsNeedingReasons(claim: CitizenPossessionClaim): string[] {
 /** Where pcs-api keeps the reasons for the claim's grounds: by the country the property is in, or the tenancy's own. */
 export function groundReasonsKeyOf(
   claim: CitizenPossessionClaim
-): 'groundReasons' | 'walesGroundReasons' | 'regulatedGroundReasons' | 'otherTenancyGroundReasons' {
+):
+  | 'groundReasons'
+  | 'walesGroundReasons'
+  | 'regulatedGroundReasons'
+  | 'otherTenancyGroundReasons'
+  | 'excludedGroundReasons' {
   if (isOtherTenancyClaim(claim)) {
     return 'otherTenancyGroundReasons';
   }
   if (isRegulatedClaim(claim)) {
     return 'regulatedGroundReasons';
   }
+  if (isExcludedClaim(claim)) {
+    return 'excludedGroundReasons';
+  }
   return isWalesClaimData(claim) ? 'walesGroundReasons' : 'groundReasons';
 }
 
 /** The reasons the claimant has given, kept where pcs-api keeps them for the claim. */
-export function groundReasonsOf(claim: CitizenPossessionClaim): CcdCollectionItem<GroundReason>[] {
-  return claim.grounds?.[groundReasonsKeyOf(claim)] ?? [];
+export function groundReasonsOf(
+  claim: CitizenPossessionClaim,
+  grounds: CitizenGrounds = groundsOf(claim)
+): CcdCollectionItem<GroundReason>[] {
+  return grounds[groundReasonsKeyOf(claim)] ?? [];
 }
 
 /** Whether the tenancy is an excluded tenancy or licence in England, whose grounds are asked separately from an assured tenancy's. */
@@ -712,22 +843,414 @@ export function isExcludedClaim(claim: CitizenPossessionClaim): boolean {
 
 /**
  * Whether the claim is for rent arrears, which asks for the rent arrears details and proof: the rent arrears ground of
- * an excluded or "Other" tenancy, or a rent arrears ground chosen on the rent arrears question or on the grounds list.
+ * an excluded or "Other" tenancy, or Yes to the rent arrears question. Grounds 10 and 11 chosen on the grounds list
+ * without it do not make it one, as in the legal rep journey.
  */
-export function claimsRentArrears(claim: CitizenPossessionClaim): boolean {
+export function claimsRentArrears(claim: CitizenPossessionClaim, grounds: CitizenGrounds = groundsOf(claim)): boolean {
   if (isOtherTenancyClaim(claim)) {
-    return Boolean(claim.grounds?.otherTenancyGrounds?.includes('RENT_ARREARS'));
+    return Boolean(grounds.otherTenancyGrounds?.includes('RENT_ARREARS'));
   }
   if (isRegulatedClaim(claim)) {
-    return hasRegulatedRentArrearsGround(claim) && claim.grounds?.hasRentArrearsGrounds === 'YES';
+    return hasRegulatedRentArrearsGround(claim, grounds) && grounds.hasRentArrearsGrounds === 'YES';
   }
   if (isExcludedClaim(claim)) {
-    return (
-      claim.grounds?.hasExcludedGrounds === 'YES' && Boolean(claim.grounds.excludedGrounds?.includes('RENT_ARREARS'))
-    );
+    return grounds.hasExcludedGrounds === 'YES' && Boolean(grounds.excludedGrounds?.includes('RENT_ARREARS'));
   }
-  return (
-    claim.grounds?.hasRentArrearsGrounds === 'YES' ||
-    (claim.grounds?.otherGrounds ?? []).some(ground => isRentArrearsGround(ground))
+  return grounds.hasRentArrearsGrounds === 'YES';
+}
+
+/** The legal rep journey's name for each ground's reason field, by the grounds pages' name for the ground. */
+const INTRODUCTORY_REASON_FIELDS: Record<OtherTenancyReasonGround, keyof GroundsFields> = {
+  ANTI_SOCIAL: 'antiSocialBehaviourGround',
+  BREACH_OF_THE_TENANCY: 'breachOfTheTenancyGround',
+  ABSOLUTE_GROUNDS: 'absoluteGrounds',
+  OTHER: 'otherGround',
+};
+
+const WALES_ESTATE_MANAGEMENT_REASON_NAMES: Record<WalesEstateManagementGround, string> = {
+  BUILDING_WORKS: 'BuildingWorks',
+  REDEVELOPMENT_SCHEMES: 'RedevelopmentSchemes',
+  CHARITIES: 'Charities',
+  DISABLED_SUITABLE_DWELLING: 'DisabledSuitableDwelling',
+  HOUSING_ASSOCIATIONS_AND_TRUSTS: 'HousingAssociationsAndTrusts',
+  SPECIAL_NEEDS_DWELLINGS: 'SpecialNeedsDwellings',
+  RESERVE_SUCCESSORS: 'ReserveSuccessors',
+  JOINT_CONTRACT_HOLDERS: 'JointContractHolders',
+  OTHER_ESTATE_MANAGEMENT_REASONS: 'OtherEstateManagementReasons',
+};
+
+const estateManagementReasonFields = (prefix: string): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(WALES_ESTATE_MANAGEMENT_REASON_NAMES).map(([ground, name]) => [ground, `${prefix}${name}Reason`])
   );
+
+const WALES_STANDARD_REASON_FIELDS: Record<string, string> = {
+  ANTISOCIAL_BEHAVIOUR_S157: 'walesAntisocialBehaviourSection157Reason',
+  OTHER_BREACH_OF_CONTRACT_S157: 'walesOtherBreachSection157Reason',
+  FAILURE_TO_GIVE_UP_POSSESSION_S170: 'walesFailToGiveUpS170Reason',
+  LANDLORD_NOTICE_PERIODIC_S178: 'walesLandlordNoticePeriodicS178Reason',
+  SERIOUS_ARREARS_PERIODIC_S181: 'walesSeriousArrearsPeriodicS181Reason',
+  LANDLORD_NOTICE_FT_END_S186: 'walesLandlordNoticeFtEndS186Reason',
+  SERIOUS_ARREARS_FIXED_TERM_S187: 'walesSeriousArrearsFixedTermS187Reason',
+  FAIL_TO_GIVE_UP_BREAK_NOTICE_S191: 'walesFailToGiveUpBreakNoticeS191Reason',
+  LANDLORD_BREAK_CLAUSE_S199: 'walesLandlordBreakClauseS199Reason',
+  CONVERTED_FIXED_TERM_SCH12_25B2: 'walesConvertedFixedTermSch1225B2Reason',
+  ...estateManagementReasonFields('wales'),
+};
+
+const WALES_SECURE_REASON_FIELDS: Record<string, string> = {
+  ANTISOCIAL_BEHAVIOUR_S157: 'walesSecureAntisocialBehaviourSection157Reason',
+  OTHER_BREACH_OF_CONTRACT_S157: 'walesSecureOtherBreachOfContractReason',
+  FAILURE_TO_GIVE_UP_POSSESSION_S170: 'walesSecureFailureToGiveUpPossessionSection170Reason',
+  LANDLORD_NOTICE_FT_END_S186: 'walesSecureLandlordNoticeSection186Reason',
+  FAIL_TO_GIVE_UP_BREAK_NOTICE_S191: 'walesSecureFailureToGiveUpPossessionSection191Reason',
+  LANDLORD_BREAK_CLAUSE_S199: 'walesSecureLandlordNoticeSection199Reason',
+  ...estateManagementReasonFields('walesSecure'),
+};
+
+/** The secure contract's mandatory grounds, as the legal rep journey's SecureContractMandatoryGroundsWales names them. */
+const WALES_SECURE_MANDATORY_GROUND_NAMES: Partial<Record<WalesMandatoryGround, string>> = {
+  FAILURE_TO_GIVE_UP_POSSESSION_S170: 'FAILURE_TO_GIVE_UP_POSSESSION_S170',
+  LANDLORD_NOTICE_FT_END_S186: 'LANDLORD_NOTICE_S186',
+  FAIL_TO_GIVE_UP_BREAK_NOTICE_S191: 'FAILURE_TO_GIVE_UP_POSSESSION_S191',
+  LANDLORD_BREAK_CLAUSE_S199: 'LANDLORD_NOTICE_S199',
+};
+
+/** "Others" in the legal rep journey's regulated and Wales lists. */
+const OTHERS = 'OTHERS';
+
+/** Every grounds field but the reasons, which are found by their names. */
+const GROUNDS_FIELD_NAMES: readonly (keyof GroundsFields)[] = [
+  'claimDueToRentArrears',
+  'rentArrears_RentArrearsGrounds',
+  'hasOtherAdditionalGrounds',
+  'plGrounds_AdditionalMandatoryGrounds',
+  'plGrounds_AdditionalDiscretionaryGrounds',
+  'plGrounds_AdditionalOtherGround',
+  'plGrounds_AdditionalOtherGroundDescription',
+  'plGrounds_NoArrearsMandatoryGrounds',
+  'plGrounds_NoArrearsDiscretionaryGrounds',
+  'plGrounds_NoArrearsOtherGround',
+  'plGrounds_NoArrearsOtherGroundDescription',
+  'plGrounds_RegulatedMandatoryGrounds',
+  'plGrounds_RegulatedDiscretionaryGrounds',
+  'plGrounds_RegulatedOtherGroundDescription',
+  'plGrounds_RegulatedOwedRent',
+  'introGrounds_HasIntroductoryDemotedOtherGroundsForPossession',
+  'introGrounds_IntroductoryDemotedOrOtherGrounds',
+  'introGrounds_OtherGroundDescription',
+  'noGrounds',
+  ...Object.values(INTRODUCTORY_REASON_FIELDS),
+  'possessionGroundsWales_PrivateLandlordDiscretionaryGrounds',
+  'possessionGroundsWales_PrivateLandlordOtherGroundsDetails',
+  'possessionGroundsWales_MandatoryGrounds',
+  'possessionGroundsWales_EstateManagementGrounds',
+  'secureGroundsWales_PrivateLandlordDiscretionaryGrounds',
+  'secureGroundsWales_PrivateLandlordOtherGroundsDetails',
+  'secureGroundsWales_MandatoryGrounds',
+  'secureGroundsWales_EstateManagementGrounds',
+];
+
+const WALES_REASON_FIELD_NAMES: ReadonlySet<string> = new Set([
+  ...Object.values(WALES_STANDARD_REASON_FIELDS),
+  ...Object.values(WALES_SECURE_REASON_FIELDS),
+]);
+
+const isGroundsField = (key: string): boolean =>
+  (GROUNDS_FIELD_NAMES as readonly string[]).includes(key) ||
+  key.startsWith('plAssuredReasons_Ground') ||
+  key.startsWith('plRegulatedReasons_Ground') ||
+  WALES_REASON_FIELD_NAMES.has(key);
+
+/** The ground a reason field is the reason for, or undefined for a field that is not a ground's reason. */
+export function groundOfReasonField(field: string): string | undefined {
+  const assured = /^plAssuredReasons_Ground([0-9A-Z]+)$/.exec(field)?.[1];
+  if (assured) {
+    return `GROUND_${assured}`;
+  }
+  const regulated = /^plRegulatedReasons_Ground([0-9A-Z]+)$/.exec(field)?.[1];
+  if (regulated) {
+    return `REGULATED_GROUND_${regulated}`;
+  }
+  const byField = (fields: Record<string, string>) => Object.entries(fields).find(([, name]) => name === field)?.[0];
+  return (
+    byField(INTRODUCTORY_REASON_FIELDS) ?? byField(WALES_STANDARD_REASON_FIELDS) ?? byField(WALES_SECURE_REASON_FIELDS)
+  );
+}
+
+/** GROUND_1A is plAssuredReasons_Ground1A; REGULATED_GROUND_10A is plRegulatedReasons_Ground10A. */
+const assuredReasonField = (ground: string) => `plAssuredReasons_Ground${ground.replace(/^GROUND_/, '')}`;
+const regulatedReasonField = (ground: string) => `plRegulatedReasons_Ground${ground.replace(/^REGULATED_GROUND_/, '')}`;
+
+type GroundsList = 'regulated' | 'excluded' | 'otherTenancy' | 'walesStandard' | 'walesSecure' | 'assured';
+
+function groundsListFor(claim: CitizenPossessionClaim): GroundsList {
+  if (isOtherTenancyClaim(claim)) {
+    return 'otherTenancy';
+  }
+  if (isWalesClaimData(claim)) {
+    return claim.occupationLicenceDetailsWales?.occupationLicenceTypeWales === 'SECURE_CONTRACT'
+      ? 'walesSecure'
+      : 'walesStandard';
+  }
+  if (isRegulatedClaim(claim)) {
+    return 'regulated';
+  }
+  return isExcludedClaim(claim) ? 'excluded' : 'assured';
+}
+
+const fromYesOrNo = (answer: YesOrNo | undefined): YesNo | undefined => answer && (answer === 'Yes' ? 'YES' : 'NO');
+const toYesOrNo = (answer: YesNo | undefined): YesOrNo | undefined => answer && (answer === 'YES' ? 'Yes' : 'No');
+
+/** The reasons kept in the fields named by `fieldOf`, as the grounds pages' list of reasons, in `order`. */
+function reasonsFrom(
+  claim: CitizenPossessionClaim,
+  order: readonly string[],
+  fieldOf: (ground: string) => string | undefined
+): CcdCollectionItem<GroundReason>[] | undefined {
+  const record = claim as Record<string, unknown>;
+  const reasons = order.flatMap(ground => {
+    const field = fieldOf(ground);
+    const reason = field ? record[field] : undefined;
+    return typeof reason === 'string' ? [{ id: ground, value: { ground, reason } }] : [];
+  });
+  return reasons.length ? reasons : undefined;
+}
+
+function writeReasons(
+  claim: CitizenPossessionClaim,
+  reasons: CcdCollectionItem<GroundReason>[] | undefined,
+  fieldOf: (ground: string) => string | undefined
+): void {
+  for (const { value } of reasons ?? []) {
+    const field = value.ground ? fieldOf(value.ground) : undefined;
+    if (field) {
+      (claim as Record<string, unknown>)[field] = value.reason;
+    }
+  }
+}
+
+const inOrder = <T extends string>(listed: readonly T[], chosen: readonly string[] | undefined): T[] | undefined =>
+  chosen && listed.filter(ground => chosen.includes(ground));
+
+/** The claim's grounds and reasons, read from its flat fields for the tenancy or contract type it has. */
+export function groundsOf(claim: CitizenPossessionClaim): CitizenGrounds {
+  const grounds: CitizenGrounds = {};
+  switch (groundsListFor(claim)) {
+    case 'assured': {
+      const arrears = claim.claimDueToRentArrears === 'Yes';
+      const [mandatory, discretionary, other, details] = arrears
+        ? [
+            claim.plGrounds_AdditionalMandatoryGrounds,
+            claim.plGrounds_AdditionalDiscretionaryGrounds,
+            claim.plGrounds_AdditionalOtherGround,
+            claim.plGrounds_AdditionalOtherGroundDescription,
+          ]
+        : [
+            claim.plGrounds_NoArrearsMandatoryGrounds,
+            claim.plGrounds_NoArrearsDiscretionaryGrounds,
+            claim.plGrounds_NoArrearsOtherGround,
+            claim.plGrounds_NoArrearsOtherGroundDescription,
+          ];
+      grounds.hasRentArrearsGrounds = fromYesOrNo(claim.claimDueToRentArrears);
+      grounds.rentArrearsGrounds = claim.rentArrears_RentArrearsGrounds?.flatMap(name =>
+        RENT_ARREARS_GROUNDS.filter(ground => ASSURED_RENT_ARREARS_GROUNDS[ground] === name)
+      );
+      grounds.hasOtherGrounds = fromYesOrNo(claim.hasOtherAdditionalGrounds);
+      if (mandatory || discretionary || other) {
+        grounds.otherGrounds = [
+          ...(inOrder(MANDATORY_GROUNDS_LISTED, mandatory) ?? []),
+          ...(inOrder(DISCRETIONARY_GROUNDS_LISTED, discretionary) ?? []),
+          ...(other?.includes(OTHER_GROUND) ? [OTHER_GROUND] : []),
+        ] as OtherGround[];
+      }
+      grounds.otherGroundsDetails = details;
+      grounds.groundReasons = reasonsFrom(claim, LISTED_GROUNDS, assuredReasonField);
+      break;
+    }
+    case 'regulated': {
+      const mandatory = claim.plGrounds_RegulatedMandatoryGrounds;
+      const discretionary = claim.plGrounds_RegulatedDiscretionaryGrounds;
+      if (mandatory || discretionary) {
+        grounds.regulatedGrounds = [
+          ...(inOrder(REGULATED_MANDATORY_GROUNDS, mandatory) ?? []),
+          ...(inOrder(REGULATED_DISCRETIONARY_GROUNDS, discretionary) ?? []),
+        ];
+      }
+      if ([...(mandatory ?? []), ...(discretionary ?? [])].includes(OTHERS)) {
+        grounds.otherGrounds = [OTHER_GROUND];
+      }
+      grounds.otherGroundsDetails = claim.plGrounds_RegulatedOtherGroundDescription;
+      grounds.hasRentArrearsGrounds = claim.plGrounds_RegulatedOwedRent;
+      grounds.regulatedGroundReasons = reasonsFrom(claim, LISTED_REGULATED_GROUNDS, regulatedReasonField);
+      break;
+    }
+    case 'excluded':
+      grounds.hasExcludedGrounds = claim.introGrounds_HasIntroductoryDemotedOtherGroundsForPossession;
+      grounds.excludedGrounds = inOrder(EXCLUDED_GROUNDS, claim.introGrounds_IntroductoryDemotedOrOtherGrounds);
+      grounds.excludedOtherGroundDetails = claim.introGrounds_OtherGroundDescription;
+      grounds.excludedReason = claim.noGrounds;
+      grounds.excludedGroundReasons = reasonsFrom(
+        claim,
+        EXCLUDED_GROUNDS,
+        ground => INTRODUCTORY_REASON_FIELDS[ground as OtherTenancyReasonGround]
+      );
+      break;
+    case 'otherTenancy':
+      grounds.otherTenancyGrounds = inOrder(EXCLUDED_GROUNDS, claim.introGrounds_IntroductoryDemotedOrOtherGrounds);
+      grounds.otherTenancyGroundReasons = reasonsFrom(
+        claim,
+        EXCLUDED_GROUNDS,
+        ground => INTRODUCTORY_REASON_FIELDS[ground as OtherTenancyReasonGround]
+      );
+      break;
+    default: {
+      const secure = groundsListFor(claim) === 'walesSecure';
+      const discretionary = secure
+        ? claim.secureGroundsWales_PrivateLandlordDiscretionaryGrounds
+        : claim.possessionGroundsWales_PrivateLandlordDiscretionaryGrounds;
+      const mandatory = secure
+        ? claim.secureGroundsWales_MandatoryGrounds?.flatMap(name =>
+            WALES_SECURE_MANDATORY_GROUNDS.filter(ground => WALES_SECURE_MANDATORY_GROUND_NAMES[ground] === name)
+          )
+        : inOrder(WALES_MANDATORY_GROUNDS, claim.possessionGroundsWales_MandatoryGrounds);
+      grounds.walesDiscretionaryGrounds = inOrder(WALES_DISCRETIONARY_GROUNDS, discretionary);
+      grounds.walesMandatoryGrounds = mandatory;
+      grounds.walesEstateManagementGrounds = secure
+        ? claim.secureGroundsWales_EstateManagementGrounds
+        : claim.possessionGroundsWales_EstateManagementGrounds;
+      if (discretionary?.includes(OTHERS)) {
+        grounds.otherGrounds = [OTHER_GROUND];
+      }
+      grounds.otherGroundsDetails = secure
+        ? claim.secureGroundsWales_PrivateLandlordOtherGroundsDetails
+        : claim.possessionGroundsWales_PrivateLandlordOtherGroundsDetails;
+      if (discretionary || mandatory) {
+        const chosen: string[] = [...(discretionary ?? []), ...(mandatory ?? [])];
+        grounds.hasRentArrearsGrounds = chosen.some(ground => WALES_RENT_ARREARS_GROUNDS.includes(ground))
+          ? 'YES'
+          : 'NO';
+      }
+      const reasonFields = secure ? WALES_SECURE_REASON_FIELDS : WALES_STANDARD_REASON_FIELDS;
+      grounds.walesGroundReasons = reasonsFrom(claim, LISTED_WALES_GROUNDS, ground => reasonFields[ground]);
+    }
+  }
+  return Object.fromEntries(Object.entries(grounds).filter(([, value]) => value !== undefined)) as CitizenGrounds;
+}
+
+/**
+ * Writes the grounds and reasons to the claim's flat fields, for the tenancy or contract type it has, replacing
+ * every grounds field it held.
+ */
+export function writeGrounds(claim: CitizenPossessionClaim, grounds: CitizenGrounds): void {
+  for (const key of Object.keys(claim)) {
+    if (isGroundsField(key)) {
+      delete (claim as Record<string, unknown>)[key];
+    }
+  }
+  const fields: GroundsFields = {};
+  const others = grounds.otherGrounds?.includes(OTHER_GROUND);
+  switch (groundsListFor(claim)) {
+    case 'assured': {
+      const arrears = grounds.hasRentArrearsGrounds === 'YES';
+      const listed = grounds.otherGrounds?.filter(
+        ground => ground !== OTHER_GROUND && !(arrears && isRentArrearsGround(ground))
+      );
+      const mandatory = listed && inOrder(MANDATORY_GROUNDS_LISTED, listed);
+      const discretionary = listed && inOrder(DISCRETIONARY_GROUNDS_LISTED, listed);
+      const other: 'OTHER'[] | undefined = grounds.otherGrounds && (others ? [OTHER_GROUND] : []);
+      fields.claimDueToRentArrears = toYesOrNo(grounds.hasRentArrearsGrounds);
+      fields.rentArrears_RentArrearsGrounds = grounds.rentArrearsGrounds?.map(
+        ground => ASSURED_RENT_ARREARS_GROUNDS[ground]
+      );
+      fields.hasOtherAdditionalGrounds = toYesOrNo(grounds.hasOtherGrounds);
+      if (arrears) {
+        fields.plGrounds_AdditionalMandatoryGrounds = mandatory;
+        fields.plGrounds_AdditionalDiscretionaryGrounds = discretionary;
+        fields.plGrounds_AdditionalOtherGround = other;
+        fields.plGrounds_AdditionalOtherGroundDescription = grounds.otherGroundsDetails;
+      } else {
+        fields.plGrounds_NoArrearsMandatoryGrounds = mandatory;
+        fields.plGrounds_NoArrearsDiscretionaryGrounds = discretionary;
+        fields.plGrounds_NoArrearsOtherGround = other;
+        fields.plGrounds_NoArrearsOtherGroundDescription = grounds.otherGroundsDetails;
+      }
+      writeReasons(fields, grounds.groundReasons, assuredReasonField);
+      break;
+    }
+    case 'regulated':
+      if (grounds.regulatedGrounds || grounds.otherGrounds) {
+        fields.plGrounds_RegulatedMandatoryGrounds = [
+          ...(inOrder(REGULATED_MANDATORY_GROUNDS, grounds.regulatedGrounds) ?? []),
+          ...(others ? [OTHERS] : []),
+        ];
+        fields.plGrounds_RegulatedDiscretionaryGrounds =
+          inOrder(REGULATED_DISCRETIONARY_GROUNDS, grounds.regulatedGrounds) ?? [];
+      }
+      fields.plGrounds_RegulatedOtherGroundDescription = grounds.otherGroundsDetails;
+      fields.plGrounds_RegulatedOwedRent = grounds.hasRentArrearsGrounds;
+      writeReasons(fields, grounds.regulatedGroundReasons, regulatedReasonField);
+      break;
+    case 'excluded':
+      fields.introGrounds_HasIntroductoryDemotedOtherGroundsForPossession = grounds.hasExcludedGrounds;
+      fields.introGrounds_IntroductoryDemotedOrOtherGrounds = grounds.excludedGrounds;
+      fields.introGrounds_OtherGroundDescription = grounds.excludedOtherGroundDetails;
+      fields.noGrounds = grounds.excludedReason;
+      writeReasons(
+        fields,
+        grounds.excludedGroundReasons,
+        ground => INTRODUCTORY_REASON_FIELDS[ground as OtherTenancyReasonGround]
+      );
+      break;
+    case 'otherTenancy':
+      fields.introGrounds_IntroductoryDemotedOrOtherGrounds = grounds.otherTenancyGrounds;
+      writeReasons(
+        fields,
+        grounds.otherTenancyGroundReasons,
+        ground => INTRODUCTORY_REASON_FIELDS[ground as OtherTenancyReasonGround]
+      );
+      break;
+    default: {
+      const secure = groundsListFor(claim) === 'walesSecure';
+      const discretionary =
+        grounds.walesDiscretionaryGrounds || grounds.otherGrounds
+          ? [...(grounds.walesDiscretionaryGrounds ?? []), ...(others ? [OTHERS] : [])]
+          : undefined;
+      if (secure) {
+        fields.secureGroundsWales_PrivateLandlordDiscretionaryGrounds = discretionary;
+        fields.secureGroundsWales_PrivateLandlordOtherGroundsDetails = grounds.otherGroundsDetails;
+        fields.secureGroundsWales_MandatoryGrounds = grounds.walesMandatoryGrounds?.flatMap(ground => {
+          const name = WALES_SECURE_MANDATORY_GROUND_NAMES[ground];
+          return name ? [name] : [];
+        });
+        fields.secureGroundsWales_EstateManagementGrounds = grounds.walesEstateManagementGrounds;
+      } else {
+        fields.possessionGroundsWales_PrivateLandlordDiscretionaryGrounds = discretionary;
+        fields.possessionGroundsWales_PrivateLandlordOtherGroundsDetails = grounds.otherGroundsDetails;
+        fields.possessionGroundsWales_MandatoryGrounds = grounds.walesMandatoryGrounds;
+        fields.possessionGroundsWales_EstateManagementGrounds = grounds.walesEstateManagementGrounds;
+      }
+      const reasonFields = secure ? WALES_SECURE_REASON_FIELDS : WALES_STANDARD_REASON_FIELDS;
+      writeReasons(fields, grounds.walesGroundReasons, ground => reasonFields[ground]);
+    }
+  }
+  for (const [key, value] of Object.entries(fields)) {
+    if (value !== undefined) {
+      (claim as Record<string, unknown>)[key] = value;
+    }
+  }
+}
+
+/** A copy of the claim with the grounds written to its grounds fields. */
+export function withGrounds(claim: CitizenPossessionClaim, grounds: CitizenGrounds): CitizenPossessionClaim {
+  const written = { ...claim };
+  writeGrounds(written, grounds);
+  return written;
+}
+
+/** Changes the claim's grounds as the grounds pages hold them, and writes them back to its flat fields. */
+export function updateGrounds(claim: CitizenPossessionClaim, update: (grounds: CitizenGrounds) => void): void {
+  const grounds = groundsOf(claim);
+  update(grounds);
+  writeGrounds(claim, grounds);
 }

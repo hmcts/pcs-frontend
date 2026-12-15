@@ -4,6 +4,7 @@ import { CallbackRejectedError } from '../../../../main/HttpError';
 import { CcdCaseModel } from '../../../../main/services/ccdCaseData.model';
 import { ccdCaseService } from '../../../../main/services/ccdCaseService';
 import type { CitizenPossessionClaim } from '../../../../main/services/citizenPossessionClaim.interface';
+import { groundsOf, withGrounds } from '../../../../main/services/citizenPossessionClaim.interface';
 import {
   answeredClaim,
   answersChanged,
@@ -224,9 +225,9 @@ describe('normaliseClaim', () => {
               value: { document_url: '/d', document_binary_url: '/d/binary', document_filename: 'notice.pdf' },
             },
           ],
-          rentArrears: { arrearsAtNoticeDate: '100' },
+          rentArrears_ArrearsAtNoticeDate: '100',
         } as CitizenPossessionClaim)
-      ).toEqual({ noticeServed: 'No', noticeNotServedReason: 'Abandoned', rentArrears: {} });
+      ).toEqual({ noticeServed: 'No', noticeNotServedReason: 'Abandoned' });
     });
 
     it('drops the date and details of each way it was served that is no longer ticked', () => {
@@ -337,152 +338,197 @@ describe('normaliseClaim', () => {
     });
 
     it('drops the rent arrears grounds and other grounds question, and the rent arrears answers, when rent is not owed', () => {
-      const claim = normaliseClaim({
-        grounds: { hasRentArrearsGrounds: 'NO', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'YES' },
-        rentArrears: { rentAmount: '100000' },
-      });
-      expect(claim.grounds).toEqual({ hasRentArrearsGrounds: 'NO' });
-      expect(claim.rentArrears).toBeUndefined();
+      const claim = normaliseClaim(
+        withGrounds(
+          { rentDetails_CurrentRent: '100000' },
+          { hasRentArrearsGrounds: 'NO', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'YES' }
+        )
+      );
+      expect(groundsOf(claim)).toEqual({ hasRentArrearsGrounds: 'NO' });
+      expect(claim.rentDetails_CurrentRent).toBeUndefined();
     });
 
-    it('keeps the rent arrears answers while a rent arrears ground is still chosen on the grounds page', () => {
-      const claim = normaliseClaim({
-        grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_8'] },
-        rentArrears: { rentAmount: '100000' },
-      });
-      expect(claim.rentArrears).toEqual({ rentAmount: '100000' });
+    it('drops the rent arrears answers when rent is not owed, even with Ground 8 chosen on the grounds page', () => {
+      const claim = normaliseClaim(
+        withGrounds({ rentDetails_CurrentRent: '100000' }, { hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_8'] })
+      );
+      expect(groundsOf(claim).otherGrounds).toEqual(['GROUND_8']);
+      expect(claim.rentDetails_CurrentRent).toBeUndefined();
     });
 
     it('drops the other grounds, their details and their reasons when there are none, and the details when Others is not chosen', () => {
       expect(
-        normaliseClaim({
-          grounds: {
-            hasOtherGrounds: 'NO',
-            otherGrounds: ['GROUND_6', 'OTHER'],
-            otherGroundsDetails: 'Subletting',
-            groundReasons: [REASON('GROUND_6')],
-          },
-        }).grounds
+        groundsOf(
+          normaliseClaim(
+            withGrounds(
+              {},
+              {
+                hasOtherGrounds: 'NO',
+                otherGrounds: ['GROUND_6', 'OTHER'],
+                otherGroundsDetails: 'Subletting',
+                groundReasons: [REASON('GROUND_6')],
+              }
+            )
+          )
+        )
       ).toEqual({ hasOtherGrounds: 'NO' });
       expect(
-        normaliseClaim({ grounds: { otherGrounds: ['GROUND_6'], otherGroundsDetails: 'Subletting' } }).grounds
+        groundsOf(normaliseClaim(withGrounds({}, { otherGrounds: ['GROUND_6'], otherGroundsDetails: 'Subletting' })))
       ).toEqual({ otherGrounds: ['GROUND_6'] });
     });
 
     it('keeps only the excluded grounds of an excluded tenancy, and drops the assured tenancy’s', () => {
-      const claim = normaliseClaim({
-        tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY',
-        grounds: {
-          hasRentArrearsGrounds: 'YES',
-          rentArrearsGrounds: ['GROUND_8'],
-          hasOtherGrounds: 'YES',
-          otherGrounds: ['GROUND_6'],
-          groundReasons: [REASON('GROUND_6')],
-          hasExcludedGrounds: 'YES',
-          excludedGrounds: ['ANTI_SOCIAL'],
-          excludedOtherGroundDetails: 'Unlicensed',
-          excludedReason: 'Lodger',
-        },
-        rentArrears: { rentAmount: '100000' },
-      });
-      expect(claim.grounds).toEqual({
+      const claim = normaliseClaim(
+        withGrounds(
+          { tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY', rentDetails_CurrentRent: '100000' },
+          {
+            hasRentArrearsGrounds: 'YES',
+            rentArrearsGrounds: ['GROUND_8'],
+            hasOtherGrounds: 'YES',
+            otherGrounds: ['GROUND_6'],
+            groundReasons: [REASON('GROUND_6')],
+            hasExcludedGrounds: 'YES',
+            excludedGrounds: ['ANTI_SOCIAL'],
+            excludedOtherGroundDetails: 'Unlicensed',
+            excludedReason: 'Lodger',
+          }
+        )
+      );
+      expect(groundsOf(claim)).toEqual({
         hasExcludedGrounds: 'YES',
         excludedGrounds: ['ANTI_SOCIAL'],
-        excludedReason: 'Lodger',
       });
-      expect(claim.rentArrears).toBeUndefined();
+      expect(claim.rentDetails_CurrentRent).toBeUndefined();
+    });
+
+    it('keeps an excluded tenancy’s reason for each ground still chosen, or its reason for having none', () => {
+      const excluded = (grounds: Parameters<typeof withGrounds>[1]) =>
+        groundsOf(
+          normaliseClaim(withGrounds({ tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY' }, grounds))
+        );
+      expect(
+        excluded({
+          hasExcludedGrounds: 'YES',
+          excludedGrounds: ['RENT_ARREARS', 'ANTI_SOCIAL'],
+          excludedGroundReasons: [REASON('ANTI_SOCIAL'), REASON('ABSOLUTE_GROUNDS')],
+        })
+      ).toEqual({
+        hasExcludedGrounds: 'YES',
+        excludedGrounds: ['RENT_ARREARS', 'ANTI_SOCIAL'],
+        excludedGroundReasons: [REASON('ANTI_SOCIAL')],
+      });
+      expect(
+        excluded({
+          hasExcludedGrounds: 'NO',
+          excludedGrounds: ['ANTI_SOCIAL'],
+          excludedGroundReasons: [REASON('ANTI_SOCIAL')],
+          excludedReason: 'Lodger',
+        })
+      ).toEqual({ hasExcludedGrounds: 'NO', excludedReason: 'Lodger' });
     });
 
     it('drops the excluded grounds on a No, and every excluded answer once the tenancy is not excluded', () => {
       expect(
-        normaliseClaim({
-          tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY',
-          grounds: { hasExcludedGrounds: 'NO', excludedGrounds: ['RENT_ARREARS'], excludedReason: 'Lodger' },
-        }).grounds
+        groundsOf(
+          normaliseClaim(
+            withGrounds(
+              { tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY' },
+              { hasExcludedGrounds: 'NO', excludedGrounds: ['RENT_ARREARS'], excludedReason: 'Lodger' }
+            )
+          )
+        )
       ).toEqual({ hasExcludedGrounds: 'NO', excludedReason: 'Lodger' });
       expect(
-        normaliseClaim({
-          tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
-          grounds: { hasExcludedGrounds: 'YES', excludedGrounds: ['ANTI_SOCIAL'], excludedReason: 'Lodger' },
-        }).grounds
+        groundsOf(
+          normaliseClaim(
+            withGrounds(
+              { tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY' },
+              { hasExcludedGrounds: 'YES', excludedGrounds: ['ANTI_SOCIAL'], excludedReason: 'Lodger' }
+            )
+          )
+        )
       ).toEqual({});
     });
 
     it('keeps the rent arrears answers of an excluded tenancy only while Rent arrears is a ground', () => {
-      const excluded = (excludedGrounds: ('RENT_ARREARS' | 'ANTI_SOCIAL')[]): CitizenPossessionClaim => ({
-        tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY',
-        grounds: { hasExcludedGrounds: 'YES', excludedGrounds },
-        rentArrears: { rentAmount: '100000' },
-      });
-      expect(normaliseClaim(excluded(['RENT_ARREARS', 'ANTI_SOCIAL'])).rentArrears).toEqual({ rentAmount: '100000' });
-      expect(normaliseClaim(excluded(['ANTI_SOCIAL'])).rentArrears).toBeUndefined();
+      const excluded = (excludedGrounds: ('RENT_ARREARS' | 'ANTI_SOCIAL')[]): CitizenPossessionClaim =>
+        withGrounds(
+          { tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY', rentDetails_CurrentRent: '100000' },
+          { hasExcludedGrounds: 'YES', excludedGrounds }
+        );
+      expect(normaliseClaim(excluded(['RENT_ARREARS', 'ANTI_SOCIAL'])).rentDetails_CurrentRent).toBe('100000');
+      expect(normaliseClaim(excluded(['ANTI_SOCIAL'])).rentDetails_CurrentRent).toBeUndefined();
     });
 
     it('drops the regulated grounds’ answers that are not asked, and whether rent is owed without Ground 1', () => {
-      const regulated = (
-        regulatedGrounds: ('REGULATED_GROUND_1' | 'REGULATED_GROUND_13')[]
-      ): CitizenPossessionClaim => ({
-        tenancy_PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
-        grounds: {
-          regulatedGrounds,
-          hasRentArrearsGrounds: 'YES',
-          rentArrearsGrounds: ['GROUND_8'],
-          hasOtherGrounds: 'YES',
-          otherGrounds: ['GROUND_6', 'OTHER'],
-          groundReasons: [REASON('GROUND_6')],
-        },
-        rentArrears: { rentAmount: '100000' },
-      });
+      const regulated = (regulatedGrounds: ('REGULATED_GROUND_1' | 'REGULATED_GROUND_13')[]): CitizenPossessionClaim =>
+        withGrounds(
+          { tenancy_PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY', rentDetails_CurrentRent: '100000' },
+          {
+            regulatedGrounds,
+            hasRentArrearsGrounds: 'YES',
+            rentArrearsGrounds: ['GROUND_8'],
+            hasOtherGrounds: 'YES',
+            otherGrounds: ['GROUND_6', 'OTHER'],
+            groundReasons: [REASON('GROUND_6')],
+          }
+        );
       const withGround1 = normaliseClaim(regulated(['REGULATED_GROUND_1']));
-      expect(withGround1.grounds).toEqual({
+      expect(groundsOf(withGround1)).toEqual({
         regulatedGrounds: ['REGULATED_GROUND_1'],
         hasRentArrearsGrounds: 'YES',
         otherGrounds: ['OTHER'],
       });
-      expect(withGround1.rentArrears).toEqual({ rentAmount: '100000' });
+      expect(withGround1.rentDetails_CurrentRent).toBe('100000');
       const without = normaliseClaim(regulated(['REGULATED_GROUND_13']));
-      expect(without.grounds).toEqual({ regulatedGrounds: ['REGULATED_GROUND_13'], otherGrounds: ['OTHER'] });
-      expect(without.rentArrears).toBeUndefined();
+      expect(groundsOf(without)).toEqual({ regulatedGrounds: ['REGULATED_GROUND_13'], otherGrounds: ['OTHER'] });
+      expect(without.rentDetails_CurrentRent).toBeUndefined();
     });
 
     it('keeps only the Other tenancy’s grounds, and the reasons of the grounds still asked one', () => {
-      const claim = normaliseClaim({
-        tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER',
-        grounds: {
-          hasRentArrearsGrounds: 'YES',
-          otherGrounds: ['GROUND_6'],
-          groundReasons: [REASON('GROUND_6')],
-          otherTenancyGrounds: ['RENT_ARREARS', 'ANTI_SOCIAL'],
-          otherTenancyGroundReasons: [REASON('ANTI_SOCIAL'), REASON('ABSOLUTE_GROUNDS'), REASON('RENT_ARREARS')],
-        },
-        rentArrears: { rentAmount: '100000' },
-      });
-      expect(claim.grounds).toEqual({
+      const claim = normaliseClaim(
+        withGrounds(
+          { tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER', rentDetails_CurrentRent: '100000' },
+          {
+            hasRentArrearsGrounds: 'YES',
+            otherGrounds: ['GROUND_6'],
+            groundReasons: [REASON('GROUND_6')],
+            otherTenancyGrounds: ['RENT_ARREARS', 'ANTI_SOCIAL'],
+            otherTenancyGroundReasons: [REASON('ANTI_SOCIAL'), REASON('ABSOLUTE_GROUNDS'), REASON('RENT_ARREARS')],
+          }
+        )
+      );
+      expect(groundsOf(claim)).toEqual({
         otherTenancyGrounds: ['RENT_ARREARS', 'ANTI_SOCIAL'],
         otherTenancyGroundReasons: [REASON('ANTI_SOCIAL')],
       });
-      expect(claim.rentArrears).toEqual({ rentAmount: '100000' });
+      expect(claim.rentDetails_CurrentRent).toBe('100000');
       expect(
-        normaliseClaim({
-          tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER',
-          grounds: { otherTenancyGrounds: ['ANTI_SOCIAL'] },
-          rentArrears: { rentAmount: '100000' },
-        }).rentArrears
+        normaliseClaim(
+          withGrounds(
+            { tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER', rentDetails_CurrentRent: '100000' },
+            { otherTenancyGrounds: ['ANTI_SOCIAL'] }
+          )
+        ).rentDetails_CurrentRent
       ).toBeUndefined();
     });
 
     it('drops the Other tenancy’s and the regulated tenancy’s grounds from any other tenancy', () => {
       expect(
-        normaliseClaim({
-          tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
-          grounds: {
-            hasRentArrearsGrounds: 'NO',
-            otherTenancyGrounds: ['ANTI_SOCIAL'],
-            otherTenancyGroundReasons: [REASON('ANTI_SOCIAL')],
-            regulatedGrounds: ['REGULATED_GROUND_1'],
-            regulatedGroundReasons: [REASON('REGULATED_GROUND_1')],
-          },
-        }).grounds
+        groundsOf(
+          normaliseClaim(
+            withGrounds(
+              { tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY' },
+              {
+                hasRentArrearsGrounds: 'NO',
+                otherTenancyGrounds: ['ANTI_SOCIAL'],
+                otherTenancyGroundReasons: [REASON('ANTI_SOCIAL')],
+                regulatedGrounds: ['REGULATED_GROUND_1'],
+                regulatedGroundReasons: [REASON('REGULATED_GROUND_1')],
+              }
+            )
+          )
+        )
       ).toEqual({ hasRentArrearsGrounds: 'NO' });
     });
   });
@@ -492,16 +538,19 @@ describe('restoreUnreadable', () => {
   it('puts back a saved answer the page could not read, and takes every answer it could', () => {
     expect(
       restoreUnreadable(
-        { rentArrears: { rentAmount: '100000', currentArrears: '5000' }, claimant: { firstName: 'Billy' } },
-        { rentArrears: { rentAmount: UNREADABLE, currentArrears: '6000' }, claimant: { firstName: 'Bill' } }
+        { rentDetails_CurrentRent: '100000', rentArrears_Total: '5000', claimant: { firstName: 'Billy' } },
+        { rentDetails_CurrentRent: UNREADABLE, rentArrears_Total: '6000', claimant: { firstName: 'Bill' } }
       )
-    ).toEqual({ rentArrears: { rentAmount: '100000', currentArrears: '6000' }, claimant: { firstName: 'Bill' } });
+    ).toEqual({ rentDetails_CurrentRent: '100000', rentArrears_Total: '6000', claimant: { firstName: 'Bill' } });
   });
 
   it('leaves an answer the claimant cleared cleared', () => {
     expect(
-      restoreUnreadable({ rentArrears: { recoverySteps: 'Letters' } }, { rentArrears: { recoverySteps: undefined } })
-    ).toEqual({ rentArrears: { recoverySteps: undefined } });
+      restoreUnreadable(
+        { rentArrears_RecoveryAttemptDetails: 'Letters' },
+        { rentArrears_RecoveryAttemptDetails: undefined }
+      )
+    ).toEqual({ rentArrears_RecoveryAttemptDetails: undefined });
   });
 
   it('drops an unreadable answer that had nothing saved', () => {
@@ -511,40 +560,48 @@ describe('restoreUnreadable', () => {
   });
 
   it('restores field by field inside the edited collection item, matched by id, by ground, or else by position', () => {
-    const saved = {
-      defendants: [
-        { id: 'a', value: { firstName: 'Ann' } },
-        { id: 'b', value: { firstName: 'Bob', lastName: 'Smith' } },
-      ],
-      rentArrears: { rentHistoryTable: [{ value: { datePaid: '2026-06-05', amountPaid: '100' } }] },
-      grounds: { groundReasons: [{ value: { ground: 'GROUND_2', reason: 'Mortgage' } }] },
-    };
-    const updated = {
-      defendants: [
-        { id: 'b', value: { firstName: 'Robert', lastName: UNREADABLE } },
-        { id: 'a', value: { firstName: 'Ann' } },
-      ],
-      rentArrears: { rentHistoryTable: [{ value: { datePaid: UNREADABLE, amountPaid: '200' } }] },
-      grounds: {
+    const saved = withGrounds(
+      {
+        defendants: [
+          { id: 'a', value: { firstName: 'Ann' } },
+          { id: 'b', value: { firstName: 'Bob', lastName: 'Smith' } },
+        ],
+        rentStatement: { rentHistoryTable: [{ value: { datePaid: '2026-06-05', amountPaid: '100' } }] },
+      },
+      { groundReasons: [{ value: { ground: 'GROUND_2', reason: 'Mortgage' } }] }
+    );
+    const updated = withGrounds(
+      {
+        defendants: [
+          { id: 'b', value: { firstName: 'Robert', lastName: UNREADABLE } },
+          { id: 'a', value: { firstName: 'Ann' } },
+        ],
+        rentStatement: { rentHistoryTable: [{ value: { datePaid: UNREADABLE, amountPaid: '200' } }] },
+      },
+      {
         groundReasons: [{ value: { ground: 'GROUND_1' } }, { value: { ground: 'GROUND_2', reason: UNREADABLE } }],
-      },
-    };
-    expect(restoreUnreadable(saved, updated)).toEqual({
-      defendants: [
-        { id: 'b', value: { firstName: 'Robert', lastName: 'Smith' } },
-        { id: 'a', value: { firstName: 'Ann' } },
-      ],
-      rentArrears: { rentHistoryTable: [{ value: { datePaid: '2026-06-05', amountPaid: '200' } }] },
-      grounds: {
-        groundReasons: [{ value: { ground: 'GROUND_1' } }, { value: { ground: 'GROUND_2', reason: 'Mortgage' } }],
-      },
-    });
+      }
+    );
+    expect(restoreUnreadable(saved, updated)).toEqual(
+      withGrounds(
+        {
+          defendants: [
+            { id: 'b', value: { firstName: 'Robert', lastName: 'Smith' } },
+            { id: 'a', value: { firstName: 'Ann' } },
+          ],
+          rentStatement: { rentHistoryTable: [{ value: { datePaid: '2026-06-05', amountPaid: '200' } }] },
+        },
+        {
+          groundReasons: [{ value: { ground: 'GROUND_1' } }, { value: { ground: 'GROUND_2', reason: 'Mortgage' } }],
+        }
+      )
+    );
   });
 
   it('takes a changed list of choices whole', () => {
-    expect(restoreUnreadable({ grounds: { otherGrounds: ['GROUND_1'] } }, { grounds: { otherGrounds: [] } })).toEqual({
-      grounds: { otherGrounds: [] },
-    });
+    expect(
+      restoreUnreadable(withGrounds({}, { otherGrounds: ['GROUND_1'] }), withGrounds({}, { otherGrounds: [] }))
+    ).toEqual(withGrounds({}, { otherGrounds: [] }));
   });
 });
 
@@ -657,10 +714,10 @@ describe('saveClaimDraft', () => {
     service.updateDraft.mockRejectedValue(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
     service.getCaseByIdForEvent.mockResolvedValue({
       id: CASE,
-      data: { citizenPossessionClaim: { draftVersion: 5, grounds: { otherGrounds: ['GROUND_14', 'GROUND_1A'] } } },
+      data: { citizenPossessionClaim: withGrounds({ draftVersion: 5 }, { otherGrounds: ['GROUND_14', 'GROUND_1A'] }) },
     });
     await expect(
-      saveClaimDraft(request(), { draftVersion: 4, grounds: { otherGrounds: ['GROUND_1A', 'GROUND_14'] } })
+      saveClaimDraft(request(), withGrounds({ draftVersion: 4 }, { otherGrounds: ['GROUND_1A', 'GROUND_14'] }))
     ).resolves.toBeUndefined();
   });
 
@@ -729,8 +786,8 @@ describe('answersChanged', () => {
     ).toBe(false);
     expect(
       answersChanged(
-        { grounds: { otherGrounds: ['GROUND_14', 'GROUND_1A'] } },
-        { grounds: { otherGrounds: ['GROUND_1A', 'GROUND_14'] } }
+        withGrounds({}, { otherGrounds: ['GROUND_14', 'GROUND_1A'] }),
+        withGrounds({}, { otherGrounds: ['GROUND_1A', 'GROUND_14'] })
       )
     ).toBe(false);
   });
@@ -789,22 +846,19 @@ describe('submitClaim', () => {
     await expect(submitClaim(request(), {})).rejects.toMatchObject({ reasons: ['DRAFT_CHANGED'] });
   });
 
-  it('reads the fee from the claim when the confirmation has none', async () => {
+  it('still asks for payment, without a fee, when the confirmation cannot be read', async () => {
     service.submitCaseEvent.mockResolvedValue({
       id: CASE,
-      data: { citizenPossessionClaim: { submission: { serviceRequestReference: 'SR-2', feeAmount: '40400' } } },
+      data: {},
       after_submit_callback_response: { confirmation_body: 'not json' },
     });
-    await expect(submitClaim(request(), {})).resolves.toEqual({
-      paymentRequired: true,
-      fee: { serviceRequestReference: 'SR-2', feeAmount: '40400' },
-    });
+    await expect(submitClaim(request(), {})).resolves.toEqual({ paymentRequired: true });
   });
 
-  it('gives no fee when Help with Fees covers it, even if the claim shows an earlier fee', async () => {
+  it('gives no fee when Help with Fees covers it', async () => {
     service.submitCaseEvent.mockResolvedValue({
       id: CASE,
-      data: { citizenPossessionClaim: { submission: { serviceRequestReference: 'SR-2', feeAmount: '40400' } } },
+      data: {},
       after_submit_callback_response: { confirmation_body: JSON.stringify({ paymentRequired: false }) },
     });
     await expect(submitClaim(request(), {})).resolves.toEqual({ paymentRequired: false });

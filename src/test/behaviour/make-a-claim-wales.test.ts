@@ -4,6 +4,7 @@
 import { JSDOM } from 'jsdom';
 
 import { type TestApp, bootMakeAClaim, claimPath, givenClaim, storedClaim } from './makeAClaimHarness';
+import { groundsOf, withGrounds } from './makeAClaimHarness';
 
 /**
  * A claim for a property in Wales: the occupation contract (HDPI-10224), the mandatory documents and where a claim
@@ -244,7 +245,7 @@ describe('the Wales private landlord questions and where a claim cannot continue
 
   it('gives a written terms example for the written terms file name', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...WALES_CLAIM, tenancy: { writtenTermsServed: 'YES', writtenTermsAvailable: 'YES' } });
+    givenClaim({ ...WALES_CLAIM, welshCompliance: { writtenTermsServed: 'YES', writtenTermsAvailable: 'YES' } });
     const upload = text((await app.get(claimPath('upload-written-terms'))).text);
     expect(upload).toContain("For example, 'written terms - 15 Garden Drive'");
     expect(upload).not.toContain('Receipt of payment');
@@ -252,17 +253,23 @@ describe('the Wales private landlord questions and where a claim cannot continue
 
   it('lists the grounds on check your answers in the order the grounds page shows them', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...WALES_CLAIM,
-      grounds: {
-        // pcs-api returns the chosen grounds in any order.
-        walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160', 'ANTISOCIAL_BEHAVIOUR_S157', 'RENT_ARREARS_S157'],
-        walesEstateManagementGrounds: ['BUILDING_WORKS'],
-        walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'],
-        otherGrounds: ['OTHER'],
-        otherGroundsDetails: 'Subletting',
-      },
-    });
+    givenClaim(
+      withGrounds(
+        { ...WALES_CLAIM },
+        {
+          // pcs-api returns the chosen grounds in any order.
+          walesDiscretionaryGrounds: [
+            'ESTATE_MANAGEMENT_GROUNDS_S160',
+            'ANTISOCIAL_BEHAVIOUR_S157',
+            'RENT_ARREARS_S157',
+          ],
+          walesEstateManagementGrounds: ['BUILDING_WORKS'],
+          walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'],
+          otherGrounds: ['OTHER'],
+          otherGroundsDetails: 'Subletting',
+        }
+      )
+    );
 
     const summary = text((await app.get(claimPath('tenancy-cya'))).text);
     const order = [
@@ -280,7 +287,7 @@ describe('the Wales private landlord questions and where a claim cannot continue
 
   it('asks how the written terms were served, then for a copy', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...WALES_CLAIM, tenancy: { ...WALES_CLAIM.tenancy, writtenTermsServed: 'YES' } });
+    givenClaim({ ...WALES_CLAIM, welshCompliance: { ...WALES_CLAIM.welshCompliance, writtenTermsServed: 'YES' } });
 
     const method = await page(claimPath('written-terms-method'));
     expect(heading(method) ?? text(method.querySelector('legend')?.innerHTML ?? '')).toContain(
@@ -296,7 +303,7 @@ describe('the Wales private landlord questions and where a claim cannot continue
         })
       ).location
     ).toMatch(toStep('written-terms-available'));
-    expect(storedClaim().tenancy.writtenTermsService).toMatchObject({
+    expect(storedClaim().welshCompliance.writtenTermsService).toMatchObject({
       methods: ['FIRST_CLASS_POST'],
       postedDate: '2022-09-20',
     });
@@ -329,14 +336,14 @@ describe('the Wales private landlord questions and where a claim cannot continue
 
   it('stops a section 178 claim whose document was not served, but not a claim on other grounds', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...WALES_CLAIM, grounds: { walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'] } });
+    givenClaim(withGrounds({ ...WALES_CLAIM }, { walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'] }));
     const notServed = {
       energyPerformanceServed: 'no',
       'energyPerformanceServed.noEnergyPerformanceServedReason': 'Not issued',
     };
     expect((await app.post(claimPath('epc-served'), notServed)).location).toMatch(toStep('gas-safety-available'));
 
-    givenClaim({ ...WALES_CLAIM, grounds: { walesMandatoryGrounds: ['LANDLORD_NOTICE_PERIODIC_S178'] } });
+    givenClaim(withGrounds({ ...WALES_CLAIM }, { walesMandatoryGrounds: ['LANDLORD_NOTICE_PERIODIC_S178'] }));
     expect((await app.post(claimPath('epc-served'), notServed)).location).toBe(
       `${claimPath('cannot-continue')}?reason=MANDATORY_DOCUMENT_MISSING&from=epc-served`
     );
@@ -447,33 +454,35 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
     expect(heading(await page(claimPath('upload-eicr')))).toBe(
       'Upload Electrical Installation Condition Report (EICR)'
     );
-    expect(storedClaim().tenancy).toMatchObject({
-      hasEnergyPerformanceCertificate: 'YES',
-      hasGasSafetyReport: 'NO',
-      noGasSafetyReportReason: 'No gas at the property',
-      hasElectricalInstallationConditionReport: 'YES',
+    expect(storedClaim()).toMatchObject({
+      walesDocs_HasEnergyPerformanceCertificate: 'YES',
+      walesDocs_HasGasSafetyReport: 'NO',
+      walesDocs_NoGasReportReason: 'No gas at the property',
+      walesDocs_HasElectricalInstallationConditionReport: 'YES',
     });
-    expect(storedClaim().tenancy.energyPerformanceDocuments).toBeUndefined();
+    expect(storedClaim().walesDocs_EnergyPerformance).toBeUndefined();
   });
 
   it('shows the required documents on their own summary, apart from the tenancy', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...WALES_CLAIM,
-      occupationLicenceDetailsWales: {
-        occupationLicenceTypeWales: 'STANDARD_CONTRACT',
-        licenceStartDate: '2022-09-27',
-        hasCopyOfLicence: 'NO',
-        reasonsForNoLicenceDocuments: 'Lost',
-      },
-      tenancy: {
-        hasEnergyPerformanceCertificate: 'NO',
-        noEnergyPerformanceCertificateReason: 'Not issued',
-        hasGasSafetyReport: 'YES',
-        gasSafetyReportDocuments: STATEMENT_DOCUMENTS.map(({ value }) => ({ value: value.document })),
-      },
-      grounds: { hasRentArrearsGrounds: 'NO', walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'] },
-    });
+    givenClaim(
+      withGrounds(
+        {
+          ...WALES_CLAIM,
+          occupationLicenceDetailsWales: {
+            occupationLicenceTypeWales: 'STANDARD_CONTRACT',
+            licenceStartDate: '2022-09-27',
+            hasCopyOfLicence: 'NO',
+            reasonsForNoLicenceDocuments: 'Lost',
+          },
+          walesDocs_HasEnergyPerformanceCertificate: 'NO',
+          walesDocs_NoEpcReason: 'Not issued',
+          walesDocs_HasGasSafetyReport: 'YES',
+          walesDocs_GasSafetyReport: STATEMENT_DOCUMENTS.map(({ value }) => ({ value: value.document })),
+        },
+        { hasRentArrearsGrounds: 'NO', walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'] }
+      )
+    );
 
     const documents = text((await app.get(claimPath('wales-documents-cya'))).text);
     expect(documents).toMatch(/Can you upload a copy of the energy performance certificate\? No\s*Not issued/);
@@ -488,11 +497,11 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
     givenClaim({
       ...WALES_CLAIM,
       occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'STANDARD_CONTRACT' },
-      tenancy: {
+      welshCompliance: {
         writtenTermsServed: 'YES',
         writtenTermsService: { methods: ['EMAIL'], emailedTo: 'holder@example.com', emailedDate: '2022-09-20' },
         energyPerformanceServed: 'YES',
-        energyPerformanceService: { methods: ['PERMITTED_PLACE'], deliveredDate: '2022-09-21' },
+        energyPerformanceService: { methods: ['DELIVERED_PERMITTED_PLACE'], deliveredDate: '2022-09-21' },
         gasSafetyReportServed: 'YES',
         gasSafetyReportService: {
           methods: ['PERSONALLY_HANDED'],
@@ -586,7 +595,7 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
       walesMandatoryGrounds: ['SERIOUS_ARREARS_PERIODIC_S181', 'LANDLORD_BREAK_CLAUSE_S199'],
     });
     expect(saved.location).toBe(`${claimPath('ground-reason')}?nav=1`);
-    expect(storedClaim().grounds).toMatchObject({
+    expect(groundsOf(storedClaim())).toMatchObject({
       hasRentArrearsGrounds: 'YES',
       walesDiscretionaryGrounds: ['RENT_ARREARS_S157', 'ESTATE_MANAGEMENT_GROUNDS_S160'],
       walesMandatoryGrounds: ['SERIOUS_ARREARS_PERIODIC_S181', 'LANDLORD_BREAK_CLAUSE_S199'],
@@ -600,6 +609,13 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
           groundReason: 'Building works',
         })
       ).location
+    ).toBe(`${claimPath('ground-reason')}?ground=SERIOUS_ARREARS_PERIODIC_S181`);
+    expect(
+      (
+        await app.post(`${claimPath('ground-reason')}?ground=SERIOUS_ARREARS_PERIODIC_S181`, {
+          groundReason: 'Seriously in arrears',
+        })
+      ).location
     ).toBe(`${claimPath('ground-reason')}?ground=LANDLORD_BREAK_CLAUSE_S199`);
     expect(
       (
@@ -608,25 +624,30 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
         })
       ).location
     ).toMatch(toStep('tenancy-cya'));
-    expect(storedClaim().grounds.walesGroundReasons).toEqual([
+    expect(groundsOf(storedClaim()).walesGroundReasons).toEqual([
       expect.objectContaining({ value: { ground: 'BUILDING_WORKS', reason: 'Building works' } }),
+      expect.objectContaining({ value: { ground: 'SERIOUS_ARREARS_PERIODIC_S181', reason: 'Seriously in arrears' } }),
       expect.objectContaining({ value: { ground: 'LANDLORD_BREAK_CLAUSE_S199', reason: 'Break clause used' } }),
     ]);
-    expect(storedClaim().grounds.groundReasons).toBeUndefined();
+    expect(groundsOf(storedClaim()).groundReasons).toBeUndefined();
   });
 
   it('shows the rent arrears task for a Wales rent arrears ground, and not for the other grounds', async () => {
     app = await bootMakeAClaim();
     const tasks = async () => text((await app.get(claimPath('task-list'))).text);
-    givenClaim({
-      ...WALES_CLAIM,
-      grounds: { hasRentArrearsGrounds: 'YES', walesMandatoryGrounds: ['SERIOUS_ARREARS_FIXED_TERM_S187'] },
-    });
+    givenClaim(
+      withGrounds(
+        { ...WALES_CLAIM },
+        { hasRentArrearsGrounds: 'YES', walesMandatoryGrounds: ['SERIOUS_ARREARS_FIXED_TERM_S187'] }
+      )
+    );
     expect(await tasks()).toContain('Proof of rent arrears');
-    givenClaim({
-      ...WALES_CLAIM,
-      grounds: { hasRentArrearsGrounds: 'NO', walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'] },
-    });
+    givenClaim(
+      withGrounds(
+        { ...WALES_CLAIM },
+        { hasRentArrearsGrounds: 'NO', walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'] }
+      )
+    );
     expect(await tasks()).not.toContain('Proof of rent arrears');
   });
 });
@@ -647,7 +668,7 @@ describe('grounds for possession on an Other occupation contract in Wales', () =
       licenceStartDate: '2018-01-15',
       hasCopyOfLicence: 'NO',
     },
-    tenancy: { hasElectricalInstallationConditionReport: 'NO' },
+    walesDocs_HasElectricalInstallationConditionReport: 'NO',
   };
 
   const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
@@ -706,16 +727,18 @@ describe('grounds for possession on an Other occupation contract in Wales', () =
 
   it('shows the saved grounds and reasons again (AC45, AC35)', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...WALES_OTHER,
-      grounds: {
-        otherTenancyGrounds: ['BREACH_OF_THE_TENANCY', 'OTHER'],
-        otherTenancyGroundReasons: [
-          { id: 'a', value: { ground: 'BREACH_OF_THE_TENANCY', reason: 'Pets kept against the agreement' } },
-          { id: 'b', value: { ground: 'OTHER', reason: 'Unlicensed occupier' } },
-        ],
-      },
-    });
+    givenClaim(
+      withGrounds(
+        { ...WALES_OTHER },
+        {
+          otherTenancyGrounds: ['BREACH_OF_THE_TENANCY', 'OTHER'],
+          otherTenancyGroundReasons: [
+            { id: 'a', value: { ground: 'BREACH_OF_THE_TENANCY', reason: 'Pets kept against the agreement' } },
+            { id: 'b', value: { ground: 'OTHER', reason: 'Unlicensed occupier' } },
+          ],
+        }
+      )
+    );
     const grounds = await page(claimPath('other-tenancy-grounds'));
     expect(
       [...grounds.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.getAttribute('value'))
@@ -779,7 +802,7 @@ describe('grounds for possession on a secure or standard contract in Wales', () 
     });
     expect(refused.location).toBeUndefined();
     expect(text(refused.text)).toContain('Select at least one ground for possession');
-    expect(storedClaim().grounds?.walesMandatoryGrounds).toBeUndefined();
+    expect(groundsOf(storedClaim())?.walesMandatoryGrounds).toBeUndefined();
   });
 
   it.each([
@@ -824,7 +847,7 @@ describe('grounds for possession on a secure or standard contract in Wales', () 
       walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'],
     });
     expect(saved.location).toBe(`${claimPath('ground-reason')}?nav=1`);
-    expect(storedClaim().grounds.walesEstateManagementGrounds).toEqual(['RESERVE_SUCCESSORS', 'BUILDING_WORKS']);
+    expect(groundsOf(storedClaim()).walesEstateManagementGrounds).toEqual(['RESERVE_SUCCESSORS', 'BUILDING_WORKS']);
     const first = await page(claimPath('ground-reason'));
     expect(first.querySelector('h1')?.textContent?.trim()).toBe(
       'Why are you making a claim for possession under Building works (ground A)?'
@@ -866,13 +889,15 @@ describe('grounds for possession on a secure or standard contract in Wales', () 
 
   it('shows the saved estate management grounds again (AC17)', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...WALES,
-      grounds: {
-        walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'],
-        walesEstateManagementGrounds: ['BUILDING_WORKS'],
-      },
-    });
+    givenClaim(
+      withGrounds(
+        { ...WALES },
+        {
+          walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'],
+          walesEstateManagementGrounds: ['BUILDING_WORKS'],
+        }
+      )
+    );
     const grounds = await page(claimPath('wales-grounds'));
     expect(
       [...grounds.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.getAttribute('value'))
@@ -881,49 +906,54 @@ describe('grounds for possession on a secure or standard contract in Wales', () 
 
   it('deletes the estate management grounds and their reasons when section 160 is unticked (AC31)', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...WALES,
-      grounds: {
-        walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'],
-        walesEstateManagementGrounds: ['BUILDING_WORKS'],
-        walesGroundReasons: [{ id: 'a', value: { ground: 'BUILDING_WORKS', reason: 'Works' } }],
-      },
-    });
+    givenClaim(
+      withGrounds(
+        { ...WALES },
+        {
+          walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'],
+          walesEstateManagementGrounds: ['BUILDING_WORKS'],
+          walesGroundReasons: [{ id: 'a', value: { ground: 'BUILDING_WORKS', reason: 'Works' } }],
+        }
+      )
+    );
     await app.post(claimPath('wales-grounds'), { walesDiscretionaryGrounds: ['OTHER_BREACH_OF_CONTRACT_S157'] });
-    expect(storedClaim().grounds.walesEstateManagementGrounds ?? []).toEqual([]);
-    expect(storedClaim().grounds.walesGroundReasons).toEqual([]);
+    expect(groundsOf(storedClaim()).walesEstateManagementGrounds ?? []).toEqual([]);
+    expect(groundsOf(storedClaim()).walesGroundReasons).toBeUndefined();
   });
 
   it('deletes the grounds a secure contract does not offer on changing from a standard contract (AC34)', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...WALES,
-      grounds: {
-        hasRentArrearsGrounds: 'YES',
-        walesMandatoryGrounds: [
-          'LANDLORD_NOTICE_PERIODIC_S178',
-          'SERIOUS_ARREARS_PERIODIC_S181',
-          'LANDLORD_BREAK_CLAUSE_S199',
-        ],
-        walesGroundReasons: [
-          { id: 'a', value: { ground: 'LANDLORD_NOTICE_PERIODIC_S178', reason: 'Notice' } },
-          { id: 'b', value: { ground: 'LANDLORD_BREAK_CLAUSE_S199', reason: 'Break' } },
-        ],
-      },
-      rentArrears: { rentAmount: '100000' },
-    });
+    givenClaim(
+      withGrounds(
+        { ...WALES, rentDetails_CurrentRent: '100000' },
+        {
+          hasRentArrearsGrounds: 'YES',
+          walesMandatoryGrounds: [
+            'LANDLORD_NOTICE_PERIODIC_S178',
+            'SERIOUS_ARREARS_PERIODIC_S181',
+            'LANDLORD_BREAK_CLAUSE_S199',
+          ],
+          walesGroundReasons: [
+            { id: 'a', value: { ground: 'LANDLORD_NOTICE_PERIODIC_S178', reason: 'Notice' } },
+            { id: 'b', value: { ground: 'LANDLORD_BREAK_CLAUSE_S199', reason: 'Break' } },
+          ],
+        }
+      )
+    );
     await app.post(claimPath('occupation-contract-type'), { occupationContractType: 'SECURE_CONTRACT' });
-    expect(storedClaim().grounds).toEqual({
+    expect(groundsOf(storedClaim())).toEqual({
       hasRentArrearsGrounds: 'NO',
       walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'],
-      walesGroundReasons: [{ id: 'b', value: { ground: 'LANDLORD_BREAK_CLAUSE_S199', reason: 'Break' } }],
+      walesGroundReasons: [
+        { id: 'LANDLORD_BREAK_CLAUSE_S199', value: { ground: 'LANDLORD_BREAK_CLAUSE_S199', reason: 'Break' } },
+      ],
     });
-    expect(storedClaim().rentArrears).toBeUndefined();
+    expect(storedClaim().rentDetails_CurrentRent).toBeUndefined();
 
     await app.post(claimPath('occupation-contract-type'), {
       occupationContractType: 'OTHER',
       'occupationContractType.otherOccupationContractDetails': 'Licence',
     });
-    expect(storedClaim().grounds ?? {}).toEqual({});
+    expect(groundsOf(storedClaim()) ?? {}).toEqual({});
   });
 });

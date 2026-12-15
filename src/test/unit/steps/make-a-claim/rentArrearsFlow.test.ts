@@ -3,6 +3,7 @@ import type { Request } from 'express';
 import { getNextStep, getPreviousStep } from '../../../../main/modules/steps/flow';
 import { CcdCaseModel } from '../../../../main/services/ccdCaseData.model';
 import type { CitizenPossessionClaim } from '../../../../main/services/citizenPossessionClaim.interface';
+import { groundsOf, withGrounds } from '../../../../main/services/citizenPossessionClaim.interface';
 import { flowConfig } from '../../../../main/steps/make-a-claim/flow.config';
 
 function requestFor(claim: CitizenPossessionClaim): Request {
@@ -15,32 +16,36 @@ function requestFor(claim: CitizenPossessionClaim): Request {
   return req;
 }
 
+/** The claim, with rent owed when it has no grounds of its own. */
+const withDefaultGrounds = (claim: CitizenPossessionClaim) =>
+  Object.keys(groundsOf(claim)).length ? claim : withGrounds(claim, { hasRentArrearsGrounds: 'YES' });
+
 const next = (claim: CitizenPossessionClaim, step: string) =>
-  getNextStep(requestFor({ grounds: { hasRentArrearsGrounds: 'YES' }, ...claim }), step, flowConfig, {});
+  getNextStep(requestFor(withDefaultGrounds(claim)), step, flowConfig, {});
 
 const previous = (claim: CitizenPossessionClaim, step: string) =>
-  getPreviousStep(requestFor({ grounds: { hasRentArrearsGrounds: 'YES' }, ...claim }), step, flowConfig, {});
+  getPreviousStep(requestFor(withDefaultGrounds(claim)), step, flowConfig, {});
 
 describe('the rent arrears pages', () => {
   it.each([
     ['rent-arrears', {}, 'rent-amount'],
     ['rent-amount', {}, 'rent-frequency'],
-    ['rent-frequency', { rentArrears: { rentFrequency: 'OTHER' } }, 'rent-payment-pattern'],
-    ['rent-frequency', { rentArrears: { rentFrequency: 'MONTHLY' } }, 'current-arrears'],
-    ['rent-payment-pattern', { rentArrears: { rentFrequency: 'OTHER' } }, 'current-arrears'],
+    ['rent-frequency', { rentDetails_Frequency: 'OTHER' }, 'rent-payment-pattern'],
+    ['rent-frequency', { rentDetails_Frequency: 'MONTHLY' }, 'current-arrears'],
+    ['rent-payment-pattern', { rentDetails_Frequency: 'OTHER' }, 'current-arrears'],
     ['current-arrears', { noticeServed: 'Yes' }, 'money-judgment'],
     ['current-arrears', { noticeServed: 'No' }, 'money-judgment'],
     ['money-judgment', {}, 'recovery-steps'],
     ['recovery-steps', {}, 'rent-summary'],
-    ['rent-summary', { rentArrears: { rentFrequency: 'MONTHLY' } }, 'arrears-proof'],
+    ['rent-summary', { rentDetails_Frequency: 'MONTHLY' }, 'arrears-proof'],
     [
       'arrears-proof',
-      { rentArrears: { rentFrequency: 'MONTHLY', proofType: 'UPLOAD_STATEMENT' } },
+      { rentDetails_Frequency: 'MONTHLY', rentArrears_ProofType: 'UPLOAD_STATEMENT' },
       'upload-rent-statement',
     ],
     [
       'upload-rent-statement',
-      { rentArrears: { rentFrequency: 'MONTHLY', proofType: 'UPLOAD_STATEMENT' } },
+      { rentDetails_Frequency: 'MONTHLY', rentArrears_ProofType: 'UPLOAD_STATEMENT' },
       'arrears-cya',
     ],
   ] as [string, CitizenPossessionClaim, string][])('goes from %s with %j to %s', async (step, claim, expected) => {
@@ -48,29 +53,33 @@ describe('the rent arrears pages', () => {
   });
 
   it('asks the rent due day for monthly rent and the due weekday for weekly rent after Create a rent statement', async () => {
-    const monthly: CitizenPossessionClaim = { rentArrears: { rentFrequency: 'MONTHLY', proofType: 'TABLE' } };
+    const monthly: CitizenPossessionClaim = { rentDetails_Frequency: 'MONTHLY', rentArrears_ProofType: 'TABLE' };
     await expect(next(monthly, 'arrears-proof')).resolves.toBe('rent-due-day');
     await expect(next(monthly, 'rent-due-day')).resolves.toBe('statement-period');
-    const weekly: CitizenPossessionClaim = { rentArrears: { rentFrequency: 'WEEKLY', proofType: 'TABLE' } };
+    const weekly: CitizenPossessionClaim = { rentDetails_Frequency: 'WEEKLY', rentArrears_ProofType: 'TABLE' };
     await expect(next(weekly, 'arrears-proof')).resolves.toBe('rent-due-weekday');
     await expect(next(weekly, 'rent-due-weekday')).resolves.toBe('statement-period');
   });
 
   it('creates a rent statement from the start date, then shows it', async () => {
-    const table: CitizenPossessionClaim = { rentArrears: { rentFrequency: 'WEEKLY', proofType: 'TABLE' } };
+    const table: CitizenPossessionClaim = { rentDetails_Frequency: 'WEEKLY', rentArrears_ProofType: 'TABLE' };
     await expect(next(table, 'statement-period')).resolves.toBe('rent-statement');
     await expect(next(table, 'rent-statement')).resolves.toBe('arrears-cya');
   });
 
   it('asks for an upload, not a created statement, for Upload a rent statement', async () => {
-    const upload: CitizenPossessionClaim = { rentArrears: { rentFrequency: 'MONTHLY', proofType: 'UPLOAD_STATEMENT' } };
+    const upload: CitizenPossessionClaim = {
+      rentDetails_Frequency: 'MONTHLY',
+      rentArrears_ProofType: 'UPLOAD_STATEMENT',
+    };
     await expect(next(upload, 'arrears-proof')).resolves.toBe('upload-rent-statement');
     await expect(next(upload, 'upload-rent-statement')).resolves.toBe('arrears-cya');
   });
 
   it('skips the upload or create page for an informal arrangement, which goes straight to the upload', async () => {
     const informal: CitizenPossessionClaim = {
-      rentArrears: { rentFrequency: 'OTHER', rentPaymentPattern: 'INFORMAL' },
+      rentDetails_Frequency: 'OTHER',
+      rentStatement: { rentPaymentPattern: 'INFORMAL' },
     };
     await expect(next(informal, 'rent-summary')).resolves.toBe('upload-rent-statement');
     await expect(next(informal, 'upload-rent-statement')).resolves.toBe('arrears-cya');
@@ -78,21 +87,25 @@ describe('the rent arrears pages', () => {
 
   it('offers rent paid at fixed intervals the upload or create page, and asks the interval to create one', async () => {
     const fixed: CitizenPossessionClaim = {
-      rentArrears: { rentFrequency: 'OTHER', rentPaymentPattern: 'FIXED_INTERVALS' },
+      rentDetails_Frequency: 'OTHER',
+      rentStatement: { rentPaymentPattern: 'FIXED_INTERVALS' },
     };
     await expect(next(fixed, 'rent-summary')).resolves.toBe('arrears-proof');
     const create: CitizenPossessionClaim = {
-      rentArrears: { ...fixed.rentArrears, proofType: 'TABLE', rentIntervalCount: 3, rentIntervalUnit: 'MONTHS' },
+      ...fixed,
+      rentArrears_ProofType: 'TABLE',
+      rentStatement: { ...fixed.rentStatement, rentIntervalCount: 3, rentIntervalUnit: 'MONTHS' },
     };
     await expect(next(create, 'arrears-proof')).resolves.toBe('rent-interval');
     await expect(next(create, 'rent-interval')).resolves.toBe('statement-period');
-    const upload: CitizenPossessionClaim = { rentArrears: { ...fixed.rentArrears, proofType: 'UPLOAD_STATEMENT' } };
+    const upload: CitizenPossessionClaim = { ...fixed, rentArrears_ProofType: 'UPLOAD_STATEMENT' };
     await expect(next(upload, 'arrears-proof')).resolves.toBe('upload-rent-statement');
   });
 
   it('goes back through the rent arrears questions in order', async () => {
     const other: CitizenPossessionClaim = {
-      rentArrears: { rentFrequency: 'OTHER', rentPaymentPattern: 'INFORMAL' },
+      rentDetails_Frequency: 'OTHER',
+      rentStatement: { rentPaymentPattern: 'INFORMAL' },
       noticeServed: 'Yes',
     };
     await expect(previous(other, 'upload-rent-statement')).resolves.toBe('rent-summary');

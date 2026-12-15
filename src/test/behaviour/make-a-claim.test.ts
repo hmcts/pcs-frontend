@@ -14,6 +14,7 @@ import {
   givenClaim,
   storedClaim,
 } from './makeAClaimHarness';
+import { withGrounds } from './makeAClaimHarness';
 
 const PROPERTY = {
   'property-addressLine1': '15 Garden Drive',
@@ -1042,7 +1043,7 @@ describe('once the claim is created', () => {
 });
 
 describe('the task list', () => {
-  const RENT_ARREARS_CLAIM = { grounds: { hasRentArrearsGrounds: 'YES' } };
+  const RENT_ARREARS_CLAIM = withGrounds({}, { hasRentArrearsGrounds: 'YES' });
 
   const taskList = async () => new JSDOM((await app.get(claimPath('task-list'))).text).window.document;
 
@@ -1097,8 +1098,8 @@ describe('the task list', () => {
   });
 
   it.each([
-    ['Yes', { grounds: { hasRentArrearsGrounds: 'YES' } }, true],
-    ['No', { grounds: { hasRentArrearsGrounds: 'NO' } }, false],
+    ['Yes', withGrounds({}, { hasRentArrearsGrounds: 'YES' }), true],
+    ['No', withGrounds({}, { hasRentArrearsGrounds: 'NO' }), false],
     ['not answered', {}, false],
   ])('shows Proof of rent arrears only for a rent arrears claim (%s)', async (_answer, claim, shown) => {
     app = await bootMakeAClaim();
@@ -1137,14 +1138,18 @@ describe('the task list', () => {
 
   it('confirms the tenancy and the notice sections separately', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
-      tenancy_TenancyLicenceDate: '2022-09-27',
-      tenancy_HasCopyOfTenancyLicence: 'NO',
-      tenancy_ReasonsForNoTenancyLicenceDocuments: 'Lost in a flood',
-      grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['OTHER'], otherGroundsDetails: 'Subletting' },
-      confirmedSections: ['tenancy-cya'],
-    });
+    givenClaim(
+      withGrounds(
+        {
+          tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+          tenancy_TenancyLicenceDate: '2022-09-27',
+          tenancy_HasCopyOfTenancyLicence: 'NO',
+          tenancy_ReasonsForNoTenancyLicenceDocuments: 'Lost in a flood',
+          confirmedSections: ['tenancy-cya'],
+        },
+        { hasRentArrearsGrounds: 'NO', otherGrounds: ['OTHER'], otherGroundsDetails: 'Subletting' }
+      )
+    );
     const page = await taskList();
     expect(statusOf(page, 'About the tenancy and your grounds for possession')).toBe('Done');
     expect(statusOf(page, 'About the notice you served')).toBe('Available');

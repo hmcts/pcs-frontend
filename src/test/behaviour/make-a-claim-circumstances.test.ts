@@ -83,7 +83,7 @@ describe('the defendants’ circumstances', () => {
       defendantCircumstances: 'The tenant has lost their job',
     });
     expect(saved.location).toBe(`${claimPath('claimant-circumstances')}?nav=1`);
-    expect(storedClaim().defendantCircumstances?.defendantCircumstancesInfo).toBe('The tenant has lost their job');
+    expect(storedClaim().defendantCircumstancesInfo).toBe('The tenant has lost their job');
     expect((await page(claimPath('defendant-circumstances'))).querySelector('textarea')?.textContent).toContain(
       'The tenant has lost their job'
     );
@@ -94,7 +94,7 @@ describe('the defendants’ circumstances', () => {
     givenClaim(STARTED);
     const saved = await app.post(claimPath('defendant-circumstances'), { defendantCircumstances: '' });
     expect(saved.location).toBe(`${claimPath('claimant-circumstances')}?nav=1`);
-    expect(storedClaim().defendantCircumstances?.defendantCircumstancesInfo).toBe('');
+    expect(storedClaim().defendantCircumstancesInfo).toBe('');
     expect(storedClaim().defendantCircumstancesAnswered).toBe('YES');
   });
 
@@ -167,14 +167,14 @@ describe('your circumstances', () => {
 
 describe('the circumstances check your answers page', () => {
   const BOTH_BLANK = {
-    defendantCircumstances: { defendantCircumstancesInfo: '' },
+    defendantCircumstancesInfo: '',
     claimantCircumstances: { claimantCircumstancesDetails: '' },
   } as const;
   const BOTH_ANSWERED = { defendantCircumstancesAnswered: 'YES', claimantCircumstancesAnswered: 'YES' } as const;
   const ANSWERED = {
     ...STARTED,
 
-    defendantCircumstances: { defendantCircumstancesInfo: 'The tenant has lost their job' },
+    defendantCircumstancesInfo: 'The tenant has lost their job',
     claimantCircumstances: { claimantCircumstancesDetails: '' },
     ...BOTH_ANSWERED,
   };
@@ -200,7 +200,7 @@ describe('the circumstances check your answers page', () => {
 
   it('says Not answered for a page that was never continued from', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...STARTED, defendantCircumstances: { defendantCircumstancesInfo: 'Half written' } });
+    givenClaim({ ...STARTED, defendantCircumstancesInfo: 'Half written' });
     const rows = await rowsOf(claimPath('situation-cya'));
     expect(rows.map(row => row.value)).toEqual(['Half written', 'Not answered']);
   });
@@ -234,7 +234,7 @@ describe('the circumstances check your answers page', () => {
     expect(await circumstancesStatus()).toBe('In progress');
     givenClaim({
       ...STARTED,
-      defendantCircumstances: { defendantCircumstancesInfo: '' },
+      defendantCircumstancesInfo: '',
       defendantCircumstancesAnswered: 'YES',
       confirmedSections: ['situation-cya'],
     });

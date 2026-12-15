@@ -64,12 +64,12 @@ interface ClaimFeeDetails {
 
 /** The fee for a submitted claim, as pcs-api keeps it on the case, or as the submit gave it when the case does not show it yet. */
 function claimFeeFor(req: Request, ccdCase: CcdCase, caseReference: string): ClaimFeeDetails | undefined {
-  const submission = ccdCase.data.citizenPossessionClaim?.submission;
-  const paid = submission?.paymentStatus === 'PAID';
-  if (submission?.serviceRequestReference && submission.feeAmount) {
+  const claimFee = ccdCase.data.claimFee;
+  const paid = claimFee?.paymentStatus === 'PAID';
+  if (claimFee?.serviceRequestReference && claimFee.feeAmount) {
     return {
-      serviceRequestReference: submission.serviceRequestReference,
-      feeAmountInPence: submission.feeAmount,
+      serviceRequestReference: claimFee.serviceRequestReference,
+      feeAmountInPence: claimFee.feeAmount,
       paid,
     };
   }
@@ -131,7 +131,7 @@ interface ClaimFeeState extends CardPaymentOutcome {
  * has it. A fee the case shows as paid needs no look at the card payments.
  */
 async function claimFeeState(req: Request, ccdCase: CcdCase, caseReference: string): Promise<ClaimFeeState> {
-  if (ccdCase.data.citizenPossessionClaim?.submission?.helpWithFeesReference) {
+  if (ccdCase.data.claimFee?.helpWithFeesReference) {
     return { feeMissing: false };
   }
   const fee = claimFeeFor(req, ccdCase, caseReference);

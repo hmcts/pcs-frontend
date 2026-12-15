@@ -8,6 +8,13 @@ import { type AddressInfo } from 'node:net';
 
 import express, { type Express, type Request, type Response } from 'express';
 
+import {
+  type CitizenGrounds,
+  type CitizenPossessionClaim,
+  groundsOf as claimGroundsOf,
+  withGrounds as claimWithGrounds,
+} from '../../main/services/citizenPossessionClaim.interface';
+
 export const CASE_REFERENCE = '1777027600017761';
 export const CARD_PAYMENT_INTERNAL_REFERENCE = 'internal-1';
 
@@ -15,6 +22,7 @@ export interface StoredCase {
   state?: string;
   propertyAddress?: Record<string, string>;
   citizenPossessionClaim?: Record<string, unknown>;
+  claimFee?: Record<string, unknown>;
 }
 
 /** What CCD holds and what it was asked, for a test to set up and inspect. */
@@ -166,7 +174,9 @@ function ccdStub(): Express {
     if (req.params.event === 'citizenMakePossessionClaim' && ccd.stored.state !== 'AWAITING_SUBMISSION_TO_HMCTS') {
       return res.status(422).json({ message: 'The case status did not qualify for the event' });
     }
-    res.json({ token: `${req.params.event}-token`, case_details: { case_data: ccd.stored } });
+    // The claim fee is on no event's pages, so an event start does not return it.
+    const { claimFee: _claimFee, ...caseData } = ccd.stored;
+    res.json({ token: `${req.params.event}-token`, case_details: { case_data: caseData } });
   });
   stub.post('/cases/documents', (req: Request, res: Response) => {
     req.on('data', () => undefined);
@@ -219,10 +229,7 @@ function ccdStub(): Express {
       ccd.stored = {
         ...ccd.stored,
         state: 'CASE_ISSUED',
-        citizenPossessionClaim: {
-          ...draft,
-          submission: { ...(draft.submission as object), helpWithFeesReference: helpWithFees.hwfReference },
-        },
+        claimFee: { helpWithFeesReference: helpWithFees.hwfReference },
       };
       return res.json({
         id: CASE_REFERENCE,
@@ -238,7 +245,7 @@ function ccdStub(): Express {
     ccd.stored = {
       ...ccd.stored,
       state: 'PENDING_CASE_ISSUED',
-      citizenPossessionClaim: { ...draft, submission: { ...(draft.submission as object), ...fee } },
+      claimFee: fee,
     };
     res.json({
       id: CASE_REFERENCE,
@@ -488,25 +495,39 @@ export function storedClaim(): Record<string, any> {
 }
 
 /**
- * What CCD's case read gives a citizen: pcs-api's read views, not the claim's own answers. The claim keeps only the
- * fee payment details pcs-api's CitizenPossessionClaimView adds, and the property address comes as the details tab
- * address and the case list postcode, as pcs-api's CaseDetailsTabView and CaseListView fill them.
+ * What CCD's case read gives a citizen: pcs-api's read views, not the claim's own answers. The claim fee comes as
+ * pcs-api's claimFee case field, and the property address as the details tab address and the case list postcode, as
+ * pcs-api's CaseDetailsTabView and CaseListView fill them.
  */
 function caseReadView(stored: Record<string, unknown>): Record<string, unknown> {
   const { citizenPossessionClaim, ...rest } = stored as { citizenPossessionClaim?: Record<string, unknown> };
   const address = citizenPossessionClaim?.propertyAddress as Record<string, string> | undefined;
-  const submission = citizenPossessionClaim?.submission;
   return {
     ...rest,
-    ...(submission ? { citizenPossessionClaim: { submission } } : {}),
     ...(address ? { detailsTab_PropertyAddress: address, postCode: address.PostCode } : {}),
   };
 }
 
-/** Puts a case with this claim in CCD, as if the claimant had already started it. */
-export function givenClaim(claim: Record<string, unknown>, state = 'AWAITING_SUBMISSION_TO_HMCTS'): void {
+/** The claim with the grounds pages' answers held in its grounds fields, as the claim keeps them. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function withGrounds(claim: Record<string, unknown>, grounds: Record<string, unknown>): Record<string, any> {
+  return claimWithGrounds(claim as CitizenPossessionClaim, grounds as CitizenGrounds);
+}
+
+/** The grounds as the grounds pages hold them, read from a stored claim's grounds fields. */
+export function groundsOf(claim: Record<string, unknown>): CitizenGrounds {
+  return claimGroundsOf(claim as CitizenPossessionClaim);
+}
+
+/** Puts a case with this claim in CCD, as if the claimant had already started it, with the claim fee pcs-api reads it with. */
+export function givenClaim(
+  claim: Record<string, unknown>,
+  state = 'AWAITING_SUBMISSION_TO_HMCTS',
+  claimFee?: Record<string, unknown>
+): void {
   ccd.stored = {
     state,
+    ...(claimFee ? { claimFee } : {}),
     citizenPossessionClaim: {
       propertyAddress: { AddressLine1: '15 Garden Drive', PostTown: 'Luton', PostCode: 'LU1 1AB' },
       draftVersion: 1,

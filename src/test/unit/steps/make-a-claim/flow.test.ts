@@ -2,7 +2,11 @@ import type { Request } from 'express';
 
 import { getNextStep, getPreviousStep, isStepVisible } from '../../../../main/modules/steps/flow';
 import { CcdCaseModel } from '../../../../main/services/ccdCaseData.model';
-import type { CitizenPossessionClaim } from '../../../../main/services/citizenPossessionClaim.interface';
+import type {
+  CitizenGrounds,
+  CitizenPossessionClaim,
+} from '../../../../main/services/citizenPossessionClaim.interface';
+import { withGrounds } from '../../../../main/services/citizenPossessionClaim.interface';
 import { flowConfig } from '../../../../main/steps/make-a-claim/flow.config';
 import { startFlowConfig } from '../../../../main/steps/make-a-claim/start/flow.config';
 
@@ -62,60 +66,61 @@ describe('the tenancy and grounds pages', () => {
     ['tenancy-agreement', { tenancy_HasCopyOfTenancyLicence: 'YES' }, 'upload-tenancy-agreement'],
     ['tenancy-agreement', { tenancy_HasCopyOfTenancyLicence: 'NO' }, 'rent-arrears-claim'],
     ['upload-tenancy-agreement', { tenancy_HasCopyOfTenancyLicence: 'YES' }, 'rent-arrears-claim'],
-    ['rent-arrears-claim', { grounds: { hasRentArrearsGrounds: 'YES' } }, 'rent-arrears-grounds'],
-    ['rent-arrears-claim', { grounds: { hasRentArrearsGrounds: 'NO' } }, 'other-grounds'],
-    ['rent-arrears-grounds', { grounds: { hasRentArrearsGrounds: 'YES' } }, 'other-grounds-claim'],
-    ['other-grounds-claim', { grounds: { hasRentArrearsGrounds: 'YES', hasOtherGrounds: 'YES' } }, 'other-grounds'],
-    ['other-grounds-claim', { grounds: { hasRentArrearsGrounds: 'YES', hasOtherGrounds: 'NO' } }, 'tenancy-cya'],
-    ['other-grounds', { grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_1A'] } }, 'ground-reason'],
-    ['other-grounds', { grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['OTHER'] } }, 'tenancy-cya'],
+    ['rent-arrears-claim', withGrounds({}, { hasRentArrearsGrounds: 'YES' }), 'rent-arrears-grounds'],
+    ['rent-arrears-claim', withGrounds({}, { hasRentArrearsGrounds: 'NO' }), 'other-grounds'],
+    ['rent-arrears-grounds', withGrounds({}, { hasRentArrearsGrounds: 'YES' }), 'other-grounds-claim'],
+    ['other-grounds-claim', withGrounds({}, { hasRentArrearsGrounds: 'YES', hasOtherGrounds: 'YES' }), 'other-grounds'],
+    ['other-grounds-claim', withGrounds({}, { hasRentArrearsGrounds: 'YES', hasOtherGrounds: 'NO' }), 'tenancy-cya'],
+    ['other-grounds', withGrounds({}, { hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_1A'] }), 'ground-reason'],
+    ['other-grounds', withGrounds({}, { hasRentArrearsGrounds: 'NO', otherGrounds: ['OTHER'] }), 'tenancy-cya'],
     [
       'other-grounds',
-      { grounds: { hasRentArrearsGrounds: 'YES', hasOtherGrounds: 'YES', otherGrounds: ['GROUND_8'] } },
+      withGrounds({}, { hasRentArrearsGrounds: 'YES', hasOtherGrounds: 'YES', otherGrounds: ['GROUND_8'] }),
       'tenancy-cya',
     ],
-    ['ground-reason', { grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_6'] } }, 'tenancy-cya'],
+    ['ground-reason', withGrounds({}, { hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_6'] }), 'tenancy-cya'],
   ] as [string, CitizenPossessionClaim, string][])('goes from %s with %j to %s', async (step, claim, expected) => {
     await expect(next(claim, step)).resolves.toBe(expected);
   });
 
   it('goes back to the page before, skipping the pages not asked', async () => {
-    const owedRent: CitizenPossessionClaim = {
-      tenancy_HasCopyOfTenancyLicence: 'YES',
-      grounds: { hasRentArrearsGrounds: 'YES', hasOtherGrounds: 'YES' },
-    };
+    const owedRent: CitizenPossessionClaim = withGrounds(
+      { tenancy_HasCopyOfTenancyLicence: 'YES' },
+      { hasRentArrearsGrounds: 'YES', hasOtherGrounds: 'YES' }
+    );
     await expect(previous(owedRent, 'rent-arrears-claim')).resolves.toBe('upload-tenancy-agreement');
     await expect(previous(owedRent, 'other-grounds')).resolves.toBe('other-grounds-claim');
-    const notOwed: CitizenPossessionClaim = {
-      tenancy_HasCopyOfTenancyLicence: 'NO',
-      grounds: { hasRentArrearsGrounds: 'NO' },
-    };
+    const notOwed: CitizenPossessionClaim = withGrounds(
+      { tenancy_HasCopyOfTenancyLicence: 'NO' },
+      { hasRentArrearsGrounds: 'NO' }
+    );
     await expect(previous(notOwed, 'rent-arrears-claim')).resolves.toBe('tenancy-agreement');
     await expect(previous(notOwed, 'other-grounds')).resolves.toBe('rent-arrears-claim');
   });
 
   describe('on an excluded tenancy', () => {
-    const excluded = (grounds: CitizenPossessionClaim['grounds'] = {}): CitizenPossessionClaim => ({
-      tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY',
-      tenancy_HasCopyOfTenancyLicence: 'NO',
-      grounds,
-    });
+    const excluded = (grounds: CitizenGrounds = {}): CitizenPossessionClaim =>
+      withGrounds(
+        { tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY', tenancy_HasCopyOfTenancyLicence: 'NO' },
+        grounds
+      );
 
     it.each([
       ['tenancy-agreement', excluded(), 'excluded-grounds-claim'],
       ['upload-tenancy-agreement', excluded(), 'excluded-grounds-claim'],
       ['excluded-grounds-claim', excluded({ hasExcludedGrounds: 'YES' }), 'excluded-grounds'],
       ['excluded-grounds-claim', excluded({ hasExcludedGrounds: 'NO' }), 'excluded-reason'],
-      ['excluded-grounds', excluded({ hasExcludedGrounds: 'YES' }), 'excluded-reason'],
+      ['excluded-grounds', excluded({ hasExcludedGrounds: 'YES', excludedGrounds: ['ANTI_SOCIAL'] }), 'ground-reason'],
+      ['excluded-grounds', excluded({ hasExcludedGrounds: 'YES', excludedGrounds: ['RENT_ARREARS'] }), 'tenancy-cya'],
       ['excluded-reason', excluded({ hasExcludedGrounds: 'NO' }), 'tenancy-cya'],
     ] as [string, CitizenPossessionClaim, string][])('goes from %s with %j to %s', async (step, claim, expected) => {
       await expect(next(claim, step)).resolves.toBe(expected);
     });
 
     it('goes back from the reason to the grounds when there are some, and to the question when there are none', async () => {
-      await expect(previous(excluded({ hasExcludedGrounds: 'YES' }), 'excluded-reason')).resolves.toBe(
-        'excluded-grounds'
-      );
+      await expect(
+        previous(excluded({ hasExcludedGrounds: 'YES', excludedGrounds: ['ANTI_SOCIAL'] }), 'ground-reason')
+      ).resolves.toBe('excluded-grounds');
       await expect(previous(excluded({ hasExcludedGrounds: 'NO' }), 'excluded-reason')).resolves.toBe(
         'excluded-grounds-claim'
       );
@@ -123,12 +128,15 @@ describe('the tenancy and grounds pages', () => {
   });
 
   describe('on an Other tenancy', () => {
-    const other = (grounds: CitizenPossessionClaim['grounds'] = {}): CitizenPossessionClaim => ({
-      tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER',
-      tenancy_DetailsOfOtherTypeOfTenancyLicence: 'Company let',
-      tenancy_HasCopyOfTenancyLicence: 'NO',
-      grounds,
-    });
+    const other = (grounds: CitizenGrounds = {}): CitizenPossessionClaim =>
+      withGrounds(
+        {
+          tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER',
+          tenancy_DetailsOfOtherTypeOfTenancyLicence: 'Company let',
+          tenancy_HasCopyOfTenancyLicence: 'NO',
+        },
+        grounds
+      );
 
     it.each([
       ['tenancy-agreement', other(), 'other-tenancy-grounds'],
@@ -154,11 +162,11 @@ describe('the tenancy and grounds pages', () => {
   });
 
   describe('on a regulated tenancy', () => {
-    const regulated = (grounds: CitizenPossessionClaim['grounds'] = {}): CitizenPossessionClaim => ({
-      tenancy_PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
-      tenancy_HasCopyOfTenancyLicence: 'NO',
-      grounds,
-    });
+    const regulated = (grounds: CitizenGrounds = {}): CitizenPossessionClaim =>
+      withGrounds(
+        { tenancy_PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY', tenancy_HasCopyOfTenancyLicence: 'NO' },
+        grounds
+      );
 
     it.each([
       ['tenancy-agreement', regulated(), 'regulated-grounds'],
@@ -261,7 +269,7 @@ describe('the notice questions', () => {
 
   describe('the notice section', () => {
     const served = { noticeServed: 'Yes' as const };
-    const rentArrears = { ...served, grounds: { hasRentArrearsGrounds: 'YES' as const } };
+    const rentArrears = withGrounds({ ...served }, { hasRentArrearsGrounds: 'YES' as const });
 
     it('warns that notice should be served after No, in England only', () => {
       expect(visible({ noticeServed: 'No' }, 'notice-warning')).toBe(true);
@@ -272,7 +280,7 @@ describe('the notice questions', () => {
     it('asks the arrears at the time notice was served only when notice was served for a rent arrears ground', () => {
       expect(visible(rentArrears, 'arrears-at-notice')).toBe(true);
       expect(visible(served, 'arrears-at-notice')).toBe(false);
-      expect(visible({ grounds: { hasRentArrearsGrounds: 'YES' }, noticeServed: 'No' }, 'arrears-at-notice')).toBe(
+      expect(visible(withGrounds({ noticeServed: 'No' }, { hasRentArrearsGrounds: 'YES' }), 'arrears-at-notice')).toBe(
         false
       );
     });

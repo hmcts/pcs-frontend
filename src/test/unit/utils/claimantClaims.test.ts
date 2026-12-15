@@ -16,7 +16,7 @@ describe('claimantClaims', () => {
     (ccdCaseService.getCaseById as jest.Mock).mockImplementation(async (_token: string, id: string) => ({
       id,
       state: 'CASE_ISSUED',
-      data: { citizenPossessionClaim: { submission: { paymentStatus: 'PAID' } } },
+      data: { claimFee: { paymentStatus: 'PAID' } },
     }));
   });
 
