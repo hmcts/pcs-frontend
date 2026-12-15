@@ -1,8 +1,9 @@
 import type { Request } from 'express';
+import { cloneDeep } from 'lodash';
 
 import { parseDraftVersion } from '../utils/buildDraftDefendantResponse';
 
-import { readClaim } from './claimDraft';
+import { normaliseClaim, readClaim } from './claimDraft';
 import { flowConfig } from './flow.config';
 import { returnToOf, withReturnTo } from './returnTo';
 import { draftChangedUrl } from './submitErrors';
@@ -117,4 +118,26 @@ export function warnBeforeClearingStatement(stepName: string): (req: Request) =>
 function withQuery(url: string, params: Record<string, string | undefined>): string {
   const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined) as [string, string][]);
   return `${url}?${query.toString()}`;
+}
+
+/**
+ * A created rent statement that this save deletes takes its start date with it, so creating one again starts empty.
+ * Only the remembered date is dropped here; a refused save puts it back.
+ */
+export function forgetStatementStartWhenDeleted(
+  req: Request,
+  saved: CitizenPossessionClaim,
+  updated: CitizenPossessionClaim
+): void {
+  const caseId = req.res?.locals.validatedCase?.id;
+  const remembered = req.session?.rentStatementPeriods;
+  if (!caseId || !req.session || !remembered?.[caseId]) {
+    return;
+  }
+  const hadStatement = (saved.rentArrears?.rentHistoryTable?.length ?? 0) > 0;
+  const hasStatement = (normaliseClaim(cloneDeep(updated)).rentArrears?.rentHistoryTable?.length ?? 0) > 0;
+  if (hadStatement && !hasStatement) {
+    const { [caseId]: _deleted, ...others } = remembered;
+    req.session.rentStatementPeriods = others;
+  }
 }
