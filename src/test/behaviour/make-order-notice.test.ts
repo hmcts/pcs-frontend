@@ -356,6 +356,19 @@ describe("make an order: made on the court's own initiative or without notice", 
     expect(page.orderText().split('\n').at(-1)).toContain(WITHOUT_NOTICE);
   });
 
+  it('keeps the answer filled in once the judge gives its date, when they then choose a hearing', async () => {
+    const LATER_HEARING = { id: 2, date: '2026-11-20T14:00:00' };
+    app = await bootApp({ hearing: null, hearings: [LATER_HEARING] });
+    await openPage((await app.get(PAGE)).text);
+    expect(control('[name="order-notice"]:checked').value).toBe('own-initiative');
+
+    const due = futureDate(25);
+    typeDate('own-initiative-by', due.day, due.month, due.year);
+    check('made-at', '2');
+    expect(control('[name="order-notice"]:checked').value).toBe('own-initiative');
+    expect(control('[name="own-initiative-by-day"]').value).toBe(due.day);
+  });
+
   it('keeps the answer saved on a draft when the judge chooses a hearing', async () => {
     const LATER_HEARING = { id: 2, date: '2026-11-20T14:00:00' };
     app = await bootApp({

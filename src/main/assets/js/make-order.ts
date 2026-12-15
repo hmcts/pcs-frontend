@@ -241,23 +241,29 @@ export function showMadeAt(form: HTMLFormElement): void {
 
 /**
  * Until the judge answers "own initiative or without notice" themselves, the answer follows their choice of when the
- * order is made: neither at a hearing, and the agreed answer for an order made without one. As the case facts and
- * the quick dates do, it moves only while it still holds the answer it was last given.
+ * order is made: neither at a hearing, and the agreed answer for an order made without one. Anything the judge does
+ * in the answer makes it theirs, even keeping the one filled in and giving its date.
  */
 export function initOrderNoticeDefault(form: HTMLFormElement): void {
   const follows = form.querySelector<HTMLElement>('[data-order-notice-follows]');
   if (!follows) {
     return;
   }
-  const answer = (): string | undefined =>
-    form.querySelector<HTMLInputElement>('input[name="order-notice"]:checked')?.value;
-  let filled = answer();
+  let answered = false;
+  let filling = false;
+  const touched = (): void => {
+    answered ||= !filling;
+  };
+  follows.addEventListener('click', touched);
+  follows.addEventListener('input', touched);
   form.addEventListener('change', ({ target }) => {
-    if ((target as HTMLInputElement).name !== 'made-at' || answer() !== filled) {
+    if ((target as HTMLInputElement).name !== 'made-at' || answered) {
       return;
     }
-    filled = chosenMadeAt(form) === WITHOUT_HEARING ? follows.dataset.orderNoticeFollows : 'none';
+    const filled = chosenMadeAt(form) === WITHOUT_HEARING ? follows.dataset.orderNoticeFollows : 'none';
+    filling = true;
     form.querySelector<HTMLInputElement>(`input[name="order-notice"][value="${filled}"]`)?.click();
+    filling = false;
   });
 }
 
