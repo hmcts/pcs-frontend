@@ -33,13 +33,21 @@ type StepHooks = {
 };
 const { extendGetContent, beforeRedirect } = step as unknown as StepHooks;
 
-const buildReq = (payment: Record<string, unknown> | null = { serviceRequestReference: 'SR-1', feeAmount: 123 }) => {
+const CASE_REFERENCE = '1234567890123456';
+
+const buildReq = (
+  payment: Record<string, unknown> | null = {
+    caseReference: CASE_REFERENCE,
+    serviceRequestReference: 'SR-1',
+    feeAmount: 123,
+  }
+) => {
   const redirect = jest.fn();
   const save = jest.fn((cb: (err?: unknown) => void) => cb());
   const req = {
     language: 'en',
     session: { user: { accessToken: 'token' }, payment: payment ?? undefined, save },
-    res: { locals: { validatedCase: { id: '1234567890123456' } }, redirect },
+    res: { locals: { validatedCase: { id: CASE_REFERENCE } }, redirect },
   } as unknown as Request;
   return { req, redirect };
 };
@@ -66,6 +74,26 @@ describe('pay-for-your-application', () => {
     await expect(extendGetContent(req)).rejects.toThrow('No payment session set up');
   });
 
+  it("refuses to show or charge another case's application fee", async () => {
+    const { req, redirect } = buildReq({
+      caseReference: '6543210987654321',
+      serviceRequestReference: 'SR-2',
+      feeAmount: 303,
+    });
+
+    await expect(extendGetContent(req)).rejects.toThrow('Payment error');
+    await expect(beforeRedirect(req)).rejects.toThrow('Payment error');
+    expect(mockCreateCardPaymentRequest).not.toHaveBeenCalled();
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it('refuses a payment session that does not say which case it is for', async () => {
+    const { req } = buildReq({ serviceRequestReference: 'SR-1', feeAmount: 123 });
+
+    await expect(beforeRedirect(req)).rejects.toThrow('Payment error');
+    expect(mockCreateCardPaymentRequest).not.toHaveBeenCalled();
+  });
+
   it('creates the card payment on Continue to payment and redirects to the payment page', async () => {
     const { req, redirect } = buildReq();
 
@@ -86,6 +114,7 @@ describe('pay-for-your-application', () => {
 
     const base = '/case/1234567890123456/make-an-application';
     expect(req.session.payment).toEqual({
+      caseReference: CASE_REFERENCE,
       serviceRequestReference: 'SR-1',
       feeAmount: 123,
       paymentReference: 'RC-1',

@@ -19,13 +19,20 @@ const STEP_NAME = 'pay-for-your-application';
 
 const logger = Logger.getLogger(STEP_NAME);
 
-// The application fee the payment session was set up with when the application was submitted.
+// The application fee the payment session was set up with when the application on this case was submitted.
+// The session holds one payment, so an application submitted on another case in another tab replaces it:
+// refuse it rather than show or charge that case's fee here.
 function requirePaymentSession(
   req: Request
 ): PaymentSessionState & { serviceRequestReference: string; feeAmount: number } {
   const paymentSessionState = getPaymentSessionState(req);
   if (!paymentSessionState) {
     throw new HTTPError('No payment session set up', 500);
+  }
+  const caseReference = req.res?.locals.validatedCase?.id;
+  if (!caseReference || paymentSessionState.caseReference !== String(caseReference)) {
+    logger.warn('The payment session belongs to another case');
+    throw new HTTPError('Payment error', 500);
   }
   const { serviceRequestReference, feeAmount } = paymentSessionState;
   if (!serviceRequestReference) {
