@@ -210,6 +210,12 @@ describe('multi-file-upload', () => {
       expect(document.querySelector('.govuk-error-summary')!.textContent).toContain('File empty or damaged');
     });
 
+    it('lets an empty file through to the server when the page has no empty-file message', () => {
+      document.querySelector('#upload-container')!.removeAttribute('data-error-file-empty');
+      initMultiFileUpload();
+      expect(() => capturedHooks.entryHook(null, { name: 'empty.pdf', size: 0 })).not.toThrow();
+    });
+
     it('allows valid files without error', () => {
       expect(() => capturedHooks.entryHook(null, { name: 'doc.pdf', size: 1024 })).not.toThrow();
     });
