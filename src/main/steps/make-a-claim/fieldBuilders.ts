@@ -1,6 +1,8 @@
 import { FIELD_LIMITS } from './fieldLimits';
+import { amountValidator, emailValidator } from './formValues';
 
 import type { FormFieldConfig, FormFieldOption } from '@modules/steps/formBuilder/formFieldConfig.interface';
+import { NOTICE_METHODS, NOTICE_METHOD_DETAILS, type NoticeMethod } from '@services/citizenPossessionClaim.interface';
 
 const PAGE_LEGEND = 'govuk-fieldset__legend--l';
 
@@ -55,6 +57,21 @@ export function textField(name: string, extra: Partial<FormFieldConfig> = {}): F
   };
 }
 
+export function moneyField(name: string, extra: Partial<FormFieldConfig> = {}): FormFieldConfig {
+  return {
+    name,
+    type: 'text',
+    required: true,
+    prefix: { text: '£' },
+    classes: 'govuk-input--width-10',
+    attributes: { inputmode: 'decimal', spellcheck: false },
+    validator: amountValidator(`errors.${name.split('.').pop()}Invalid`),
+    translationKey: { label: `labels.${name.split('.').pop()}`, hint: `hints.${name.split('.').pop()}` },
+    labelClasses: 'govuk-label--s',
+    ...extra,
+  };
+}
+
 export function dateField(name: string, extra: Partial<FormFieldConfig> = {}): FormFieldConfig {
   return {
     name,
@@ -103,4 +120,53 @@ export function yesNoWithReason(name: string, reasonName: string, maxLength: num
       },
     },
   });
+}
+
+function serviceDetailsField(method: NoticeMethod, name: string): FormFieldConfig {
+  const common = { errorMessage: `errors.${name}` };
+  if (method === 'EMAIL') {
+    return textField(name, {
+      ...common,
+      maxLength: FIELD_LIMITS.emailedTo,
+      attributes: { type: 'email', spellcheck: false },
+      validator: emailValidator('errors.emailedToInvalid'),
+    });
+  }
+  if (method === 'PERSONALLY_HANDED') {
+    return textField(name, { ...common, maxLength: FIELD_LIMITS.handedToName });
+  }
+  return longTextField(name, {
+    ...common,
+    required: true,
+    maxLength: method === 'OTHER_ELECTRONIC' ? FIELD_LIMITS.otherElectronicDetails : FIELD_LIMITS.otherMethodDetails,
+  });
+}
+
+function serviceSubFields(method: NoticeMethod): Record<string, FormFieldConfig> {
+  const { date, details } = NOTICE_METHOD_DETAILS[method];
+  return {
+    ...(details ? { [details]: serviceDetailsField(method, details) } : {}),
+    [date]: dateField(date),
+  };
+}
+
+/**
+ * "How did you serve …?": the ways of serving, each revealing its date and any details, asked as the page's heading.
+ * Serving notice and serving the written terms, EPC, gas safety report and EICR in Wales all ask it, each with its
+ * own wording in its step's `options`, `labels` and `dateErrors`.
+ */
+export function howServedQuestion(name: string): FormFieldConfig {
+  return {
+    name,
+    type: 'checkbox',
+    required: true,
+    isPageHeading: true,
+    legendClasses: PAGE_LEGEND,
+    translationKey: { label: 'question', hint: 'hint' },
+    options: NOTICE_METHODS.map(method => ({
+      value: method,
+      translationKey: `options.${method}`,
+      subFields: serviceSubFields(method),
+    })),
+  };
 }

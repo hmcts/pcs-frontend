@@ -21,6 +21,18 @@ export interface OrderParty {
 }
 
 /** The case an order is made on, as pcs-api sends it to the judge making it and the caseworker reviewing it. */
+/**
+ * An order made at one of the case's hearings: sent for review, returned to its judge or issued, as its latest step
+ * left it, with its document's id once issued.
+ */
+export interface MadeOrder {
+  id: string;
+  orderType?: string | null;
+  state: 'SUBMITTED_FOR_REVIEW' | 'RETURNED_TO_JUDGE' | 'ISSUED';
+  on: string;
+  documentId?: string | null;
+}
+
 export interface OrderCaseContext {
   caseReference: number;
   propertyAddress?: Record<string, string | undefined>;
@@ -36,9 +48,12 @@ export interface OrderCaseContext {
   drafts?: OrderDraft[];
   /** The case bundle, every document on the case in one PDF, for a judge once one has been made. */
   caseBundle?: OrderCaseBundle | null;
-  /** The case's hearings that have not been cancelled, earliest first, which a judge can make the order at. */
-  hearings: { id: number; date: string }[];
-  /** The court managing the case, as an order names where the judge sits, or a placeholder for them to fill in. */
+  /**
+   * The case's hearings that have not been cancelled, earliest first, which a judge can make the order at, each with
+   * the orders already made at it, earliest first.
+   */
+  hearings: { id: number; date: string; orders?: MadeOrder[] }[];
+  /** The court managing the case, as an order names where the judge sits. */
   court: string;
   /**
    * Whether an order issued now goes to the Welsh Language Unit to be translated, not to the parties, because the case

@@ -7,7 +7,6 @@ export const doAnyOtherAdultsLiveInYourHome = {
   yesRadioOption: `Oes`,
   noRadioOption: `Nac oes`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
-  cymraegLink: `Cymraeg`,
   saveAndContinueButton: `Cadw a pharhau`,
   thereIsAProblemErrorMessageHeader: `Mae yna broblem`,
   selectIfAnyOtherAdultsErrorMessage: `Dewiswch a oes yna unrhyw oedolion eraill yn byw yn eich cartref`,

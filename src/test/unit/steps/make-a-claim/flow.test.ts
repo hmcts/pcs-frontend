@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 
-import { getNextStep, getPreviousStep } from '../../../../main/modules/steps/flow';
+import { getNextStep, getPreviousStep, isStepVisible } from '../../../../main/modules/steps/flow';
 import { CcdCaseModel } from '../../../../main/services/ccdCaseData.model';
 import type { CitizenPossessionClaim } from '../../../../main/services/citizenPossessionClaim.interface';
 import { flowConfig } from '../../../../main/steps/make-a-claim/flow.config';
@@ -17,6 +17,7 @@ function requestFor(claim: CitizenPossessionClaim): Request {
 }
 
 const next = (claim: CitizenPossessionClaim, step: string) => getNextStep(requestFor(claim), step, flowConfig, {});
+const visible = (claim: CitizenPossessionClaim, step: string) => isStepVisible(flowConfig, step, requestFor(claim));
 
 const previous = (claim: CitizenPossessionClaim, step: string) =>
   getPreviousStep(requestFor(claim), step, flowConfig, {});
@@ -26,19 +27,20 @@ describe('before the claim exists', () => {
     getNextStep({} as Request, step, startFlowConfig, {}, answers);
 
   it.each([
-    ['claimant-type', { claimantType: 'PRIVATE_LANDLORD' }, 'trespass'],
+    ['claimant-type', { claimantType: 'PRIVATE_LANDLORD' }, 'who-is-claiming'],
     ['claimant-type', { claimantType: 'SOCIAL_LANDLORD' }, 'not-private-landlord'],
     ['claimant-type', { claimantType: 'MORTGAGE_LENDER' }, 'not-private-landlord'],
+    ['claimant-type', { claimantType: 'COMMUNITY_LANDLORD' }, 'not-private-landlord'],
     ['trespass', { isTrespass: 'yes' }, 'trespass-ineligible'],
     ['trespass', { isTrespass: 'no' }, 'property-address'],
-    ['property-address', {}, 'who-is-claiming'],
+    ['property-address', {}, 'claimant-type'],
     ['who-is-claiming', { whoIsClaiming: 'MYSELF' }, 'check-your-answers'],
     ['who-is-claiming', { whoIsClaiming: 'SOLICITOR' }, 'solicitor-ineligible'],
     ['who-is-claiming', { whoIsClaiming: 'LITIGATION_FRIEND' }, 'litigation-friend-ineligible'],
     ['who-is-claiming', { whoIsClaiming: 'AGENT' }, 'agent-ineligible'],
-    ['property-country', { legislativeCountry: 'Wales' }, 'wales-claimant-type'],
-    ['property-country', { legislativeCountry: 'England' }, 'who-is-claiming'],
-    ['start', {}, 'claimant-type'],
+    ['property-country', { legislativeCountry: 'Wales' }, 'claimant-type'],
+    ['property-country', { legislativeCountry: 'England' }, 'claimant-type'],
+    ['start', {}, 'trespass'],
   ])('goes from %s with %j to %s', async (step, answers, expected) => {
     await expect(nextFrom(step, answers)).resolves.toBe(expected);
   });
@@ -196,5 +198,88 @@ describe('the claim journey', () => {
     ['multiple-claimants', {}, 'claimant-cya'],
   ] as [string, CitizenPossessionClaim, string][])('goes from %s with %j to %s', async (step, claim, expected) => {
     await expect(next(claim, step)).resolves.toBe(expected);
+  });
+});
+
+describe('the notice questions', () => {
+  const wales = { eligibility: { legislativeCountry: 'Wales' as const } };
+
+  it('asks England for the type of notice and Wales to type it in, then how it was served', async () => {
+    await expect(next({ notice: { noticeServed: 'YES' } }, 'notice-served')).resolves.toBe('notice-type');
+    await expect(next({ ...wales, notice: { noticeServed: 'YES' } }, 'notice-served')).resolves.toBe(
+      'wales-notice-type'
+    );
+    await expect(next({ notice: { noticeServed: 'YES' } }, 'notice-type')).resolves.toBe('notice-method');
+    await expect(next({ ...wales, notice: { noticeServed: 'YES' } }, 'wales-notice-type')).resolves.toBe(
+      'notice-method'
+    );
+  });
+
+  it('asks for the copy only when there is one, and skips the rest when notice was not served', async () => {
+    const served = { noticeServed: 'YES' as const };
+    await expect(next({ notice: { ...served, noticeAvailable: 'YES' } }, 'notice-available')).resolves.toBe(
+      'upload-notice'
+    );
+    await expect(next({ notice: { ...served, noticeAvailable: 'NO' } }, 'notice-available')).resolves.toBe(
+      'notice-cya'
+    );
+    await expect(next({ notice: { noticeServed: 'NO' } }, 'notice-served')).resolves.toBe('notice-warning');
+    await expect(next({ ...wales, notice: { noticeServed: 'NO' } }, 'notice-served')).resolves.toBe('notice-cya');
+    await expect(next({ notice: { noticeServed: 'NO' } }, 'notice-warning')).resolves.toBe('notice-cya');
+  });
+
+  describe('the notice section', () => {
+    const served = { notice: { noticeServed: 'YES' as const } };
+    const rentArrears = { ...served, grounds: { hasRentArrearsGrounds: 'YES' as const } };
+
+    it('warns that notice should be served after No, in England only', () => {
+      expect(visible({ notice: { noticeServed: 'NO' } }, 'notice-warning')).toBe(true);
+      expect(visible(served, 'notice-warning')).toBe(false);
+      expect(visible({ ...wales, notice: { noticeServed: 'NO' } }, 'notice-warning')).toBe(false);
+    });
+
+    it('asks the arrears at the time notice was served only when notice was served for a rent arrears ground', () => {
+      expect(visible(rentArrears, 'arrears-at-notice')).toBe(true);
+      expect(visible(served, 'arrears-at-notice')).toBe(false);
+      expect(
+        visible({ grounds: { hasRentArrearsGrounds: 'YES' }, notice: { noticeServed: 'NO' } }, 'arrears-at-notice')
+      ).toBe(false);
+    });
+
+    it('asks the arrears after how notice was served and before whether a copy can be uploaded', async () => {
+      await expect(next(rentArrears, 'notice-method')).resolves.toBe('arrears-at-notice');
+      await expect(next(served, 'notice-method')).resolves.toBe('notice-available');
+      await expect(next(rentArrears, 'arrears-at-notice')).resolves.toBe('notice-available');
+      await expect(previous(rentArrears, 'notice-available')).resolves.toBe('arrears-at-notice');
+      await expect(previous(rentArrears, 'arrears-at-notice')).resolves.toBe('notice-method');
+    });
+  });
+});
+
+describe('the upload documents and check your answers and submit sections', () => {
+  const wales = { eligibility: { legislativeCountry: 'Wales' as const } };
+
+  it('asks the Wales checklist after the upload files page for a property in Wales only', async () => {
+    await expect(next(wales, 'upload-other-documents')).resolves.toBe('uploaded-documents');
+    expect(visible({}, 'uploaded-documents')).toBe(false);
+    await expect(previous(wales, 'uploaded-documents')).resolves.toBe('upload-other-documents');
+  });
+
+  it('goes from the final questions to the other reasons, then the general application', async () => {
+    await expect(next({}, 'other-information')).resolves.toBe('other-reasons');
+    await expect(next({}, 'other-reasons')).resolves.toBe('general-application');
+    await expect(previous({}, 'general-application')).resolves.toBe('other-reasons');
+    await expect(previous({}, 'other-reasons')).resolves.toBe('other-information');
+  });
+
+  it('has Back from the first page of each section go to the task list', async () => {
+    await expect(previous({}, 'upload-other-documents')).resolves.toBe('task-list');
+    await expect(previous({}, 'other-information')).resolves.toBe('task-list');
+  });
+
+  it('leaves the pages after the general application unreachable', () => {
+    for (const step of ['your-support', 'equality-and-diversity', 'language-used', 'check-your-answers']) {
+      expect([step, visible({}, step)]).toEqual([step, false]);
+    }
   });
 });

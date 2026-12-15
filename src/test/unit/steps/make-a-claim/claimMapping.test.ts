@@ -1043,3 +1043,133 @@ describe('the grounds', () => {
     });
   });
 });
+
+describe('the notice', () => {
+  it('saves the date and details of each way notice was served, and clears the others', () => {
+    const { saved, form } = roundTrip(
+      'notice-method',
+      {
+        noticeMethods: ['PERSONALLY_HANDED', 'EMAIL'],
+        'noticeMethods.handedToName': 'Brad Dolan',
+        'noticeMethods.handedDate-day': '9',
+        'noticeMethods.handedDate-month': '6',
+        'noticeMethods.handedDate-year': '2026',
+        'noticeMethods.emailedTo': 'tenant@example.test',
+        'noticeMethods.emailedDate-day': '10',
+        'noticeMethods.emailedDate-month': '6',
+        'noticeMethods.emailedDate-year': '2026',
+      },
+      { notice: { noticeServed: 'YES', postedDate: '2026-01-01' } }
+    );
+    expect(saved.notice).toEqual(
+      expect.objectContaining({
+        noticeServed: 'YES',
+        noticeMethods: ['PERSONALLY_HANDED', 'EMAIL'],
+        handedToName: 'Brad Dolan',
+        handedDate: '2026-06-09',
+        emailedTo: 'tenant@example.test',
+        emailedDate: '2026-06-10',
+        postedDate: undefined,
+      })
+    );
+    expect(form).toMatchObject({
+      noticeMethods: ['PERSONALLY_HANDED', 'EMAIL'],
+      'noticeMethods.handedToName': 'Brad Dolan',
+      'noticeMethods.handedDate': { day: '9', month: '6', year: '2026' },
+    });
+  });
+
+  it('keeps the other notice type only when Other is chosen', () => {
+    const other = roundTrip('notice-type', { noticeType: 'OTHER', 'noticeType.noticeTypeOther': 'Section 21' });
+    expect(other.saved.notice).toEqual(expect.objectContaining({ noticeType: 'OTHER', noticeTypeOther: 'Section 21' }));
+    const quit = roundTrip(
+      'notice-type',
+      { noticeType: 'NOTICE_TO_QUIT', 'noticeType.noticeTypeOther': 'Section 21' },
+      other.saved
+    );
+    expect(quit.saved.notice?.noticeTypeOther).toBeUndefined();
+  });
+
+  it('counts notice not served as answered only once the reason is given', () => {
+    const isAnswered = claimMappings['notice-served'].isAnswered!;
+    expect(isAnswered({ notice: { noticeServed: 'NO' } }, request())).toBe(false);
+    expect(isAnswered({ notice: { noticeServed: 'NO', noNoticeReason: 'Not needed' } }, request())).toBe(true);
+    expect(isAnswered({ notice: { noticeServed: 'YES' } }, request())).toBe(true);
+  });
+});
+
+describe('a notice page saved for later without the detail its choice needs', () => {
+  it.each([
+    ['notice-method', { notice: { noticeMethods: ['EMAIL'] } }, false],
+    ['notice-method', { notice: { noticeMethods: ['EMAIL'], emailedDate: '2026-06-10' } }, false],
+    [
+      'notice-method',
+      { notice: { noticeMethods: ['EMAIL'], emailedTo: 't@example.test', emailedDate: '2026-06-10' } },
+      true,
+    ],
+    ['notice-method', { notice: { noticeMethods: ['FIRST_CLASS_POST'], postedDate: '2026-06-10' } }, true],
+    ['notice-type', { notice: { noticeType: 'OTHER' } }, false],
+    ['notice-type', { notice: { noticeType: 'OTHER', noticeTypeOther: 'Section 21' } }, true],
+    ['notice-type', { notice: { noticeType: 'NOTICE_TO_QUIT' } }, true],
+  ] as const)('%s with %j counts as answered: %s', (step, claim, answered) => {
+    expect(claimMappings[step].isAnswered!(claim as CitizenPossessionClaim, request())).toBe(answered);
+  });
+});
+
+describe('the upload files and other information pages', () => {
+  it('marks the upload files page answered with nothing to upload when saved and continued without a file', () => {
+    const { saved, answered } = roundTrip('upload-other-documents', {});
+    expect(saved.otherInformation).toEqual({ otherDocuments: [] });
+    expect(answered).toBe(true);
+  });
+
+  it('keeps the files already uploaded when the upload files page is saved again', () => {
+    const files = [{ id: 'f1', value: { document_filename: 'a.pdf', document_url: 'u', document_binary_url: 'b' } }];
+    expect(roundTrip('upload-other-documents', {}, { otherInformation: { otherDocuments: files } }).saved).toEqual({
+      otherInformation: { otherDocuments: files },
+    });
+  });
+
+  it('leaves the upload files page unanswered when saved for later', () => {
+    const { saved, answered } = roundTrip('upload-other-documents', { action: 'saveForLater' });
+    expect(saved.otherInformation).toBeUndefined();
+    expect(answered).toBe(false);
+  });
+
+  it('saves Yes to other reasons with its details, and reads both back', () => {
+    const { saved, form, answered } = roundTrip('other-reasons', {
+      hasOtherReasons: 'yes',
+      'hasOtherReasons.otherReasonsDetail': ' The tenant sublet ',
+    });
+    expect(saved.otherInformation).toEqual({ hasOtherReasons: 'YES', otherReasonsDetail: 'The tenant sublet' });
+    expect(form).toEqual({ hasOtherReasons: 'yes', 'hasOtherReasons.otherReasonsDetail': 'The tenant sublet' });
+    expect(answered).toBe(true);
+  });
+
+  it('drops the details when the answer to other reasons is No', () => {
+    const { saved, answered } = roundTrip(
+      'other-reasons',
+      { hasOtherReasons: 'no', 'hasOtherReasons.otherReasonsDetail': 'Left over' },
+      { otherInformation: { hasOtherReasons: 'YES', otherReasonsDetail: 'The tenant sublet' } }
+    );
+    expect(saved.otherInformation).toEqual({ hasOtherReasons: 'NO', otherReasonsDetail: undefined });
+    expect(answered).toBe(true);
+  });
+
+  it('leaves other reasons unanswered until an answer is chosen', () => {
+    expect(roundTrip('other-reasons', {}).answered).toBe(false);
+  });
+
+  it('leaves other reasons unanswered for Yes until the details are given', () => {
+    expect(roundTrip('other-reasons', { hasOtherReasons: 'yes' }).answered).toBe(false);
+  });
+
+  it('keeps the Wales checklist when the other reasons are saved', () => {
+    const { saved } = roundTrip(
+      'other-reasons',
+      { hasOtherReasons: 'no' },
+      { otherInformation: { uploadedDocumentChecklist: ['DEPOSIT_SCHEME'] } }
+    );
+    expect(saved.otherInformation?.uploadedDocumentChecklist).toEqual(['DEPOSIT_SCHEME']);
+  });
+});
