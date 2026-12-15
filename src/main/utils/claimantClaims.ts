@@ -94,15 +94,15 @@ export async function getClaimantClaims(accessToken: string, userId: string): Pr
 }
 
 /**
- * The claim the citizen created as claimant, or undefined when the case is not one of theirs. This is the claimant
- * gate: it asks CCD for the citizen's role on this one case rather than going through the search, whose index can
- * lag a newly created case.
+ * The case of the claim the citizen created as claimant, or undefined when the case is not one of theirs. This is
+ * the claimant gate: it asks CCD for the citizen's role on this one case rather than going through the search, whose
+ * index can lag a newly created case.
  */
-export async function findClaimantClaim(
+export async function findClaimantCase(
   accessToken: string,
   userId: string,
   caseReference: string
-): Promise<ClaimantClaimSummary | undefined> {
+): Promise<CcdCase | undefined> {
   const safeCaseReference = sanitiseCaseReference(caseReference);
   if (!safeCaseReference) {
     return undefined;
@@ -111,7 +111,17 @@ export async function findClaimantClaim(
   if (created !== safeCaseReference) {
     return undefined;
   }
-  return toClaimantClaim(await ccdCaseService.getCaseById(accessToken, safeCaseReference));
+  return ccdCaseService.getCaseById(accessToken, safeCaseReference);
+}
+
+/** The claim the citizen created as claimant, as the account page and dashboard show it, or undefined. */
+export async function findClaimantClaim(
+  accessToken: string,
+  userId: string,
+  caseReference: string
+): Promise<ClaimantClaimSummary | undefined> {
+  const ccdCase = await findClaimantCase(accessToken, userId, caseReference);
+  return ccdCase && toClaimantClaim(ccdCase);
 }
 
 /**

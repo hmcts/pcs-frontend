@@ -46,6 +46,10 @@ export async function clearPaymentSessionState(req: Request): Promise<void> {
   await saveSession(req);
 }
 
+/**
+ * Keeps only the payment reference, and for the private landlord claim fee also the fee it was for, which the claim
+ * submitted page falls back to while the case does not show the fee yet.
+ */
 export async function retainPaymentReferenceOnly(req: Request): Promise<void> {
   const paymentReference = req.session.payment?.paymentReference;
 
@@ -54,8 +58,10 @@ export async function retainPaymentReferenceOnly(req: Request): Promise<void> {
     return;
   }
 
+  const { caseReference, serviceRequestReference, feeAmountInPence } = req.session.payment ?? {};
   req.session.payment = {
     paymentReference,
+    ...(feeAmountInPence ? { caseReference, serviceRequestReference, feeAmountInPence } : {}),
   };
   await saveSession(req);
 }

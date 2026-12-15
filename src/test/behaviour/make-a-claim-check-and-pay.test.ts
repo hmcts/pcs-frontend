@@ -151,10 +151,16 @@ describe('submitting the claim', () => {
       data: { citizenPossessionClaim: { draftVersion: storedClaim().draftVersion } },
     });
 
-    const pay = text((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).text);
+    const payHtml = (await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).text;
+    const pay = text(payHtml);
     expect(pay).toContain('Claim fee £404.00');
     expect(pay).not.toContain('Help with fees');
-    const start = await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee/start`);
+    const form = new JSDOM(payHtml).window.document.querySelector('main form');
+    expect(form?.getAttribute('method')).toBe('post');
+    expect(form?.getAttribute('action')).toBe(`/case/${CASE_REFERENCE}/pay-claim-fee/start`);
+    expect(form?.querySelector('input[name="_csrf"]')).not.toBeNull();
+    expect(form?.querySelector('button')?.getAttribute('data-prevent-double-click')).toBe('true');
+    const start = await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
     expect(start.location).toBe('https://card.payments.test/pay/1');
     expect(ccd.cardPayments).toEqual([
       expect.objectContaining({
@@ -164,7 +170,9 @@ describe('submitting the claim', () => {
       }),
     ]);
 
-    const confirmation = text((await app.get(`/case/${CASE_REFERENCE}/claim-submitted?status=success`)).text);
+    const back = await app.get('/payment/return/internal-1/confirmation');
+    expect(back.location).toBe(`/case/${CASE_REFERENCE}/claim-submitted?status=success`);
+    const confirmation = text((await app.get(back.location as string)).text);
     expect(confirmation).toContain('Your payment was successful');
     expect(confirmation).toContain('1777-0276-0001-7761');
     expect(confirmation).toContain('Payment summary Payment for Claim fee Total amount £404.00');
@@ -200,8 +208,29 @@ describe('submitting the claim', () => {
         .querySelector('.govuk-panel__title')
         ?.textContent?.trim();
     expect(await titleOf('')).toBe('Claim submitted');
-    expect(await titleOf('?status=success')).toBe('Your payment was successful');
-    expect(await titleOf('?status=pending')).toBe('Your payment is being processed');
+    expect(await titleOf('?status=success')).toBe('Claim submitted');
+    expect(await titleOf('?status=pending')).toBe('Claim submitted');
+
+    ccd.cardPaymentStatus = 'Initiated';
+    await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
+    await app.get('/payment/return/internal-1/confirmation');
+    expect(await titleOf('')).toBe('Your payment is being processed');
+    ccd.cardPaymentStatus = 'Success';
+    expect(await titleOf('?status=pending')).toBe('Your payment was successful');
+  });
+
+  it('starts no payment when the pay start address is opened rather than the button pressed', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(COMPLETE_CLAIM);
+    await app.post(claimPath('check-your-answers'), {
+      statementOfTruth: ['contempt', 'belief'],
+      statementOfTruthFullName: 'Billy Wright',
+      statementOfTruthPosition: '',
+    });
+    expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee/start`)).location).toBe(
+      `/case/${CASE_REFERENCE}/pay-claim-fee`
+    );
+    expect(ccd.cardPayments).toEqual([]);
   });
 
   it('shows one check your answers card for each task list section, in order', async () => {
@@ -542,7 +571,7 @@ describe('the final check your answers page, submit and pay', () => {
     it('shows the claim submitted once the card payment went through, and never offers the fee again', async () => {
       app = await bootMakeAClaim();
       givenClaim(FEE, SUBMITTED);
-      await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee/start`);
+      await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
       const back = await app.get('/payment/return/internal-1/confirmation');
       expect(back.location).toBe(`/case/${CASE_REFERENCE}/claim-submitted?status=success`);
       const page = text((await app.get(back.location as string)).text);
@@ -553,16 +582,24 @@ describe('the final check your answers page, submit and pay', () => {
       );
     });
 
-    it.each([
-      `/case/${CASE_REFERENCE}/pay-claim-fee`,
-      `/case/${CASE_REFERENCE}/pay-claim-fee/start`,
-      `/case/${CASE_REFERENCE}/claim-submitted?status=success`,
-    ])('does not show %s to a user who did not make the claim', async path => {
+    it.each([`/case/${CASE_REFERENCE}/pay-claim-fee`, `/case/${CASE_REFERENCE}/claim-submitted?status=success`])(
+      'does not show %s to a user who did not make the claim',
+      async path => {
+        app = await bootMakeAClaim();
+        givenClaim(FEE, 'CASE_ISSUED');
+        ccd.storedCaseIsTheirs = false;
+
+        expect((await app.get(path)).status).toBe(404);
+      }
+    );
+
+    it('starts no payment for a user who did not make the claim', async () => {
       app = await bootMakeAClaim();
       givenClaim(FEE, 'CASE_ISSUED');
       ccd.storedCaseIsTheirs = false;
 
-      expect((await app.get(path)).status).toBe(404);
+      expect((await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {})).status).toBe(404);
+      expect(ccd.cardPayments).toEqual([]);
     });
 
     it('does not loop a user who did not make the claim between a failing journey page and the pay page', async () => {
@@ -579,7 +616,7 @@ describe('the final check your answers page, submit and pay', () => {
       app = await bootMakeAClaim();
       givenClaim(FEE, SUBMITTED);
       ccd.cardPaymentStatus = 'Initiated';
-      await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee/start`);
+      await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
       const back = await app.get('/payment/return/internal-1/confirmation');
       expect(back.location).toBe(`/case/${CASE_REFERENCE}/claim-submitted?status=pending`);
       expect(text((await app.get(back.location as string)).text)).toContain('Your payment is being processed');
@@ -590,7 +627,7 @@ describe('the final check your answers page, submit and pay', () => {
       app = await bootMakeAClaim();
       givenClaim(FEE, SUBMITTED);
       ccd.cardPaymentStatus = 'Failed';
-      await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee/start`);
+      await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
       const back = await app.get('/payment/return/internal-1/confirmation');
       expect(back.location).toBe(`/case/${CASE_REFERENCE}/pay-claim-fee?payment=failed`);
       const page = text((await app.get(back.location as string)).text);
@@ -608,7 +645,7 @@ describe('the final check your answers page, submit and pay', () => {
     expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).location).toBe(
       `/case/${CASE_REFERENCE}/claim-submitted`
     );
-    expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee/start`)).location).toBe(
+    expect((await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {})).location).toBe(
       `/case/${CASE_REFERENCE}/claim-submitted`
     );
     expect(ccd.cardPayments).toEqual([]);
@@ -650,7 +687,7 @@ describe('build observation fixes', () => {
     app = await bootMakeAClaim();
     givenClaim({ submission: { serviceRequestReference: 'SR-1', feeAmount: '40400' } }, 'PENDING_CASE_ISSUED');
     ccd.cardPaymentStatus = 'Declined';
-    await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee/start`);
+    await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
     const back = await app.get('/payment/return/internal-1/confirmation');
     expect(back.location).toBe(`/case/${CASE_REFERENCE}/pay-claim-fee?payment=declined`);
     const declined = await page(back.location as string);
@@ -809,7 +846,7 @@ describe('Help with Fees for the claim fee', () => {
     expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).location).toBe(
       `/case/${CASE_REFERENCE}/claim-submitted`
     );
-    expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee/start`)).location).toBe(
+    expect((await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {})).location).toBe(
       `/case/${CASE_REFERENCE}/claim-submitted`
     );
     expect((await app.post(claimPath('check-your-answers'), SIGNED)).location).toBe(

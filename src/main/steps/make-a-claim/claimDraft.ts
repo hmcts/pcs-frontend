@@ -579,8 +579,14 @@ interface SubmitConfirmation extends Partial<ClaimFee> {
   paymentRequired?: boolean;
 }
 
+/** What the submit leaves to pay: nothing only when pcs-api says so, else the claim fee as far as the answer shows it. */
+export interface SubmitOutcome {
+  paymentRequired: boolean;
+  fee?: ClaimFee;
+}
+
 /** The claim fee pcs-api's submit created, from the confirmation it answers with or the claim it returns. */
-function claimFeeFrom(submitted: CcdCase): ClaimFee | undefined {
+function claimFeeFrom(submitted: CcdCase): SubmitOutcome {
   const body = submitted.after_submit_callback_response?.confirmation_body;
   let confirmation: SubmitConfirmation = {};
   if (body) {
@@ -591,19 +597,22 @@ function claimFeeFrom(submitted: CcdCase): ClaimFee | undefined {
     }
   }
   if (confirmation.paymentRequired === false) {
-    return undefined;
+    return { paymentRequired: false };
   }
   const submission = submitted.data?.citizenPossessionClaim?.submission;
   const serviceRequestReference = confirmation.serviceRequestReference ?? submission?.serviceRequestReference;
   const feeAmount = confirmation.feeAmount ?? submission?.feeAmount;
-  return serviceRequestReference && feeAmount ? { serviceRequestReference, feeAmount: String(feeAmount) } : undefined;
+  return {
+    paymentRequired: true,
+    ...(serviceRequestReference && feeAmount ? { fee: { serviceRequestReference, feeAmount: String(feeAmount) } } : {}),
+  };
 }
 
 /**
  * Submits the claim. pcs-api submits the saved draft, not what the submit sends, so the last answers are saved
  * first and the submit names the draft version that save left. It answers with the claim fee's service request when there is a fee to pay.
  */
-export async function submitClaim(req: Request, claim: CitizenPossessionClaim): Promise<ClaimFee | undefined> {
+export async function submitClaim(req: Request, claim: CitizenPossessionClaim): Promise<SubmitOutcome> {
   const accessToken = req.session?.user?.accessToken;
   const caseId = req.res?.locals.validatedCase?.id;
   if (!accessToken || !caseId) {

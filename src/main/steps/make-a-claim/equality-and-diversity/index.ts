@@ -49,13 +49,16 @@ export const step: StepDefinition = createInterstitialStep('equality-and-diversi
     if (choice === 'continue' && !handOff) {
       return;
     }
+    // As respond to a claim does, the PCQ id is reserved before the hand-off, as PCQ files the answers under it. The
+    // questions are recorded as answered only once PCQ sends the claimant back.
     await saveFromPage(
       req,
       answeredClaim(req, claim => {
         claim.otherInformation = {
           ...claim.otherInformation,
-          equalityQuestionsChoice: handOff ? 'CONTINUE' : 'SKIP',
-          ...(handOff ? { pcqId: handOff.pcqId } : {}),
+          ...(handOff
+            ? { pcqId: handOff.pcqId, equalityQuestionsChoice: undefined }
+            : { equalityQuestionsChoice: 'SKIP' }),
         };
       }),
       readClaim(req).confirmedSections ?? []
