@@ -116,6 +116,7 @@ export const makeAClaimSections: readonly SectionConfig[] = [
       'rent-statement-payment',
       'rent-statement-due',
       'rent-statement-remove-payment',
+      'delete-rent-statement',
       'arrears-cya',
     ],
     isApplicable: async (req: Request) => claimsRentArrears(readClaim(req)),

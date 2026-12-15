@@ -2,7 +2,6 @@ import fs from 'fs';
 import path from 'path';
 
 import { user } from '../data/user-data';
-import { uploadTestDocuments } from '../utils/common/uploadDocument.utils';
 
 /** CNP environment names where IdAM/S2S URLs follow the standard `*.platform.hmcts.net` pattern (matches Jenkins `E2E_TARGET_ENV`). */
 const KNOWN_CNP_ENVIRONMENT_NAMES = new Set(['aat', 'demo', 'perftest', 'ithc']);
@@ -86,7 +85,6 @@ async function globalSetupConfig(): Promise<void> {
   applyPlaywrightServiceUrls();
   await getS2SToken();
   await getAccessToken();
-  await uploadTestDocuments();
 }
 
 export default globalSetupConfig;
