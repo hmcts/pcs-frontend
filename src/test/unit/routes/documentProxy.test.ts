@@ -754,6 +754,30 @@ describe('documentProxyRoutes', () => {
       expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadFailed' } });
     });
 
+    it("keeps the generic try-again message for CDAM's 500 wrapping a document store failure other than 422", async () => {
+      mockUploadDocument.mockRejectedValue(
+        new AxiosError('boom', '500', undefined, undefined, {
+          status: 500,
+          data: {
+            error: '503 SERVICE_UNAVAILABLE: "Document store unavailable"',
+            exception: 'uk.gov.hmcts.reform.ccd.documentam.controller.advice.HttpClientExceptionWrapper',
+          },
+        } as never)
+      );
+
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(502);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadFailed' } });
+    });
+
     it('keeps the translated generic message for an empty file on other journeys, until the new one is in Welsh', async () => {
       const req = makeReqWithDocs({
         file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from(''), size: 0 },

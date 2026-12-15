@@ -327,12 +327,10 @@ function isFileRefusedByDocumentStore(error: unknown): error is AxiosError<{ err
   if (status === 422) {
     return true;
   }
-  const body = error.response?.data as { error?: unknown; exception?: unknown } | undefined;
-  return (
-    status === 500 &&
-    (String(body?.exception ?? '').endsWith('HttpClientExceptionWrapper') ||
-      String(body?.error ?? '').startsWith('422 UNPROCESSABLE_ENTITY'))
-  );
+  // The wrapper also carries the document store's other failures (a 503, a 401), which retrying can fix, so only
+  // the 422 it names counts.
+  const body = error.response?.data as { error?: unknown } | undefined;
+  return status === 500 && String(body?.error ?? '').startsWith('422 UNPROCESSABLE_ENTITY');
 }
 
 export default function documentProxyRoutes(app: Application): void {
