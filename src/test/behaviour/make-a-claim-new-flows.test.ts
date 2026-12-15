@@ -1278,6 +1278,58 @@ describe('the hand-off to Your Support', () => {
     expect(buttons(html)).toEqual(['Continue to the questions', 'I do not need any support at this time']);
   });
 
+  it('shows the support page content word for word, with the find a court link opening in a new tab (AC01 to AC03)', async () => {
+    app = await bootMakeAClaim({ flags: { 'cui-your-support-enabled': true } });
+    givenClaim(CLAIM);
+    const html = (await app.get(claimPath('your-support'))).text;
+    const document = new JSDOM(html).window.document;
+    const main = document.querySelector('main');
+    const clean = (node: Element) =>
+      node.innerHTML
+        .replace(/<br\s*\/?>/g, ' ')
+        .replace(/<[^>]*>/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    expect(document.title).toMatch(/^Tell us if you need support – /);
+    expect([...document.querySelectorAll('h1')].map(clean)).toEqual(['Tell us if you need support']);
+    expect([...(main?.querySelectorAll('form') ?? [])]).toHaveLength(1);
+    const form = main?.querySelector('form');
+    const content = [...(main?.querySelectorAll('.govuk-grid-column-two-thirds > :is(h2, p, ul)') ?? [])].filter(
+      node => !form?.contains(node)
+    );
+    expect(content.map(node => `${node.tagName.toLowerCase()}: ${clean(node)}`)).toEqual([
+      'h2: Asking for a reasonable adjustment',
+      'p: Some people need support to access information and use our services. We call this a reasonable adjustment.',
+      'p: Examples:',
+      'ul: step-free access to the court bringing support with you to the hearing, like an assistance dog documents in an alternative format, like large print regular breaks during a hearing to make you feel more comfortable',
+      'p: You can ask for a reasonable adjustment now by selecting ‘Continue to the questions’, or at any time during your case by selecting ‘Your support’ from your case overview.',
+      'p: Once you’ve submitted your request for support, it’ll be reviewed by the court or a judge. We’ll keep you updated on the status of the request in your account. If we need more information we’ll contact you by the preferred method you’ve already chosen.',
+      'h2: Asking for something else',
+      'p: You must contact the court directly to ask for something else for you or someone else who’s coming to court to support you.',
+      'p: Other support includes:',
+      'ul: communication and documents in Welsh or to speak Welsh at your hearing a language interpreter special measures, like giving evidence in private, because you’re vulnerable',
+      'h2: Contact the court by email',
+      'p: Use the find a court or tribunal service (opens in new tab) to get your local court’s email address. If you do not know the name of your local court, select the ‘Money’ category and then the ‘Housing’ category to find it.',
+      'h2: Contact the court by telephone',
+      'p: 0300 123 7050 Monday to Friday, 8.30am to 5pm.',
+      'p: Find out about call charges (opens in new tab).',
+    ]);
+    const link = [...(main?.querySelectorAll('a') ?? [])].find(
+      a => clean(a) === 'find a court or tribunal service (opens in new tab)'
+    );
+    expect(link?.getAttribute('href')).toBe('https://www.gov.uk/find-court-tribunal');
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toContain('noopener');
+  });
+
+  it('has a Back link to the general application question', async () => {
+    app = await bootMakeAClaim({ flags: { 'cui-your-support-enabled': true } });
+    givenClaim(CLAIM);
+    const html = (await app.get(claimPath('your-support'))).text;
+    const back = new JSDOM(html).window.document.querySelector('.govuk-back-link')?.getAttribute('href');
+    expect(back).toMatch(new RegExp(`^${claimPath('general-application')}`));
+  });
+
   it('offers only the skip button when Your Support is off', async () => {
     app = await bootMakeAClaim();
     givenClaim(CLAIM);
@@ -1414,6 +1466,7 @@ describe('the hand-off to Your Support', () => {
       ccd.cuiRaPayload = { action: 'submit', correlationId: CASE_REFERENCE, ...flags };
       const returned = await app.get(callback());
       expect(returned.location).toBe(claimPath('equality-and-diversity'));
+      expect(storedClaim().claimant).toEqual(CLAIM.claimant);
       expect(storedClaim().otherInformation.supportFlags).toEqual({
         partyName: 'Billy Wright',
         roleOnCase: 'Claimant',
