@@ -30,7 +30,8 @@ async function handlePaymentReturnConfirmation(req: Request, res: Response): Pro
   }
 
   const caseReference = paymentSession.caseReference;
-  if (caseReference && req.session.claimFeePayments?.[caseReference]) {
+  // Only for the claim fee's own payment: an application fee on the same case also carries its case reference.
+  if (caseReference && req.session.claimFeePayments?.[caseReference] === paymentSession.paymentReference) {
     req.session.claimFeeInternalReferences = {
       ...req.session.claimFeeInternalReferences,
       [caseReference]: internalPaymentReference,
