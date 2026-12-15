@@ -1,5 +1,6 @@
 import { buildFooterModel } from '@hmcts-cft/cft-ui-component-lib';
 import { type DocWeaveSnapshot, describeChanges, parseSnapshot, renderHtml } from '@hmcts-cft/docweave';
+import escapeHtml from 'escape-html';
 import { Application, Request, RequestHandler, Response } from 'express';
 
 import { CallbackRejectedError, HTTPError } from '../HttpError';
@@ -10,7 +11,6 @@ import { ccdCaseService } from '@services/ccdCaseService';
 import { applicationsToDecide, caseBundleModel, upcomingHearings } from '@utils/makeOrderForm';
 import { validateFreeformWording, validateStillCurrent } from '@utils/makeOrderValidation';
 import {
-  COSTS,
   FREQUENCIES,
   MAX_MONEY_JUDGMENTS,
   type MoneyJudgmentAnswer,
@@ -44,7 +44,7 @@ import {
   orderDetailsRows,
   validateOrderDetails,
 } from '@utils/orderDetails';
-import { applicationDecisions } from '@utils/orderOutcome';
+import { applicationDecisions, disposes } from '@utils/orderOutcome';
 import {
   MAX_QUERY_LENGTH,
   MAX_REVIEW_DATES,
@@ -56,14 +56,17 @@ import {
   SEALS,
   TASKS_OUTSTANDING,
   type ValidationIssue,
+  applicationHint,
   blankReviewDate,
   choice,
   issueSummary,
+  issuedDecisions,
   issuesFreeForm,
   list,
-  newAnswers,
+  resolvableApplications,
   reviewRequest,
   staffMessage,
+  startAnswers,
   startMoneyJudgments,
   text,
   ticked,
@@ -208,6 +211,33 @@ function partyChoices(review: OrderReviewSession) {
   ];
 }
 
+/**
+ * The applications the order may resolve, for court staff to select: those the judge disposed of start selected, and
+ * those the judge's answers left are for the wording to resolve. One the judge listed for a hearing stays open, so is
+ * not offered.
+ */
+function applicationChoices(review: OrderReviewSession) {
+  const partyName = partyNamesOf(review);
+  const resolved = new Set(
+    issuedDecisions(review).flatMap(({ genAppId, decision }) => (disposes(decision) ? [genAppId] : []))
+  );
+  return resolvableApplications(review).map(application => {
+    const { id, reference, applicant, applicantPartyId } = application;
+    const party = partyName(applicantPartyId);
+    const { about, decided } = applicationHint(application, review.order.formData);
+    return {
+      value: id,
+      text: `General application ${reference} - ${party === applicantPartyId ? applicant : party}`,
+      checked: resolved.has(id),
+      hint: {
+        html:
+          `<span class="govuk-!-display-block">${escapeHtml(about)}</span>` +
+          `<span class="govuk-!-display-block">${escapeHtml(decided)}</span>`,
+      },
+    };
+  });
+}
+
 function partyNamesOf(review: OrderReviewSession): (id: string) => string {
   const names = new Map(partyChoices(review).map(party => [party.value, party.text]));
   return id => names.get(id) ?? id;
@@ -246,6 +276,8 @@ function checkYourAnswersContent(req: Request, review: OrderReviewSession): Reco
   const row = (key: string, hiddenText: string, ...lines: string[]) => ({ key, hiddenText, lines });
   const reviewDates = answers.hasReviewDates === 'yes' ? answers.reviewDates : [];
   const partyName = partyNamesOf(review);
+  const applications = applicationChoices(review);
+  const resolved = applications.filter(({ checked }) => checked).map(application => application.text);
   const change = (section: string) => `${pageUrl(caseReferenceOf(req), 'record')}#${section}`;
   return {
     issueSummary: issueSummary(review),
@@ -261,7 +293,7 @@ function checkYourAnswersContent(req: Request, review: OrderReviewSession): Reco
           ]
         : []),
       {
-        heading: 'Money judgments and costs',
+        heading: 'Money judgments',
         id: 'money-judgments-answers',
         href: change(SECTIONS.moneyJudgments),
         rows: moneyJudgmentRows(answers.moneyJudgments, partyName).map(([key, lines]) => row(key, key, ...lines)),
@@ -293,6 +325,15 @@ function checkYourAnswersContent(req: Request, review: OrderReviewSession): Reco
             'whether this order finally resolves any part of the case',
             yesNo(answers.finalOrder)
           ),
+          ...(answers.finalOrder === 'yes' && applications.length
+            ? [
+                row(
+                  'Which applications does this order finally resolve?',
+                  'which applications this order finally resolves',
+                  ...(resolved.length ? resolved : ['None'])
+                ),
+              ]
+            : []),
           row(
             'Has permission been given to issue a warrant/writ of restitution?',
             'whether permission has been given to issue restitution',
@@ -326,7 +367,7 @@ function judgmentModel(
   issues: ValidationIssue[]
 ) {
   const prefix = `judgment-${n}`;
-  const blank = !judgment.arrears && !judgment.otherAmount && !judgment.costs;
+  const blank = !judgment.arrears && !judgment.otherAmount;
   return {
     ...judgment,
     summary: judgmentSummary(judgment, partyNamesOf(review)),
@@ -370,7 +411,6 @@ const VIEWS = {
       maxGroundsDetailsLength: MAX_GROUNDS_DETAILS_LENGTH,
       moneyAnswers: answers.moneyJudgments ?? { judgments: [] },
       judgments: judgments.map((judgment, index) => judgmentModel(review, judgment, index + 1, issues)),
-      costsOptions: COSTS,
       frequencies: FREQUENCIES,
       canAddJudgment: judgments.length < MAX_MONEY_JUDGMENTS,
       maxJudgments: MAX_MONEY_JUDGMENTS,
@@ -383,6 +423,7 @@ const VIEWS = {
       tasksOutstanding: TASKS_OUTSTANDING,
       seals: SEALS,
       parties: partyChoices(review),
+      applications: applicationChoices(review),
       issueSummary: issueSummary(review),
     };
   },
@@ -465,7 +506,7 @@ function recordIssues(review: OrderReviewSession): ValidationIssue[] {
     ...(issuesFreeForm(review) ? validateOrderDetails(answers.orderDetails) : []),
     ...moneyJudgmentIssues(answers),
     ...validateReviewDates(answers),
-    ...validateProceedToIssue(answers),
+    ...validateProceedToIssue(review),
   ];
 }
 
@@ -493,7 +534,6 @@ function takeRecordAnswers(review: OrderReviewSession, body: Record<string, unkn
   const judgments = answers.moneyJudgments!;
   const before = JSON.stringify(judgments);
   const parties = new Set(partyChoices(review).map(party => party.value));
-  judgments.costs = text(body.costs) || undefined;
   judgments.judgments = postedJudgments(body, judgments.judgments.length, parties);
   judgments.hasMoneyJudgments = judgments.judgments.length
     ? 'yes'
@@ -513,7 +553,11 @@ function takeRecordAnswers(review: OrderReviewSession, body: Record<string, unkn
       : undefined;
 
   answers.nextSteps = list(body['next-steps']).includes('complete') ? 'complete' : undefined;
+  const resolvable = new Set(resolvableApplications(review).map(({ id }) => id));
   answers.finalOrder = choice(body['final-order'], ['yes', 'no'] as const);
+  // A browser still posts the applications selected under Yes after the answer changes to No.
+  answers.resolvedApplications =
+    answers.finalOrder === 'yes' ? list(body['resolved-applications']).filter(id => resolvable.has(id)) : [];
   answers.restitutionPermission = choice(body['restitution-permission'], ['yes', 'no'] as const);
   answers.serveAllParties = choice(body['serve-all-parties'], ['yes', 'no'] as const);
   answers.partiesToServe = list(body['parties-to-serve']).filter(id => parties.has(id));
@@ -578,7 +622,12 @@ export default function confirmOrderReviewRoutes(app: Application): void {
         throw new HTTPError('Not permitted to review an order on this case', 403);
       }
       const start = JSON.parse(payload as string) as OrderStart;
-      const review: OrderReviewSession = { ...start, eventToken: started.eventToken, answers: newAnswers(), taskId };
+      const review: OrderReviewSession = {
+        ...start,
+        eventToken: started.eventToken,
+        answers: startAnswers(start.order),
+        taskId,
+      };
       req.session.orderReviews = { ...req.session.orderReviews, [caseReference]: review };
       // The review page, which a refresh shows again rather than starting the review afresh.
       res.redirect(pageUrl(caseReference, 'review'));

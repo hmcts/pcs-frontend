@@ -210,6 +210,15 @@
       "EMAIL": "By email",
       "OTHER_ELECTRONIC": "By other electronic method",
       "OTHER": "Other"
+    },
+    "uploadedDocument": {
+      "OCCUPATION_LICENCE": "Occupation contract or licence",
+      "WRITTEN_TERMS_OF_OCCUPATION_CONTRACT": "Written terms of the occupation contract",
+      "ENERGY_PERFORMANCE_CERTIFICATE": "Energy performance certificate",
+      "CURRENT_GAS_SAFETY_REPORT": "Current gas safety report",
+      "CURRENT_EICR_REPORT": "Current Electrical Installation Condition Report (EICR)",
+      "DEPOSIT_SCHEME": "Deposit scheme",
+      "NOTICE_SERVED": "The notice you served, for example RHW20"
     }
   },
   "summary": {
@@ -321,7 +330,11 @@
         "otherMethodDetails": "How did you serve the document?",
         "otherMethodDate": "When was the document served?"
       },
-      "walesNoticeType": "Type of notice served"
+      "walesNoticeType": "Type of notice served",
+      "otherDocuments": "Upload files (optional)",
+      "hasOtherReasons": "Is there any other information you want to provide about your reasons for possession?",
+      "generalApplicationIntent": "Do you need to make a general application before the court schedules a hearing?",
+      "uploadedDocumentChecklist": "Documents you have uploaded"
     },
     "cards": {
       "aboutYou": "About you and your contact preferences",
@@ -332,7 +345,9 @@
       "rentStatement": "Rent statement",
       "proofOfRentArrears": "Proof of rent arrears",
       "walesDocuments": "Deposit, licence and mandatory documents",
-      "notice": "About the notice you served"
+      "notice": "About the notice you served",
+      "uploadDocuments": "Upload documents",
+      "otherInformation": "Other information"
     },
     "values": {
       "excludedGround": {

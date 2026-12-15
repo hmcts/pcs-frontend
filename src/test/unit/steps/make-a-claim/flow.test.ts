@@ -255,3 +255,31 @@ describe('the notice questions', () => {
     });
   });
 });
+
+describe('the upload documents and check your answers and submit sections', () => {
+  const wales = { eligibility: { legislativeCountry: 'Wales' as const } };
+
+  it('asks the Wales checklist after the upload files page for a property in Wales only', async () => {
+    await expect(next(wales, 'upload-other-documents')).resolves.toBe('uploaded-documents');
+    expect(visible({}, 'uploaded-documents')).toBe(false);
+    await expect(previous(wales, 'uploaded-documents')).resolves.toBe('upload-other-documents');
+  });
+
+  it('goes from the final questions to the other reasons, then the general application', async () => {
+    await expect(next({}, 'other-information')).resolves.toBe('other-reasons');
+    await expect(next({}, 'other-reasons')).resolves.toBe('general-application');
+    await expect(previous({}, 'general-application')).resolves.toBe('other-reasons');
+    await expect(previous({}, 'other-reasons')).resolves.toBe('other-information');
+  });
+
+  it('has Back from the first page of each section go to the task list', async () => {
+    await expect(previous({}, 'upload-other-documents')).resolves.toBe('task-list');
+    await expect(previous({}, 'other-information')).resolves.toBe('task-list');
+  });
+
+  it('leaves the pages after the general application unreachable', () => {
+    for (const step of ['your-support', 'equality-and-diversity', 'language-used', 'check-your-answers']) {
+      expect([step, visible({}, step)]).toEqual([step, false]);
+    }
+  });
+});

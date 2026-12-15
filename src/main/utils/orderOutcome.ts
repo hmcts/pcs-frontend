@@ -9,13 +9,25 @@ import type { FormData } from '@utils/orderCase';
 /** Whether an order disposes of an application, which closes it, or lists it for a hearing, which leaves it open. */
 export type GenAppDecision = 'DISPOSED' | 'LISTED';
 
+/** Whether a decision disposes of its application, which closes it. */
+export function disposes(decision: GenAppDecision): boolean {
+  return decision === 'DISPOSED';
+}
+
 export interface ApplicationDecision {
   genAppId: string;
   decision: GenAppDecision;
 }
 
 export type ClaimOutcomeKind =
-  'OUTRIGHT_POSSESSION' | 'SUSPENDED_POSSESSION' | 'STRUCK_OUT' | 'DISMISSED' | 'NO_ORDER' | 'OTHER';
+  | 'OUTRIGHT_POSSESSION'
+  | 'SUSPENDED_POSSESSION'
+  | 'STRUCK_OUT'
+  | 'DISMISSED'
+  | 'ADJOURNED_TO_HEARING'
+  | 'ADJOURNED_GENERALLY'
+  | 'NO_ORDER'
+  | 'OTHER';
 
 export interface ClaimOutcome {
   kind: ClaimOutcomeKind;
@@ -88,11 +100,30 @@ export function claimOutcome(orderType: string, formData: FormData = {}): ClaimO
       const outcome = all(formData['strike-subjects']).includes('claim') ? first(formData['strike-claim-outcome']) : '';
       return { kind: outcome === 'struck-out' ? 'STRUCK_OUT' : outcome === 'dismissed' ? 'DISMISSED' : 'NO_ORDER' };
     }
-    // An adjournment manages the case without deciding the claim.
-    case 'ADJOURNMENT':
+    // An adjournment of the claim manages the case without deciding it; one of the counterclaim alone leaves the claim.
+    case 'ADJOURNMENT': {
+      const subjects = all(formData['adj-subjects']);
+      const type = first(formData['adj-type']);
+      if (subjects.length && !subjects.includes('claim')) {
+        return { kind: 'NO_ORDER' };
+      }
+      return {
+        kind:
+          type === 'generally'
+            ? 'ADJOURNED_GENERALLY'
+            : type === 'further-hearing'
+              ? 'ADJOURNED_TO_HEARING'
+              : 'NO_ORDER',
+      };
+    }
     case 'NO_ORDER_ON_CLAIM':
       return { kind: 'NO_ORDER' };
     default:
       return { kind: 'OTHER' };
   }
+}
+
+/** Whether the judge's answers transfer enforcement of the possession order to the High Court, as any order can. */
+export function transfersEnforcement(formData: FormData = {}): boolean {
+  return all(formData['transfer-enforcement']).includes('yes');
 }

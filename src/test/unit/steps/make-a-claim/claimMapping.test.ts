@@ -1115,3 +1115,61 @@ describe('a notice page saved for later without the detail its choice needs', ()
     expect(claimMappings[step].isAnswered!(claim as CitizenPossessionClaim, request())).toBe(answered);
   });
 });
+
+describe('the upload files and other information pages', () => {
+  it('marks the upload files page answered with nothing to upload when saved and continued without a file', () => {
+    const { saved, answered } = roundTrip('upload-other-documents', {});
+    expect(saved.otherInformation).toEqual({ otherDocuments: [] });
+    expect(answered).toBe(true);
+  });
+
+  it('keeps the files already uploaded when the upload files page is saved again', () => {
+    const files = [{ id: 'f1', value: { document_filename: 'a.pdf', document_url: 'u', document_binary_url: 'b' } }];
+    expect(roundTrip('upload-other-documents', {}, { otherInformation: { otherDocuments: files } }).saved).toEqual({
+      otherInformation: { otherDocuments: files },
+    });
+  });
+
+  it('leaves the upload files page unanswered when saved for later', () => {
+    const { saved, answered } = roundTrip('upload-other-documents', { action: 'saveForLater' });
+    expect(saved.otherInformation).toBeUndefined();
+    expect(answered).toBe(false);
+  });
+
+  it('saves Yes to other reasons with its details, and reads both back', () => {
+    const { saved, form, answered } = roundTrip('other-reasons', {
+      hasOtherReasons: 'yes',
+      'hasOtherReasons.otherReasonsDetail': ' The tenant sublet ',
+    });
+    expect(saved.otherInformation).toEqual({ hasOtherReasons: 'YES', otherReasonsDetail: 'The tenant sublet' });
+    expect(form).toEqual({ hasOtherReasons: 'yes', 'hasOtherReasons.otherReasonsDetail': 'The tenant sublet' });
+    expect(answered).toBe(true);
+  });
+
+  it('drops the details when the answer to other reasons is No', () => {
+    const { saved, answered } = roundTrip(
+      'other-reasons',
+      { hasOtherReasons: 'no', 'hasOtherReasons.otherReasonsDetail': 'Left over' },
+      { otherInformation: { hasOtherReasons: 'YES', otherReasonsDetail: 'The tenant sublet' } }
+    );
+    expect(saved.otherInformation).toEqual({ hasOtherReasons: 'NO', otherReasonsDetail: undefined });
+    expect(answered).toBe(true);
+  });
+
+  it('leaves other reasons unanswered until an answer is chosen', () => {
+    expect(roundTrip('other-reasons', {}).answered).toBe(false);
+  });
+
+  it('leaves other reasons unanswered for Yes until the details are given', () => {
+    expect(roundTrip('other-reasons', { hasOtherReasons: 'yes' }).answered).toBe(false);
+  });
+
+  it('keeps the Wales checklist when the other reasons are saved', () => {
+    const { saved } = roundTrip(
+      'other-reasons',
+      { hasOtherReasons: 'no' },
+      { otherInformation: { uploadedDocumentChecklist: ['DEPOSIT_SCHEME'] } }
+    );
+    expect(saved.otherInformation?.uploadedDocumentChecklist).toEqual(['DEPOSIT_SCHEME']);
+  });
+});
