@@ -1,4 +1,5 @@
 import type { CcdCaseAddress, CcdCollectionItem, CcdDocumentReference } from './ccdCase.interface';
+import type { CcdFlags } from './cuiRa/cuiRa.interface';
 
 /** The private landlord's possession claim as pcs-api's `citizenPossessionClaim` field holds it. */
 export type YesNo = 'YES' | 'NO';
@@ -265,6 +266,10 @@ export const UPLOADED_DOCUMENT_CHECKLIST = [
 
 export type UploadedDocumentChecklistItem = (typeof UPLOADED_DOCUMENT_CHECKLIST)[number];
 
+export type EqualityQuestionsChoice = 'CONTINUE' | 'SKIP';
+
+export type LanguageUsed = 'ENGLISH' | 'WELSH' | 'ENGLISH_AND_WELSH';
+
 export type LegislativeCountry = 'England' | 'Wales';
 
 export type ClaimantKind = 'INDIVIDUAL' | 'ORGANISATION';
@@ -456,6 +461,12 @@ export interface CitizenPossessionClaim {
     hasOtherReasons?: YesNo;
     otherReasonsDetail?: string;
     generalApplicationIntent?: YesNo;
+    languageUsed?: LanguageUsed;
+    /** The support the claimant asked for through Your Support. */
+    supportFlags?: CcdFlags;
+    equalityQuestionsChoice?: EqualityQuestionsChoice;
+    /** The id PCQ holds the equality answers under, once the claimant has gone to PCQ. */
+    pcqId?: string;
   };
 }
 

@@ -29,7 +29,7 @@ export const caseReferenceOf = (req: Request): string => req.res?.locals.validat
 
 export const QUESTION_TEMPLATE = 'make-a-claim/templates/question.njk';
 
-type MakeAClaimStepConfig = Omit<FormBuilderConfig, 'journeyFolder' | 'flowConfig' | 'basePath' | 'stepDir'> & {
+export type MakeAClaimStepConfig = Omit<FormBuilderConfig, 'journeyFolder' | 'flowConfig' | 'basePath' | 'stepDir'> & {
   stepDir?: string;
   /** A page with nothing to answer: one Continue button and no Save for later. */
   interstitial?: boolean;

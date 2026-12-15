@@ -219,6 +219,11 @@
       "CURRENT_EICR_REPORT": "cyCurrent Electrical Installation Condition Report (EICR)",
       "DEPOSIT_SCHEME": "cyDeposit scheme",
       "NOTICE_SERVED": "cyThe notice you served, for example RHW20"
+    },
+    "languageUsed": {
+      "ENGLISH": "cyEnglish",
+      "WELSH": "cyWelsh",
+      "ENGLISH_AND_WELSH": "cyEnglish and Welsh"
     }
   },
   "summary": {
@@ -334,7 +339,10 @@
       "otherDocuments": "cyUpload files (optional)",
       "hasOtherReasons": "cyIs there any other information you want to provide about your reasons for possession?",
       "generalApplicationIntent": "cyDo you need to make a general application before the court schedules a hearing?",
-      "uploadedDocumentChecklist": "cyDocuments you have uploaded"
+      "uploadedDocumentChecklist": "cyDocuments you have uploaded",
+      "languageUsed": "cyWhich language did you use to complete this claim?",
+      "supportRequests": "cyReasonable adjustment requests",
+      "equalityQuestions": "cyEquality and diversity questions"
     },
     "cards": {
       "aboutYou": "cyAbout you and your contact preferences",
@@ -347,7 +355,10 @@
       "walesDocuments": "cyDeposit, licence and mandatory documents",
       "notice": "cyAbout the notice you served",
       "uploadDocuments": "cyUpload documents",
-      "otherInformation": "cyOther information"
+      "otherInformation": "cyOther information",
+      "languageUsed": "cyLanguage used",
+      "yourSupport": "cyYour support",
+      "equality": "cyEquality and diversity questions"
     },
     "values": {
       "excludedGround": {
@@ -364,7 +375,9 @@
         "OTHER": "cyOther grounds"
       }
     },
-    "changeStatement": "cyChange the rent statement"
+    "changeStatement": "cyChange the rent statement",
+    "provided": "cyProvided",
+    "noSupportRequested": "cyNo support requested"
   },
   "startCheckYourAnswers": {
     "pageTitle": "cyCheck your answers before you start your claim",

@@ -225,6 +225,7 @@ export const RENT_FREQUENCIES: readonly RentFrequency[] = ['WEEKLY', 'MONTHLY', 
 export const RENT_PAYMENT_PATTERNS: readonly RentPaymentPattern[] = ['FIXED_INTERVALS', 'INFORMAL'];
 export const RENT_WEEKDAY_VALUES: readonly RentWeekday[] = RENT_WEEKDAYS;
 export const PROOF_TYPES: readonly ProofType[] = ['UPLOAD_STATEMENT', 'TABLE'];
+export const LANGUAGES = ['ENGLISH', 'WELSH', 'ENGLISH_AND_WELSH'] as const;
 export const ORGANISATION_TYPES = ['INDIVIDUAL', 'ORGANISATION'] as const;
 
 /** The prefix of the additional claimant address page's fields. */
@@ -1118,6 +1119,15 @@ export const claimMappings: Record<string, StepMapping> = {
     'generalApplicationIntent',
     claim => claim.otherInformation?.generalApplicationIntent
   ),
+
+  'language-used': {
+    toForm: claim => ({ languageUsed: claim.otherInformation?.languageUsed }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'otherInformation', otherInformation => {
+        otherInformation.languageUsed = oneOf(body.languageUsed, LANGUAGES);
+      }),
+    isAnswered: claim => claim.otherInformation?.languageUsed !== undefined,
+  },
 
   'rent-arrears-claim': yesNoStep('grounds', 'hasRentArrearsGrounds', claim => claim.grounds?.hasRentArrearsGrounds),
 

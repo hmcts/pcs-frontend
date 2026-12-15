@@ -30,6 +30,7 @@ import { step as eligible } from './eligible';
 import { step as epcAvailable } from './epc-available';
 import { step as epcMethod } from './epc-method';
 import { step as epcServed } from './epc-served';
+import { step as equalityAndDiversity } from './equality-and-diversity';
 import { step as excludedGrounds } from './excluded-grounds';
 import { step as excludedGroundsClaim } from './excluded-grounds-claim';
 import { step as excludedReason } from './excluded-reason';
@@ -41,6 +42,7 @@ import { step as groundReason } from './ground-reason';
 import { step as hmo } from './hmo';
 import { step as hmoLicenceAvailable } from './hmo-licence-available';
 import { step as individualOrOrganisation } from './individual-or-organisation';
+import { step as languageUsed } from './language-used';
 import { step as licensedAgent } from './licensed-agent';
 import { step as mandatoryDocuments } from './mandatory-documents';
 import { step as moneyJudgment } from './money-judgment';
@@ -105,6 +107,7 @@ import { step as writtenTermsAvailable } from './written-terms-available';
 import { step as writtenTermsMethod } from './written-terms-method';
 import { step as writtenTermsServed } from './written-terms-served';
 import { step as yourDetails } from './your-details';
+import { step as yourSupport } from './your-support';
 
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 
@@ -213,6 +216,9 @@ export const stepRegistry: Record<string, StepDefinition> = {
   'other-information': otherInformation,
   'other-reasons': otherReasons,
   'general-application': generalApplication,
+  'your-support': yourSupport,
+  'equality-and-diversity': equalityAndDiversity,
+  'language-used': languageUsed,
   'remove-defendant': removeDefendant,
   'remove-claimant': removeClaimant,
   'cannot-continue': cannotContinue,

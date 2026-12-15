@@ -705,3 +705,49 @@ export function otherInformationCard(req: Request): SummaryCard {
     .build();
   return { id: 'otherInformation', title: t('makeAClaim:summary.cards.otherInformation'), rows };
 }
+
+/** The support the claimant asked for through Your Support, one line for each request. */
+export function supportCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const requests = (readClaim(req).otherInformation?.supportFlags?.details ?? [])
+    .map(detail => detail.value)
+    .filter(flag => flag.status?.toLowerCase() !== 'inactive')
+    .map(flag => flag.subTypeValue || flag.name);
+  const rows = new CardBuilder(req, t)
+    .add('your-support', 'supportRequests', requests.length ? requests : [t('makeAClaim:summary.noSupportRequested')])
+    .build();
+  return { id: 'yourSupport', title: t('makeAClaim:summary.cards.yourSupport'), rows };
+}
+
+/**
+ * Whether the claimant answered the equality and diversity questions, which pcs-api never shows them back. Without a
+ * recorded choice the card is left out while PCQ cannot take them (the questions are skipped); the Change link is only
+ * there while the questions are still `open`.
+ */
+export function equalityCard(req: Request, open: boolean): SummaryCard[] {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const choice = readClaim(req).otherInformation?.equalityQuestionsChoice;
+  if (!choice && !open) {
+    return [];
+  }
+  const rows = new CardBuilder(req, t)
+    .add(
+      'equality-and-diversity',
+      'equalityQuestions',
+      t(`makeAClaim:summary.${choice === 'CONTINUE' ? 'provided' : 'notProvided'}`)
+    )
+    .build();
+  if (!open) {
+    rows.forEach(row => delete row.actions);
+  }
+  return [{ id: 'equality', title: t('makeAClaim:summary.cards.equality'), rows }];
+}
+
+export function languageUsedCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const otherInformation = readClaim(req).otherInformation ?? {};
+  const rows = new CardBuilder(req, t)
+    .add('language-used', 'languageUsed', valueOf(t, 'languageUsed', otherInformation.languageUsed))
+    .build();
+  return { id: 'languageUsed', title: t('makeAClaim:summary.cards.languageUsed'), rows };
+}

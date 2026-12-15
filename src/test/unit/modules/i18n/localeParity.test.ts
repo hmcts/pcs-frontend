@@ -489,6 +489,9 @@ const AWAITING_TRANSLATION = new Set<string>([
   'makeAClaim/uploadOtherDocuments.json',
   'makeAClaim/otherReasons.json',
   'makeAClaim/generalApplication.json',
+  'makeAClaim/yourSupport.json',
+  'makeAClaim/equalityAndDiversity.json',
+  'makeAClaim/languageUsed.json',
 ]);
 
 type Json = string | number | boolean | null | Json[] | { [k: string]: Json };
