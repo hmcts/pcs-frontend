@@ -12,7 +12,7 @@ const ANSWERED_CLAIM = {
   confirmedSections: ALL_SECTION_CYAS,
   eligibility: { isTrespass: 'NO', whoIsClaiming: 'MYSELF' },
   claimant: {
-    individualOrOrganisation: 'INDIVIDUAL',
+    clientClaimantType: 'INDIVIDUAL',
     firstName: 'Billy',
     lastName: 'Wright',
     address: { AddressLine1: '12 High Street', PostTown: 'London', PostCode: 'NW1 1AA' },
@@ -20,8 +20,8 @@ const ANSWERED_CLAIM = {
     contactByPhone: 'YES',
     phoneNumber: '07700900982',
     contactByText: 'NO',
-    multipleClaimants: 'NO',
   },
+  hasAdditionalClaimants: 'NO',
   defendants: [
     {
       value: {
@@ -29,13 +29,17 @@ const ANSWERED_CLAIM = {
         firstName: 'Brian',
         lastName: 'Springford',
         addressKnown: 'YES',
-        addressSameAsProperty: 'YES',
+        addressSameAsPossession: 'YES',
       },
     },
   ],
   additionalDefendants: 'NO',
   defendantsConfirmed: 'YES',
-  tenancy: { tenancyType: 'ASSURED', tenancyStartDate: '2018-01-15', tenancyAgreementAvailable: 'NO' },
+  tenancyLicenceDetails: {
+    PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+    TenancyLicenceDate: '2018-01-15',
+    HasCopyOfTenancyLicence: 'NO',
+  },
   grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'NO' },
   notice: {
     noticeServed: 'YES',

@@ -30,7 +30,7 @@ export const REASONABLE_ADJUSTMENTS_CALLBACK_PATH = 'make-a-claim/reasonable-adj
 
 function claimantNameOf(claim: CitizenPossessionClaim): string {
   const claimant = claim.claimant ?? {};
-  return claimant.individualOrOrganisation === 'ORGANISATION'
+  return claimant.clientClaimantType === 'ORGANISATION'
     ? (claimant.organisationName ?? '')
     : [claimant.firstName, claimant.lastName].filter(Boolean).join(' ');
 }

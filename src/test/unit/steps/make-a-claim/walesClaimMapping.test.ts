@@ -32,15 +32,15 @@ describe('occupation contract', () => {
       roundTrip('occupation-contract-type', {
         occupationContractType: 'OTHER',
         'occupationContractType.otherOccupationContractDetails': 'Supported standard contract',
-      }).saved.tenancy
-    ).toEqual({ occupationContractType: 'OTHER', otherOccupationContractDetails: 'Supported standard contract' });
+      }).saved.occupationLicenceDetailsWales
+    ).toEqual({ occupationLicenceTypeWales: 'OTHER', otherLicenceTypeDetails: 'Supported standard contract' });
     const { saved, form } = roundTrip('occupation-contract-type', {
       occupationContractType: 'STANDARD_CONTRACT',
       'occupationContractType.otherOccupationContractDetails': 'Left behind',
     });
-    expect(saved.tenancy).toEqual({
-      occupationContractType: 'STANDARD_CONTRACT',
-      otherOccupationContractDetails: undefined,
+    expect(saved.occupationLicenceDetailsWales).toEqual({
+      occupationLicenceTypeWales: 'STANDARD_CONTRACT',
+      otherLicenceTypeDetails: undefined,
     });
     expect(form?.occupationContractType).toBe('STANDARD_CONTRACT');
   });
@@ -49,7 +49,7 @@ describe('occupation contract', () => {
     const { saved, form } = roundTrip('occupation-contract-start-date', {
       occupationContractStartDate: { day: '27', month: '9', year: '2022' },
     });
-    expect(saved.tenancy?.tenancyStartDate).toBe('2022-09-27');
+    expect(saved.occupationLicenceDetailsWales?.licenceStartDate).toBe('2022-09-27');
     expect(form).toEqual({ occupationContractStartDate: { day: '27', month: '9', year: '2022' } });
   });
 });
@@ -154,7 +154,10 @@ describe('Wales grounds', () => {
   });
 
   it('saves only the mandatory grounds a secure contract offers', () => {
-    const secure: CitizenPossessionClaim = { ...wales, tenancy: { occupationContractType: 'SECURE_CONTRACT' } };
+    const secure: CitizenPossessionClaim = {
+      ...wales,
+      occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'SECURE_CONTRACT' },
+    };
     expect(
       roundTrip(
         'wales-grounds',
@@ -172,7 +175,7 @@ describe('Wales grounds', () => {
   ] as const)('forgets the grounds, reasons and rent arrears on changing the contract from %s to %s', (from, to) => {
     const claim: CitizenPossessionClaim = {
       ...wales,
-      tenancy: { occupationContractType: from },
+      occupationLicenceDetailsWales: { occupationLicenceTypeWales: from },
       grounds: {
         hasRentArrearsGrounds: 'YES',
         walesDiscretionaryGrounds: ['RENT_ARREARS_S157', 'ESTATE_MANAGEMENT_GROUNDS_S160'],
@@ -194,7 +197,7 @@ describe('Wales grounds', () => {
   it('keeps the grounds on changing between a standard and a secure contract, for the draft save to reduce', () => {
     const claim: CitizenPossessionClaim = {
       ...wales,
-      tenancy: { occupationContractType: 'STANDARD_CONTRACT' },
+      occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'STANDARD_CONTRACT' },
       grounds: { walesMandatoryGrounds: ['SERIOUS_ARREARS_PERIODIC_S181'] },
     };
     expect(

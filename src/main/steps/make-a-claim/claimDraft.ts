@@ -174,11 +174,12 @@ function normaliseWalesLandlordAnswers(tenancy: Tenancy): void {
 export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossessionClaim {
   const normalised = cloneDeep(claim);
   const { claimant, tenancy, grounds, notice, otherInformation } = normalised;
+  const { tenancyLicenceDetails: tenancyLicence, occupationLicenceDetailsWales: occupationLicence } = normalised;
 
-  if (claimant?.individualOrOrganisation === 'INDIVIDUAL') {
+  if (claimant?.clientClaimantType === 'INDIVIDUAL') {
     delete claimant.organisationName;
   }
-  if (claimant?.individualOrOrganisation === 'ORGANISATION') {
+  if (claimant?.clientClaimantType === 'ORGANISATION') {
     delete claimant.firstName;
     delete claimant.lastName;
   }
@@ -187,19 +188,19 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
       delete defendant.value.firstName;
       delete defendant.value.lastName;
     }
-    if (defendant.value.addressSameAsProperty === 'YES') {
-      delete defendant.value.address;
+    if (defendant.value.addressSameAsPossession === 'YES') {
+      delete defendant.value.correspondenceAddress;
     }
   }
-  if (claimant?.multipleClaimants === 'NO') {
+  if (normalised.hasAdditionalClaimants === 'NO') {
     delete normalised.additionalClaimants;
     delete normalised.additionalClaimantsConfirmed;
   }
   for (const { value } of normalised.additionalClaimants ?? []) {
-    if (value.individualOrOrganisation === 'INDIVIDUAL') {
+    if (value.claimantType === 'INDIVIDUAL') {
       delete value.organisationName;
     }
-    if (value.individualOrOrganisation === 'ORGANISATION') {
+    if (value.claimantType === 'ORGANISATION') {
       delete value.firstName;
       delete value.lastName;
     }
@@ -219,17 +220,26 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   if (claimant?.contactByPhone === 'NO') {
     delete claimant.phoneNumber;
   }
-  if (tenancy?.tenancyType && tenancy.tenancyType !== 'OTHER') {
-    delete tenancy.otherTenancyTypeDetails;
+  if (
+    tenancyLicence?.PrivateLandlordTypeOfTenancyLicence &&
+    tenancyLicence.PrivateLandlordTypeOfTenancyLicence !== 'OTHER'
+  ) {
+    delete tenancyLicence.DetailsOfOtherTypeOfTenancyLicence;
   }
-  if (tenancy?.occupationContractType && tenancy.occupationContractType !== 'OTHER') {
-    delete tenancy.otherOccupationContractDetails;
+  if (tenancyLicence?.HasCopyOfTenancyLicence === 'NO') {
+    delete tenancyLicence.TenancyLicenceDocuments;
   }
-  if (tenancy?.tenancyAgreementAvailable === 'NO') {
-    delete tenancy.tenancyAgreementDocuments;
+  if (tenancyLicence?.HasCopyOfTenancyLicence === 'YES') {
+    delete tenancyLicence.ReasonsForNoTenancyLicenceDocuments;
   }
-  if (tenancy?.tenancyAgreementAvailable === 'YES') {
-    delete tenancy.noTenancyAgreementReason;
+  if (occupationLicence?.occupationLicenceTypeWales && occupationLicence.occupationLicenceTypeWales !== 'OTHER') {
+    delete occupationLicence.otherLicenceTypeDetails;
+  }
+  if (occupationLicence?.hasCopyOfLicence === 'NO') {
+    delete occupationLicence.licenceDocuments;
+  }
+  if (occupationLicence?.hasCopyOfLicence === 'YES') {
+    delete occupationLicence.reasonsForNoLicenceDocuments;
   }
   if (isRegulatedClaim(normalised)) {
     if (grounds) {

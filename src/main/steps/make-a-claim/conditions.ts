@@ -13,19 +13,24 @@ import {
   isRegulatedClaim,
 } from '@services/citizenPossessionClaim.interface';
 
-export const isIndividual = (req: Request): boolean =>
-  readClaim(req).claimant?.individualOrOrganisation === 'INDIVIDUAL';
+export const isIndividual = (req: Request): boolean => readClaim(req).claimant?.clientClaimantType === 'INDIVIDUAL';
 
-export const isOrganisation = (req: Request): boolean =>
-  readClaim(req).claimant?.individualOrOrganisation === 'ORGANISATION';
+export const isOrganisation = (req: Request): boolean => readClaim(req).claimant?.clientClaimantType === 'ORGANISATION';
 
 /** Whether the claim is for a property in Wales, which asks about the occupation contract instead of the tenancy. */
 export const isWalesClaim = (req: Request): boolean => readClaim(req).eligibility?.legislativeCountry === 'Wales';
 
 export const isEnglandClaim = (req: Request): boolean => !isWalesClaim(req);
 
-export const hasTenancyAgreement = (req: Request): boolean =>
-  readClaim(req).tenancy?.tenancyAgreementAvailable === 'YES';
+/** Whether the claimant can upload the tenancy or licence agreement in England, or the occupation contract in Wales. */
+export const hasTenancyAgreement = (req: Request): boolean => {
+  const claim = readClaim(req);
+  return (
+    (isWalesClaim(req)
+      ? claim.occupationLicenceDetailsWales?.hasCopyOfLicence
+      : claim.tenancyLicenceDetails?.HasCopyOfTenancyLicence) === 'YES'
+  );
+};
 
 export const isExcludedTenancy = (req: Request): boolean => isExcludedClaim(readClaim(req));
 

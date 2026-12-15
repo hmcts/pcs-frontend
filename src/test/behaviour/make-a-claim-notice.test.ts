@@ -12,15 +12,15 @@ const BEFORE_NOTICE = {
   confirmedSections: ALL_SECTION_CYAS.filter(section => section !== 'notice-cya'),
   eligibility: { isTrespass: 'NO', whoIsClaiming: 'MYSELF' },
   claimant: {
-    individualOrOrganisation: 'INDIVIDUAL',
+    clientClaimantType: 'INDIVIDUAL',
     firstName: 'Billy',
     lastName: 'Wright',
     address: { AddressLine1: '12 High Street', PostTown: 'London', PostCode: 'NW1 1AA' },
     emailAddress: 'pl-0001@example.test',
     contactByPhone: 'NO',
     contactByText: 'NO',
-    multipleClaimants: 'NO',
   },
+  hasAdditionalClaimants: 'NO',
   defendants: [
     {
       value: {
@@ -28,13 +28,17 @@ const BEFORE_NOTICE = {
         firstName: 'Brian',
         lastName: 'Springford',
         addressKnown: 'YES',
-        addressSameAsProperty: 'YES',
+        addressSameAsPossession: 'YES',
       },
     },
   ],
   additionalDefendants: 'NO',
   defendantsConfirmed: 'YES',
-  tenancy: { tenancyType: 'ASSURED', tenancyStartDate: '2018-01-15', tenancyAgreementAvailable: 'NO' },
+  tenancyLicenceDetails: {
+    PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+    TenancyLicenceDate: '2018-01-15',
+    HasCopyOfTenancyLicence: 'NO',
+  },
   grounds: { hasRentArrearsGrounds: 'NO', hasOtherGrounds: 'YES', otherGrounds: ['GROUND_7A'] },
 };
 

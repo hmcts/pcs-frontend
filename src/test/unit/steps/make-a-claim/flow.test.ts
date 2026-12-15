@@ -59,9 +59,9 @@ describe('the tenancy and grounds pages', () => {
     ['tenancy-details', {}, 'tenancy-type'],
     ['tenancy-type', {}, 'tenancy-start-date'],
     ['tenancy-start-date', {}, 'tenancy-agreement'],
-    ['tenancy-agreement', { tenancy: { tenancyAgreementAvailable: 'YES' } }, 'upload-tenancy-agreement'],
-    ['tenancy-agreement', { tenancy: { tenancyAgreementAvailable: 'NO' } }, 'rent-arrears-claim'],
-    ['upload-tenancy-agreement', { tenancy: { tenancyAgreementAvailable: 'YES' } }, 'rent-arrears-claim'],
+    ['tenancy-agreement', { tenancyLicenceDetails: { HasCopyOfTenancyLicence: 'YES' } }, 'upload-tenancy-agreement'],
+    ['tenancy-agreement', { tenancyLicenceDetails: { HasCopyOfTenancyLicence: 'NO' } }, 'rent-arrears-claim'],
+    ['upload-tenancy-agreement', { tenancyLicenceDetails: { HasCopyOfTenancyLicence: 'YES' } }, 'rent-arrears-claim'],
     ['rent-arrears-claim', { grounds: { hasRentArrearsGrounds: 'YES' } }, 'rent-arrears-grounds'],
     ['rent-arrears-claim', { grounds: { hasRentArrearsGrounds: 'NO' } }, 'other-grounds'],
     ['rent-arrears-grounds', { grounds: { hasRentArrearsGrounds: 'YES' } }, 'other-grounds-claim'],
@@ -81,13 +81,13 @@ describe('the tenancy and grounds pages', () => {
 
   it('goes back to the page before, skipping the pages not asked', async () => {
     const owedRent: CitizenPossessionClaim = {
-      tenancy: { tenancyAgreementAvailable: 'YES' },
+      tenancyLicenceDetails: { HasCopyOfTenancyLicence: 'YES' },
       grounds: { hasRentArrearsGrounds: 'YES', hasOtherGrounds: 'YES' },
     };
     await expect(previous(owedRent, 'rent-arrears-claim')).resolves.toBe('upload-tenancy-agreement');
     await expect(previous(owedRent, 'other-grounds')).resolves.toBe('other-grounds-claim');
     const notOwed: CitizenPossessionClaim = {
-      tenancy: { tenancyAgreementAvailable: 'NO' },
+      tenancyLicenceDetails: { HasCopyOfTenancyLicence: 'NO' },
       grounds: { hasRentArrearsGrounds: 'NO' },
     };
     await expect(previous(notOwed, 'rent-arrears-claim')).resolves.toBe('tenancy-agreement');
@@ -96,7 +96,7 @@ describe('the tenancy and grounds pages', () => {
 
   describe('on an excluded tenancy', () => {
     const excluded = (grounds: CitizenPossessionClaim['grounds'] = {}): CitizenPossessionClaim => ({
-      tenancy: { tenancyType: 'EXCLUDED', tenancyAgreementAvailable: 'NO' },
+      tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY', HasCopyOfTenancyLicence: 'NO' },
       grounds,
     });
 
@@ -123,7 +123,11 @@ describe('the tenancy and grounds pages', () => {
 
   describe('on an Other tenancy', () => {
     const other = (grounds: CitizenPossessionClaim['grounds'] = {}): CitizenPossessionClaim => ({
-      tenancy: { tenancyType: 'OTHER', otherTenancyTypeDetails: 'Company let', tenancyAgreementAvailable: 'NO' },
+      tenancyLicenceDetails: {
+        PrivateLandlordTypeOfTenancyLicence: 'OTHER',
+        DetailsOfOtherTypeOfTenancyLicence: 'Company let',
+        HasCopyOfTenancyLicence: 'NO',
+      },
       grounds,
     });
 
@@ -152,7 +156,10 @@ describe('the tenancy and grounds pages', () => {
 
   describe('on a regulated tenancy', () => {
     const regulated = (grounds: CitizenPossessionClaim['grounds'] = {}): CitizenPossessionClaim => ({
-      tenancy: { tenancyType: 'REGULATED', tenancyAgreementAvailable: 'NO' },
+      tenancyLicenceDetails: {
+        PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
+        HasCopyOfTenancyLicence: 'NO',
+      },
       grounds,
     });
 
@@ -185,7 +192,13 @@ describe('the tenancy and grounds pages', () => {
       await expect(previous(regulated(), 'regulated-grounds')).resolves.toBe('tenancy-agreement');
       await expect(
         previous(
-          { ...regulated(), tenancy: { tenancyType: 'REGULATED', tenancyAgreementAvailable: 'YES' } },
+          {
+            ...regulated(),
+            tenancyLicenceDetails: {
+              PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
+              HasCopyOfTenancyLicence: 'YES',
+            },
+          },
           'regulated-grounds'
         )
       ).resolves.toBe('upload-tenancy-agreement');
@@ -198,9 +211,9 @@ describe('the tenancy and grounds pages', () => {
 
 describe('the claim journey', () => {
   it.each([
-    ['individual-or-organisation', { claimant: { individualOrOrganisation: 'INDIVIDUAL' } }, 'claimant-name'],
-    ['individual-or-organisation', { claimant: { individualOrOrganisation: 'ORGANISATION' } }, 'organisation-name'],
-    ['claimant-name', { claimant: { individualOrOrganisation: 'INDIVIDUAL' } }, 'claimant-address'],
+    ['individual-or-organisation', { claimant: { clientClaimantType: 'INDIVIDUAL' } }, 'claimant-name'],
+    ['individual-or-organisation', { claimant: { clientClaimantType: 'ORGANISATION' } }, 'organisation-name'],
+    ['claimant-name', { claimant: { clientClaimantType: 'INDIVIDUAL' } }, 'claimant-address'],
     ['claimant-phone', { claimant: { contactByPhone: 'YES' } }, 'claimant-text-message'],
     ['claimant-phone', { claimant: { contactByPhone: 'NO' } }, 'claimant-text-message'],
     ['multiple-claimants', {}, 'claimant-cya'],

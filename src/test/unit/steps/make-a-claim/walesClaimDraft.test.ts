@@ -7,22 +7,29 @@ const DOCUMENT = { document_url: 'u', document_binary_url: 'b', document_filenam
 describe('normaliseClaim for a property in Wales', () => {
   it('drops the details of an occupation contract that is not Other', () => {
     expect(
-      normaliseClaim({ tenancy: { occupationContractType: 'SECURE_CONTRACT', otherOccupationContractDetails: 'Old' } })
-        .tenancy
-    ).toEqual({ occupationContractType: 'SECURE_CONTRACT' });
+      normaliseClaim({
+        occupationLicenceDetailsWales: {
+          occupationLicenceTypeWales: 'SECURE_CONTRACT',
+          otherLicenceTypeDetails: 'Old',
+        },
+      }).occupationLicenceDetailsWales
+    ).toEqual({ occupationLicenceTypeWales: 'SECURE_CONTRACT' });
   });
 
   it('drops the Wales grounds on an Other tenancy, and the rent arrears without the rent arrears ground', () => {
     expect(
       normaliseClaim({
-        tenancy: { tenancyType: 'OTHER', otherTenancyTypeDetails: 'Company let' },
+        tenancyLicenceDetails: {
+          PrivateLandlordTypeOfTenancyLicence: 'OTHER',
+          DetailsOfOtherTypeOfTenancyLicence: 'Company let',
+        },
         grounds: { walesDiscretionaryGrounds: ['RENT_ARREARS_S157'], otherTenancyGrounds: ['ANTI_SOCIAL'] },
       }).grounds
     ).toEqual({ otherTenancyGrounds: ['ANTI_SOCIAL'] });
     expect(
       normaliseClaim({
         eligibility: { legislativeCountry: 'Wales' },
-        tenancy: { occupationContractType: 'OTHER' },
+        occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'OTHER' },
         grounds: { otherTenancyGrounds: ['OTHER'] },
         rentArrears: { rentAmount: '1' },
       } as CitizenPossessionClaim).rentArrears
@@ -32,7 +39,7 @@ describe('normaliseClaim for a property in Wales', () => {
   describe('on a secure or standard contract in Wales', () => {
     const wales = (occupationContractType: 'STANDARD_CONTRACT' | 'SECURE_CONTRACT') => ({
       eligibility: { legislativeCountry: 'Wales' as const },
-      tenancy: { occupationContractType },
+      occupationLicenceDetailsWales: { occupationLicenceTypeWales: occupationContractType },
     });
 
     it('drops the standard contract grounds and their reasons on a secure contract, and the rent arrears with them', () => {

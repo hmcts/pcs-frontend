@@ -43,10 +43,10 @@ import {
 
 import type { CcdCaseAddress, CcdCollectionItem } from '@services/ccdCase.interface';
 import {
-  type CitizenAdditionalClaimant,
-  type CitizenDefendant,
+  type AdditionalClaimantDetails,
   type CitizenPossessionClaim,
   DISCRETIONARY_GROUNDS_LISTED,
+  type DefendantDetails,
   ESTATE_MANAGEMENT_GROUND,
   EXCLUDED_GROUNDS,
   type ExcludedGround,
@@ -71,6 +71,7 @@ import {
   type RentTableRow,
   type RentWeekday,
   type ServiceDetails,
+  TENANCY_TYPE_VALUES,
   UPLOADED_DOCUMENT_CHECKLIST,
   WALES_DISCRETIONARY_GROUNDS,
   WALES_ESTATE_MANAGEMENT_GROUNDS,
@@ -82,6 +83,7 @@ import {
   isOtherTenancyClaim,
   isRegulatedClaim,
   isRentArrearsGround,
+  tenancyTypeOf,
   walesMandatoryGroundsOffered,
 } from '@services/citizenPossessionClaim.interface';
 import { todayInLondon } from '@utils/formatLocalisedDate';
@@ -191,11 +193,11 @@ function forgetGroundsOfOtherTenancyType(claim: CitizenPossessionClaim): void {
 function changeTenancyType(
   claim: CitizenPossessionClaim,
   change: () => void,
-  answered: (tenancy: NonNullable<CitizenPossessionClaim['tenancy']>) => boolean
+  answered: (claim: CitizenPossessionClaim) => boolean
 ): void {
   const before = groundsListOf(claim);
   change();
-  if (claim.tenancy && answered(claim.tenancy) && groundsListOf(claim) !== before) {
+  if (answered(claim) && groundsListOf(claim) !== before) {
     forgetGroundsOfOtherTenancyType(claim);
   }
 }
@@ -253,8 +255,8 @@ export function itemIndexFromQuery(req: Request): number {
 }
 
 interface ItemTypes {
-  defendants: CitizenDefendant;
-  additionalClaimants: CitizenAdditionalClaimant;
+  defendants: DefendantDetails;
+  additionalClaimants: AdditionalClaimantDetails;
 }
 
 function itemAt<K extends keyof ItemTypes>(
@@ -293,30 +295,30 @@ function updateItem<K extends keyof ItemTypes>(
 function updateAdditionalClaimant(
   claim: CitizenPossessionClaim,
   req: Request,
-  update: (claimant: CitizenAdditionalClaimant) => void
+  update: (claimant: AdditionalClaimantDetails) => void
 ): void {
   if (updateItem(claim, 'additionalClaimants', itemIndexFromQuery(req), update)) {
     claim.additionalClaimantsConfirmed = 'NO';
   }
 }
 
-export const defendantNameAnswered = (defendant: CitizenDefendant | undefined): boolean =>
+export const defendantNameAnswered = (defendant: DefendantDetails | undefined): boolean =>
   defendant?.nameKnown === 'NO' ||
   (defendant?.nameKnown === 'YES' && Boolean(defendant.firstName && defendant.lastName));
 
-export const defendantAddressAnswered = (defendant: CitizenDefendant | undefined): boolean =>
+export const defendantAddressAnswered = (defendant: DefendantDetails | undefined): boolean =>
   defendant?.addressKnown !== undefined &&
   (defendant.addressKnown === 'NO' ||
-    defendant.addressSameAsProperty === 'YES' ||
-    (defendant.addressSameAsProperty === 'NO' && isCompleteAddress(defendant.address)));
+    defendant.addressSameAsPossession === 'YES' ||
+    (defendant.addressSameAsPossession === 'NO' && isCompleteAddress(defendant.correspondenceAddress)));
 
 /** Whether every question has been answered for an additional claimant. */
-export function additionalClaimantAnswered(claimant: CitizenAdditionalClaimant | undefined): boolean {
-  if (!claimant?.individualOrOrganisation) {
+export function additionalClaimantAnswered(claimant: AdditionalClaimantDetails | undefined): boolean {
+  if (!claimant?.claimantType) {
     return false;
   }
   const named =
-    claimant.individualOrOrganisation === 'INDIVIDUAL'
+    claimant.claimantType === 'INDIVIDUAL'
       ? Boolean(claimant.firstName && claimant.lastName)
       : Boolean(claimant.organisationName);
   return (
@@ -361,9 +363,7 @@ function removeAdditionalClaimant(claim: CitizenPossessionClaim, index: number):
   claim.additionalClaimants = (claim.additionalClaimants ?? []).filter((_, i) => i !== index);
   if (!claim.additionalClaimants.length) {
     delete claim.additionalClaimants;
-    setNested(claim, 'claimant', claimant => {
-      claimant.multipleClaimants = 'NO';
-    });
+    claim.hasAdditionalClaimants = 'NO';
   }
 }
 
@@ -431,23 +431,33 @@ function yesNoStep<K extends keyof CitizenPossessionClaim>(
   };
 }
 
-/** A yes or no question whose No answer asks why, as for a document the claimant cannot upload or did not serve. */
-function withReason(key: 'tenancy' | 'notice', field: string, reasonField: string): StepMapping {
+/**
+ * A yes or no question whose No answer asks why, as for a document the claimant cannot upload or did not serve. The
+ * answers are kept under the form's own names unless `stored` names the fields pcs-api keeps them in.
+ */
+function withReason(
+  key: 'tenancy' | 'notice' | 'tenancyLicenceDetails' | 'occupationLicenceDetailsWales',
+  field: string,
+  reasonField: string,
+  stored: { answer: string; reason: string } = { answer: field, reason: reasonField }
+): StepMapping {
   const read = (claim: CitizenPossessionClaim) => claim[key] as Record<string, string | undefined> | undefined;
   return {
     toForm: claim => ({
-      [field]: fromYesNo(read(claim)?.[field] as 'YES' | 'NO' | undefined),
-      [`${field}.${reasonField}`]: read(claim)?.[reasonField],
+      [field]: fromYesNo(read(claim)?.[stored.answer] as 'YES' | 'NO' | undefined),
+      [`${field}.${reasonField}`]: read(claim)?.[stored.reason],
     }),
     fromForm: (claim, body) =>
       setNested(claim, key, value => {
         const writable = value as Record<string, unknown>;
-        writable[field] = toYesNo(body[field]);
-        writable[reasonField] = body[field] === 'no' ? text(body[`${field}.${reasonField}`]) : undefined;
+        writable[stored.answer] = toYesNo(body[field]);
+        writable[stored.reason] = body[field] === 'no' ? text(body[`${field}.${reasonField}`]) : undefined;
       }),
     isAnswered: claim => {
       const answers = read(claim);
-      return answers?.[field] === 'YES' || (answers?.[field] === 'NO' && Boolean(answers[reasonField]));
+      return (
+        answers?.[stored.answer] === 'YES' || (answers?.[stored.answer] === 'NO' && Boolean(answers[stored.reason]))
+      );
     },
   };
 }
@@ -668,12 +678,12 @@ export const claimMappings: Record<string, StepMapping> = {
   },
 
   'individual-or-organisation': {
-    toForm: claim => ({ individualOrOrganisation: claim.claimant?.individualOrOrganisation }),
+    toForm: claim => ({ individualOrOrganisation: claim.claimant?.clientClaimantType }),
     fromForm: (claim, body) =>
       setNested(claim, 'claimant', claimant => {
-        claimant.individualOrOrganisation = oneOf(body.individualOrOrganisation, ORGANISATION_TYPES);
+        claimant.clientClaimantType = oneOf(body.individualOrOrganisation, ORGANISATION_TYPES);
       }),
-    isAnswered: claim => claim.claimant?.individualOrOrganisation !== undefined,
+    isAnswered: claim => claim.claimant?.clientClaimantType !== undefined,
   },
 
   'claimant-name': {
@@ -767,7 +777,7 @@ export const claimMappings: Record<string, StepMapping> = {
         ? claim.additionalClaimantsConfirmed === 'YES'
           ? { multipleClaimants: 'no' }
           : {}
-        : { multipleClaimants: fromYesNo(claim.claimant?.multipleClaimants) },
+        : { multipleClaimants: fromYesNo(claim.hasAdditionalClaimants) },
     // Answering No after adding claimants means there are no more to add, so the answered ones stay.
     fromForm: (claim, body) => {
       const answered = toYesNo(body.multipleClaimants);
@@ -779,13 +789,11 @@ export const claimMappings: Record<string, StepMapping> = {
       if (answered) {
         claim.additionalClaimantsConfirmed = answered === 'NO' ? 'YES' : 'NO';
       }
-      setNested(claim, 'claimant', claimant => {
-        claimant.multipleClaimants = answered === 'NO' && claim.additionalClaimants?.length ? 'YES' : answered;
-      });
+      claim.hasAdditionalClaimants = answered === 'NO' && claim.additionalClaimants?.length ? 'YES' : answered;
     },
     isAnswered: claim =>
-      claim.claimant?.multipleClaimants === 'NO' ||
-      (claim.claimant?.multipleClaimants === 'YES' &&
+      claim.hasAdditionalClaimants === 'NO' ||
+      (claim.hasAdditionalClaimants === 'YES' &&
         claim.additionalClaimantsConfirmed === 'YES' &&
         Boolean(claim.additionalClaimants?.length) &&
         (claim.additionalClaimants ?? []).every(claimant => additionalClaimantAnswered(claimant.value))),
@@ -793,11 +801,11 @@ export const claimMappings: Record<string, StepMapping> = {
 
   'additional-claimant-type': {
     toForm: (claim, req) => ({
-      individualOrOrganisation: itemAt(claim, 'additionalClaimants', itemIndexFromQuery(req))?.individualOrOrganisation,
+      individualOrOrganisation: itemAt(claim, 'additionalClaimants', itemIndexFromQuery(req))?.claimantType,
     }),
     fromForm: (claim, body, req) =>
       updateAdditionalClaimant(claim, req, claimant => {
-        claimant.individualOrOrganisation = oneOf(body.individualOrOrganisation, ORGANISATION_TYPES);
+        claimant.claimantType = oneOf(body.individualOrOrganisation, ORGANISATION_TYPES);
       }),
   },
 
@@ -901,22 +909,24 @@ export const claimMappings: Record<string, StepMapping> = {
   'defendant-address': {
     toForm: (claim, req) => {
       const defendant = itemAt(claim, 'defendants', itemIndexFromQuery(req));
-      if (defendant?.addressSameAsProperty === 'YES') {
+      if (defendant?.addressSameAsPossession === 'YES') {
         return { sameAsProperty: 'yes' };
       }
-      return defendant?.addressSameAsProperty === 'NO'
-        ? { sameAsProperty: 'no', ...addressToForm(defendant.address, 'defendant') }
+      return defendant?.addressSameAsPossession === 'NO'
+        ? { sameAsProperty: 'no', ...addressToForm(defendant.correspondenceAddress, 'defendant') }
         : {};
     },
     fromForm: (claim, body, req) =>
       updateItem(claim, 'defendants', itemIndexFromQuery(req), defendant => {
-        defendant.addressSameAsProperty = toYesNo(body.sameAsProperty);
-        defendant.address = defendant.addressSameAsProperty === 'NO' ? addressFromBody(body, 'defendant') : undefined;
-        defendant.addressKnown = defendant.addressSameAsProperty === 'YES' || defendant.address ? 'YES' : undefined;
+        defendant.addressSameAsPossession = toYesNo(body.sameAsProperty);
+        defendant.correspondenceAddress =
+          defendant.addressSameAsPossession === 'NO' ? addressFromBody(body, 'defendant') : undefined;
+        defendant.addressKnown =
+          defendant.addressSameAsPossession === 'YES' || defendant.correspondenceAddress ? 'YES' : undefined;
       }),
     isAnswered: claim => {
       const defendant = itemAt(claim, 'defendants', 0);
-      return defendant?.addressSameAsProperty === 'YES' || isCompleteAddress(defendant?.address);
+      return defendant?.addressSameAsPossession === 'YES' || isCompleteAddress(defendant?.correspondenceAddress);
     },
   },
 
@@ -938,76 +948,92 @@ export const claimMappings: Record<string, StepMapping> = {
 
   'tenancy-type': {
     toForm: claim => ({
-      tenancyType: claim.tenancy?.tenancyType,
-      'tenancyType.otherTenancyTypeDetails': claim.tenancy?.otherTenancyTypeDetails,
+      tenancyType: tenancyTypeOf(claim),
+      'tenancyType.otherTenancyTypeDetails': claim.tenancyLicenceDetails?.DetailsOfOtherTypeOfTenancyLicence,
     }),
     fromForm: (claim, body) =>
       changeTenancyType(
         claim,
         () =>
-          setNested(claim, 'tenancy', tenancy => {
-            tenancy.tenancyType = oneOf(body.tenancyType, TENANCY_TYPES);
-            tenancy.otherTenancyTypeDetails =
-              tenancy.tenancyType === 'OTHER' ? text(body['tenancyType.otherTenancyTypeDetails']) : undefined;
+          setNested(claim, 'tenancyLicenceDetails', tenancy => {
+            const type = oneOf(body.tenancyType, TENANCY_TYPES);
+            tenancy.PrivateLandlordTypeOfTenancyLicence = type && TENANCY_TYPE_VALUES[type];
+            tenancy.DetailsOfOtherTypeOfTenancyLicence =
+              type === 'OTHER' ? text(body['tenancyType.otherTenancyTypeDetails']) : undefined;
           }),
-        tenancy => tenancy.tenancyType !== undefined
+        answered => answered.tenancyLicenceDetails?.PrivateLandlordTypeOfTenancyLicence !== undefined
       ),
     isAnswered: claim =>
-      claim.tenancy?.tenancyType !== undefined &&
-      (claim.tenancy.tenancyType !== 'OTHER' || Boolean(claim.tenancy.otherTenancyTypeDetails)),
+      tenancyTypeOf(claim) !== undefined &&
+      (tenancyTypeOf(claim) !== 'OTHER' || Boolean(claim.tenancyLicenceDetails?.DetailsOfOtherTypeOfTenancyLicence)),
   },
 
   'tenancy-start-date': {
-    toForm: claim => ({ tenancyStartDate: toDateParts(claim.tenancy?.tenancyStartDate) }),
+    toForm: claim => ({ tenancyStartDate: toDateParts(claim.tenancyLicenceDetails?.TenancyLicenceDate) }),
     fromForm: (claim, body) =>
-      setNested(claim, 'tenancy', tenancy => {
-        tenancy.tenancyStartDate = readDate(body, 'tenancyStartDate');
+      setNested(claim, 'tenancyLicenceDetails', tenancy => {
+        tenancy.TenancyLicenceDate = readDate(body, 'tenancyStartDate');
       }),
-    isAnswered: claim => claim.tenancy?.tenancyStartDate !== undefined,
+    isAnswered: claim => claim.tenancyLicenceDetails?.TenancyLicenceDate !== undefined,
   },
 
-  'tenancy-agreement': withReason('tenancy', 'tenancyAgreementAvailable', 'noTenancyAgreementReason'),
+  'tenancy-agreement': withReason('tenancyLicenceDetails', 'tenancyAgreementAvailable', 'noTenancyAgreementReason', {
+    answer: 'HasCopyOfTenancyLicence',
+    reason: 'ReasonsForNoTenancyLicenceDocuments',
+  }),
 
   'upload-tenancy-agreement': {
-    isAnswered: claim => documentsAnswered(claim.tenancy?.tenancyAgreementDocuments),
+    isAnswered: claim => documentsAnswered(claim.tenancyLicenceDetails?.TenancyLicenceDocuments),
   },
 
   'occupation-contract-type': {
     toForm: claim => ({
-      occupationContractType: claim.tenancy?.occupationContractType,
-      'occupationContractType.otherOccupationContractDetails': claim.tenancy?.otherOccupationContractDetails,
+      occupationContractType: claim.occupationLicenceDetailsWales?.occupationLicenceTypeWales,
+      'occupationContractType.otherOccupationContractDetails':
+        claim.occupationLicenceDetailsWales?.otherLicenceTypeDetails,
     }),
     fromForm: (claim, body) =>
       changeTenancyType(
         claim,
         () =>
-          setNested(claim, 'tenancy', tenancy => {
-            tenancy.occupationContractType = oneOf(body.occupationContractType, OCCUPATION_CONTRACT_TYPES);
-            tenancy.otherOccupationContractDetails =
-              tenancy.occupationContractType === 'OTHER'
+          setNested(claim, 'occupationLicenceDetailsWales', licence => {
+            licence.occupationLicenceTypeWales = oneOf(body.occupationContractType, OCCUPATION_CONTRACT_TYPES);
+            licence.otherLicenceTypeDetails =
+              licence.occupationLicenceTypeWales === 'OTHER'
                 ? text(body['occupationContractType.otherOccupationContractDetails'])
                 : undefined;
           }),
-        tenancy => tenancy.occupationContractType !== undefined
+        answered => answered.occupationLicenceDetailsWales?.occupationLicenceTypeWales !== undefined
       ),
-    isAnswered: claim =>
-      claim.tenancy?.occupationContractType !== undefined &&
-      (claim.tenancy.occupationContractType !== 'OTHER' || Boolean(claim.tenancy.otherOccupationContractDetails)),
+    isAnswered: claim => {
+      const licence = claim.occupationLicenceDetailsWales;
+      return (
+        licence?.occupationLicenceTypeWales !== undefined &&
+        (licence.occupationLicenceTypeWales !== 'OTHER' || Boolean(licence.otherLicenceTypeDetails))
+      );
+    },
   },
 
   'occupation-contract-start-date': {
-    toForm: claim => ({ occupationContractStartDate: toDateParts(claim.tenancy?.tenancyStartDate) }),
+    toForm: claim => ({
+      occupationContractStartDate: toDateParts(claim.occupationLicenceDetailsWales?.licenceStartDate),
+    }),
     fromForm: (claim, body) =>
-      setNested(claim, 'tenancy', tenancy => {
-        tenancy.tenancyStartDate = readDate(body, 'occupationContractStartDate');
+      setNested(claim, 'occupationLicenceDetailsWales', licence => {
+        licence.licenceStartDate = readDate(body, 'occupationContractStartDate');
       }),
-    isAnswered: claim => claim.tenancy?.tenancyStartDate !== undefined,
+    isAnswered: claim => claim.occupationLicenceDetailsWales?.licenceStartDate !== undefined,
   },
 
-  'occupation-contract-agreement': withReason('tenancy', 'tenancyAgreementAvailable', 'noTenancyAgreementReason'),
+  'occupation-contract-agreement': withReason(
+    'occupationLicenceDetailsWales',
+    'tenancyAgreementAvailable',
+    'noTenancyAgreementReason',
+    { answer: 'hasCopyOfLicence', reason: 'reasonsForNoLicenceDocuments' }
+  ),
 
   'upload-occupation-contract': {
-    isAnswered: claim => documentsAnswered(claim.tenancy?.tenancyAgreementDocuments),
+    isAnswered: claim => documentsAnswered(claim.occupationLicenceDetailsWales?.licenceDocuments),
   },
 
   'written-terms-served': yesNoStep('tenancy', 'writtenTermsServed', claim => claim.tenancy?.writtenTermsServed),

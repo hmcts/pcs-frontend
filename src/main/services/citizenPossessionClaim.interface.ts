@@ -10,6 +10,18 @@ export type WhoIsClaiming = 'MYSELF' | 'SOLICITOR' | 'LITIGATION_FRIEND' | 'AGEN
 
 export type CitizenTenancyType = 'ASSURED' | 'EXCLUDED' | 'REGULATED' | 'OTHER';
 
+/** The England tenancy or licence types as pcs-api's PrivateLandlordTypeOfTenancyLicence names them. */
+export type PrivateLandlordTypeOfTenancyLicence =
+  'ASSURED_TENANCY' | 'EXCLUDED_TENANCY' | 'REGULATED_TENANCY' | 'OTHER';
+
+/** The tenancy type page's answers, and the names pcs-api keeps them by. */
+export const TENANCY_TYPE_VALUES: Record<CitizenTenancyType, PrivateLandlordTypeOfTenancyLicence> = {
+  ASSURED: 'ASSURED_TENANCY',
+  EXCLUDED: 'EXCLUDED_TENANCY',
+  REGULATED: 'REGULATED_TENANCY',
+  OTHER: 'OTHER',
+};
+
 /** The occupation contract or licence asked about instead of the tenancy for a property in Wales. */
 export type OccupationContractType = 'STANDARD_CONTRACT' | 'SECURE_CONTRACT' | 'OTHER';
 
@@ -274,17 +286,34 @@ export type LegislativeCountry = 'England' | 'Wales';
 
 export type ClaimantKind = 'INDIVIDUAL' | 'ORGANISATION';
 
-export interface CitizenDefendant {
+/** A defendant, as pcs-api's shared DefendantDetails holds one. */
+export interface DefendantDetails {
   nameKnown?: YesNo;
   firstName?: string;
   lastName?: string;
   addressKnown?: YesNo;
-  addressSameAsProperty?: YesNo;
-  address?: CcdCaseAddress;
+  addressSameAsPossession?: YesNo;
+  correspondenceAddress?: CcdCaseAddress;
 }
 
-export interface CitizenAdditionalClaimant {
-  individualOrOrganisation?: ClaimantKind;
+/** The claimant, as pcs-api's shared ClientClaimantDetails holds one, with the contact answers a citizen gives. */
+export interface ClientClaimantDetails {
+  clientClaimantType?: ClaimantKind;
+  firstName?: string;
+  lastName?: string;
+  organisationName?: string;
+  address?: CcdCaseAddress;
+  emailAddress?: string;
+  contactByEmail?: YesNo;
+  contactByPhone?: YesNo;
+  phoneNumber?: string;
+  contactByText?: YesNo;
+  textMessageNumber?: string;
+}
+
+/** An additional claimant, as pcs-api's shared AdditionalClaimantDetails holds one. */
+export interface AdditionalClaimantDetails {
+  claimantType?: ClaimantKind;
   firstName?: string;
   lastName?: string;
   organisationName?: string;
@@ -312,6 +341,26 @@ export interface GroundReason {
   reason?: string;
 }
 
+/** The England tenancy or licence, as pcs-api's shared TenancyLicenceDetails names its fields. */
+export interface TenancyLicenceDetails {
+  PrivateLandlordTypeOfTenancyLicence?: PrivateLandlordTypeOfTenancyLicence;
+  DetailsOfOtherTypeOfTenancyLicence?: string;
+  TenancyLicenceDate?: string;
+  HasCopyOfTenancyLicence?: YesNo;
+  ReasonsForNoTenancyLicenceDocuments?: string;
+  TenancyLicenceDocuments?: ClaimDocuments;
+}
+
+/** The Wales occupation contract or licence, as pcs-api's shared OccupationLicenceDetailsWales holds it. */
+export interface OccupationLicenceDetailsWales {
+  occupationLicenceTypeWales?: OccupationContractType;
+  otherLicenceTypeDetails?: string;
+  licenceStartDate?: string;
+  hasCopyOfLicence?: YesNo;
+  reasonsForNoLicenceDocuments?: string;
+  licenceDocuments?: ClaimDocuments;
+}
+
 export interface CitizenPossessionClaim {
   /** The section check your answers pages the claimant has continued from since last changing those answers. */
   confirmedSections?: string[];
@@ -326,36 +375,19 @@ export interface CitizenPossessionClaim {
     whoIsClaiming?: WhoIsClaiming;
     legislativeCountry?: LegislativeCountry;
   };
-  claimant?: {
-    individualOrOrganisation?: ClaimantKind;
-    firstName?: string;
-    lastName?: string;
-    organisationName?: string;
-    address?: CcdCaseAddress;
-    emailAddress?: string;
-    contactByEmail?: YesNo;
-    contactByPhone?: YesNo;
-    phoneNumber?: string;
-    contactByText?: YesNo;
-    textMessageNumber?: string;
-    multipleClaimants?: YesNo;
-  };
-  additionalClaimants?: CcdCollectionItem<CitizenAdditionalClaimant>[];
+  claimant?: ClientClaimantDetails;
+  hasAdditionalClaimants?: YesNo;
+  additionalClaimants?: CcdCollectionItem<AdditionalClaimantDetails>[];
   /** Draft only: YES once the claimant has said there are no more additional claimants to add. */
   additionalClaimantsConfirmed?: YesNo;
-  defendants?: CcdCollectionItem<CitizenDefendant>[];
+  defendants?: CcdCollectionItem<DefendantDetails>[];
   additionalDefendants?: YesNo;
   /** Draft only: YES once the claimant has said there are no more defendants to add. */
   defendantsConfirmed?: YesNo;
+  tenancyLicenceDetails?: TenancyLicenceDetails;
+  occupationLicenceDetailsWales?: OccupationLicenceDetailsWales;
+  /** The Wales documents and landlord answers. */
   tenancy?: {
-    tenancyType?: CitizenTenancyType;
-    otherTenancyTypeDetails?: string;
-    occupationContractType?: OccupationContractType;
-    otherOccupationContractDetails?: string;
-    tenancyStartDate?: string;
-    tenancyAgreementAvailable?: YesNo;
-    noTenancyAgreementReason?: string;
-    tenancyAgreementDocuments?: ClaimDocuments;
     hasEnergyPerformanceCertificate?: YesNo;
     energyPerformanceDocuments?: ClaimDocuments;
     noEnergyPerformanceCertificateReason?: string;
@@ -501,13 +533,19 @@ export const isWalesClaimData = (claim: CitizenPossessionClaim): boolean =>
  */
 export function isOtherTenancyClaim(claim: CitizenPossessionClaim): boolean {
   return isWalesClaimData(claim)
-    ? claim.tenancy?.occupationContractType === 'OTHER'
-    : claim.tenancy?.tenancyType === 'OTHER';
+    ? claim.occupationLicenceDetailsWales?.occupationLicenceTypeWales === 'OTHER'
+    : tenancyTypeOf(claim) === 'OTHER';
+}
+
+/** The tenancy type page's answer for the England tenancy pcs-api keeps. */
+export function tenancyTypeOf(claim: CitizenPossessionClaim): CitizenTenancyType | undefined {
+  const type = claim.tenancyLicenceDetails?.PrivateLandlordTypeOfTenancyLicence;
+  return (Object.keys(TENANCY_TYPE_VALUES) as CitizenTenancyType[]).find(key => TENANCY_TYPE_VALUES[key] === type);
 }
 
 /** The mandatory Wales grounds offered for the claim's occupation contract. */
 export function walesMandatoryGroundsOffered(claim: CitizenPossessionClaim): readonly WalesMandatoryGround[] {
-  return claim.tenancy?.occupationContractType === 'SECURE_CONTRACT'
+  return claim.occupationLicenceDetailsWales?.occupationLicenceTypeWales === 'SECURE_CONTRACT'
     ? WALES_SECURE_MANDATORY_GROUNDS
     : WALES_MANDATORY_GROUNDS;
 }
@@ -525,7 +563,7 @@ export function otherTenancyGroundsNeedingReasons(claim: CitizenPossessionClaim)
 
 /** Whether the tenancy is a regulated tenancy in England, which asks its own grounds and whether rent is owed after them. */
 export function isRegulatedClaim(claim: CitizenPossessionClaim): boolean {
-  return claim.tenancy?.tenancyType === 'REGULATED' && !isWalesClaimData(claim);
+  return tenancyTypeOf(claim) === 'REGULATED' && !isWalesClaimData(claim);
 }
 
 /** Whether a regulated tenancy claim has Ground 1, rent arrears or breach of the tenancy, which asks whether rent is owed. */
@@ -587,7 +625,7 @@ export function groundReasonsOf(claim: CitizenPossessionClaim): CcdCollectionIte
 
 /** Whether the tenancy is an excluded tenancy or licence in England, whose grounds are asked separately from an assured tenancy's. */
 export function isExcludedClaim(claim: CitizenPossessionClaim): boolean {
-  return claim.tenancy?.tenancyType === 'EXCLUDED' && claim.eligibility?.legislativeCountry !== 'Wales';
+  return tenancyTypeOf(claim) === 'EXCLUDED' && claim.eligibility?.legislativeCountry !== 'Wales';
 }
 
 /**

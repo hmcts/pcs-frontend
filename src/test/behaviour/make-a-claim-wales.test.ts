@@ -15,7 +15,7 @@ const ELIGIBILITY = { isTrespass: 'NO', whoIsClaiming: 'MYSELF', legislativeCoun
 const ANSWERED_CLAIM = {
   eligibility: { isTrespass: 'NO', whoIsClaiming: 'MYSELF' },
   claimant: {
-    individualOrOrganisation: 'INDIVIDUAL',
+    clientClaimantType: 'INDIVIDUAL',
     firstName: 'Billy',
     lastName: 'Wright',
     address: { AddressLine1: '12 High Street', PostTown: 'London', PostCode: 'NW1 1AA' },
@@ -23,8 +23,8 @@ const ANSWERED_CLAIM = {
     contactByPhone: 'YES',
     phoneNumber: '07700900982',
     contactByText: 'NO',
-    multipleClaimants: 'NO',
   },
+  hasAdditionalClaimants: 'NO',
   defendants: [
     {
       value: {
@@ -32,7 +32,7 @@ const ANSWERED_CLAIM = {
         firstName: 'Brian',
         lastName: 'Springford',
         addressKnown: 'YES',
-        addressSameAsProperty: 'YES',
+        addressSameAsPossession: 'YES',
       },
     },
   ],
@@ -99,7 +99,7 @@ describe('the occupation contract for a property in Wales', () => {
     expect(
       (await app.post(claimPath('occupation-contract-type'), { occupationContractType: 'STANDARD_CONTRACT' })).location
     ).toMatch(new RegExp(`^${claimPath('occupation-contract-start-date')}`));
-    expect(storedClaim().tenancy).toEqual({ occupationContractType: 'STANDARD_CONTRACT' });
+    expect(storedClaim().occupationLicenceDetailsWales).toEqual({ occupationLicenceTypeWales: 'STANDARD_CONTRACT' });
 
     const startDate = await page(claimPath('occupation-contract-start-date'));
     expect(startDate.querySelector('h1')?.textContent?.trim()).toBe(
@@ -115,7 +115,7 @@ describe('the occupation contract for a property in Wales', () => {
         })
       ).location
     ).toMatch(new RegExp(`^${claimPath('occupation-contract-agreement')}`));
-    expect(storedClaim().tenancy.tenancyStartDate).toBe('2022-09-27');
+    expect(storedClaim().occupationLicenceDetailsWales.licenceStartDate).toBe('2022-09-27');
 
     const agreement = await page(claimPath('occupation-contract-agreement'));
     expect(agreement.querySelector('h1')?.textContent?.trim()).toBe(
@@ -144,11 +144,11 @@ describe('the occupation contract for a property in Wales', () => {
         })
       ).location
     ).toMatch(new RegExp(`^${claimPath('written-terms-served')}`));
-    expect(storedClaim().tenancy).toEqual({
-      occupationContractType: 'STANDARD_CONTRACT',
-      tenancyStartDate: '2022-09-27',
-      tenancyAgreementAvailable: 'NO',
-      noTenancyAgreementReason: 'Lost in a flood',
+    expect(storedClaim().occupationLicenceDetailsWales).toEqual({
+      occupationLicenceTypeWales: 'STANDARD_CONTRACT',
+      licenceStartDate: '2022-09-27',
+      hasCopyOfLicence: 'NO',
+      reasonsForNoLicenceDocuments: 'Lost in a flood',
     });
   });
 
@@ -157,12 +157,12 @@ describe('the occupation contract for a property in Wales', () => {
     givenClaim({
       ...ANSWERED_CLAIM,
       eligibility: WALES_ELIGIBILITY,
-      tenancy: {
-        occupationContractType: 'OTHER',
-        otherOccupationContractDetails: 'Supported standard contract',
-        tenancyStartDate: '2022-09-27',
-        tenancyAgreementAvailable: 'NO',
-        noTenancyAgreementReason: 'Lost in a flood',
+      occupationLicenceDetailsWales: {
+        occupationLicenceTypeWales: 'OTHER',
+        otherLicenceTypeDetails: 'Supported standard contract',
+        licenceStartDate: '2022-09-27',
+        hasCopyOfLicence: 'NO',
+        reasonsForNoLicenceDocuments: 'Lost in a flood',
       },
     });
 
@@ -182,7 +182,7 @@ describe('the Wales private landlord questions and where a claim cannot continue
   const WALES_CLAIM = {
     ...ANSWERED_CLAIM,
     eligibility: { ...ANSWERED_CLAIM.eligibility, legislativeCountry: 'Wales' },
-    tenancy: { occupationContractType: 'STANDARD_CONTRACT' },
+    occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'STANDARD_CONTRACT' },
   };
   const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
   const heading = (document: Document) => document.querySelector('h1')?.textContent?.trim();
@@ -389,7 +389,7 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
 
   it('explains the mandatory documents, then asks about each in turn', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...WALES_CLAIM, tenancy: { occupationContractType: 'STANDARD_CONTRACT' } });
+    givenClaim({ ...WALES_CLAIM, occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'STANDARD_CONTRACT' } });
 
     const interstitial = await page(claimPath('mandatory-documents'));
     expect(heading(interstitial)).toBe('Mandatory documents');
@@ -418,7 +418,7 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
 
   it('uploads each document that can be uploaded and explains why for each that cannot', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...WALES_CLAIM, tenancy: { occupationContractType: 'STANDARD_CONTRACT' } });
+    givenClaim({ ...WALES_CLAIM, occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'STANDARD_CONTRACT' } });
 
     expect((await app.post(claimPath('epc-available'), {})).status).toBe(400);
     expect((await app.post(claimPath('epc-available'), { hasEnergyPerformanceCertificate: 'yes' })).location).toMatch(
@@ -460,11 +460,13 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...WALES_CLAIM,
+      occupationLicenceDetailsWales: {
+        occupationLicenceTypeWales: 'STANDARD_CONTRACT',
+        licenceStartDate: '2022-09-27',
+        hasCopyOfLicence: 'NO',
+        reasonsForNoLicenceDocuments: 'Lost',
+      },
       tenancy: {
-        occupationContractType: 'STANDARD_CONTRACT',
-        tenancyStartDate: '2022-09-27',
-        tenancyAgreementAvailable: 'NO',
-        noTenancyAgreementReason: 'Lost',
         hasEnergyPerformanceCertificate: 'NO',
         noEnergyPerformanceCertificateReason: 'Not issued',
         hasGasSafetyReport: 'YES',
@@ -485,8 +487,8 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...WALES_CLAIM,
+      occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'STANDARD_CONTRACT' },
       tenancy: {
-        occupationContractType: 'STANDARD_CONTRACT',
         writtenTermsServed: 'YES',
         writtenTermsService: { methods: ['EMAIL'], emailedTo: 'holder@example.com', emailedDate: '2022-09-20' },
         energyPerformanceServed: 'YES',
@@ -522,7 +524,7 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
 
   it('lists the Wales grounds, discretionary first, in place of the England ones', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...WALES_CLAIM, tenancy: { occupationContractType: 'STANDARD_CONTRACT' } });
+    givenClaim({ ...WALES_CLAIM, occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'STANDARD_CONTRACT' } });
 
     const grounds = await page(claimPath('wales-grounds'));
     expect(heading(grounds)).toBe('What are your grounds for possession?');
@@ -563,7 +565,7 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
 
   it('asks a property in Wales for its grounds on one page, not the England questions', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...WALES_CLAIM, tenancy: { occupationContractType: 'STANDARD_CONTRACT' } });
+    givenClaim({ ...WALES_CLAIM, occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'STANDARD_CONTRACT' } });
 
     expect(
       (await app.post(claimPath('eicr-available'), { hasElectricalInstallationConditionReport: 'yes' })).location
@@ -576,7 +578,7 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
 
   it('leads a Wales rent arrears ground into the rent arrears task, and asks a reason for the others', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...WALES_CLAIM, tenancy: { occupationContractType: 'STANDARD_CONTRACT' } });
+    givenClaim({ ...WALES_CLAIM, occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'STANDARD_CONTRACT' } });
 
     const saved = await app.post(claimPath('wales-grounds'), {
       walesDiscretionaryGrounds: ['RENT_ARREARS_S157', 'ESTATE_MANAGEMENT_GROUNDS_S160'],
@@ -632,22 +634,22 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
 describe('grounds for possession on an Other occupation contract in Wales', () => {
   const OTHER = {
     eligibility: ELIGIBILITY,
-    tenancy: {
-      tenancyType: 'OTHER',
-      otherTenancyTypeDetails: 'Company let',
-      tenancyStartDate: '2018-01-15',
-      tenancyAgreementAvailable: 'NO',
+    tenancyLicenceDetails: {
+      PrivateLandlordTypeOfTenancyLicence: 'OTHER',
+      DetailsOfOtherTypeOfTenancyLicence: 'Company let',
+      TenancyLicenceDate: '2018-01-15',
+      HasCopyOfTenancyLicence: 'NO',
     },
   };
   const WALES_OTHER = {
     eligibility: { ...ELIGIBILITY, legislativeCountry: 'Wales' },
-    tenancy: {
-      occupationContractType: 'OTHER',
-      otherOccupationContractDetails: 'Licence to occupy',
-      tenancyStartDate: '2018-01-15',
-      tenancyAgreementAvailable: 'NO',
-      hasElectricalInstallationConditionReport: 'NO',
+    occupationLicenceDetailsWales: {
+      occupationLicenceTypeWales: 'OTHER',
+      otherLicenceTypeDetails: 'Licence to occupy',
+      licenceStartDate: '2018-01-15',
+      hasCopyOfLicence: 'NO',
     },
+    tenancy: { hasElectricalInstallationConditionReport: 'NO' },
   };
 
   const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
@@ -734,9 +736,15 @@ describe('grounds for possession on an Other occupation contract in Wales', () =
 describe('grounds for possession on a secure or standard contract in Wales', () => {
   const WALES = {
     eligibility: { ...ELIGIBILITY, legislativeCountry: 'Wales' },
-    tenancy: { occupationContractType: 'STANDARD_CONTRACT', tenancyStartDate: '2018-01-15' },
+    occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'STANDARD_CONTRACT', licenceStartDate: '2018-01-15' },
   };
-  const SECURE = { ...WALES, tenancy: { ...WALES.tenancy, occupationContractType: 'SECURE_CONTRACT' } };
+  const SECURE = {
+    ...WALES,
+    occupationLicenceDetailsWales: {
+      ...WALES.occupationLicenceDetailsWales,
+      occupationLicenceTypeWales: 'SECURE_CONTRACT',
+    },
+  };
   const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
   const labelsIn = (fieldset: Element | null | undefined) =>
     [

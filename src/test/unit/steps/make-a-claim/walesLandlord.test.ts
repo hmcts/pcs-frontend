@@ -228,13 +228,6 @@ describe('Wales landlord mappings', () => {
     ['deposit-protected', { depositProtected: 'YES', depositSchemeNumber: 'DPS-1' }, true],
     ['deposit-protected', { depositProtected: 'NO' }, false],
     ['deposit-protected', { depositProtected: 'NO', depositNotProtectedReason: 'Returned' }, true],
-    ['occupation-contract-type', { occupationContractType: 'OTHER' }, false],
-    [
-      'occupation-contract-type',
-      { occupationContractType: 'OTHER', otherOccupationContractDetails: 'A licence' },
-      true,
-    ],
-    ['occupation-contract-type', { occupationContractType: 'SECURE_CONTRACT' }, true],
     ['written-terms-available', { writtenTermsAvailable: 'NO' }, false],
     ['written-terms-available', { writtenTermsAvailable: 'NO', noWrittenTermsReason: 'Lost' }, true],
     ['epc-served', { energyPerformanceServed: 'NO' }, false],
@@ -242,6 +235,15 @@ describe('Wales landlord mappings', () => {
   ] as const)('counts %s with %j as answered: %s', (step, tenancy, answered) => {
     const claim = { ...WALES, tenancy } as CitizenPossessionClaim;
     expect(claimMappings[step].isAnswered!(claim, requestFor(claim))).toBe(answered);
+  });
+
+  it.each([
+    [{ occupationLicenceTypeWales: 'OTHER' }, false],
+    [{ occupationLicenceTypeWales: 'OTHER', otherLicenceTypeDetails: 'A licence' }, true],
+    [{ occupationLicenceTypeWales: 'SECURE_CONTRACT' }, true],
+  ] as const)('counts occupation-contract-type with %j as answered: %s', (occupationLicenceDetailsWales, answered) => {
+    const claim = { ...WALES, occupationLicenceDetailsWales } as CitizenPossessionClaim;
+    expect(claimMappings['occupation-contract-type'].isAnswered!(claim, requestFor(claim))).toBe(answered);
   });
 
   it.each([

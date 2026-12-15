@@ -16,7 +16,7 @@ import {
 const ELIGIBILITY = { isTrespass: 'NO', whoIsClaiming: 'MYSELF', legislativeCountry: 'England' };
 
 const CLAIMANT = {
-  individualOrOrganisation: 'INDIVIDUAL',
+  clientClaimantType: 'INDIVIDUAL',
   firstName: 'Billy',
   lastName: 'Wright',
   address: { AddressLine1: '12 High Street', PostTown: 'London', PostCode: 'NW1 1AA' },
@@ -58,12 +58,22 @@ afterEach(() => app?.close());
 describe('grounds for possession on an excluded tenancy', () => {
   const EXCLUDED = {
     eligibility: ELIGIBILITY,
-    tenancy: { tenancyType: 'EXCLUDED', tenancyStartDate: '2018-01-15', tenancyAgreementAvailable: 'NO' },
+    tenancyLicenceDetails: {
+      PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY',
+      TenancyLicenceDate: '2018-01-15',
+      HasCopyOfTenancyLicence: 'NO',
+    },
   };
 
   it('asks about grounds after the agreement pages instead of whether rent is owed', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...EXCLUDED, tenancy: { tenancyType: 'EXCLUDED', tenancyStartDate: '2018-01-15' } });
+    givenClaim({
+      ...EXCLUDED,
+      tenancyLicenceDetails: {
+        PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY',
+        TenancyLicenceDate: '2018-01-15',
+      },
+    });
     const answered = await app.post(claimPath('tenancy-agreement'), {
       tenancyAgreementAvailable: 'no',
       'tenancyAgreementAvailable.noTenancyAgreementReason': 'Lost in a flood',
@@ -73,7 +83,13 @@ describe('grounds for possession on an excluded tenancy', () => {
 
   it('still asks an assured tenancy whether rent is owed', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...EXCLUDED, tenancy: { tenancyType: 'ASSURED', tenancyStartDate: '2018-01-15' } });
+    givenClaim({
+      ...EXCLUDED,
+      tenancyLicenceDetails: {
+        PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+        TenancyLicenceDate: '2018-01-15',
+      },
+    });
     const answered = await app.post(claimPath('tenancy-agreement'), {
       tenancyAgreementAvailable: 'no',
       'tenancyAgreementAvailable.noTenancyAgreementReason': 'Lost in a flood',
@@ -213,7 +229,11 @@ describe('grounds for possession on an excluded tenancy', () => {
 describe('grounds for possession on a regulated tenancy', () => {
   const REGULATED = {
     eligibility: ELIGIBILITY,
-    tenancy: { tenancyType: 'REGULATED', tenancyStartDate: '2018-01-15', tenancyAgreementAvailable: 'NO' },
+    tenancyLicenceDetails: {
+      PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
+      TenancyLicenceDate: '2018-01-15',
+      HasCopyOfTenancyLicence: 'NO',
+    },
   };
   const AGREEMENT = {
     value: { document_url: 'http://dm/1', document_binary_url: 'http://dm/1/binary', document_filename: 'tenancy.pdf' },
@@ -225,7 +245,13 @@ describe('grounds for possession on a regulated tenancy', () => {
 
   it('goes from the agreement pages straight to the regulated grounds, whether or not it can upload (AC21)', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...REGULATED, tenancy: { tenancyType: 'REGULATED', tenancyStartDate: '2018-01-15' } });
+    givenClaim({
+      ...REGULATED,
+      tenancyLicenceDetails: {
+        PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
+        TenancyLicenceDate: '2018-01-15',
+      },
+    });
     const cannot = await app.post(claimPath('tenancy-agreement'), {
       tenancyAgreementAvailable: 'no',
       'tenancyAgreementAvailable.noTenancyAgreementReason': 'Lost in a flood',
@@ -234,7 +260,11 @@ describe('grounds for possession on a regulated tenancy', () => {
 
     givenClaim({
       ...REGULATED,
-      tenancy: { tenancyType: 'REGULATED', tenancyAgreementAvailable: 'YES', tenancyAgreementDocuments: [AGREEMENT] },
+      tenancyLicenceDetails: {
+        PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
+        HasCopyOfTenancyLicence: 'YES',
+        TenancyLicenceDocuments: [AGREEMENT],
+      },
     });
     const can = await app.post(claimPath('upload-tenancy-agreement'), {});
     expect(can.location).toMatch(new RegExp(`^${claimPath('regulated-grounds')}`));
@@ -474,7 +504,7 @@ describe('grounds for possession on a regulated tenancy', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...REGULATED,
-      tenancy: { tenancyType: 'ASSURED' },
+      tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY' },
       grounds: {
         hasRentArrearsGrounds: 'YES',
         rentArrearsGrounds: ['GROUND_8'],
@@ -537,11 +567,11 @@ describe('grounds for possession on a regulated tenancy', () => {
 describe('grounds for possession on an Other tenancy', () => {
   const OTHER = {
     eligibility: ELIGIBILITY,
-    tenancy: {
-      tenancyType: 'OTHER',
-      otherTenancyTypeDetails: 'Company let',
-      tenancyStartDate: '2018-01-15',
-      tenancyAgreementAvailable: 'NO',
+    tenancyLicenceDetails: {
+      PrivateLandlordTypeOfTenancyLicence: 'OTHER',
+      DetailsOfOtherTypeOfTenancyLicence: 'Company let',
+      TenancyLicenceDate: '2018-01-15',
+      HasCopyOfTenancyLicence: 'NO',
     },
   };
   const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
@@ -558,7 +588,10 @@ describe('grounds for possession on an Other tenancy', () => {
 
   it('goes from the agreement pages straight to the short list of grounds (AC35)', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...OTHER, tenancy: { ...OTHER.tenancy, tenancyAgreementAvailable: undefined } });
+    givenClaim({
+      ...OTHER,
+      tenancyLicenceDetails: { ...OTHER.tenancyLicenceDetails, HasCopyOfTenancyLicence: undefined },
+    });
     const answered = await app.post(claimPath('tenancy-agreement'), {
       tenancyAgreementAvailable: 'no',
       'tenancyAgreementAvailable.noTenancyAgreementReason': 'Lost in a flood',
@@ -778,7 +811,12 @@ describe('grounds for possession on an Other tenancy', () => {
     ],
   ])('deletes the grounds and rent arrears on changing between %s and Other (AC48)', async (type, grounds) => {
     app = await bootMakeAClaim();
-    givenClaim({ ...OTHER, tenancy: { tenancyType: type }, grounds, rentArrears: { rentAmount: '100000' } });
+    givenClaim({
+      ...OTHER,
+      tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: type },
+      grounds,
+      rentArrears: { rentAmount: '100000' },
+    });
     await app.post(claimPath('tenancy-type'), {
       tenancyType: 'OTHER',
       'tenancyType.otherTenancyTypeDetails': 'Company let',

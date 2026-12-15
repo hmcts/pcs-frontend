@@ -42,9 +42,16 @@ describe('submitRefusalOutcome', () => {
   it('keeps the answer and message refusals for the page to explain', () => {
     expect(
       submitRefusalOutcome(
-        refused('REQUIRED:defendants[1].address', 'TOO_LONG:claimant.organisationName', 'DRAFT_NOT_FOUND', 'OTHER')
+        refused(
+          'REQUIRED:defendants[1].correspondenceAddress',
+          'TOO_LONG:claimant.organisationName',
+          'DRAFT_NOT_FOUND',
+          'OTHER'
+        )
       )
-    ).toEqual({ codes: ['REQUIRED:defendants[1].address', 'TOO_LONG:claimant.organisationName', 'DRAFT_NOT_FOUND'] });
+    ).toEqual({
+      codes: ['REQUIRED:defendants[1].correspondenceAddress', 'TOO_LONG:claimant.organisationName', 'DRAFT_NOT_FOUND'],
+    });
   });
 
   it.each(['OTHER_GROUND_NOT_ALLOWED', 'MULTIPLE_CLAIMANTS_NOT_ELIGIBLE'])(
@@ -81,7 +88,11 @@ describe('submitErrorItems', () => {
         locals: {
           validatedCase: {
             id: CASE,
-            data: { citizenPossessionClaim: { tenancy: { tenancyType: 'REGULATED' } } },
+            data: {
+              citizenPossessionClaim: {
+                tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY' },
+              },
+            },
           },
         },
       },
@@ -93,29 +104,45 @@ describe('submitErrorItems', () => {
     ({ res: { locals: { validatedCase: { id: CASE, data: { citizenPossessionClaim } } } } }) as unknown as Request;
 
   it.each([
-    [{ tenancy: { tenancyType: 'OTHER' } }, 'REQUIRED:grounds.otherTenancyGrounds', claimPage('other-tenancy-grounds')],
     [
-      { tenancy: { tenancyType: 'OTHER' } },
+      { tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'OTHER' } },
+      'REQUIRED:grounds.otherTenancyGrounds',
+      claimPage('other-tenancy-grounds'),
+    ],
+    [
+      { tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'OTHER' } },
       'REQUIRED:grounds.otherTenancyGroundReasons.ANTI_SOCIAL',
       `${claimPage('ground-reason')}?ground=ANTI_SOCIAL`,
     ],
     [
-      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { occupationContractType: 'OTHER' } },
+      {
+        eligibility: { legislativeCountry: 'Wales' },
+        occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'OTHER' },
+      },
       'TOO_LONG:grounds.otherTenancyGroundReasons.OTHER',
       `${claimPage('ground-reason')}?ground=OTHER`,
     ],
     [
-      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { occupationContractType: 'OTHER' } },
-      'TOO_LONG:tenancy.noTenancyAgreementReason',
+      {
+        eligibility: { legislativeCountry: 'Wales' },
+        occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'OTHER' },
+      },
+      'TOO_LONG:occupationLicenceDetailsWales.reasonsForNoLicenceDocuments',
       claimPage('occupation-contract-agreement'),
     ],
     [
-      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { occupationContractType: 'SECURE_CONTRACT' } },
+      {
+        eligibility: { legislativeCountry: 'Wales' },
+        occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'SECURE_CONTRACT' },
+      },
       'REQUIRED:grounds.walesEstateManagementGrounds',
       claimPage('wales-grounds'),
     ],
     [
-      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { occupationContractType: 'SECURE_CONTRACT' } },
+      {
+        eligibility: { legislativeCountry: 'Wales' },
+        occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'SECURE_CONTRACT' },
+      },
       'REQUIRED:grounds.walesGroundReasons.BUILDING_WORKS',
       `${claimPage('ground-reason')}?ground=BUILDING_WORKS`,
     ],
@@ -124,10 +151,10 @@ describe('submitErrorItems', () => {
   });
 
   it.each([
-    ['REQUIRED:tenancy.occupationContractType', 'occupation-contract-type'],
-    ['REQUIRED:tenancy.otherOccupationContractDetails', 'occupation-contract-type'],
-    ['TOO_LONG:tenancy.noTenancyAgreementReason', 'occupation-contract-agreement'],
-    ['REQUIRED:tenancy.tenancyAgreementDocuments', 'upload-occupation-contract'],
+    ['REQUIRED:occupationLicenceDetailsWales.occupationLicenceTypeWales', 'occupation-contract-type'],
+    ['REQUIRED:occupationLicenceDetailsWales.otherLicenceTypeDetails', 'occupation-contract-type'],
+    ['TOO_LONG:occupationLicenceDetailsWales.reasonsForNoLicenceDocuments', 'occupation-contract-agreement'],
+    ['REQUIRED:occupationLicenceDetailsWales.licenceDocuments', 'upload-occupation-contract'],
   ])('links %s on a claim for a property in Wales to the %s page', (code, step) => {
     const wales = {
       res: {
@@ -144,6 +171,11 @@ describe('submitErrorItems', () => {
 
   it.each([
     ['REQUIRED:claimant.address', claimPage('claimant-address')],
+    ['REQUIRED:claimant.clientClaimantType', claimPage('individual-or-organisation')],
+    ['REQUIRED:hasAdditionalClaimants', claimPage('multiple-claimants')],
+    ['REQUIRED:additionalClaimants[1].claimantType', `${claimPage('additional-claimant-type')}?index=1`],
+    ['REQUIRED:tenancyLicenceDetails.PrivateLandlordTypeOfTenancyLicence', claimPage('tenancy-type')],
+    ['TOO_LONG:tenancyLicenceDetails.ReasonsForNoTenancyLicenceDocuments', claimPage('tenancy-agreement')],
     ['REQUIRED:claimant.firstName', claimPage('claimant-name')],
     ['REQUIRED:claimant.phoneNumber', claimPage('claimant-phone')],
     ['REQUIRED:claimant.textMessageNumber', claimPage('claimant-text-message')],
@@ -154,14 +186,14 @@ describe('submitErrorItems', () => {
     ['INVALID_FORMAT:tenancy.licensedAgentRegistrationNumber', claimPage('licensed-agent')],
     ['REQUIRED:defendants[1].nameKnown', `${claimPage('defendant-name')}?index=1`],
     ['REQUIRED:defendants[0].addressKnown', claimPage('defendant-address')],
-    ['REQUIRED:defendants[2].addressSameAsProperty', `${claimPage('defendant-address')}?index=2`],
+    ['REQUIRED:defendants[2].addressSameAsPossession', `${claimPage('defendant-address')}?index=2`],
     ['REQUIRED:notice.noticeType', claimPage('notice-type')],
     ['REQUIRED:notice.noticeMethods', claimPage('notice-method')],
     ['REQUIRED:notice.postedDate', claimPage('notice-method')],
     ['REQUIRED:notice.otherMethodDate', claimPage('notice-method')],
     ['REQUIRED:submission.statementOfTruthFullName', '#statementOfTruthFullName'],
     ['TOO_LONG:claimant.address.AddressLine1', claimPage('claimant-address')],
-    ['TOO_LONG:defendants[1].address.PostCode', `${claimPage('defendant-address')}?index=1`],
+    ['TOO_LONG:defendants[1].correspondenceAddress.PostCode', `${claimPage('defendant-address')}?index=1`],
     ['REQUIRED:rentArrears.rentFrequency', claimPage('rent-frequency')],
     ['REQUIRED:rentArrears.rentPaymentPattern', claimPage('rent-payment-pattern')],
     ['REQUIRED:rentArrears.rentDueWeekday', claimPage('rent-due-weekday')],
@@ -177,8 +209,8 @@ describe('submitErrorItems', () => {
     ['REQUIRED:defendants', claimPage('defendant-name')],
     ['REQUIRED:defendants[0].lastName', claimPage('defendant-name')],
     ['REQUIRED:defendants[2].firstName', `${claimPage('defendant-name')}?index=2`],
-    ['REQUIRED:defendants[1].address', `${claimPage('defendant-address')}?index=1`],
-    ['REQUIRED:tenancy.otherTenancyTypeDetails', claimPage('tenancy-type')],
+    ['REQUIRED:defendants[1].correspondenceAddress', `${claimPage('defendant-address')}?index=1`],
+    ['REQUIRED:tenancyLicenceDetails.DetailsOfOtherTypeOfTenancyLicence', claimPage('tenancy-type')],
     ['REQUIRED:grounds', claimPage('rent-arrears-claim')],
     ['TOO_LONG:grounds.groundReasons.reason', claimPage('ground-reason')],
     ['REQUIRED:grounds.groundReasons.GROUND_14ZA', `${claimPage('ground-reason')}?ground=GROUND_14ZA`],
@@ -202,7 +234,7 @@ describe('submitErrorItems', () => {
     ['REQUIRED:rentArrears.rentHistoryTable', claimPage('rent-statement')],
     ['REQUIRED:rentArrears.rentHistoryTable[2].dateDue', claimPage('rent-statement')],
     ['REQUIRED:rentArrears.rentHistoryTable[2].amountPaid', `${claimPage('rent-statement-payment')}?row=2`],
-    ['REQUIRED:tenancy.tenancyAgreementDocuments', claimPage('upload-tenancy-agreement')],
+    ['REQUIRED:tenancyLicenceDetails.TenancyLicenceDocuments', claimPage('upload-tenancy-agreement')],
     ['REQUIRED:notice.noticeDocuments', claimPage('upload-notice')],
     ['REQUIRED:rentArrears.rentStatementDocuments', claimPage('upload-rent-statement')],
     ['TOO_LONG:otherInformation.otherDocuments[0]', claimPage('upload-other-documents')],

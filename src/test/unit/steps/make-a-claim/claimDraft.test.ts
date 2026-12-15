@@ -55,22 +55,17 @@ describe('normaliseClaim', () => {
   });
 
   it('drops the name of an individual once the claimant says they are a registered company', () => {
-    expect(
-      normaliseClaim({ claimant: { individualOrOrganisation: 'ORGANISATION', firstName: 'A', lastName: 'B' } })
-    ).toEqual({ claimant: { individualOrOrganisation: 'ORGANISATION' } });
+    expect(normaliseClaim({ claimant: { clientClaimantType: 'ORGANISATION', firstName: 'A', lastName: 'B' } })).toEqual(
+      { claimant: { clientClaimantType: 'ORGANISATION' } }
+    );
   });
 
   it('drops the company name once the claimant says they are an individual', () => {
     expect(
       normaliseClaim({
-        claimant: {
-          individualOrOrganisation: 'INDIVIDUAL',
-          firstName: 'A',
-          lastName: 'B',
-          organisationName: 'Lets Ltd',
-        },
+        claimant: { clientClaimantType: 'INDIVIDUAL', firstName: 'A', lastName: 'B', organisationName: 'Lets Ltd' },
       })
-    ).toEqual({ claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'A', lastName: 'B' } });
+    ).toEqual({ claimant: { clientClaimantType: 'INDIVIDUAL', firstName: 'A', lastName: 'B' } });
   });
 
   it('drops the phone and mobile numbers once the claimant says No to calls and texts', () => {
@@ -91,21 +86,31 @@ describe('normaliseClaim', () => {
               nameKnown: 'NO',
               firstName: 'Gone',
               lastName: 'Gone',
-              addressSameAsProperty: 'YES',
-              address: { AddressLine1: '1' },
+              addressSameAsPossession: 'YES',
+              correspondenceAddress: { AddressLine1: '1' },
             },
           },
           {
             id: 'b',
-            value: { nameKnown: 'YES', firstName: 'Sam', addressSameAsProperty: 'NO', address: { AddressLine1: '2' } },
+            value: {
+              nameKnown: 'YES',
+              firstName: 'Sam',
+              addressSameAsPossession: 'NO',
+              correspondenceAddress: { AddressLine1: '2' },
+            },
           },
         ],
       }).defendants
     ).toEqual([
-      { id: 'a', value: { nameKnown: 'NO', addressSameAsProperty: 'YES' } },
+      { id: 'a', value: { nameKnown: 'NO', addressSameAsPossession: 'YES' } },
       {
         id: 'b',
-        value: { nameKnown: 'YES', firstName: 'Sam', addressSameAsProperty: 'NO', address: { AddressLine1: '2' } },
+        value: {
+          nameKnown: 'YES',
+          firstName: 'Sam',
+          addressSameAsPossession: 'NO',
+          correspondenceAddress: { AddressLine1: '2' },
+        },
       },
     ]);
   });
@@ -120,11 +125,12 @@ describe('normaliseClaim', () => {
 
   it("drops each additional claimant's answers the claimant turned away from", () => {
     const { additionalClaimants } = normaliseClaim({
-      claimant: { multipleClaimants: 'YES' },
+      claimant: {},
+      hasAdditionalClaimants: 'YES',
       additionalClaimants: [
         {
           value: {
-            individualOrOrganisation: 'ORGANISATION',
+            claimantType: 'ORGANISATION',
             firstName: 'Jo',
             organisationName: 'Acme Ltd',
             contactByPhone: 'NO',
@@ -133,46 +139,47 @@ describe('normaliseClaim', () => {
             textMessageNumber: '0456',
           },
         },
-        { value: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'Al', organisationName: 'Acme Ltd' } },
+        { value: { claimantType: 'INDIVIDUAL', firstName: 'Al', organisationName: 'Acme Ltd' } },
       ],
     });
     expect(additionalClaimants).toEqual([
       {
         value: {
-          individualOrOrganisation: 'ORGANISATION',
+          claimantType: 'ORGANISATION',
           organisationName: 'Acme Ltd',
           contactByPhone: 'NO',
           contactByText: 'NO',
         },
       },
-      { value: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'Al' } },
+      { value: { claimantType: 'INDIVIDUAL', firstName: 'Al' } },
     ]);
   });
 
   it('drops the additional claimants, and whether there are more, when no one else is claiming', () => {
     const normalised = normaliseClaim({
-      claimant: { multipleClaimants: 'NO' },
+      claimant: {},
+      hasAdditionalClaimants: 'NO',
       additionalClaimants: [{ value: {} }],
       additionalClaimantsConfirmed: 'YES',
     });
     expect(normalised.additionalClaimants).toBeUndefined();
     expect(normalised.additionalClaimantsConfirmed).toBeUndefined();
     expect(
-      normaliseClaim({ claimant: { multipleClaimants: 'YES' }, additionalClaimantsConfirmed: 'YES' })
+      normaliseClaim({ claimant: {}, hasAdditionalClaimants: 'YES', additionalClaimantsConfirmed: 'YES' })
         .additionalClaimantsConfirmed
     ).toBe('YES');
   });
 
   it('keeps a registered company’s name', () => {
     const claim: CitizenPossessionClaim = {
-      claimant: { individualOrOrganisation: 'ORGANISATION', organisationName: 'Lets Ltd' },
+      claimant: { clientClaimantType: 'ORGANISATION', organisationName: 'Lets Ltd' },
     };
     expect(normaliseClaim(claim)).toEqual(claim);
   });
 
   it('keeps an individual’s name, and leaves the claim it was given alone', () => {
     const claim: CitizenPossessionClaim = {
-      claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'A', lastName: 'B' },
+      claimant: { clientClaimantType: 'INDIVIDUAL', firstName: 'A', lastName: 'B' },
     };
     expect(normaliseClaim(claim)).toEqual(claim);
     expect(normaliseClaim(claim)).not.toBe(claim);
@@ -295,22 +302,31 @@ describe('normaliseClaim', () => {
     it('drops the details of a tenancy type that is not Other, and of an agreement answer that is not asked', () => {
       expect(
         normaliseClaim({
-          tenancy: { tenancyType: 'ASSURED', otherTenancyTypeDetails: 'Company let', tenancyAgreementAvailable: 'YES' },
-        }).tenancy
-      ).toEqual({ tenancyType: 'ASSURED', tenancyAgreementAvailable: 'YES' });
+          tenancyLicenceDetails: {
+            PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+            DetailsOfOtherTypeOfTenancyLicence: 'Company let',
+            HasCopyOfTenancyLicence: 'YES',
+          },
+        }).tenancyLicenceDetails
+      ).toEqual({ PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY', HasCopyOfTenancyLicence: 'YES' });
       const cannotUpload = normaliseClaim({
-        tenancy: {
-          tenancyAgreementAvailable: 'NO',
-          noTenancyAgreementReason: 'Lost',
-          tenancyAgreementDocuments: [
+        tenancyLicenceDetails: {
+          HasCopyOfTenancyLicence: 'NO',
+          ReasonsForNoTenancyLicenceDocuments: 'Lost',
+          TenancyLicenceDocuments: [
             { id: 'a', value: { document_url: 'u', document_binary_url: 'b', document_filename: 'a.pdf' } },
           ],
         },
       });
-      expect(cannotUpload.tenancy).toEqual({ tenancyAgreementAvailable: 'NO', noTenancyAgreementReason: 'Lost' });
+      expect(cannotUpload.tenancyLicenceDetails).toEqual({
+        HasCopyOfTenancyLicence: 'NO',
+        ReasonsForNoTenancyLicenceDocuments: 'Lost',
+      });
       expect(
-        normaliseClaim({ tenancy: { tenancyAgreementAvailable: 'YES', noTenancyAgreementReason: 'Lost' } }).tenancy
-      ).toEqual({ tenancyAgreementAvailable: 'YES' });
+        normaliseClaim({
+          tenancyLicenceDetails: { HasCopyOfTenancyLicence: 'YES', ReasonsForNoTenancyLicenceDocuments: 'Lost' },
+        }).tenancyLicenceDetails
+      ).toEqual({ HasCopyOfTenancyLicence: 'YES' });
     });
 
     it('drops the rent arrears grounds and other grounds question, and the rent arrears answers, when rent is not owed', () => {
@@ -348,7 +364,7 @@ describe('normaliseClaim', () => {
 
     it('keeps only the excluded grounds of an excluded tenancy, and drops the assured tenancy’s', () => {
       const claim = normaliseClaim({
-        tenancy: { tenancyType: 'EXCLUDED' },
+        tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY' },
         grounds: {
           hasRentArrearsGrounds: 'YES',
           rentArrearsGrounds: ['GROUND_8'],
@@ -373,13 +389,13 @@ describe('normaliseClaim', () => {
     it('drops the excluded grounds on a No, and every excluded answer once the tenancy is not excluded', () => {
       expect(
         normaliseClaim({
-          tenancy: { tenancyType: 'EXCLUDED' },
+          tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY' },
           grounds: { hasExcludedGrounds: 'NO', excludedGrounds: ['RENT_ARREARS'], excludedReason: 'Lodger' },
         }).grounds
       ).toEqual({ hasExcludedGrounds: 'NO', excludedReason: 'Lodger' });
       expect(
         normaliseClaim({
-          tenancy: { tenancyType: 'ASSURED' },
+          tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY' },
           grounds: { hasExcludedGrounds: 'YES', excludedGrounds: ['ANTI_SOCIAL'], excludedReason: 'Lodger' },
         }).grounds
       ).toEqual({});
@@ -387,7 +403,7 @@ describe('normaliseClaim', () => {
 
     it('keeps the rent arrears answers of an excluded tenancy only while Rent arrears is a ground', () => {
       const excluded = (excludedGrounds: ('RENT_ARREARS' | 'ANTI_SOCIAL')[]): CitizenPossessionClaim => ({
-        tenancy: { tenancyType: 'EXCLUDED' },
+        tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY' },
         grounds: { hasExcludedGrounds: 'YES', excludedGrounds },
         rentArrears: { rentAmount: '100000' },
       });
@@ -399,7 +415,7 @@ describe('normaliseClaim', () => {
       const regulated = (
         regulatedGrounds: ('REGULATED_GROUND_1' | 'REGULATED_GROUND_13')[]
       ): CitizenPossessionClaim => ({
-        tenancy: { tenancyType: 'REGULATED' },
+        tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY' },
         grounds: {
           regulatedGrounds,
           hasRentArrearsGrounds: 'YES',
@@ -424,7 +440,7 @@ describe('normaliseClaim', () => {
 
     it('keeps only the Other tenancy’s grounds, and the reasons of the grounds still asked one', () => {
       const claim = normaliseClaim({
-        tenancy: { tenancyType: 'OTHER' },
+        tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'OTHER' },
         grounds: {
           hasRentArrearsGrounds: 'YES',
           otherGrounds: ['GROUND_6'],
@@ -441,7 +457,7 @@ describe('normaliseClaim', () => {
       expect(claim.rentArrears).toEqual({ rentAmount: '100000' });
       expect(
         normaliseClaim({
-          tenancy: { tenancyType: 'OTHER' },
+          tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'OTHER' },
           grounds: { otherTenancyGrounds: ['ANTI_SOCIAL'] },
           rentArrears: { rentAmount: '100000' },
         }).rentArrears
@@ -451,7 +467,7 @@ describe('normaliseClaim', () => {
     it('drops the Other tenancy’s and the regulated tenancy’s grounds from any other tenancy', () => {
       expect(
         normaliseClaim({
-          tenancy: { tenancyType: 'ASSURED' },
+          tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY' },
           grounds: {
             hasRentArrearsGrounds: 'NO',
             otherTenancyGrounds: ['ANTI_SOCIAL'],
@@ -660,9 +676,9 @@ describe('saveClaimDraft', () => {
 
   it('normalises the claim once', async () => {
     service.updateDraft.mockResolvedValue({ id: CASE, data: {} });
-    await saveClaimDraft(request(), { claimant: { individualOrOrganisation: 'ORGANISATION', firstName: 'A' } });
+    await saveClaimDraft(request(), { claimant: { clientClaimantType: 'ORGANISATION', firstName: 'A' } });
     expect(service.updateDraft).toHaveBeenLastCalledWith(expect.anything(), 'token', CASE, {
-      citizenPossessionClaim: { claimant: { individualOrOrganisation: 'ORGANISATION' } },
+      citizenPossessionClaim: { claimant: { clientClaimantType: 'ORGANISATION' } },
     });
   });
 
@@ -715,14 +731,14 @@ describe('answersChanged', () => {
   it('compares the answers as they would be saved', () => {
     expect(
       answersChanged(
-        { claimant: { individualOrOrganisation: 'ORGANISATION' } },
-        { claimant: { individualOrOrganisation: 'ORGANISATION', firstName: 'Gone' } }
+        { claimant: { clientClaimantType: 'ORGANISATION' } },
+        { claimant: { clientClaimantType: 'ORGANISATION', firstName: 'Gone' } }
       )
     ).toBe(false);
     expect(
       answersChanged(
-        { claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'A' } },
-        { claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'A', organisationName: 'Gone Ltd' } }
+        { claimant: { clientClaimantType: 'INDIVIDUAL', firstName: 'A' } },
+        { claimant: { clientClaimantType: 'INDIVIDUAL', firstName: 'A', organisationName: 'Gone Ltd' } }
       )
     ).toBe(false);
     expect(answersChanged({ claimant: { firstName: 'A' } }, { claimant: { firstName: 'B' } })).toBe(true);

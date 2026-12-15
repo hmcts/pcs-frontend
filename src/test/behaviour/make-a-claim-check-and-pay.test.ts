@@ -20,7 +20,7 @@ const ANSWERED_CLAIM = {
   confirmedSections: ALL_SECTION_CYAS,
   eligibility: { isTrespass: 'NO', whoIsClaiming: 'MYSELF' },
   claimant: {
-    individualOrOrganisation: 'INDIVIDUAL',
+    clientClaimantType: 'INDIVIDUAL',
     firstName: 'Billy',
     lastName: 'Wright',
     address: { AddressLine1: '12 High Street', PostTown: 'London', PostCode: 'NW1 1AA' },
@@ -28,8 +28,8 @@ const ANSWERED_CLAIM = {
     contactByPhone: 'YES',
     phoneNumber: '07700900982',
     contactByText: 'NO',
-    multipleClaimants: 'NO',
   },
+  hasAdditionalClaimants: 'NO',
   defendants: [
     {
       value: {
@@ -37,18 +37,18 @@ const ANSWERED_CLAIM = {
         firstName: 'Brian',
         lastName: 'Springford',
         addressKnown: 'YES',
-        addressSameAsProperty: 'YES',
+        addressSameAsPossession: 'YES',
       },
     },
   ],
   helpWithFees: { needHwf: 'NO' },
   additionalDefendants: 'NO',
   defendantsConfirmed: 'YES',
-  tenancy: {
-    tenancyType: 'ASSURED',
-    tenancyStartDate: '2018-01-15',
-    tenancyAgreementAvailable: 'NO',
-    noTenancyAgreementReason: 'Lost in a flood',
+  tenancyLicenceDetails: {
+    PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+    TenancyLicenceDate: '2018-01-15',
+    HasCopyOfTenancyLicence: 'NO',
+    ReasonsForNoTenancyLicenceDocuments: 'Lost in a flood',
   },
   grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'NO' },
   notice: {
@@ -336,12 +336,13 @@ describe('submitting the claim', () => {
     givenClaim({
       ...COMPLETE_CLAIM,
       eligibility: { ...COMPLETE_CLAIM.eligibility, legislativeCountry: 'Wales' },
-      claimant: { ...COMPLETE_CLAIM.claimant, multipleClaimants: 'YES' },
+      claimant: { ...COMPLETE_CLAIM.claimant },
+      hasAdditionalClaimants: 'YES',
       additionalClaimants: [
         {
           id: 'one',
           value: {
-            individualOrOrganisation: 'INDIVIDUAL',
+            claimantType: 'INDIVIDUAL',
             firstName: 'Jo',
             lastName: 'Smith',
             address: { AddressLine1: '1 Low Road', PostTown: 'Leeds', PostCode: 'LS1 1AA' },
@@ -352,11 +353,13 @@ describe('submitting the claim', () => {
         },
       ],
       additionalClaimantsConfirmed: 'YES',
+      occupationLicenceDetailsWales: {
+        occupationLicenceTypeWales: 'STANDARD_CONTRACT',
+        licenceStartDate: '2022-09-27',
+        hasCopyOfLicence: 'NO',
+        reasonsForNoLicenceDocuments: 'Lost',
+      },
       tenancy: {
-        occupationContractType: 'STANDARD_CONTRACT',
-        tenancyStartDate: '2022-09-27',
-        tenancyAgreementAvailable: 'NO',
-        noTenancyAgreementReason: 'Lost',
         hasEnergyPerformanceCertificate: 'NO',
         noEnergyPerformanceCertificateReason: 'Not issued',
         hasGasSafetyReport: 'NO',
@@ -455,11 +458,11 @@ describe('the final check your answers page, submit and pay', () => {
       app = await bootMakeAClaim();
       givenClaim({
         ...COMPLETE_CLAIM,
-        tenancy: {
-          ...COMPLETE_CLAIM.tenancy,
-          tenancyAgreementAvailable: 'YES',
-          noTenancyAgreementReason: undefined,
-          tenancyAgreementDocuments: [
+        tenancyLicenceDetails: {
+          ...COMPLETE_CLAIM.tenancyLicenceDetails,
+          HasCopyOfTenancyLicence: 'YES',
+          ReasonsForNoTenancyLicenceDocuments: undefined,
+          TenancyLicenceDocuments: [
             { id: 'd1', value: { document_filename: 'agreement.pdf', document_url: 'u', document_binary_url: 'b' } },
           ],
         },
@@ -498,7 +501,7 @@ describe('the final check your answers page, submit and pay', () => {
         ...COMPLETE_CLAIM,
         defendants: [
           ...COMPLETE_CLAIM.defendants,
-          { value: { nameKnown: 'YES', firstName: 'Jo', lastName: 'Bloggs', addressSameAsProperty: 'YES' } },
+          { value: { nameKnown: 'YES', firstName: 'Jo', lastName: 'Bloggs', addressSameAsPossession: 'YES' } },
         ],
       });
       const document = new JSDOM((await app.get(claimPath('defendant-cya'))).text).window.document;

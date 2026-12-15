@@ -32,12 +32,12 @@ describe('the claim journey for a property in Wales', () => {
     ],
     [
       'occupation-contract-agreement',
-      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { tenancyAgreementAvailable: 'YES' } },
+      { eligibility: { legislativeCountry: 'Wales' }, occupationLicenceDetailsWales: { hasCopyOfLicence: 'YES' } },
       'upload-occupation-contract',
     ],
     [
       'occupation-contract-agreement',
-      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { tenancyAgreementAvailable: 'NO' } },
+      { eligibility: { legislativeCountry: 'Wales' }, occupationLicenceDetailsWales: { hasCopyOfLicence: 'NO' } },
       'written-terms-served',
     ],
     ['upload-occupation-contract', { eligibility: { legislativeCountry: 'Wales' } }, 'written-terms-served'],
@@ -253,7 +253,7 @@ describe('the claim journey for a property in Wales', () => {
   describe('on an Other occupation contract', () => {
     const walesOther = (grounds: CitizenPossessionClaim['grounds'] = {}): CitizenPossessionClaim => ({
       eligibility: { legislativeCountry: 'Wales' },
-      tenancy: { occupationContractType: 'OTHER', otherOccupationContractDetails: 'Licence' },
+      occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'OTHER', otherLicenceTypeDetails: 'Licence' },
       grounds,
     });
 
@@ -271,7 +271,7 @@ describe('the claim journey for a property in Wales', () => {
   describe('on a secure or standard contract', () => {
     const wales = (grounds: CitizenPossessionClaim['grounds']): CitizenPossessionClaim => ({
       eligibility: { legislativeCountry: 'Wales' },
-      tenancy: { occupationContractType: 'SECURE_CONTRACT' },
+      occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'SECURE_CONTRACT' },
       grounds,
     });
 

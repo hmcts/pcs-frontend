@@ -24,11 +24,11 @@ import { getRequestLanguage } from '@modules/i18n';
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
 import {
-  type CitizenAdditionalClaimant,
-  type CitizenDefendant,
+  type AdditionalClaimantDetails,
   type CitizenPossessionClaim,
   type ClaimDocuments,
   DISCRETIONARY_GROUNDS_LISTED,
+  type DefendantDetails,
   ESTATE_MANAGEMENT_GROUND,
   EXCLUDED_GROUNDS,
   MANDATORY_GROUNDS_LISTED,
@@ -43,6 +43,7 @@ import {
   groundReasonsOf,
   groundsNeedingReasons,
   regulatedGroundsOf,
+  tenancyTypeOf,
 } from '@services/citizenPossessionClaim.interface';
 
 type CitizenClaimant = NonNullable<CitizenPossessionClaim['claimant']>;
@@ -60,7 +61,7 @@ export interface SummaryCard {
   rows: SummaryRow[];
 }
 
-export function defendantDisplayName(defendant: CitizenDefendant | undefined, req: Request): string {
+export function defendantDisplayName(defendant: DefendantDetails | undefined, req: Request): string {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   if (defendant?.nameKnown === 'YES' && (defendant.firstName || defendant.lastName)) {
     return [defendant.firstName, defendant.lastName].filter(Boolean).join(' ');
@@ -134,12 +135,18 @@ function documents(value: ClaimDocuments | undefined): string[] {
   return (value ?? []).map(item => item.value.document_filename);
 }
 
+interface AgreementAnswers {
+  available?: YesNo;
+  reason?: string;
+  files?: ClaimDocuments;
+}
+
 /** "Yes" with the names of the uploaded files, or "No" with the reason. */
-function agreementValue(t: TFunction, tenancy: CitizenTenancy, withFiles: boolean): string | string[] | undefined {
-  if (withFiles && tenancy.tenancyAgreementAvailable === 'YES') {
-    return [yesNo(t, 'YES') ?? '', ...documents(tenancy.tenancyAgreementDocuments)];
+function agreementValue(t: TFunction, agreement: AgreementAnswers, withFiles: boolean): string | string[] | undefined {
+  if (withFiles && agreement.available === 'YES') {
+    return [yesNo(t, 'YES') ?? '', ...documents(agreement.files)];
   }
-  return withDetail(yesNo(t, tenancy.tenancyAgreementAvailable), tenancy.noTenancyAgreementReason);
+  return withDetail(yesNo(t, agreement.available), agreement.reason);
 }
 
 function money(value: string | undefined): string | undefined {
@@ -170,7 +177,7 @@ export function aboutYouCard(req: Request): SummaryCard {
     .add(
       'individual-or-organisation',
       'individualOrOrganisation',
-      valueOf(t, 'individualOrOrganisation', claimant.individualOrOrganisation)
+      valueOf(t, 'individualOrOrganisation', claimant.clientClaimantType)
     )
     .add('claimant-name', 'claimantName', [claimant.firstName, claimant.lastName].filter(Boolean).join(' '))
     .add('organisation-name', 'organisationName', claimant.organisationName)
@@ -196,13 +203,13 @@ export function aboutYouCard(req: Request): SummaryCard {
 
 /** The name of an additional claimant, or their place in the list when they have none yet. */
 export function additionalClaimantDisplayName(
-  claimant: CitizenAdditionalClaimant | undefined,
+  claimant: AdditionalClaimantDetails | undefined,
   index: number,
   req: Request
 ): string {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const name =
-    claimant?.individualOrOrganisation === 'ORGANISATION'
+    claimant?.claimantType === 'ORGANISATION'
       ? claimant.organisationName
       : [claimant?.firstName, claimant?.lastName].filter(Boolean).join(' ');
   return name || t('makeAClaim:summary.cards.additionalClaimant', { number: index + 1 });
@@ -217,7 +224,7 @@ export function additionalClaimantCards(req: Request): SummaryCard[] {
     const builder = new CardBuilder(req, t).add(
       'additional-claimant-type',
       'additionalClaimantType',
-      valueOf(t, 'individualOrOrganisation', claimant.individualOrOrganisation),
+      valueOf(t, 'individualOrOrganisation', claimant.claimantType),
       query
     );
     builder.withAction(
@@ -225,14 +232,14 @@ export function additionalClaimantCards(req: Request): SummaryCard[] {
       t('makeAClaim:summary.remove'),
       additionalClaimantDisplayName(claimant, index, req)
     );
-    if (claimant.individualOrOrganisation === 'INDIVIDUAL') {
+    if (claimant.claimantType === 'INDIVIDUAL') {
       builder.add(
         'additional-claimant-name',
         'additionalClaimantName',
         [claimant.firstName, claimant.lastName].filter(Boolean).join(' '),
         query
       );
-    } else if (claimant.individualOrOrganisation === 'ORGANISATION') {
+    } else if (claimant.claimantType === 'ORGANISATION') {
       builder.add(
         'additional-claimant-organisation-name',
         'additionalClaimantOrganisationName',
@@ -290,7 +297,7 @@ export function defendantsCard(req: Request, opensWithAdultsStatement = false): 
       name: nameKnown || t('makeAClaim:summary.theDefendant'),
       address: formatCcdAddress(propertyAddressOf(req)),
     });
-    const { addressSameAsProperty, address: otherAddress } = defendant.value;
+    const { addressSameAsPossession, correspondenceAddress } = defendant.value;
     builder.add(
       'defendant-name',
       'defendantName',
@@ -313,9 +320,9 @@ export function defendantsCard(req: Request, opensWithAdultsStatement = false): 
     builder.add(
       'defendant-address',
       'defendantAddress',
-      addressSameAsProperty === 'NO' && otherAddress
-        ? [yesNo(t, 'NO') ?? '', ...formatCcdAddressLines(otherAddress)]
-        : (yesNo(t, addressSameAsProperty) ?? t('makeAClaim:summary.addressNotAnswered')),
+      addressSameAsPossession === 'NO' && correspondenceAddress
+        ? [yesNo(t, 'NO') ?? '', ...formatCcdAddressLines(correspondenceAddress)]
+        : (yesNo(t, addressSameAsPossession) ?? t('makeAClaim:summary.addressNotAnswered')),
       query,
       addressLabel
     );
@@ -351,44 +358,62 @@ const LISTED_OTHER_GROUNDS: readonly string[] = [
 export function tenancyCard(req: Request, agreementFilesOnQuestion = false): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const claim = readClaim(req);
-  const { tenancy = {}, grounds = {} } = claim;
+  const { tenancy = {}, grounds = {}, tenancyLicenceDetails: licence = {} } = claim;
+  const occupation = claim.occupationLicenceDetailsWales ?? {};
+  const tenancyType = tenancyTypeOf(claim);
   const builder = new CardBuilder(req, t)
     .add(
       'tenancy-type',
       'tenancyType',
-      tenancy.tenancyType === 'OTHER'
-        ? [valueOf(t, 'tenancyType', 'OTHER') ?? '', tenancy.otherTenancyTypeDetails ?? '']
-        : valueOf(t, 'tenancyType', tenancy.tenancyType)
+      tenancyType === 'OTHER'
+        ? [valueOf(t, 'tenancyType', 'OTHER') ?? '', licence.DetailsOfOtherTypeOfTenancyLicence ?? '']
+        : valueOf(t, 'tenancyType', tenancyType)
     )
-    .add('tenancy-start-date', 'tenancyStartDate', formatClaimDate(tenancy.tenancyStartDate, req))
-    .add('tenancy-agreement', 'tenancyAgreementAvailable', agreementValue(t, tenancy, agreementFilesOnQuestion));
+    .add('tenancy-start-date', 'tenancyStartDate', formatClaimDate(licence.TenancyLicenceDate, req))
+    .add(
+      'tenancy-agreement',
+      'tenancyAgreementAvailable',
+      agreementValue(
+        t,
+        {
+          available: licence.HasCopyOfTenancyLicence,
+          reason: licence.ReasonsForNoTenancyLicenceDocuments,
+          files: licence.TenancyLicenceDocuments,
+        },
+        agreementFilesOnQuestion
+      )
+    );
   if (!agreementFilesOnQuestion) {
-    builder.add('upload-tenancy-agreement', 'tenancyAgreementDocuments', documents(tenancy.tenancyAgreementDocuments));
+    builder.add('upload-tenancy-agreement', 'tenancyAgreementDocuments', documents(licence.TenancyLicenceDocuments));
   }
   builder
     .add(
       'occupation-contract-type',
       'occupationContractType',
-      tenancy.occupationContractType === 'OTHER'
-        ? [valueOf(t, 'occupationContractType', 'OTHER') ?? '', tenancy.otherOccupationContractDetails ?? '']
-        : valueOf(t, 'occupationContractType', tenancy.occupationContractType)
+      occupation.occupationLicenceTypeWales === 'OTHER'
+        ? [valueOf(t, 'occupationContractType', 'OTHER') ?? '', occupation.otherLicenceTypeDetails ?? '']
+        : valueOf(t, 'occupationContractType', occupation.occupationLicenceTypeWales)
     )
     .add(
       'occupation-contract-start-date',
       'occupationContractStartDate',
-      formatClaimDate(tenancy.tenancyStartDate, req)
+      formatClaimDate(occupation.licenceStartDate, req)
     )
     .add(
       'occupation-contract-agreement',
       'occupationContractAgreementAvailable',
-      agreementValue(t, tenancy, agreementFilesOnQuestion)
+      agreementValue(
+        t,
+        {
+          available: occupation.hasCopyOfLicence,
+          reason: occupation.reasonsForNoLicenceDocuments,
+          files: occupation.licenceDocuments,
+        },
+        agreementFilesOnQuestion
+      )
     );
   if (!agreementFilesOnQuestion) {
-    builder.add(
-      'upload-occupation-contract',
-      'occupationContractDocuments',
-      documents(tenancy.tenancyAgreementDocuments)
-    );
+    builder.add('upload-occupation-contract', 'occupationContractDocuments', documents(occupation.licenceDocuments));
   }
   addWrittenTermsAndLicence(builder, t, tenancy, req);
   builder

@@ -20,9 +20,9 @@ const DOCUMENT = {
 
 const storage = claimDocumentStorage(
   'upload-tenancy-agreement',
-  claim => claim.tenancy?.tenancyAgreementDocuments,
+  claim => claim.tenancyLicenceDetails?.TenancyLicenceDocuments,
   (claim, documents) => {
-    claim.tenancy = { ...claim.tenancy, tenancyAgreementDocuments: documents };
+    claim.tenancyLicenceDetails = { ...claim.tenancyLicenceDetails, TenancyLicenceDocuments: documents };
   }
 );
 
@@ -36,7 +36,11 @@ describe('claimDocumentStorage', () => {
       data: {
         citizenPossessionClaim: {
           confirmedSections: ['claimant-cya', 'tenancy-cya'],
-          tenancy: { tenancyType: 'ASSURED', tenancyAgreementAvailable: 'YES', tenancyAgreementDocuments: [] },
+          tenancyLicenceDetails: {
+            PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+            HasCopyOfTenancyLicence: 'YES',
+            TenancyLicenceDocuments: [],
+          },
         },
       },
     });
@@ -48,10 +52,10 @@ describe('claimDocumentStorage', () => {
   it('saves the whole claim with the documents, so no other answer is wiped', async () => {
     await storage.save(request, [{ id: 'doc-1', value: { document: DOCUMENT } }]);
     expect(savedClaim()).toMatchObject({
-      tenancy: {
-        tenancyType: 'ASSURED',
-        tenancyAgreementAvailable: 'YES',
-        tenancyAgreementDocuments: [{ id: 'doc-1', value: DOCUMENT }],
+      tenancyLicenceDetails: {
+        PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+        HasCopyOfTenancyLicence: 'YES',
+        TenancyLicenceDocuments: [{ id: 'doc-1', value: DOCUMENT }],
       },
     });
   });
