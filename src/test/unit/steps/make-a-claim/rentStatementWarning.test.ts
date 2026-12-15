@@ -128,6 +128,26 @@ describe('the rent statement deletion warning', () => {
       expect(req.session.rentStatementPeriods).toEqual(remembered);
     });
 
+    it('is forgotten with no rows when the claim is no longer proved by a created statement', () => {
+      const req = withSession(remembered);
+      forgetStatementStartWhenDeleted(
+        req,
+        { rentArrears: { proofType: 'TABLE' } },
+        { rentArrears: { proofType: 'UPLOAD_STATEMENT' } }
+      );
+      expect(req.session.rentStatementPeriods).toEqual({ '5678': { statementStart: '2026-01-01' } });
+    });
+
+    it('is kept when a date is remembered ahead of any rows for a statement still being created', () => {
+      const req = withSession(remembered);
+      forgetStatementStartWhenDeleted(
+        req,
+        { rentArrears: { proofType: 'TABLE' } },
+        { rentArrears: { proofType: 'TABLE' } }
+      );
+      expect(req.session.rentStatementPeriods).toEqual(remembered);
+    });
+
     it('does nothing when no date is remembered', () => {
       const req = withSession(undefined);
       forgetStatementStartWhenDeleted(req, created, deleted);

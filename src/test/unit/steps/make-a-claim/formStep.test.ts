@@ -156,3 +156,35 @@ describe('the walk after a change from a summary page (HDPI-10524)', () => {
     );
   });
 });
+
+describe('the remembered rent statement start date when a save deleting the statement does not go through', () => {
+  const saveUploadingOver = async (failure?: Error) => {
+    createMakeAClaimStep({ stepName: 'arrears-proof', fields: [] });
+    if (failure) {
+      jest.mocked(saveClaimDraft).mockRejectedValueOnce(failure);
+    } else {
+      jest.mocked(saveClaimDraft).mockResolvedValueOnce(undefined as never);
+    }
+    const session = { rentStatementPeriods: { '1': { statementStart: '2026-06-01' } } };
+    const claim = { rentArrears: { proofType: 'TABLE', rentHistoryTable: [{ value: { periodStart: '2026-06-01' } }] } };
+    const req = {
+      body: { proofType: 'UPLOAD_STATEMENT' },
+      session,
+      res: { locals: { validatedCase: { id: '1', data: { citizenPossessionClaim: claim } } }, redirect: jest.fn() },
+    } as unknown as Request;
+    try {
+      await built!.beforeRedirect!(req);
+    } catch {
+      // the failure is the point of the test
+    }
+    return session.rentStatementPeriods;
+  };
+
+  it('is kept when the save fails for any other reason', async () => {
+    expect(await saveUploadingOver(new Error('pcs-api timed out'))).toEqual({ '1': { statementStart: '2026-06-01' } });
+  });
+
+  it('is forgotten once the save goes through', async () => {
+    expect(await saveUploadingOver()).toEqual({});
+  });
+});

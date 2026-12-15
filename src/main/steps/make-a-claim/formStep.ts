@@ -234,12 +234,16 @@ async function saveAnswers(req: Request, stepName: string, apply: (claim: Citize
   // The rent statement start date lives in the session, set as the answers are applied; a refused save undoes it.
   const remembered = req.session?.rentStatementPeriods;
   const claim = answeredClaim(req, apply);
-  forgetStatementStartWhenDeleted(req, readClaim(req), claim);
-  await saveFromPage(req, claim, confirmationsAfterSave(readClaim(req), claim, stepName), () => {
+  const saved = readClaim(req);
+  const done = await saveFromPage(req, claim, confirmationsAfterSave(saved, claim, stepName), () => {
     if (req.session) {
       req.session.rentStatementPeriods = remembered;
     }
   });
+  // Only once the save went through: a failed one leaves the statement, and so its start date, as it was.
+  if (done) {
+    forgetStatementStartWhenDeleted(req, saved, claim);
+  }
 }
 
 /**

@@ -1,5 +1,4 @@
 import type { Request } from 'express';
-import { cloneDeep } from 'lodash';
 
 import { parseDraftVersion } from '../utils/buildDraftDefendantResponse';
 
@@ -121,8 +120,9 @@ function withQuery(url: string, params: Record<string, string | undefined>): str
 }
 
 /**
- * A created rent statement that this save deletes takes its start date with it, so creating one again starts empty.
- * Only the remembered date is dropped here; a refused save puts it back.
+ * The remembered start date goes once a saved claim no longer uses a created rent statement: its created statement
+ * was deleted, or the claim is no longer proved by one, even if the date was remembered with no rows to show for it
+ * (as Save for later allows). Call it after the save went through.
  */
 export function forgetStatementStartWhenDeleted(
   req: Request,
@@ -134,10 +134,12 @@ export function forgetStatementStartWhenDeleted(
   if (!caseId || !req.session || !remembered?.[caseId]) {
     return;
   }
-  const hadStatement = (saved.rentArrears?.rentHistoryTable?.length ?? 0) > 0;
-  const hasStatement = (normaliseClaim(cloneDeep(updated)).rentArrears?.rentHistoryTable?.length ?? 0) > 0;
-  if (hadStatement && !hasStatement) {
-    const { [caseId]: _deleted, ...others } = remembered;
+  const after = normaliseClaim(updated);
+  const proofType = after.rentArrears?.proofType;
+  const noLongerTable = !after.rentArrears || (proofType !== undefined && proofType !== 'TABLE');
+  const deleted = hasCreatedStatement(normaliseClaim(saved)) && !hasCreatedStatement(after);
+  if (noLongerTable || deleted) {
+    const { [caseId]: _forgotten, ...others } = remembered;
     req.session.rentStatementPeriods = others;
   }
 }
