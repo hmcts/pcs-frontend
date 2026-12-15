@@ -27,7 +27,7 @@
       "expires": "1 year"
     },
     "row2": {
-      "name": "pcs_session",
+      "name": "__Host-pcs_session",
       "purpose": "User session token.",
       "expires": "Session ends"
     },

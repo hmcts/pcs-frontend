@@ -18,6 +18,7 @@ export interface RefreshTokenResult {
 }
 
 import { Logger } from '@modules/logger';
+import { sessionCookieName } from '@modules/session';
 
 // Node's fetch reports every network failure as "fetch failed" and puts the real reason on `cause`.
 export function describeCause(cause: unknown): string | undefined {
@@ -118,7 +119,7 @@ export class OIDCModule {
   }
 
   private describeAuthSession(req: Request): Record<string, unknown> {
-    const cookie = req.cookies?.[config.get<string>('session.cookieName')];
+    const cookie = req.cookies?.[sessionCookieName()];
     const presentedSessionId = typeof cookie === 'string' ? cookie.replace(/^s:/, '').split('.')[0] : undefined;
 
     return {
@@ -278,20 +279,22 @@ export class OIDCModule {
         const { sub } = claims;
         const user: UserInfoResponse = await client.fetchUserInfo(this.clientConfig, access_token, sub);
 
-        req.session.user = {
-          accessToken: access_token,
-          idToken: id_token as string,
-          refreshToken: refresh_token as string,
-          ...user,
-        };
+        const returnTo = req.session.returnTo || '/claims';
 
-        req.session.save(() => {
-          delete req.session.codeVerifier;
-          delete req.session.nonce;
+        req.session.regenerate(regenerateError => {
+          if (regenerateError) {
+            this.logger.error('Failed to regenerate the session after authentication:', regenerateError);
+            return next(new OIDCCallbackError('Failed to complete authentication'));
+          }
 
-          const returnTo = req.session.returnTo || '/claims';
-          delete req.session.returnTo;
-          res.redirect(returnTo);
+          req.session.user = {
+            accessToken: access_token,
+            idToken: id_token as string,
+            refreshToken: refresh_token as string,
+            ...user,
+          };
+
+          req.session.save(() => res.redirect(returnTo));
         });
       } catch (error) {
         if (error.error_description) {

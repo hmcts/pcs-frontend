@@ -6,6 +6,15 @@ import { Redis } from 'ioredis';
 
 import { Logger } from '@modules/logger';
 
+export function isSecureSession(): boolean {
+  return config.get<string>('node-env').toLowerCase() === 'production';
+}
+
+export function sessionCookieName(): string {
+  const name = config.get<string>('session.cookieName');
+  return isSecureSession() ? `__Host-${name}` : name;
+}
+
 export class Session {
   logger = Logger.getLogger('session');
   enableFor(app: Express): void {
@@ -34,7 +43,7 @@ export class Session {
       ttl: config.get('session.redis.ttlInSeconds'),
     });
 
-    const secure = config.get<string>('node-env').toLowerCase() === 'production';
+    const secure = isSecureSession();
 
     const sessionTimeoutMinutes = config.get<number>('session.timeout.sessionTimeoutMinutes');
     const sessionWarningMinutes = config.get<number>('session.timeout.sessionWarningMinutes');
@@ -50,7 +59,7 @@ export class Session {
         secure,
         maxAge: sessionTimeoutMinutes * 60 * 1000,
       },
-      name: config.get<string>('session.cookieName'),
+      name: sessionCookieName(),
       store: redisStore,
     };
 
