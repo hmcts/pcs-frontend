@@ -35,6 +35,11 @@ export const ccd = {
   searches: [] as Record<string, unknown>[],
   /** Files CDAM was asked to store. */
   cdamUploads: 0,
+  /**
+   * How CDAM fails the next uploads, in place of storing them: 'refused' is the real answer when dm-store refuses
+   * the file (CDAM turns dm-store's 422 into a 500 naming it); a number is that plain HTTP status.
+   */
+  cdamUploadFails: undefined as 'refused' | number | undefined,
 };
 
 /** pcs-api's draft version: every save that names the stored version moves it on; a stale one is refused. */
@@ -125,6 +130,17 @@ function ccdStub(): Express {
   stub.post('/cases/documents', (req: Request, res: Response) => {
     req.on('data', () => undefined);
     req.on('end', () => {
+      if (ccd.cdamUploadFails === 'refused') {
+        return res.status(500).json({
+          status: 500,
+          error: '422 UNPROCESSABLE_ENTITY: "Your upload contains a disallowed file type"',
+          exception: 'uk.gov.hmcts.reform.ccd.documentam.controller.advice.HttpClientExceptionWrapper',
+          path: '/cases/documents',
+        });
+      }
+      if (ccd.cdamUploadFails) {
+        return res.status(ccd.cdamUploadFails).json({ message: 'refused' });
+      }
       ccd.cdamUploads += 1;
       const href = `http://cdam.test/documents/doc-${ccd.cdamUploads}`;
       res.json({
@@ -186,6 +202,7 @@ export async function bootMakeAClaim(
   ccd.claimIssueFeeRequests = [];
   ccd.searches = [];
   ccd.cdamUploads = 0;
+  ccd.cdamUploadFails = undefined;
   backend ??= await listen(ccdStub());
   const backendUrl = `http://127.0.0.1:${(backend.address() as AddressInfo).port}`;
   process.env.CCD_URL = backendUrl;
