@@ -106,13 +106,19 @@ async function cardPaymentOutcome(req: Request, caseReference: string): Promise<
   }
 }
 
-/** Whether there is still a fee to take for the claim, from the case and the last card payment. */
-async function feeToPay(req: Request, ccdCase: CcdCase, caseReference: string): Promise<ClaimFeeDetails | undefined> {
+interface ClaimFeeState {
+  fee?: ClaimFeeDetails;
+  outcome?: PaymentOutcome;
+  /** The fee while it is still to be taken: not paid, and no card payment for it has gone through or is under way. */
+  due?: ClaimFeeDetails;
+}
+
+/** The claim's fee and how the last card payment for it went, from the case and the payment the claimant came back with. */
+async function claimFeeState(req: Request, ccdCase: CcdCase, caseReference: string): Promise<ClaimFeeState> {
   const fee = claimFeeFor(req, ccdCase, caseReference);
-  if (!fee || fee.paid || (await cardPaymentOutcome(req, caseReference)) === 'success') {
-    return undefined;
-  }
-  return fee;
+  const outcome = await cardPaymentOutcome(req, caseReference);
+  const due = fee && !fee.paid && outcome !== 'success' && outcome !== 'pending' ? fee : undefined;
+  return { fee, outcome, due };
 }
 
 /** The message the pay page shows for each way a payment did not go through. */
@@ -160,7 +166,7 @@ function registerSubmittedClaimRoutes(app: Application): void {
     try {
       const caseReference = caseReferenceOf(req);
       const ccdCase = await requireClaimant(req, caseReference);
-      const fee = await feeToPay(req, ccdCase, caseReference);
+      const { due: fee } = await claimFeeState(req, ccdCase, caseReference);
       if (!fee) {
         return res.redirect(303, makeAClaimPath(CLAIM_SUBMITTED_ROUTE, caseReference));
       }
@@ -211,7 +217,7 @@ function registerSubmittedClaimRoutes(app: Application): void {
     }
     try {
       const caseReference = caseReferenceOf(req);
-      const fee = await feeToPay(req, ccdCase, caseReference);
+      const { due: fee } = await claimFeeState(req, ccdCase, caseReference);
       if (!fee) {
         return res.redirect(303, makeAClaimPath(CLAIM_SUBMITTED_ROUTE, caseReference));
       }
@@ -254,6 +260,10 @@ function registerSubmittedClaimRoutes(app: Application): void {
       if (ccdCase.state === AWAITING_SUBMISSION) {
         return res.redirect(303, taskListPath(caseReference));
       }
+      const { fee, outcome, due } = await claimFeeState(req, ccdCase, caseReference);
+      if (due) {
+        return res.redirect(303, makeAClaimPath(PAY_CLAIM_FEE_ROUTE, caseReference));
+      }
       const content = pageContent(
         req,
         [
@@ -274,9 +284,7 @@ function registerSubmittedClaimRoutes(app: Application): void {
         'claimSubmitted'
       );
       const t = content.t as ReturnType<typeof getTranslationFunction>;
-      const fee = claimFeeFor(req, ccdCase, caseReference);
       // The title says what is recorded of the payment, not what the address says.
-      const outcome = await cardPaymentOutcome(req, caseReference);
       const titleKey =
         fee?.paid || outcome === 'success' ? 'panelTitle' : outcome === 'pending' ? 'pendingTitle' : 'submittedTitle';
       const panelTitle = t(`makeAClaim:claimSubmitted.${titleKey}`);
