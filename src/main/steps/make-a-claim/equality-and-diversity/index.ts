@@ -41,8 +41,8 @@ export const step: StepDefinition = createInterstitialStep('equality-and-diversi
     if (choice !== 'continue' && choice !== 'skip') {
       throw new HTTPError('Invalid equality and diversity choice', 400);
     }
-    // Once PCQ has been reserved its answers stay linked to the case, so a later skip must not undo CONTINUE.
-    if (choice === 'skip' && readClaim(req).otherInformation?.pcqId) {
+    // A claimant PCQ has sent back keeps CONTINUE: a later skip must not undo it.
+    if (choice === 'skip' && readClaim(req).otherInformation?.equalityQuestionsChoice === 'CONTINUE') {
       return;
     }
     const handOff = choice === 'continue' ? await startClaimantPcq(req) : null;
@@ -56,9 +56,7 @@ export const step: StepDefinition = createInterstitialStep('equality-and-diversi
       answeredClaim(req, claim => {
         claim.otherInformation = {
           ...claim.otherInformation,
-          ...(handOff
-            ? { pcqId: handOff.pcqId, equalityQuestionsChoice: undefined }
-            : { equalityQuestionsChoice: 'SKIP' }),
+          ...(handOff ? { pcqId: handOff.pcqId } : { equalityQuestionsChoice: 'SKIP' }),
         };
       }),
       readClaim(req).confirmedSections ?? []

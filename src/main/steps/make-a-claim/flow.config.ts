@@ -97,7 +97,6 @@ export const flowConfig: JourneyFlowConfig = {
     'upload-hmo-licence': { showCondition: hasHmoLicenceCopy },
     'wales-documents-cya': { showCondition: isWalesClaim },
     'uploaded-documents': { showCondition: isWalesClaim },
-
     'excluded-grounds-claim': { showCondition: isExcludedTenancy },
     'excluded-grounds': { showCondition: hasExcludedGrounds },
     'excluded-reason': { showCondition: isExcludedTenancy },
