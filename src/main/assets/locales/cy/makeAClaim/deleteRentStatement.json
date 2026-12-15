@@ -1,0 +1,11 @@
+{
+  "pageTitle": "cyYour rent statement will be deleted",
+  "heading": "cyYour rent statement will be deleted",
+  "paragraphs": [
+    "cyYou’ve already started creating a rent statement.",
+    "cyIf you continue, all the information you’ve entered, including rent periods and payments, will be deleted.",
+    "cyYou will not be able to get this information back."
+  ],
+  "deleteAndContinue": "cyDelete my rent statement and continue",
+  "goBack": "cyGo back"
+}
