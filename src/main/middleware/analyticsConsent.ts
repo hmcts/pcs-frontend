@@ -19,10 +19,6 @@ export const hasAnalyticsConsent = (cookieValue: unknown): boolean => {
   }
 };
 
-/**
- * Tells the templates whether the user has accepted analytics cookies, so Google Tag Manager only loads after consent
- * and doesn't depend on the container's triggers.
- */
 export const analyticsConsentMiddleware = (req: Request, res: Response, next: NextFunction): void => {
   res.locals.analyticsConsent = hasAnalyticsConsent(req.cookies?.[COOKIE_PREFERENCES_COOKIE]);
   next();

@@ -35,7 +35,6 @@ initRedirectOnBack();
 initCounterClaimPaymentChoice();
 initOrderPanel();
 
-// Cookie consent, set up as in cui-ra. The banner and the cookies page form are only rendered when tracking is enabled.
 if (document.querySelector('.cookie-banner, .cookie-preferences-form')) {
   trackCookiePreferences(cookieManager);
 

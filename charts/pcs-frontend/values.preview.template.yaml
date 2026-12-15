@@ -22,8 +22,7 @@ nodejs:
     REDIRECTS_MANAGE_CASE_RETURN_URL: '${REDIRECTS_MANAGE_CASE_RETURN_URL}'
     PAYMENT_RETURN_URL: 'https://${SERVICE_FQDN}/payment/return'
     LAUNCHDARKLY_ENV: '${SERVICE_FQDN}'
-    # Google Tag Manager and the cookie banner (HDPI-8934). Off by default until the analytics setup is confirmed.
-    # accepts analytics cookies on a preview sends test traffic to production analytics.
+    # Off until analytics setup is confirmed. Previews share the production GTM container.
     ENABLE_TRACKING: 'false'
     CUI_RA_CALLBACK_URL: 'https://${SERVICE_FQDN}/case/:caseReference/respond-to-claim/reasonable-adjustments/callback/:id'
     CUI_RA_LOGOUT_URL: 'https://${SERVICE_FQDN}/logout'

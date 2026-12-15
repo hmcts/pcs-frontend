@@ -29,7 +29,6 @@ const developmentMode = env === 'development';
 export const app = express();
 
 app.locals.ENV = env;
-// Google Tag Manager and the cookie banner, on every page when tracking is enabled.
 app.locals.tracking = {
   enabled: config.get<boolean>('tracking.enabled'),
   gtmContainerId: config.get<string>('tracking.gtmContainerId'),

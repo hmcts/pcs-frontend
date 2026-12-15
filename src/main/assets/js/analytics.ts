@@ -25,10 +25,6 @@ const hasAnalyticsConsent = (preferences: unknown): boolean =>
   preferences !== null &&
   (preferences as Record<string, unknown>).analytics === 'on';
 
-/**
- * Gives Google Tag Manager the user's cookie preferences and loads it as soon as the user accepts
- * analytics cookies. Until then the page doesn't load it at all (see views/tagmanager/head.njk).
- */
 export function trackCookiePreferences(
   cookieManager: CookiePreferenceManager,
   reloadPage: () => void = () => window.location.reload()
@@ -36,13 +32,12 @@ export function trackCookiePreferences(
   cookieManager.on('UserPreferencesLoaded', pushCookiePreferences);
 
   cookieManager.on('UserPreferencesSaved', preferences => {
-    // Push first, so the container sees the new preferences when it loads.
+    // Push first so the container sees the new preferences when it loads.
     pushCookiePreferences(preferences);
     if (hasAnalyticsConsent(preferences)) {
       window.loadGoogleTagManager?.();
     } else if (window.googleTagManagerLoaded) {
-      // GTM can't be unloaded, so reload: the server only renders it with consent. Only the cookies page form can
-      // turn analytics off after it has loaded.
+      // GTM can't be unloaded; reload so the next server render omits it.
       reloadPage();
     }
   });

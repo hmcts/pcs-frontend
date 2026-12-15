@@ -9,10 +9,6 @@ const googleAnalyticsDomain = '*.google-analytics.com';
 const googleTagManagerDomain = '*.googletagmanager.com';
 const self = "'self'";
 
-/**
- * Gives each response a fresh nonce in res.locals.cspNonce. The CSP allows inline scripts carrying it, and the
- * GOV.UK template and the Google Tag Manager snippets put it on their inline scripts.
- */
 export const cspNonceMiddleware: express.RequestHandler = (_req, res, next) => {
   res.locals.cspNonce = randomBytes(16).toString('base64');
   next();
@@ -21,16 +17,11 @@ export const cspNonceMiddleware: express.RequestHandler = (_req, res, next) => {
 const nonceSource = (_req: unknown, res: ServerResponse): string =>
   `'nonce-${(res as express.Response).locals.cspNonce}'`;
 
-/**
- * The application's security headers, applied before the public routes and the modules so every response has them.
- */
 export function securityHeaders(developmentMode: boolean): express.RequestHandler[] {
-  // Google Tag Manager and the Google Analytics tags it loads, only when tracking is on (HDPI-8934).
   const trackingEnabled = config.get<boolean>('tracking.enabled');
   const tagManagerSources = trackingEnabled ? [googleTagManagerDomain] : [];
   const trackingSources = trackingEnabled ? [googleAnalyticsDomain, googleTagManagerDomain] : [];
 
-  // include default helmet functions
   const scriptSrc: (string | typeof nonceSource)[] = [self, ...trackingSources, nonceSource];
 
   if (developmentMode) {
@@ -74,7 +65,6 @@ export function securityHeaders(developmentMode: boolean): express.RequestHandle
     helmet({
       contentSecurityPolicy: {
         directives: {
-          // As cui-ra, when tracking is on. www.google.com is from HDPI-8934.
           connectSrc: trackingEnabled
             ? [self, googleAnalyticsDomain, googleTagManagerDomain, 'www.google.com']
             : [self],
