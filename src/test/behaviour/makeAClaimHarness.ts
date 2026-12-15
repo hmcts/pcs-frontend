@@ -33,6 +33,13 @@ export const ccd = {
   /** The service tokens the claim issue fee was asked with. */
   claimIssueFeeRequests: [] as (string | undefined)[],
   searches: [] as Record<string, unknown>[],
+  /** What Your Support (cui-ra) was asked, and what it returns for a payload id. */
+  cuiRaRequests: [] as Record<string, unknown>[],
+  cuiRaPayload: undefined as Record<string, unknown> | undefined,
+  /** The status PCQ's health check answers with. */
+  pcqStatus: 'UP',
+  /** How many times PCQ's health check was called. */
+  pcqHealthChecks: 0,
   /** Files CDAM was asked to store. */
   cdamUploads: 0,
 };
@@ -122,6 +129,17 @@ function ccdStub(): Express {
     }
     res.json({ token: `${req.params.event}-token`, case_details: { case_data: ccd.stored } });
   });
+  stub.post('/api/payload', (req: Request, res: Response) => {
+    ccd.cuiRaRequests.push(req.body);
+    res.json({ url: 'https://cui-ra.test/start' });
+  });
+  stub.get('/api/payload/:id', (_req: Request, res: Response) => {
+    res.json(ccd.cuiRaPayload ?? { action: 'cancel', correlationId: CASE_REFERENCE });
+  });
+  stub.get('/pcq/health', (_req: Request, res: Response) => {
+    ccd.pcqHealthChecks += 1;
+    res.json({ status: ccd.pcqStatus });
+  });
   stub.post('/cases/documents', (req: Request, res: Response) => {
     req.on('data', () => undefined);
     req.on('end', () => {
@@ -173,7 +191,7 @@ let backend: http.Server | undefined;
 afterAll(() => backend?.close());
 
 export async function bootMakeAClaim(
-  options: { enabled?: boolean; email?: string; signedIn?: boolean } = {}
+  options: { enabled?: boolean; email?: string; signedIn?: boolean; flags?: Record<string, boolean> } = {}
 ): Promise<TestApp> {
   ccd.stored = undefined;
   ccd.createRequests = [];
@@ -185,12 +203,18 @@ export async function bootMakeAClaim(
   ccd.claimIssueFee = { amount: '404.00', code: 'FEE0412', version: 4 };
   ccd.claimIssueFeeRequests = [];
   ccd.searches = [];
+  ccd.cuiRaRequests = [];
+  ccd.cuiRaPayload = undefined;
+  ccd.pcqStatus = 'UP';
+  ccd.pcqHealthChecks = 0;
   ccd.cdamUploads = 0;
   backend ??= await listen(ccdStub());
   const backendUrl = `http://127.0.0.1:${(backend.address() as AddressInfo).port}`;
   process.env.CCD_URL = backendUrl;
   process.env.PCS_API_URL = backendUrl;
+  process.env.CUI_RA_URL = backendUrl;
   process.env.CDAM_URL = backendUrl;
+  process.env.PCQ_URL = `${backendUrl}/pcq`;
 
   const [
     { Nunjucks },
@@ -200,6 +224,7 @@ export async function bootMakeAClaim(
     { registerAllJourneys },
     { default: makeAClaimRoutes },
     { default: documentProxyRoutes },
+    { default: reasonableAdjustmentsCallbackRoutes },
     middleware,
   ] = await Promise.all([
     import('../../main/modules/nunjucks'),
@@ -209,6 +234,7 @@ export async function bootMakeAClaim(
     import('../../main/routes/registerSteps'),
     import('../../main/routes/makeAClaim'),
     import('../../main/routes/documentProxy'),
+    import('../../main/routes/makeAClaimReasonableAdjustmentsCallback'),
     import('../../main/middleware'),
   ]);
   httpService.setToken('s2s-token', Date.now() + 60 * 60 * 1000);
@@ -243,7 +269,9 @@ export async function bootMakeAClaim(
   // LaunchDarkly as the Test environment is set up: the journey on.
   app.locals.launchDarklyClient = {
     variation: async (flag: string, _context: unknown, fallback: unknown) =>
-      flag === 'private-landlord-make-a-claim-enabled' ? (options.enabled ?? true) : fallback,
+      flag === 'private-landlord-make-a-claim-enabled'
+        ? (options.enabled ?? true)
+        : (options.flags?.[flag] ?? fallback),
   };
 
   const user = {
@@ -269,6 +297,7 @@ export async function bootMakeAClaim(
   registerAllJourneys(app);
   makeAClaimRoutes(app);
   documentProxyRoutes(app);
+  reasonableAdjustmentsCallbackRoutes(app);
   setupErrorHandlers(app, 'test');
   const server = await listen(app);
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

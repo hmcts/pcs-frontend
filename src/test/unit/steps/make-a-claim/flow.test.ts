@@ -277,9 +277,14 @@ describe('the upload documents and check your answers and submit sections', () =
     await expect(previous({}, 'other-information')).resolves.toBe('task-list');
   });
 
-  it('leaves the pages after the general application unreachable', () => {
-    for (const step of ['your-support', 'equality-and-diversity', 'language-used', 'check-your-answers']) {
-      expect([step, visible({}, step)]).toEqual([step, false]);
-    }
+  it('goes on from the general application to the support, equality and language pages', async () => {
+    await expect(next({}, 'general-application')).resolves.toBe('your-support');
+    await expect(next({}, 'your-support')).resolves.toBe('equality-and-diversity');
+    await expect(next({}, 'equality-and-diversity')).resolves.toBe('language-used');
+    await expect(previous({}, 'your-support')).resolves.toBe('general-application');
+  });
+
+  it('leaves the final check your answers page unreachable', () => {
+    expect(visible({}, 'check-your-answers')).toBe(false);
   });
 });
