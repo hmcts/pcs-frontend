@@ -647,7 +647,11 @@ describe('the final check your answers page, submit and pay', () => {
       expect(ccd.cardPayments).toHaveLength(2);
       const back = await app.get('/payment/return/internal-1/confirmation');
       expect(back.location).toBe(`/case/${CASE_REFERENCE}/claim-submitted?status=success`);
-      expect(text((await app.get(back.location as string)).text)).toContain('Your payment was successful');
+      const submitted = text((await app.get(back.location as string)).text);
+      expect(submitted).toContain('Your payment was successful');
+      // The reference of the payment that came back and went through, not of every one started.
+      expect(submitted).toContain('Your payment reference number is RC-1112');
+      expect(submitted).not.toContain('RC-1111');
       expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).location).toBe(
         `/case/${CASE_REFERENCE}/claim-submitted`
       );
@@ -662,9 +666,11 @@ describe('the final check your answers page, submit and pay', () => {
         await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
         await app.get('/payment/return/internal-1/confirmation');
         expect((await app.get(`/case/${CASE_REFERENCE}/claim-submitted`)).location).toBe(
-          `/case/${CASE_REFERENCE}/pay-claim-fee`
+          `/case/${CASE_REFERENCE}/pay-claim-fee?payment=failed`
         );
-        expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).status).toBe(200);
+        const pay = await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee?payment=failed`);
+        expect(pay.status).toBe(200);
+        expect(text(pay.text)).toContain('Your payment was not successful. You have not been charged. Try again.');
       }
     );
 
@@ -702,6 +708,19 @@ describe('the final check your answers page, submit and pay', () => {
     const response = await app.get(claimPath('task-list'));
     expect(response.location).toBeUndefined();
     expect(response.status).toBe(500);
+  });
+
+  it('owes nothing on a claim with a Help with Fees reference, even when the case also shows a fee', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(
+      { submission: { serviceRequestReference: 'SR-1', feeAmount: '40400', helpWithFeesReference: 'HWF-A1B-23C' } },
+      'CASE_ISSUED'
+    );
+    expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).location).toBe(
+      `/case/${CASE_REFERENCE}/claim-submitted`
+    );
+    expect((await app.get(`/case/${CASE_REFERENCE}/claim-submitted`)).status).toBe(200);
+    expect(ccd.cardPayments).toEqual([]);
   });
 
   it('never starts a second payment for a claim already paid', async () => {

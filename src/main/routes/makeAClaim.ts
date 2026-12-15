@@ -25,7 +25,7 @@ import type { GetController } from '@modules/steps/controller';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 import type { CcdCase } from '@services/ccdCase.interface';
 import { getPaymentSessionState, persistPaymentSessionState } from '@services/paymentSessionService';
-import { type PaymentOutcome, getPaymentOutcome, paymentService } from '@services/pcsApi/paymentService';
+import { type PaymentOutcome, getClaimFeePaymentOutcome, paymentService } from '@services/pcsApi/paymentService';
 import { formatCaseReferenceForDisplay, sanitiseCaseReference } from '@utils/caseReference';
 import { findClaimantCase, sessionUserId } from '@utils/claimantClaims';
 import { safeRedirect303 } from '@utils/safeRedirect';
@@ -84,58 +84,61 @@ function claimFeeFor(req: Request, ccdCase: CcdCase, caseReference: string): Cla
   return undefined;
 }
 
-/** The Payments statuses of a card payment still being made, as its PayStatusToPayHubStatus names them. */
-const IN_FLIGHT_STATUSES = new Set(['initiated', 'pending', 'created']);
-
-/** A card payment's outcome: only a payment still being made is pending, and any status but success lets them retry. */
-function claimFeeOutcomeOf(status: string | undefined): PaymentOutcome {
-  if (getPaymentOutcome(status) === 'success') {
-    return 'success';
-  }
-  return IN_FLIGHT_STATUSES.has(status?.trim().toLowerCase() ?? '') ? 'pending' : 'failure';
+interface CardPaymentOutcome {
+  outcome?: PaymentOutcome;
+  /** The payment reference of the card payment that went through. */
+  paidReference?: string;
 }
 
 /**
- * How the card payments the claimant came back from GOV.UK Pay with went: success if any did, else pending if any is
- * still being made, else failed. pcs-api learns of a payment from Payments a little later, so until then the claim's
- * own payment status would still offer to take the fee again. A payment they did not come back from is not known
- * here; Payments itself refuses a second card payment once one has succeeded.
+ * How the card payments the claimant came back from GOV.UK Pay with went: success as soon as one did, else pending if
+ * any is still being made, else failed. pcs-api learns of a payment from Payments a little later, so until then the
+ * claim's own payment status would still offer to take the fee again. A payment they did not come back from is not
+ * known here; Payments itself refuses a second card payment once one has succeeded.
  */
-async function cardPaymentOutcome(req: Request, caseReference: string): Promise<PaymentOutcome | undefined> {
-  const internalReferences = req.session.claimFeeInternalReferences?.[caseReference] ?? [];
-  const outcomes = await Promise.all(
-    internalReferences.map(async internalReference => {
-      try {
-        const { status } = await paymentService.getCardPaymentStatus(
-          req.session.user?.accessToken as string,
-          internalReference
-        );
-        return claimFeeOutcomeOf(status);
-      } catch (error) {
-        logger.warn('Could not read the claim fee card payment status', error);
-        return undefined;
+async function cardPaymentOutcome(req: Request, caseReference: string): Promise<CardPaymentOutcome> {
+  const returned = (req.session.claimFeePayments?.[caseReference] ?? []).filter(payment => payment.internalReference);
+  const outcomes: PaymentOutcome[] = [];
+  for (const { paymentReference, internalReference } of [...returned].reverse()) {
+    try {
+      const { status } = await paymentService.getCardPaymentStatus(
+        req.session.user?.accessToken as string,
+        internalReference as string
+      );
+      const outcome = getClaimFeePaymentOutcome(status);
+      if (outcome === 'success') {
+        return { outcome, paidReference: paymentReference };
       }
-    })
-  );
-  return (['success', 'pending', 'failure'] as const).find(outcome => outcomes.includes(outcome));
+      outcomes.push(outcome);
+    } catch (error) {
+      logger.warn('Could not read the claim fee card payment status', error);
+    }
+  }
+  return { outcome: (['pending', 'failure'] as const).find(outcome => outcomes.includes(outcome)) };
 }
 
-interface ClaimFeeState {
+interface ClaimFeeState extends CardPaymentOutcome {
   fee?: ClaimFeeDetails;
-  outcome?: PaymentOutcome;
   /** The fee while it is still to be taken: not paid, and no card payment for it has gone through or is under way. */
   due?: ClaimFeeDetails;
   /** pcs-api asked for the fee at submit, but neither the case nor the submit says what it is. */
   feeMissing: boolean;
 }
 
-/** The claim's fee and how the last card payment for it went, from the case and the payment the claimant came back with. */
+/**
+ * The claim's fee and how the card payments for it went, from the case and the payments the claimant came back with.
+ * Help with Fees covers the whole fee, so a claim with a Help with Fees reference owes nothing, as submittedClaimRedirect
+ * has it. A fee the case shows as paid needs no look at the card payments.
+ */
 async function claimFeeState(req: Request, ccdCase: CcdCase, caseReference: string): Promise<ClaimFeeState> {
+  if (ccdCase.data.citizenPossessionClaim?.submission?.helpWithFeesReference) {
+    return { feeMissing: false };
+  }
   const fee = claimFeeFor(req, ccdCase, caseReference);
-  const outcome = await cardPaymentOutcome(req, caseReference);
-  const due = fee && !fee.paid && outcome !== 'success' && outcome !== 'pending' ? fee : undefined;
+  const card = fee?.paid ? {} : await cardPaymentOutcome(req, caseReference);
+  const due = fee && !fee.paid && card.outcome !== 'success' && card.outcome !== 'pending' ? fee : undefined;
   const feeMissing = !fee && Boolean(req.session.claimFeesRequired?.[caseReference]);
-  return { fee, outcome, due, feeMissing };
+  return { fee, ...card, due, feeMissing };
 }
 
 /** The message the pay page shows for each way a payment did not go through. */
@@ -256,7 +259,10 @@ function registerSubmittedClaimRoutes(app: Application): void {
       const submitted = makeAClaimPath(CLAIM_SUBMITTED_ROUTE, caseReference);
       req.session.claimFeePayments = {
         ...req.session.claimFeePayments,
-        [caseReference]: [...(req.session.claimFeePayments?.[caseReference] ?? []), payment.paymentReference],
+        [caseReference]: [
+          ...(req.session.claimFeePayments?.[caseReference] ?? []),
+          { paymentReference: payment.paymentReference },
+        ],
       };
       await persistPaymentSessionState(req, {
         caseReference,
@@ -285,9 +291,11 @@ function registerSubmittedClaimRoutes(app: Application): void {
       if (ccdCase.state === AWAITING_SUBMISSION) {
         return res.redirect(303, taskListPath(caseReference));
       }
-      const { fee, outcome, due, feeMissing } = await claimFeeState(req, ccdCase, caseReference);
+      const { fee, outcome, paidReference, due, feeMissing } = await claimFeeState(req, ccdCase, caseReference);
       if (due || feeMissing) {
-        return res.redirect(303, makeAClaimPath(PAY_CLAIM_FEE_ROUTE, caseReference));
+        // A card payment that did not go through is explained on the pay page, as on a return from GOV.UK Pay.
+        const problem = outcome === 'failure' ? '?payment=failed' : '';
+        return res.redirect(303, `${makeAClaimPath(PAY_CLAIM_FEE_ROUTE, caseReference)}${problem}`);
       }
       const content = pageContent(
         req,
@@ -313,13 +321,12 @@ function registerSubmittedClaimRoutes(app: Application): void {
       const titleKey =
         fee?.paid || outcome === 'success' ? 'panelTitle' : outcome === 'pending' ? 'pendingTitle' : 'submittedTitle';
       const panelTitle = t(`makeAClaim:claimSubmitted.${titleKey}`);
-      const paymentReference = req.session.claimFeePayments?.[caseReference]?.slice(-1)[0];
       res.render('make-a-claim/templates/claimSubmitted.njk', {
         ...content,
         pageTitle: panelTitle,
         panelTitle,
-        paymentReferenceText: paymentReference
-          ? t('makeAClaim:claimSubmitted.paymentReference', { paymentReference })
+        paymentReferenceText: paidReference
+          ? t('makeAClaim:claimSubmitted.paymentReference', { paymentReference: paidReference })
           : undefined,
         totalAmount: fee ? formatPence(fee.feeAmountInPence) : undefined,
         overviewUrl: CLAIMANT_ACCOUNT_URL,

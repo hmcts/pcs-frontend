@@ -4,7 +4,12 @@ import { oidcMiddleware } from '../middleware/oidc';
 
 import { Logger } from '@modules/logger';
 import { clearPaymentReferenceOnly, retainPaymentReferenceOnly } from '@services/paymentSessionService';
-import { getPaymentOutcome, isDeclinedPaymentStatus, paymentService } from '@services/pcsApi/paymentService';
+import {
+  getClaimFeePaymentOutcome,
+  getPaymentOutcome,
+  isDeclinedPaymentStatus,
+  paymentService,
+} from '@services/pcsApi/paymentService';
 import { safeRedirect303 } from '@utils/safeRedirect';
 
 const logger = Logger.getLogger('paymentReturn');
@@ -29,22 +34,25 @@ async function handlePaymentReturnConfirmation(req: Request, res: Response): Pro
     return res.status(401).render('error', { error: 'Authentication required' });
   }
 
+  // Only for a claim fee payment this session started for the case, which is the payment it is waiting on, and only
+  // its first return: an application fee on the same case also carries its case reference.
   const caseReference = paymentSession.caseReference;
-  // Only for the claim fee's own payment: an application fee on the same case also carries its case reference.
-  // Any of the claim fee payments started for the case may come back, so each one's internal reference is kept.
-  if (caseReference && req.session.claimFeePayments?.[caseReference]?.includes(paymentSession.paymentReference)) {
-    const returned = req.session.claimFeeInternalReferences?.[caseReference] ?? [];
-    req.session.claimFeeInternalReferences = {
-      ...req.session.claimFeeInternalReferences,
-      [caseReference]: returned.includes(internalPaymentReference) ? returned : [...returned, internalPaymentReference],
-    };
+  const claimFeePayment = caseReference
+    ? req.session.claimFeePayments?.[caseReference]?.find(
+        payment => payment.paymentReference === paymentSession.paymentReference
+      )
+    : undefined;
+  if (claimFeePayment && !claimFeePayment.internalReference) {
+    claimFeePayment.internalReference = internalPaymentReference;
   }
 
   const defaultReturnPath = getDefaultReturnPath(paymentSession.caseReference);
 
   try {
     const statusResponse = await paymentService.getCardPaymentStatus(accessToken, internalPaymentReference);
-    const outcome = getPaymentOutcome(statusResponse.status);
+    const outcome = claimFeePayment
+      ? getClaimFeePaymentOutcome(statusResponse.status)
+      : getPaymentOutcome(statusResponse.status);
 
     const successRedirectUrl = paymentSession.successRedirectUrl || defaultReturnPath;
     const failureRedirectUrl = paymentSession.failureRedirectUrl || defaultReturnPath;
