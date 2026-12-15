@@ -240,6 +240,37 @@ export function showMadeAt(form: HTMLFormElement): void {
 }
 
 /**
+ * Until the judge answers "own initiative or without notice" themselves, the answer follows their choice of when the
+ * order is made: neither at a hearing, and the agreed answer for an order made without one. A page opened without a
+ * hearing would otherwise keep the without-hearing answer after the judge chose the hearing.
+ */
+export function initOrderNoticeDefault(form: HTMLFormElement): void {
+  const defaults = form.querySelector<HTMLElement>('[data-order-notice-defaults]');
+  if (!defaults) {
+    return;
+  }
+  let chosen = defaults.hasAttribute('data-chosen');
+  let moving = false;
+  form.addEventListener('change', event => {
+    const target = event.target as HTMLInputElement;
+    if (target.name === 'order-notice') {
+      chosen ||= !moving;
+      return;
+    }
+    if (target.name !== 'made-at' || chosen) {
+      return;
+    }
+    const answer = target.value === WITHOUT_HEARING ? defaults.dataset.withoutHearing : defaults.dataset.hearing;
+    const radio = form.querySelector<HTMLInputElement>(`input[name="order-notice"][value="${answer}"]`);
+    if (radio && !radio.checked) {
+      moving = true;
+      radio.click();
+      moving = false;
+    }
+  });
+}
+
+/**
  * Fills targets with a value worked out from the case facts, while each target is empty or still
  * holds the value last filled in, so the judge's own figure is never overwritten.
  */
@@ -426,6 +457,7 @@ export function initMakeOrder(): void {
   initOptionRows(form);
   initCaseFactsToggle(form);
   initCaseFactDefaults(form);
+  initOrderNoticeDefault(form);
   initSuspendedMoneyOptions(form);
   initEnforcementTransfer(form);
   initAttendanceNames(form);

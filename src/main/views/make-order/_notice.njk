@@ -20,6 +20,8 @@
 
 <h2 class="govuk-heading-l govuk-!-margin-top-6">Own initiative or without notice</h2>
 
+<div data-order-notice-defaults data-hearing="none" data-without-hearing="{{ orderNoticeDefaultWithoutHearing }}"
+  {%- if draftValue("order-notice") %} data-chosen{% endif %}>
 {{ compact.radios("order-notice", {
   legend: "Was this order made on the court's own initiative or without notice?",
   classes: "govuk-radios--small",
@@ -30,3 +32,4 @@
     { value: "none", text: "Neither" }
   ]
 }) }}
+</div>
