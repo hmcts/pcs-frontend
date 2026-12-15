@@ -323,13 +323,21 @@ const EMPTY_OR_DAMAGED_REASONS = ['file size is less than allowed limit', 'conta
  * need a different message, so the reason is matched. CDAM's controller advice turns the 422 into a 500 whose body
  * `error` names it ("422 UNPROCESSABLE_ENTITY: <reason>"); a plain 422 carries the reason the same way.
  */
-function isFileEmptyOrDamaged(error: unknown): error is AxiosError<{ error?: unknown }> {
+type DocumentStoreErrorBody = { error?: unknown; message?: unknown } | string;
+
+/** What CDAM or dm-store said was wrong, from the body's `error` and `message` or a plain text body, cut short for logs. */
+function refusalReasonOf(error: AxiosError): string {
+  const data = error.response?.data as DocumentStoreErrorBody | undefined;
+  const reason = typeof data === 'string' ? data : `${data?.error ?? ''} ${data?.message ?? ''}`;
+  return reason.trim().slice(0, 200);
+}
+
+function isFileEmptyOrDamaged(error: unknown): error is AxiosError<DocumentStoreErrorBody> {
   if (!isAxiosError(error)) {
     return false;
   }
   const status = error.response?.status;
-  const data = error.response?.data as { error?: unknown; message?: unknown } | string | undefined;
-  const reason = (typeof data === 'string' ? data : `${data?.error ?? ''} ${data?.message ?? ''}`).toLowerCase();
+  const reason = refusalReasonOf(error).toLowerCase();
   const refused = status === 422 || (status === 500 && reason.includes('422 unprocessable_entity'));
   return refused && EMPTY_OR_DAMAGED_REASONS.some(known => reason.includes(known));
 }
@@ -449,7 +457,7 @@ export default function documentProxyRoutes(app: Application): void {
           if (isFileEmptyOrDamaged(error)) {
             logger.warn('The document store refused the uploaded file as empty or damaged', {
               status: error.response?.status,
-              reason: String(error.response?.data?.error ?? '').slice(0, 200),
+              reason: refusalReasonOf(error),
             });
             return res.status(422).json({ error: { message: emptyOrDamaged } });
           }

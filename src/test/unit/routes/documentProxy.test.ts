@@ -778,6 +778,48 @@ describe('documentProxyRoutes', () => {
     });
 
     it.each([
+      [
+        'a reason in another case',
+        { status: 422, data: { error: 'YOUR UPLOAD FILE SIZE IS LESS THAN ALLOWED LIMIT.' } },
+      ],
+      ['a reason only in message', { status: 422, data: { message: 'Your upload contains a disallowed file type' } }],
+      ['a plain text 422 body', { status: 422, data: 'Your upload file size is less than allowed limit.' }],
+    ])('returns the empty-or-damaged message for %s', async (_what, response) => {
+      mockUploadDocument.mockRejectedValue(new AxiosError('rejected', '422', undefined, undefined, response as never));
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(422);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.fileEmptyOrDamaged' } });
+    });
+
+    it('keeps the generic message for an oversize reason that is only in message', async () => {
+      mockUploadDocument.mockRejectedValue(
+        new AxiosError('rejected', '422', undefined, undefined, {
+          status: 422,
+          data: { message: 'Your upload file size is more than allowed limit.' },
+        } as never)
+      );
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(502);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadFailed' } });
+    });
+
+    it.each([
       ['a password protected PDF', 'Your upload file is password protected.'],
       ['a file over the size limit', 'Your upload file size is more than allowed limit.'],
       ['an unknown reason', 'Something else'],
