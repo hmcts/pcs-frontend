@@ -241,32 +241,23 @@ export function showMadeAt(form: HTMLFormElement): void {
 
 /**
  * Until the judge answers "own initiative or without notice" themselves, the answer follows their choice of when the
- * order is made: neither at a hearing, and the agreed answer for an order made without one. A page opened without a
- * hearing would otherwise keep the without-hearing answer after the judge chose the hearing.
+ * order is made: neither at a hearing, and the agreed answer for an order made without one. As the case facts and
+ * the quick dates do, it moves only while it still holds the answer it was last given.
  */
 export function initOrderNoticeDefault(form: HTMLFormElement): void {
-  const defaults = form.querySelector<HTMLElement>('[data-order-notice-defaults]');
-  if (!defaults) {
+  const follows = form.querySelector<HTMLElement>('[data-order-notice-follows]');
+  if (!follows) {
     return;
   }
-  let chosen = defaults.hasAttribute('data-chosen');
-  let moving = false;
-  form.addEventListener('change', event => {
-    const target = event.target as HTMLInputElement;
-    if (target.name === 'order-notice') {
-      chosen ||= !moving;
+  const answer = (): string | undefined =>
+    form.querySelector<HTMLInputElement>('input[name="order-notice"]:checked')?.value;
+  let filled = answer();
+  form.addEventListener('change', ({ target }) => {
+    if ((target as HTMLInputElement).name !== 'made-at' || answer() !== filled) {
       return;
     }
-    if (target.name !== 'made-at' || chosen) {
-      return;
-    }
-    const answer = target.value === WITHOUT_HEARING ? defaults.dataset.withoutHearing : defaults.dataset.hearing;
-    const radio = form.querySelector<HTMLInputElement>(`input[name="order-notice"][value="${answer}"]`);
-    if (radio && !radio.checked) {
-      moving = true;
-      radio.click();
-      moving = false;
-    }
+    filled = chosenMadeAt(form) === WITHOUT_HEARING ? follows.dataset.orderNoticeFollows : 'none';
+    form.querySelector<HTMLInputElement>(`input[name="order-notice"][value="${filled}"]`)?.click();
   });
 }
 
