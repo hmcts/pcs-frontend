@@ -1,4 +1,4 @@
-import { Page } from '@playwright/test';
+import { Page, expect } from '@playwright/test';
 
 import { submitCaseApiData } from '../../../data/api-data';
 import { dashboard, getDefendantDetails, getStatementOfTruthDetails, viewTheResponse } from '../../../data/page-data';
@@ -194,17 +194,21 @@ export class CitizenDashboardAction implements IAction {
       ['viewClaimOrResponseTable', viewTheResponse.counterclaimSubHeader, viewTheResponse.counterclaimDetails],
       ['viewClaimOrResponseTable', viewTheResponse.statementOfTruthSubHeader, getStatementOfTruthDetails(defendantName)]
     );
-    await performAction('reloadPage');
-    await performValidation('mainHeader', dashboard.viewTheResponseSubHeader);
-    await performValidation('validatePdfDocument', '', { linkText: viewTheResponse.responsePDFLink });
-    if (await getLdFlag(RELEASE_1_4_ENABLED)) {
-      await performValidation('validatePdfDocument', '', { linkText: viewTheResponse.counterClaimPDFLink });
-    } else {
-      await performValidation('textNotVisible', {
-        elementType: 'link',
-        text: viewTheResponse.counterClaimPDFLink,
-      });
-    }
+    // pcs-api generates the response and counterclaim PDFs in a background task after the response is
+    // submitted, and the page only shows a link once its document exists, so reload until they appear.
+    await expect(async () => {
+      await performAction('reloadPage');
+      await performValidation('mainHeader', dashboard.viewTheResponseSubHeader);
+      await performValidation('validatePdfDocument', '', { linkText: viewTheResponse.responsePDFLink });
+      if (release14Enabled) {
+        await performValidation('validatePdfDocument', '', { linkText: viewTheResponse.counterClaimPDFLink });
+      } else {
+        await performValidation('textNotVisible', {
+          elementType: 'link',
+          text: viewTheResponse.counterClaimPDFLink,
+        });
+      }
+    }).toPass({ timeout: 90_000, intervals: [2_000, 5_000, 10_000] });
   }
 
   private async verifyClaimDetailsOnViewTheClaimPage(): Promise<void> {
