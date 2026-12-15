@@ -1518,6 +1518,49 @@ describe('the hand-off to the PCQ equality questions', () => {
     expect(buttons(html)).toEqual(['Continue to the questions', 'I do not want to answer these questions']);
   });
 
+  describe('when the page is opened by URL', () => {
+    const SKIPPED = { ...CLAIM, otherInformation: { equalityQuestionsChoice: 'SKIP' } };
+
+    it('goes on to the language used when PCQ is down', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim(CLAIM);
+      ccd.pcqStatus = 'DOWN';
+      expect((await app.get(claimPath('equality-and-diversity'))).location).toBe(claimPath('language-used'));
+    });
+
+    it('goes on to the language used when PCQ is off', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(CLAIM);
+      expect((await app.get(claimPath('equality-and-diversity'))).location).toBe(claimPath('language-used'));
+    });
+
+    it('goes back to check your answers when PCQ is down and the request carries returnTo', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim(SKIPPED);
+      ccd.pcqStatus = 'DOWN';
+      expect((await app.get(`${claimPath('equality-and-diversity')}?returnTo=check-your-answers`)).location).toBe(
+        claimPath('check-your-answers')
+      );
+    });
+
+    it('goes on once PCQ was handed off, without a health check', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
+      ccd.pcqHealthChecks = 0;
+      expect((await app.get(claimPath('equality-and-diversity'))).location).toBe(claimPath('language-used'));
+      expect(ccd.pcqHealthChecks).toBe(0);
+    });
+
+    it('shows Continue when PCQ is up, after one health check', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim(CLAIM);
+      ccd.pcqHealthChecks = 0;
+      const page = await app.get(claimPath('equality-and-diversity'));
+      expect(buttons(page.text)).toContain('Continue to the questions');
+      expect(ccd.pcqHealthChecks).toBe(1);
+    });
+  });
+
   it('hands the claimant to PCQ with the case, a reserved id and the way back, and records that it did', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
     givenClaim(CLAIM);

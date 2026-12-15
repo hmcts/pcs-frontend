@@ -15,6 +15,7 @@ import {
 import { usesTable } from './conditions';
 import { formatClaimDate } from './dates';
 import { flowConfig } from './flow.config';
+import { equalityQuestionsOpen } from './handOffs';
 import { formatPence } from './rentHistory';
 import { rentStatementRows } from './rentTables';
 import { makeAClaimSections } from './sections.config';
@@ -777,18 +778,30 @@ function supportCard(req: Request): SummaryCard {
   return { id: 'yourSupport', title: t('makeAClaim:summary.cards.yourSupport'), rows };
 }
 
-/** Whether the claimant answered the equality and diversity questions, which pcs-api never shows them back. */
-function equalityCard(req: Request): SummaryCard {
+/**
+ * Whether the claimant answered the equality and diversity questions, which pcs-api never shows them back. Without a
+ * recorded choice the card is left out while PCQ cannot take them (the questions are skipped); the Change link is only
+ * there while the questions are still open.
+ */
+async function equalityCard(req: Request, ctx: CardContext): Promise<SummaryCard[]> {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
-  const answered = readClaim(req).otherInformation?.equalityQuestionsChoice === 'CONTINUE';
+  const claim = readClaim(req);
+  const choice = claim.otherInformation?.equalityQuestionsChoice;
+  const open = await ctx.equalityOpen(claim);
+  if (!choice && !open) {
+    return [];
+  }
   const rows = new CardBuilder(req, t)
     .add(
       'equality-and-diversity',
       'equalityQuestions',
-      t(`makeAClaim:summary.${answered ? 'provided' : 'notProvided'}`)
+      t(`makeAClaim:summary.${choice === 'CONTINUE' ? 'provided' : 'notProvided'}`)
     )
     .build();
-  return { id: 'equality', title: t('makeAClaim:summary.cards.equality'), rows };
+  if (!open) {
+    rows.forEach(row => delete row.actions);
+  }
+  return [{ id: 'equality', title: t('makeAClaim:summary.cards.equality'), rows }];
 }
 
 function languageUsedCard(req: Request): SummaryCard {
@@ -821,7 +834,18 @@ function propertyCard(req: Request): SummaryCard {
 }
 
 /** The cards each task list section adds to the final check your answers page, in order. */
-const SECTION_CARDS: Record<string, readonly ((req: Request) => SummaryCard | SummaryCard[])[]> = {
+/** Answers that cost a call to work out, asked for at most once while the cards are built. */
+interface CardContext {
+  /** Whether the equality questions are still open to the claimant; no health check once PCQ was handed off. */
+  equalityOpen: (claim: CitizenPossessionClaim) => Promise<boolean>;
+}
+
+type CardFactory = (
+  req: Request,
+  ctx: CardContext
+) => SummaryCard | SummaryCard[] | Promise<SummaryCard | SummaryCard[]>;
+
+const SECTION_CARDS: Record<string, readonly CardFactory[]> = {
   aboutYou: [aboutYouCard, additionalClaimantCards],
   defendants: [req => defendantsCard(req, true)],
   tenancyAndGrounds: [req => tenancyCard(req)],
@@ -839,11 +863,17 @@ const SECTION_CARDS: Record<string, readonly ((req: Request) => SummaryCard | Su
  */
 export async function allCards(req: Request): Promise<SummaryCard[]> {
   const cards = [propertyCard(req), helpWithFeesCard(req)];
+  let equalityOpen: Promise<boolean> | undefined;
+  const ctx: CardContext = {
+    equalityOpen: claim => (equalityOpen ??= equalityQuestionsOpen(req, claim)),
+  };
   for (const section of makeAClaimSections) {
     if (section.isApplicable && !(await section.isApplicable(req))) {
       continue;
     }
-    cards.push(...(SECTION_CARDS[section.id] ?? []).flatMap(card => card(req)));
+    for (const card of SECTION_CARDS[section.id] ?? []) {
+      cards.push(...[await card(req, ctx)].flat());
+    }
   }
   return cards;
 }
