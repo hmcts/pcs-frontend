@@ -458,7 +458,10 @@ export default function documentProxyRoutes(app: Application): void {
           // Retrying the same file cannot help when the document store refused the file itself, unlike a 5xx or a
           // network failure, which stay the generic "try again" below.
           if (isFileRefusedByDocumentStore(error)) {
-            logger.warn('The document store refused the uploaded file', { status: error.response?.status });
+            logger.warn('The document store refused the uploaded file', {
+              status: error.response?.status,
+              reason: error.response?.data?.error,
+            });
             return res.status(422).json({ error: { message: emptyOrDamaged } });
           }
           throw error;
