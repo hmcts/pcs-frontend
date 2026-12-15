@@ -639,6 +639,35 @@ describe('the final check your answers page, submit and pay', () => {
       expect(ccd.cardPayments).toHaveLength(1);
     });
 
+    it('keeps an earlier payment when another is started, so its return is still recorded', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(FEE, SUBMITTED);
+      await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
+      await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
+      expect(ccd.cardPayments).toHaveLength(2);
+      const back = await app.get('/payment/return/internal-1/confirmation');
+      expect(back.location).toBe(`/case/${CASE_REFERENCE}/claim-submitted?status=success`);
+      expect(text((await app.get(back.location as string)).text)).toContain('Your payment was successful');
+      expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).location).toBe(
+        `/case/${CASE_REFERENCE}/claim-submitted`
+      );
+    });
+
+    it.each(['Failed', 'Error', 'Cancelled'])(
+      'offers the payment again after a payment that came back %s',
+      async status => {
+        app = await bootMakeAClaim();
+        givenClaim(FEE, SUBMITTED);
+        ccd.cardPaymentStatus = status;
+        await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
+        await app.get('/payment/return/internal-1/confirmation');
+        expect((await app.get(`/case/${CASE_REFERENCE}/claim-submitted`)).location).toBe(
+          `/case/${CASE_REFERENCE}/pay-claim-fee`
+        );
+        expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).status).toBe(200);
+      }
+    );
+
     it('offers the payment again after a declined card', async () => {
       app = await bootMakeAClaim();
       givenClaim(FEE, SUBMITTED);
@@ -650,6 +679,29 @@ describe('the final check your answers page, submit and pay', () => {
       expect(page).toContain('Your payment was not successful');
       expect(page).toContain('Pay your claim fee');
     });
+  });
+
+  it('does not take a claim pcs-api asked to be paid for as paid when it does not say what the fee is', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(SUBMITTABLE);
+    ccd.submitWithoutFee = true;
+    expect((await app.post(claimPath('check-your-answers'), SIGNED)).location).toBe(
+      `/case/${CASE_REFERENCE}/pay-claim-fee`
+    );
+    expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).status).toBe(503);
+    expect((await app.get(`/case/${CASE_REFERENCE}/claim-submitted`)).location).toBe(
+      `/case/${CASE_REFERENCE}/pay-claim-fee`
+    );
+    expect(ccd.cardPayments).toEqual([]);
+  });
+
+  it('shows the error page, not the claim fee, when a journey page fails for another reason', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(SUBMITTABLE, 'PENDING_CASE_ISSUED');
+    ccd.eventStartFails = 500;
+    const response = await app.get(claimPath('task-list'));
+    expect(response.location).toBeUndefined();
+    expect(response.status).toBe(500);
   });
 
   it('never starts a second payment for a claim already paid', async () => {

@@ -27,6 +27,10 @@ export const ccd = {
   cardPayments: [] as Record<string, unknown>[],
   refuseCreate: undefined as string | undefined,
   refuseSubmit: undefined as string[] | undefined,
+  /** Whether the submit asks for the fee without saying what it is, in its answer or on the case. */
+  submitWithoutFee: false,
+  /** An HTTP status CCD fails starting an event with, in place of the event token. */
+  eventStartFails: undefined as number | undefined,
   /** Whether another tab saves the claim just before the next draft save arrives. */
   changeDraftBeforeNextSave: false,
   cardPaymentStatus: 'Success',
@@ -151,6 +155,9 @@ function ccdStub(): Express {
     if (!ccd.stored || req.params.id !== CASE_REFERENCE) {
       return res.status(404).json({ message: 'Case not found' });
     }
+    if (ccd.eventStartFails) {
+      return res.status(ccd.eventStartFails).json({ message: 'Unavailable' });
+    }
     if (req.params.event === 'citizenMakePossessionClaim' && ccd.stored.state !== 'AWAITING_SUBMISSION_TO_HMCTS') {
       return res.status(422).json({ message: 'The case status did not qualify for the event' });
     }
@@ -207,6 +214,10 @@ function ccdStub(): Express {
         after_submit_callback_response: { confirmation_body: JSON.stringify({ paymentRequired: false }) },
       });
     }
+    if (ccd.submitWithoutFee) {
+      ccd.stored = { ...ccd.stored, state: 'PENDING_CASE_ISSUED' };
+      return res.json({ id: CASE_REFERENCE, data: {}, after_submit_callback_response: { confirmation_body: '{}' } });
+    }
     const fee = { serviceRequestReference: '2026-1777027600017', feeAmount: '40400' };
     ccd.stored = {
       ...ccd.stored,
@@ -240,7 +251,8 @@ function ccdStub(): Express {
   });
   stub.post('/payment/service-request/:reference/card-payment', (req: Request, res: Response) => {
     ccd.cardPayments.push({ reference: req.params.reference, ...req.body });
-    res.json({ paymentReference: 'RC-1111', status: 'Initiated', nextUrl: 'https://card.payments.test/pay/1' });
+    const paymentReference = `RC-${1110 + ccd.cardPayments.length}`;
+    res.json({ paymentReference, status: 'Initiated', nextUrl: 'https://card.payments.test/pay/1' });
   });
   return stub;
 }
@@ -278,6 +290,8 @@ export async function bootMakeAClaim(
   ccd.cardPayments = [];
   ccd.refuseCreate = undefined;
   ccd.refuseSubmit = undefined;
+  ccd.submitWithoutFee = false;
+  ccd.eventStartFails = undefined;
   ccd.changeDraftBeforeNextSave = false;
   ccd.cardPaymentStatus = 'Success';
   ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'England' };

@@ -1,10 +1,10 @@
 import config from 'config';
 import type { Application, NextFunction, Request, RequestHandler, Response } from 'express';
 
-import { HTTPError } from '../HttpError';
-import { VIEW_DOCUMENTS_ROUTE } from '../constants/caseRoutes';
+import { CallbackRejectedError, HTTPError } from '../HttpError';
 import {
   CLAIMANT_ACCOUNT_URL,
+  CLAIMANT_DASHBOARD_ROUTE,
   CLAIM_SUBMITTED_ROUTE,
   MAKE_A_CLAIM_ROUTE,
   PAY_CLAIM_FEE_ROUTE,
@@ -84,26 +84,40 @@ function claimFeeFor(req: Request, ccdCase: CcdCase, caseReference: string): Cla
   return undefined;
 }
 
+/** The Payments statuses of a card payment still being made, as its PayStatusToPayHubStatus names them. */
+const IN_FLIGHT_STATUSES = new Set(['initiated', 'pending', 'created']);
+
+/** A card payment's outcome: only a payment still being made is pending, and any status but success lets them retry. */
+function claimFeeOutcomeOf(status: string | undefined): PaymentOutcome {
+  if (getPaymentOutcome(status) === 'success') {
+    return 'success';
+  }
+  return IN_FLIGHT_STATUSES.has(status?.trim().toLowerCase() ?? '') ? 'pending' : 'failure';
+}
+
 /**
- * How the card payment the claimant last came back from GOV.UK Pay with went. pcs-api learns of it from Payments a
- * little later, so until then the claim's own payment status would still offer to take the fee again. A payment they
- * did not come back from is not known here; Payments itself refuses a second card payment once one has succeeded.
+ * How the card payments the claimant came back from GOV.UK Pay with went: success if any did, else pending if any is
+ * still being made, else failed. pcs-api learns of a payment from Payments a little later, so until then the claim's
+ * own payment status would still offer to take the fee again. A payment they did not come back from is not known
+ * here; Payments itself refuses a second card payment once one has succeeded.
  */
 async function cardPaymentOutcome(req: Request, caseReference: string): Promise<PaymentOutcome | undefined> {
-  const internalReference = req.session.claimFeeInternalReferences?.[caseReference];
-  if (!internalReference) {
-    return undefined;
-  }
-  try {
-    const { status } = await paymentService.getCardPaymentStatus(
-      req.session.user?.accessToken as string,
-      internalReference
-    );
-    return getPaymentOutcome(status);
-  } catch (error) {
-    logger.warn('Could not read the claim fee card payment status', error);
-    return undefined;
-  }
+  const internalReferences = req.session.claimFeeInternalReferences?.[caseReference] ?? [];
+  const outcomes = await Promise.all(
+    internalReferences.map(async internalReference => {
+      try {
+        const { status } = await paymentService.getCardPaymentStatus(
+          req.session.user?.accessToken as string,
+          internalReference
+        );
+        return claimFeeOutcomeOf(status);
+      } catch (error) {
+        logger.warn('Could not read the claim fee card payment status', error);
+        return undefined;
+      }
+    })
+  );
+  return (['success', 'pending', 'failure'] as const).find(outcome => outcomes.includes(outcome));
 }
 
 interface ClaimFeeState {
@@ -111,6 +125,8 @@ interface ClaimFeeState {
   outcome?: PaymentOutcome;
   /** The fee while it is still to be taken: not paid, and no card payment for it has gone through or is under way. */
   due?: ClaimFeeDetails;
+  /** pcs-api asked for the fee at submit, but neither the case nor the submit says what it is. */
+  feeMissing: boolean;
 }
 
 /** The claim's fee and how the last card payment for it went, from the case and the payment the claimant came back with. */
@@ -118,7 +134,8 @@ async function claimFeeState(req: Request, ccdCase: CcdCase, caseReference: stri
   const fee = claimFeeFor(req, ccdCase, caseReference);
   const outcome = await cardPaymentOutcome(req, caseReference);
   const due = fee && !fee.paid && outcome !== 'success' && outcome !== 'pending' ? fee : undefined;
-  return { fee, outcome, due };
+  const feeMissing = !fee && Boolean(req.session.claimFeesRequired?.[caseReference]);
+  return { fee, outcome, due, feeMissing };
 }
 
 /** The message the pay page shows for each way a payment did not go through. */
@@ -166,7 +183,11 @@ function registerSubmittedClaimRoutes(app: Application): void {
     try {
       const caseReference = caseReferenceOf(req);
       const ccdCase = await requireClaimant(req, caseReference);
-      const { due: fee } = await claimFeeState(req, ccdCase, caseReference);
+      const { due: fee, feeMissing } = await claimFeeState(req, ccdCase, caseReference);
+      if (feeMissing) {
+        logger.error(`pcs-api asked for the claim fee of case ${caseReference} without saying what it is`);
+        throw new HTTPError('Claim fee not available', 503);
+      }
       if (!fee) {
         return res.redirect(303, makeAClaimPath(CLAIM_SUBMITTED_ROUTE, caseReference));
       }
@@ -217,7 +238,11 @@ function registerSubmittedClaimRoutes(app: Application): void {
     }
     try {
       const caseReference = caseReferenceOf(req);
-      const { due: fee } = await claimFeeState(req, ccdCase, caseReference);
+      const { due: fee, feeMissing } = await claimFeeState(req, ccdCase, caseReference);
+      if (feeMissing) {
+        logger.error(`pcs-api asked for the claim fee of case ${caseReference} without saying what it is`);
+        throw new HTTPError('Claim fee not available', 503);
+      }
       if (!fee) {
         return res.redirect(303, makeAClaimPath(CLAIM_SUBMITTED_ROUTE, caseReference));
       }
@@ -229,10 +254,10 @@ function registerSubmittedClaimRoutes(app: Application): void {
         returnUrl: config.get<string>('payment.returnUrl'),
       });
       const submitted = makeAClaimPath(CLAIM_SUBMITTED_ROUTE, caseReference);
-      req.session.claimFeePayments = { ...req.session.claimFeePayments, [caseReference]: payment.paymentReference };
-      if (req.session.claimFeeInternalReferences) {
-        delete req.session.claimFeeInternalReferences[caseReference];
-      }
+      req.session.claimFeePayments = {
+        ...req.session.claimFeePayments,
+        [caseReference]: [...(req.session.claimFeePayments?.[caseReference] ?? []), payment.paymentReference],
+      };
       await persistPaymentSessionState(req, {
         caseReference,
         serviceRequestReference: fee.serviceRequestReference,
@@ -260,8 +285,8 @@ function registerSubmittedClaimRoutes(app: Application): void {
       if (ccdCase.state === AWAITING_SUBMISSION) {
         return res.redirect(303, taskListPath(caseReference));
       }
-      const { fee, outcome, due } = await claimFeeState(req, ccdCase, caseReference);
-      if (due) {
+      const { fee, outcome, due, feeMissing } = await claimFeeState(req, ccdCase, caseReference);
+      if (due || feeMissing) {
         return res.redirect(303, makeAClaimPath(PAY_CLAIM_FEE_ROUTE, caseReference));
       }
       const content = pageContent(
@@ -288,7 +313,7 @@ function registerSubmittedClaimRoutes(app: Application): void {
       const titleKey =
         fee?.paid || outcome === 'success' ? 'panelTitle' : outcome === 'pending' ? 'pendingTitle' : 'submittedTitle';
       const panelTitle = t(`makeAClaim:claimSubmitted.${titleKey}`);
-      const paymentReference = req.session.claimFeePayments?.[caseReference];
+      const paymentReference = req.session.claimFeePayments?.[caseReference]?.slice(-1)[0];
       res.render('make-a-claim/templates/claimSubmitted.njk', {
         ...content,
         pageTitle: panelTitle,
@@ -301,7 +326,7 @@ function registerSubmittedClaimRoutes(app: Application): void {
         panelText: t('makeAClaim:claimSubmitted.panelText', {
           caseNumber: formatCaseReferenceForDisplay(caseReference),
         }),
-        claimFormUrl: makeAClaimPath(VIEW_DOCUMENTS_ROUTE, caseReference),
+        claimFormUrl: makeAClaimPath(CLAIMANT_DASHBOARD_ROUTE, caseReference),
         feedbackUrl: 'https://www.smartsurvey.co.uk/s/Poss_feedback/',
       });
     } catch (error) {
@@ -312,7 +337,8 @@ function registerSubmittedClaimRoutes(app: Application): void {
 
 /**
  * A journey page fails once the claim is submitted, because its event only runs on a draft: a second click on
- * Submit, or a page opened in another tab. Send the claimant on to the claim's fee instead of an error page.
+ * Submit, or a page opened in another tab. CCD refuses that with a 422 and no callback errors. Send the claimant on
+ * to the claim's fee instead of an error page; every other error goes to the error handler.
  */
 async function submittedClaimErrorHandler(
   error: unknown,
@@ -320,6 +346,9 @@ async function submittedClaimErrorHandler(
   res: Response,
   next: NextFunction
 ): Promise<void> {
+  if (!(error instanceof HTTPError) || error.status !== 422 || error instanceof CallbackRejectedError) {
+    return next(error);
+  }
   const caseReference = sanitiseCaseReference(String(req.params.caseReference ?? ''));
   const accessToken = req.session?.user?.accessToken;
   const redirect = caseReference && accessToken ? await submittedClaimRedirect(accessToken, caseReference) : undefined;
