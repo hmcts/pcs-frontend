@@ -1,5 +1,7 @@
+import { readClaim } from '../claimDraft';
 import { flowConfig, taskListPath } from '../flow.config';
 import { caseReferenceOf, createMakeAClaimStep } from '../formStep';
+import { pageAfterSupport } from '../handOffs';
 
 import { getStepTranslations } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
@@ -15,11 +17,14 @@ export const step: StepDefinition = createMakeAClaimStep({
   fields: [],
   customTemplate: 'make-a-claim/templates/info.njk',
   ownBackUrl: true,
-  extendGetContent: req => {
+  extendGetContent: async req => {
     const content = getStepTranslations(req) as Record<string, unknown>;
     const caseReference = caseReferenceOf(req);
-    // Your Support is optional, so the claimant can always carry on without it
-    const carryOn = String(content.carryOn ?? '').replace('{{href}}', taskListPath(caseReference));
+    // Your Support is optional, so the claimant can always carry on to the page after it
+    const carryOn = String(content.carryOn ?? '').replace(
+      '{{href}}',
+      await pageAfterSupport(req, readClaim(req), caseReference)
+    );
     return {
       paragraphs: [...(content.paragraphs as string[]), carryOn],
       exitUrl: getStepUrl('your-support', flowConfig, caseReference),

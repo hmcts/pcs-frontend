@@ -304,7 +304,7 @@ describe('the hand-off to Your Support', () => {
       const error = await app.get(claimPath('your-support-error'));
       expect(error.status).toBe(200);
       expect(text(error.text)).toContain('There was a problem with the support questions. Try again.');
-      expect(error.text).toContain(`href="${claimPath('task-list')}"`);
+      expect(error.text).toContain(`href="${claimPath('language-used')}"`);
       expect(new JSDOM(error.text).window.document.querySelector('main a.govuk-button')?.getAttribute('href')).toBe(
         claimPath('your-support')
       );
@@ -319,6 +319,7 @@ describe('the hand-off to Your Support', () => {
       expect(returned.location).toBe(claimPath('language-used'));
       expect(storedClaim().otherInformation.supportFlags.details).toHaveLength(1);
       expect(storedClaim().claimant.lastName).toBe('Changed in another tab');
+      expect(ccd.cuiRaPayloadFetches).toBe(1);
     });
   });
 });

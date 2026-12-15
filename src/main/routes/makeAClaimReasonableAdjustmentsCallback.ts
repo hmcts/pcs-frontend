@@ -9,6 +9,7 @@ import { isDraftChanged } from '../steps/make-a-claim/submitErrors';
 import { http } from '@modules/http';
 import { Logger } from '@modules/logger';
 import { ccdCaseService } from '@services/ccdCaseService';
+import type { CcdFlags } from '@services/cuiRa/cuiRa.interface';
 import { cuiRaService } from '@services/cuiRa/cuiRaService';
 import { toCcdFlags } from '@services/cuiRa/flagMapping';
 import { sanitiseCaseReference } from '@utils/caseReference';
@@ -45,21 +46,30 @@ export default function makeAClaimReasonableAdjustmentsCallbackRoutes(app: Appli
         let claim = cloneDeep(existing.data?.citizenPossessionClaim ?? {});
 
         if (await isCuiYourSupportEnabled(req)) {
+          let flags: CcdFlags | undefined;
           try {
-            await saveReturnedFlags(accessToken, caseReference, payloadId, claim);
+            flags = await returnedFlags(caseReference, payloadId);
           } catch (error) {
-            if (!isDraftChanged(error)) {
-              logger.error(`Failed to save the Your Support answers for case ${caseReference}`, error);
-              return safeRedirect303(res, errorUrl, fallback, ['/case']);
-            }
-            // Another tab saved first: take the answers on the draft as it now is, and save the flags once more
+            logger.error(`Failed to fetch the Your Support answers for case ${caseReference}`, error);
+            return safeRedirect303(res, errorUrl, fallback, ['/case']);
+          }
+          if (flags) {
             try {
-              existing = await ccdCaseService.getCaseByIdForEvent(accessToken, caseReference, MAKE_A_CLAIM_EVENT_ID);
-              claim = cloneDeep(existing.data?.citizenPossessionClaim ?? {});
-              await saveReturnedFlags(accessToken, caseReference, payloadId, claim);
-            } catch (retryError) {
-              logger.error(`Failed to save the Your Support answers for case ${caseReference} again`, retryError);
-              return safeRedirect303(res, errorUrl, fallback, ['/case']);
+              await saveFlags(accessToken, caseReference, claim, flags);
+            } catch (error) {
+              if (!isDraftChanged(error)) {
+                logger.error(`Failed to save the Your Support answers for case ${caseReference}`, error);
+                return safeRedirect303(res, errorUrl, fallback, ['/case']);
+              }
+              // Another tab saved first: take the answers on the draft as it now is, and save the same flags once more
+              try {
+                existing = await ccdCaseService.getCaseByIdForEvent(accessToken, caseReference, MAKE_A_CLAIM_EVENT_ID);
+                claim = cloneDeep(existing.data?.citizenPossessionClaim ?? {});
+                await saveFlags(accessToken, caseReference, claim, flags);
+              } catch (retryError) {
+                logger.error(`Failed to save the Your Support answers for case ${caseReference} again`, retryError);
+                return safeRedirect303(res, errorUrl, fallback, ['/case']);
+              }
             }
           }
         }
@@ -72,28 +82,30 @@ export default function makeAClaimReasonableAdjustmentsCallbackRoutes(app: Appli
   );
 }
 
-async function saveReturnedFlags(
-  accessToken: string,
-  caseReference: string,
-  payloadId: string,
-  claim: Parameters<typeof saveClaimDraftForCase>[2]
-): Promise<void> {
+/** The flags Your Support returned for this case, or undefined when there is nothing to save. Fetched once. */
+async function returnedFlags(caseReference: string, payloadId: string): Promise<CcdFlags | undefined> {
   const serviceToken = await http.getValidS2SToken();
   const payload = await cuiRaService.getPayload(payloadId, serviceToken);
   // The id comes from the URL, so the payload must be the one started for this case
   if (payload.correlationId !== caseReference) {
     logger.error(`Your Support payload ${payloadId} is for case '${payload.correlationId}', not ${caseReference}`);
-    return;
+    return undefined;
   }
   if (payload.action !== 'submit') {
-    return;
+    return undefined;
   }
   // cui-ra returns the full flag set in replacementFlags when flags were added, and in flagsAsSupplied (with the
   // cancelled ones marked) when flags were removed; a removal also sends an empty replacementFlags
   const flags = payload.replacementFlags?.details?.length ? payload.replacementFlags : payload.flagsAsSupplied;
-  if (!flags?.details?.length) {
-    return;
-  }
-  claim.otherInformation = { ...claim.otherInformation, supportFlags: toCcdFlags(flags) };
+  return flags?.details?.length ? toCcdFlags(flags) : undefined;
+}
+
+async function saveFlags(
+  accessToken: string,
+  caseReference: string,
+  claim: Parameters<typeof saveClaimDraftForCase>[2],
+  flags: CcdFlags
+): Promise<void> {
+  claim.otherInformation = { ...claim.otherInformation, supportFlags: flags };
   await saveClaimDraftForCase(accessToken, caseReference, claim);
 }

@@ -38,6 +38,8 @@ export const ccd = {
   cuiRaPayload: undefined as Record<string, unknown> | undefined,
   /** Whether Your Support fails answering for a payload id. */
   cuiRaPayloadFails: false,
+  /** How many times a payload was fetched from Your Support. */
+  cuiRaPayloadFetches: 0,
   /** The status PCQ's health check answers with. */
   pcqStatus: 'UP',
   /** How many times PCQ's health check was called. */
@@ -136,6 +138,7 @@ function ccdStub(): Express {
     res.json({ url: 'https://cui-ra.test/start' });
   });
   stub.get('/api/payload/:id', (_req: Request, res: Response) => {
+    ccd.cuiRaPayloadFetches += 1;
     if (ccd.cuiRaPayloadFails) {
       return res.status(500).json({ message: 'Unavailable' });
     }
@@ -211,6 +214,7 @@ export async function bootMakeAClaim(
   ccd.cuiRaRequests = [];
   ccd.cuiRaPayload = undefined;
   ccd.cuiRaPayloadFails = false;
+  ccd.cuiRaPayloadFetches = 0;
   ccd.pcqStatus = 'UP';
   ccd.pcqHealthChecks = 0;
   ccd.cdamUploads = 0;
