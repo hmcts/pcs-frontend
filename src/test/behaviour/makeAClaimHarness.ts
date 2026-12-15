@@ -330,6 +330,7 @@ export async function bootMakeAClaim(
     { default: claimantDashboardRoutes },
     { default: viewDocumentsRoutes },
     { default: reasonableAdjustmentsCallbackRoutes },
+    { default: cancelUploadAdditionalDocumentsRoutes },
     middleware,
   ] = await Promise.all([
     import('../../main/modules/nunjucks'),
@@ -344,6 +345,7 @@ export async function bootMakeAClaim(
     import('../../main/routes/claimantDashboard'),
     import('../../main/routes/viewDocuments'),
     import('../../main/routes/makeAClaimReasonableAdjustmentsCallback'),
+    import('../../main/routes/cancelUploadAdditionalDocuments'),
     import('../../main/middleware'),
   ]);
   httpService.setToken('s2s-token', Date.now() + 60 * 60 * 1000);
@@ -411,6 +413,7 @@ export async function bootMakeAClaim(
   claimantDashboardRoutes(app);
   viewDocumentsRoutes(app);
   reasonableAdjustmentsCallbackRoutes(app);
+  cancelUploadAdditionalDocumentsRoutes(app);
   setupErrorHandlers(app, 'test');
   const server = await listen(app);
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

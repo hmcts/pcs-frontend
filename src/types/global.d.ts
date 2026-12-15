@@ -52,6 +52,8 @@ interface CustomSessionData extends SessionData {
   claimFeePayments?: Record<string, string>;
   // The GOV.UK Pay internal reference that payment came back with, which is what its status is looked up by.
   claimFeeInternalReferences?: Record<string, string>;
+  // The last card payment started for an application fee on each case, keyed by case reference.
+  applicationFeePayments?: Record<string, string>;
   // The groups of the other grounds page "Others" was last ticked in, keyed by case reference.
   otherGroundsGroups?: Record<string, string[]>;
   destroy(callback: (err?: Error) => void): void;
