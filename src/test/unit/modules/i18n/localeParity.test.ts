@@ -487,6 +487,7 @@ const AWAITING_TRANSLATION = new Set<string>([
   'makeAClaim/rentStatementDue.json',
   'makeAClaim/rentStatementRemovePayment.json',
   'makeAClaim/deleteRentStatement.json',
+  'makeAClaim/deleteSupportRequests.json',
   'makeAClaim/arrearsAtNotice.json',
   'makeAClaim/currentArrears.json',
   'makeAClaim/arrearsProof.json',

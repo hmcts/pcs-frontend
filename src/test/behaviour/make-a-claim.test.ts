@@ -1182,6 +1182,8 @@ describe('every page renders', () => {
       'upload-hmo-licence': claimPath('task-list'),
       'uploaded-documents': claimPath('task-list'),
       'equality-and-diversity': claimPath('language-used'),
+      // There are no support requests to warn about.
+      'delete-support-requests': claimPath('your-support'),
     };
     const failures: string[] = [];
     for (const name of Object.keys(stepRegistry)) {
