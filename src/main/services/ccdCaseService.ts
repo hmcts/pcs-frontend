@@ -38,7 +38,7 @@ import { CallbackRejectedError, HTTPError } from '../HttpError';
 
 import { http } from '@modules/http';
 import { Logger } from '@modules/logger';
-import { GenAppType, MakeAnApplicationResponse } from '@services/ccdCase.interface';
+import { MakeAnApplicationResponse } from '@services/ccdCase.interface';
 import type { CcdCase, CcdCaseData, CcdPartySupportEntry, StartCallbackData } from '@services/ccdCase.interface';
 import type { CitizenPossessionClaim } from '@services/citizenPossessionClaim.interface';
 import type { CcdFlags } from '@services/cuiRa/cuiRa.interface';
@@ -59,12 +59,6 @@ const logger = Logger.getLogger('ccdCaseService');
 
 interface EventTokenResponse {
   token: string;
-}
-
-export interface RelatedApplication {
-  id: string;
-  type?: GenAppType;
-  applicationSubmittedDate?: string;
 }
 
 export interface TransformedDashboardData {
@@ -211,24 +205,36 @@ async function getEventToken(userToken: string, url: string, timeout?: number): 
 }
 
 /**
- * SUBMIT Phase: Submit changes to CCD
+ * START Phase: Get event token from CCD
  *
- * This is the second phase of the CCD event lifecycle.
- * Submits incremental changes (only modified fields) and receives merged result.
+ * This is the first phase of the CCD event lifecycle.
+ * CCD validates permissions and returns a one-time event token.
  *
- * CCD performs deep merge server-side:
- * - Existing case data + our incremental changes = merged result
- * - Only send changed fields (e.g., just firstName/lastName, not entire case)
- * - Backend preserves all other fields unchanged
+ * Note: The response also includes current case data, but we don't use it
+ * because the SUBMIT phase returns the authoritative merged data.
  *
  * @param userToken - User's OIDC access token
- * @param url - CCD events URL
- * @param eventId - CCD event identifier (e.g., 'respondPossessionClaim')
- * @param eventToken - One-time token from START phase
- * @param data - Incremental changes only (not full case data)
- * @returns Merged case data from CCD (authoritative source of truth)
+ * @param caseId - CCD case ID
+ * @param eventId - CCD event ID
+ * @returns Event token for SUBMIT phase
  */
-async function submitEvent(
+async function startEvent(userToken: string, caseId: string, eventId: string): Promise<string> {
+  const safeCaseId = sanitiseCaseReference(caseId);
+  if (!safeCaseId) {
+    throw new HTTPError('Invalid case reference format', 404);
+  }
+
+  const url = `${getBaseUrl()}/cases/${safeCaseId}/event-triggers/${eventId}`;
+  try {
+    logger.info(`Calling getEventToken with URL: ${url}`);
+    const response = await http.get<EventTokenResponse>(url, getCaseHeaders(userToken));
+    return response.data.token;
+  } catch (error) {
+    throw convertAxiosErrorToHttpError(error, 'startEvent');
+  }
+}
+
+async function submitCreationEvent(
   userToken: string,
   url: string,
   eventId: string,
@@ -240,12 +246,61 @@ async function submitEvent(
     data: data as Record<string, unknown>,
     event: {
       id: eventId,
-      summary: `Citizen ${eventId} summary`,
-      description: `Citizen ${eventId} description`,
     },
     event_token: eventToken,
     ignore_warning: false,
   };
+
+  try {
+    logger.info(`Calling submitEvent with URL: ${url}, eventId: ${eventId}`);
+    const response = await http.post<CcdCase>(url, payload, { ...getCaseHeaders(userToken), timeout });
+    return response.data;
+  } catch (error) {
+    throw convertAxiosErrorToHttpError(error, 'submitEvent');
+  }
+}
+
+/**
+ * SUBMIT Phase: Submit changes to CCD
+ *
+ * This is the second phase of the CCD event lifecycle.
+ * Submits incremental changes (only modified fields) and receives merged result.
+ *
+ * CCD performs deep merge server-side:
+ * - Existing case data + our incremental changes = merged result
+ * - Only send changed fields (e.g., just firstName/lastName, not entire case)
+ * - Backend preserves all other fields unchanged
+ *
+ * @param userToken - User's OIDC access token
+ * @param caseId - CCD case reference
+ * @param eventId - CCD event identifier (e.g., 'respondPossessionClaim')
+ * @param eventToken - One-time token from START phase
+ * @param data - Incremental changes only (not full case data)
+ * @returns Merged case data from CCD (authoritative source of truth)
+ */
+async function submitUpdateEvent(
+  userToken: string,
+  caseId: string,
+  eventId: string,
+  eventToken: string,
+  data: CcdCaseData | Record<string, unknown>,
+  timeout?: number
+): Promise<CcdCase> {
+  const payload = {
+    data: data as Record<string, unknown>,
+    event: {
+      id: eventId,
+    },
+    event_token: eventToken,
+    ignore_warning: false,
+  };
+
+  const safeCaseId = sanitiseCaseReference(caseId);
+  if (!safeCaseId) {
+    throw new HTTPError('Invalid case reference format', 404);
+  }
+
+  const url = `${getBaseUrl()}/cases/${safeCaseId}/events`;
 
   try {
     logger.info(`Calling submitEvent with URL: ${url}, eventId: ${eventId}`);
@@ -405,7 +460,7 @@ export const ccdCaseService = {
     const eventToken = await getEventToken(accessToken, eventUrl, CREATE_POSSESSION_CLAIM_TIMEOUT_MS);
 
     const url = `${getBaseUrl()}/case-types/${getCaseTypeId()}/cases`;
-    return submitEvent(
+    return submitCreationEvent(
       accessToken,
       url,
       CITIZEN_CREATE_POSSESSION_CLAIM_EVENT_ID,
@@ -415,75 +470,31 @@ export const ccdCaseService = {
     );
   },
 
-  /**
-   * Submit a case to CCD (finalize draft)
-   *
-   * Follows CCD's two-phase START → SUBMIT pattern.
-   * Transitions case from DRAFT to SUBMITTED state.
-   *
-   * @param accessToken - User's OIDC access token
-   * @param ccdCase - Case to submit
-   * @returns Submitted case data from CCD
-   */
-  async submitCase(accessToken: string | undefined, ccdCase: CcdCase): Promise<CcdCase> {
-    if (!ccdCase.id) {
-      throw new HTTPError('Cannot SUBMIT Case, CCD Case Not found', 500);
-    }
-
-    // Phase 1: START - Get event token
-    const eventUrl = `${getBaseUrl()}/cases/${ccdCase.id}/event-triggers/citizenSubmitApplication`;
-    const eventToken = await getEventToken(accessToken || '', eventUrl);
-
-    // Phase 2: SUBMIT - Finalize case submission
-    const url = `${getBaseUrl()}/cases/${ccdCase.id}/events`;
-    return submitEvent(accessToken || '', url, 'citizenSubmitApplication', eventToken, ccdCase.data);
-  },
-
-  async submitResponseToClaim(accessToken: string | undefined, ccdCase: CcdCase): Promise<CcdCase> {
-    if (!ccdCase.id) {
-      throw new HTTPError('Cannot Submit Response to Case, CCD Case Not found', 500);
-    }
-    const eventUrl = `${getBaseUrl()}/cases/${ccdCase.id}/event-triggers/respondPossessionClaim`;
-    const eventToken = await getEventToken(accessToken || '', eventUrl);
-    const url = `${getBaseUrl()}/cases/${ccdCase.id}/events`;
-
-    return submitEvent(accessToken || '', url, 'respondPossessionClaim', eventToken, ccdCase.data);
-  },
-
-  async submitGeneralApplication(
-    accessToken: string | undefined,
-    ccdCase: CcdCase
-  ): Promise<MakeAnApplicationResponse> {
-    if (!ccdCase.id) {
-      throw new HTTPError('Cannot submit general application, case ID not specified', 500);
-    }
-
-    const eventId = 'makeAnApplication';
-    const eventUrl = `${getBaseUrl()}/cases/${ccdCase.id}/event-triggers/${eventId}`;
-    const eventToken = await getEventToken(accessToken || '', eventUrl);
-    const url = `${getBaseUrl()}/cases/${ccdCase.id}/events`;
-
-    return submitEvent(accessToken || '', url, eventId, eventToken, ccdCase.data).then(responseData => {
-      const confirmationBodyJson = responseData.after_submit_callback_response?.confirmation_body;
-      if (confirmationBodyJson) {
-        return JSON.parse(confirmationBodyJson) as MakeAnApplicationResponse;
-      } else {
-        throw new HTTPError('No confirmation body found in response data', 500);
+  async submitGeneralApplication(accessToken: string, ccdCase: CcdCase): Promise<MakeAnApplicationResponse> {
+    return this.startAndSubmitEvent(accessToken, ccdCase.id, 'makeAnApplication', ccdCase.data).then(
+      (responseData: CcdCase) => {
+        const confirmationBodyJson = responseData.after_submit_callback_response?.confirmation_body;
+        if (confirmationBodyJson) {
+          return JSON.parse(confirmationBodyJson) as MakeAnApplicationResponse;
+        } else {
+          throw new HTTPError('No confirmation body found in response data', 500);
+        }
       }
-    });
+    );
   },
 
-  async submitUploadDocuments(accessToken: string | undefined, ccdCase: CcdCase): Promise<CcdCase> {
-    if (!ccdCase.id) {
-      throw new HTTPError('Cannot upload documents, case ID not specified', 500);
-    }
+  async submitUploadDocuments(accessToken: string, ccdCase: CcdCase): Promise<CcdCase> {
+    return this.startAndSubmitEvent(accessToken, ccdCase.id, 'uploadDocuments', ccdCase.data);
+  },
 
-    const eventId = 'uploadDocuments';
-    const eventUrl = `${getBaseUrl()}/cases/${ccdCase.id}/event-triggers/${eventId}`;
-    const eventToken = await getEventToken(accessToken || '', eventUrl);
-    const url = `${getBaseUrl()}/cases/${ccdCase.id}/events`;
-
-    return submitEvent(accessToken || '', url, eventId, eventToken, ccdCase.data);
+  async startAndSubmitEvent(
+    accessToken: string,
+    caseId: string,
+    eventId: string,
+    eventData: CcdCaseData
+  ): Promise<CcdCase> {
+    const eventToken = await startEvent(accessToken, caseId, eventId);
+    return submitUpdateEvent(accessToken, caseId, eventId, eventToken, eventData);
   },
 
   /**
@@ -503,21 +514,16 @@ export const ccdCaseService = {
   /**
    * Write a defendant's support flags straight to their party via the citizen requestSupport event
    */
-  async submitDefendantSupportFlags(
-    accessToken: string | undefined,
-    caseId: string,
-    supportFlags: CcdFlags
-  ): Promise<CcdCase> {
+  async submitDefendantSupportFlags(accessToken: string, caseId: string, supportFlags: CcdFlags): Promise<CcdCase> {
     const safeCaseId = sanitiseCaseReference(caseId);
     if (!safeCaseId) {
       throw new HTTPError('Invalid case reference format', 404);
     }
 
-    const { eventToken, partyId } = await startDefendantSupport(accessToken || '', safeCaseId);
-    const url = `${getBaseUrl()}/cases/${safeCaseId}/events`;
+    const { eventToken, partyId } = await startDefendantSupport(accessToken, safeCaseId);
     const partySupport: CcdPartySupportEntry[] = [{ id: partyId, value: { supportFlags } }];
 
-    return submitEvent(accessToken || '', url, DEFENDANT_SUPPORT_EVENT_ID, eventToken, { partySupport });
+    return submitUpdateEvent(accessToken, caseId, DEFENDANT_SUPPORT_EVENT_ID, eventToken, { partySupport });
   },
 
   /** Submits an event with the token from the `startCaseEvent` the change was based on. */
@@ -528,11 +534,7 @@ export const ccdCaseService = {
     eventToken: string,
     data: Record<string, unknown>
   ): Promise<CcdCase> {
-    const safeCaseId = sanitiseCaseReference(caseId);
-    if (!safeCaseId) {
-      throw new HTTPError('Invalid case reference format', 404);
-    }
-    return submitEvent(accessToken, `${getBaseUrl()}/cases/${safeCaseId}/events`, eventId, eventToken, data);
+    return submitUpdateEvent(accessToken, caseId, eventId, eventToken, data);
   },
 
   async getExistingCaseData(

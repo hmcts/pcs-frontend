@@ -1,7 +1,7 @@
-import { applicationDecisions, claimOutcome } from '@utils/orderOutcome';
+import { applicationDecisions, claimOutcome, disposes, transfersEnforcement } from '@utils/orderOutcome';
 
 describe('orderOutcome', () => {
-  it('disposes of each application the order deals with but for one it lists, leaving out those it does not', () => {
+  it('says what the order decides about each application it deals with, leaving out those it does not', () => {
     expect(
       applicationDecisions({
         'app-a-decision': 'adjourn',
@@ -21,6 +21,19 @@ describe('orderOutcome', () => {
       { genAppId: 'f', decision: 'DISPOSED' },
       { genAppId: 'g', decision: 'DISPOSED' },
     ]);
+    expect(applicationDecisions({ 'app-h-decision': 'applicant-wording' })).toEqual([
+      { genAppId: 'h', decision: 'DISPOSED' },
+    ]);
+  });
+
+  it('disposes of an application on any decision but listing it for a hearing', () => {
+    expect(disposes('LISTED')).toBe(false);
+    expect(disposes('DISPOSED')).toBe(true);
+  });
+
+  it('says whether the judge transfers enforcement to the High Court', () => {
+    expect(transfersEnforcement({ 'transfer-enforcement': 'yes' })).toBe(true);
+    expect(transfersEnforcement({ 'outright-possession': 'forthwith' })).toBe(false);
   });
 
   it('says what an outright possession order decides, from the judge answers', () => {
@@ -69,8 +82,15 @@ describe('orderOutcome', () => {
   });
 
   it.each([
-    // An adjournment manages the case without deciding the claim.
-    ['ADJOURNMENT', { 'adj-type': 'generally' }, { kind: 'NO_ORDER' }],
+    // An adjournment manages the case without deciding the claim, and says how it is adjourned.
+    ['ADJOURNMENT', { 'adj-type': 'generally' }, { kind: 'ADJOURNED_GENERALLY' }],
+    [
+      'ADJOURNMENT',
+      { 'adj-type': 'further-hearing', 'adj-subjects': ['claim', 'counterclaim'] },
+      { kind: 'ADJOURNED_TO_HEARING' },
+    ],
+    // Adjourning only the counterclaim makes no order on the claim.
+    ['ADJOURNMENT', { 'adj-type': 'generally', 'adj-subjects': 'counterclaim' }, { kind: 'NO_ORDER' }],
     [
       'STRIKE_OUT_DISMISSAL',
       { 'strike-subjects': 'claim', 'strike-claim-outcome': 'struck-out' },
