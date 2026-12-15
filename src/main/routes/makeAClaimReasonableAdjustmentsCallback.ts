@@ -40,7 +40,12 @@ export default function makeAClaimReasonableAdjustmentsCallbackRoutes(app: Appli
         const claim = cloneDeep(existing.data?.citizenPossessionClaim ?? {});
 
         if (await isCuiYourSupportEnabled(req)) {
-          await saveReturnedFlags(accessToken, caseReference, payloadId, claim);
+          try {
+            await saveReturnedFlags(accessToken, caseReference, payloadId, claim);
+          } catch (error) {
+            // Support is optional, so the claimant still carries on to the next page
+            logger.error(`Failed to save the Your Support answers for case ${caseReference}`, error);
+          }
         }
         return safeRedirect303(res, await pageAfterSupport(req, claim, caseReference), fallback, ['/case']);
       } catch (error) {

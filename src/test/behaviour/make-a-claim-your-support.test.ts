@@ -293,6 +293,14 @@ describe('the hand-off to Your Support', () => {
       expect((await app.get(callback())).location).toBe(claimPath('language-used'));
       expect(storedClaim().otherInformation).toBeUndefined();
     });
+
+    it('carries on to the next page when Your Support cannot say what was answered', async () => {
+      app = await bootMakeAClaim({ flags: { 'cui-your-support-enabled': true } });
+      givenClaim(CLAIM);
+      ccd.cuiRaPayloadFails = true;
+      expect((await app.get(callback())).location).toBe(claimPath('language-used'));
+      expect(storedClaim().otherInformation).toBeUndefined();
+    });
   });
 });
 
