@@ -1,4 +1,4 @@
-import { flowConfig } from '../flow.config';
+import { flowConfig, taskListPath } from '../flow.config';
 import { caseReferenceOf, createMakeAClaimStep } from '../formStep';
 
 import { getStepTranslations } from '@modules/steps';
@@ -17,12 +17,14 @@ export const step: StepDefinition = createMakeAClaimStep({
   ownBackUrl: true,
   extendGetContent: req => {
     const content = getStepTranslations(req) as Record<string, unknown>;
-    const yourSupport = getStepUrl('your-support', flowConfig, caseReferenceOf(req));
+    const caseReference = caseReferenceOf(req);
+    // Your Support is optional, so the claimant can always carry on without it
+    const carryOn = String(content.carryOn ?? '').replace('{{href}}', taskListPath(caseReference));
     return {
-      paragraphs: content.paragraphs,
-      exitUrl: yourSupport,
+      paragraphs: [...(content.paragraphs as string[]), carryOn],
+      exitUrl: getStepUrl('your-support', flowConfig, caseReference),
       exitText: content.tryAgainButton,
-      backUrl: yourSupport,
+      backUrl: taskListPath(caseReference),
     };
   },
 });

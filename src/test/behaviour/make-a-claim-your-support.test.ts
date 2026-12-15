@@ -304,6 +304,7 @@ describe('the hand-off to Your Support', () => {
       const error = await app.get(claimPath('your-support-error'));
       expect(error.status).toBe(200);
       expect(text(error.text)).toContain('There was a problem with the support questions. Try again.');
+      expect(error.text).toContain(`href="${claimPath('task-list')}"`);
       expect(new JSDOM(error.text).window.document.querySelector('main a.govuk-button')?.getAttribute('href')).toBe(
         claimPath('your-support')
       );
@@ -439,7 +440,7 @@ describe('the hand-off to the PCQ equality questions', () => {
   it('carries on to the language used, recording nothing, when the PCQ link cannot be built', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
     givenClaim(CLAIM);
-     
+
     const spy = jest.spyOn(require('../../main/services/pcq/pcqLink'), 'pcqUrlFor').mockImplementation(() => {
       throw new Error('no token key');
     });

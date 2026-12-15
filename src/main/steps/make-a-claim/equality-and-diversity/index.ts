@@ -49,31 +49,30 @@ export const step: StepDefinition = createInterstitialStep('equality-and-diversi
       return;
     }
     let handOff: Awaited<ReturnType<typeof startClaimantPcq>> = null;
-    try {
-      handOff = choice === 'continue' ? await startClaimantPcq(req) : null;
-      if (choice === 'continue' && !handOff) {
+    if (choice === 'continue') {
+      try {
+        handOff = await startClaimantPcq(req);
+      } catch (error) {
+        // The questionnaire is optional: when the hand-off cannot be built, carry on to the next page without
+        // recording a choice, rather than failing the claimant.
+        logger.error(`Failed to hand the claimant to PCQ for case ${caseReferenceOf(req)}`, error);
         return;
       }
-      await saveFromPage(
-        req,
-        answeredClaim(req, claim => {
-          claim.otherInformation = {
-            ...claim.otherInformation,
-            equalityQuestionsChoice: handOff ? 'CONTINUE' : 'SKIP',
-            ...(handOff ? { pcqId: handOff.pcqId } : {}),
-          };
-        }),
-        readClaim(req).confirmedSections ?? []
-      );
-    } catch (error) {
-      if (choice === 'skip') {
-        throw error;
+      if (!handOff) {
+        return;
       }
-      // The questionnaire is optional: when the hand-off cannot be built or recorded, carry on to the next page
-      // without recording a choice, rather than failing the claimant.
-      logger.error(`Failed to hand the claimant to PCQ for case ${caseReferenceOf(req)}`, error);
-      return;
     }
+    await saveFromPage(
+      req,
+      answeredClaim(req, claim => {
+        claim.otherInformation = {
+          ...claim.otherInformation,
+          equalityQuestionsChoice: handOff ? 'CONTINUE' : 'SKIP',
+          ...(handOff ? { pcqId: handOff.pcqId } : {}),
+        };
+      }),
+      readClaim(req).confirmedSections ?? []
+    );
     if (handOff && !req.res?.headersSent) {
       req.res?.redirect(303, handOff.url);
     }

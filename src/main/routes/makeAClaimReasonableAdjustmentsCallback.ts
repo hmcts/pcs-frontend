@@ -22,7 +22,8 @@ const logger = Logger.getLogger('makeAClaimReasonableAdjustmentsCallback');
  * the claim draft, where pcs-api takes them onto the claimant at submit; a save refused because the draft changed
  * is retried once on the draft as it now is. A cancel saves nothing and carries the claimant on to the next page,
  * as Your Support is optional. A failure to fetch or save what was answered goes to the Your Support error page,
- * as for a defendant, so the support the claimant asked for is not silently lost.
+ * as for a defendant, so the support the claimant asked for is not silently lost. Any other failure (no access to the
+ * case, say) falls back to the task list.
  */
 export default function makeAClaimReasonableAdjustmentsCallbackRoutes(app: Application): void {
   app.get(
@@ -48,18 +49,24 @@ export default function makeAClaimReasonableAdjustmentsCallbackRoutes(app: Appli
             await saveReturnedFlags(accessToken, caseReference, payloadId, claim);
           } catch (error) {
             if (!isDraftChanged(error)) {
-              throw error;
+              logger.error(`Failed to save the Your Support answers for case ${caseReference}`, error);
+              return safeRedirect303(res, errorUrl, fallback, ['/case']);
             }
             // Another tab saved first: take the answers on the draft as it now is, and save the flags once more
-            existing = await ccdCaseService.getCaseByIdForEvent(accessToken, caseReference, MAKE_A_CLAIM_EVENT_ID);
-            claim = cloneDeep(existing.data?.citizenPossessionClaim ?? {});
-            await saveReturnedFlags(accessToken, caseReference, payloadId, claim);
+            try {
+              existing = await ccdCaseService.getCaseByIdForEvent(accessToken, caseReference, MAKE_A_CLAIM_EVENT_ID);
+              claim = cloneDeep(existing.data?.citizenPossessionClaim ?? {});
+              await saveReturnedFlags(accessToken, caseReference, payloadId, claim);
+            } catch (retryError) {
+              logger.error(`Failed to save the Your Support answers for case ${caseReference} again`, retryError);
+              return safeRedirect303(res, errorUrl, fallback, ['/case']);
+            }
           }
         }
         return safeRedirect303(res, await pageAfterSupport(req, claim, caseReference), fallback, ['/case']);
       } catch (error) {
         logger.error(`Failed to handle the Your Support return for case ${caseReference}`, error);
-        return safeRedirect303(res, errorUrl, fallback, ['/case']);
+        return safeRedirect303(res, fallback, '/', ['/case']);
       }
     }
   );
