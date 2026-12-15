@@ -490,6 +490,7 @@ const AWAITING_TRANSLATION = new Set<string>([
   'makeAClaim/otherReasons.json',
   'makeAClaim/generalApplication.json',
   'makeAClaim/yourSupport.json',
+  'makeAClaim/yourSupportError.json',
   'makeAClaim/equalityAndDiversity.json',
   'makeAClaim/languageUsed.json',
 ]);

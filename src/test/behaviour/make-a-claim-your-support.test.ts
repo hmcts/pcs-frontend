@@ -294,12 +294,30 @@ describe('the hand-off to Your Support', () => {
       expect(storedClaim().otherInformation).toBeUndefined();
     });
 
-    it('carries on to the next page when Your Support cannot say what was answered', async () => {
+    it('goes to the Your Support error page when Your Support cannot say what was answered', async () => {
       app = await bootMakeAClaim({ flags: { 'cui-your-support-enabled': true } });
       givenClaim(CLAIM);
       ccd.cuiRaPayloadFails = true;
-      expect((await app.get(callback())).location).toBe(claimPath('language-used'));
+      const returned = await app.get(callback());
+      expect(returned.location).toBe(claimPath('your-support-error'));
       expect(storedClaim().otherInformation).toBeUndefined();
+      const error = await app.get(claimPath('your-support-error'));
+      expect(error.status).toBe(200);
+      expect(text(error.text)).toContain('There was a problem with the support questions. Try again.');
+      expect(new JSDOM(error.text).window.document.querySelector('main a.govuk-button')?.getAttribute('href')).toBe(
+        claimPath('your-support')
+      );
+    });
+
+    it('saves the flags again on the draft as it now is when another tab saved first', async () => {
+      app = await bootMakeAClaim({ flags: { 'cui-your-support-enabled': true } });
+      givenClaim(CLAIM);
+      ccd.cuiRaPayload = { action: 'submit', correlationId: CASE_REFERENCE, ...flags };
+      ccd.changeDraftBeforeNextSave = true;
+      const returned = await app.get(callback());
+      expect(returned.location).toBe(claimPath('language-used'));
+      expect(storedClaim().otherInformation.supportFlags.details).toHaveLength(1);
+      expect(storedClaim().claimant.lastName).toBe('Changed in another tab');
     });
   });
 });
@@ -416,6 +434,23 @@ describe('the hand-off to the PCQ equality questions', () => {
     const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'continue' });
     expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
     expect(storedClaim().otherInformation).toBeUndefined();
+  });
+
+  it('carries on to the language used, recording nothing, when the PCQ link cannot be built', async () => {
+    app = await bootMakeAClaim({ flags: FLAGS });
+    givenClaim(CLAIM);
+     
+    const spy = jest.spyOn(require('../../main/services/pcq/pcqLink'), 'pcqUrlFor').mockImplementation(() => {
+      throw new Error('no token key');
+    });
+    try {
+      const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'continue' });
+      expect(answered.status).toBe(303);
+      expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
+      expect(storedClaim().otherInformation).toBeUndefined();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

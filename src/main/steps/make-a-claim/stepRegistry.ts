@@ -108,6 +108,7 @@ import { step as writtenTermsMethod } from './written-terms-method';
 import { step as writtenTermsServed } from './written-terms-served';
 import { step as yourDetails } from './your-details';
 import { step as yourSupport } from './your-support';
+import { step as yourSupportError } from './your-support-error';
 
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 
@@ -222,4 +223,5 @@ export const stepRegistry: Record<string, StepDefinition> = {
   'remove-defendant': removeDefendant,
   'remove-claimant': removeClaimant,
   'cannot-continue': cannotContinue,
+  'your-support-error': yourSupportError,
 };

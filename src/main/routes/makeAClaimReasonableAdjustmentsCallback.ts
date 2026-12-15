@@ -4,6 +4,7 @@ import { cloneDeep } from 'lodash';
 import { oidcMiddleware } from '../middleware/oidc';
 import { MAKE_A_CLAIM_EVENT_ID, saveClaimDraftForCase } from '../steps/make-a-claim/claimDraft';
 import { REASONABLE_ADJUSTMENTS_CALLBACK_PATH, pageAfterSupport } from '../steps/make-a-claim/handOffs';
+import { isDraftChanged } from '../steps/make-a-claim/submitErrors';
 
 import { http } from '@modules/http';
 import { Logger } from '@modules/logger';
@@ -18,8 +19,10 @@ const logger = Logger.getLogger('makeAClaimReasonableAdjustmentsCallback');
 
 /**
  * The return leg from Your Support (cui-ra) for a claimant making a claim. A submit saves the flags it returns to
- * the claim draft, where pcs-api takes them onto the claimant at submit. A cancel, or a failure to fetch what was
- * answered, saves nothing. Either way the claimant carries on to the next page of the claim, as Your Support is optional.
+ * the claim draft, where pcs-api takes them onto the claimant at submit; a save refused because the draft changed
+ * is retried once on the draft as it now is. A cancel saves nothing and carries the claimant on to the next page,
+ * as Your Support is optional. A failure to fetch or save what was answered goes to the Your Support error page,
+ * as for a defendant, so the support the claimant asked for is not silently lost.
  */
 export default function makeAClaimReasonableAdjustmentsCallbackRoutes(app: Application): void {
   app.get(
@@ -32,25 +35,31 @@ export default function makeAClaimReasonableAdjustmentsCallbackRoutes(app: Appli
       }
       const payloadId = String(req.params.id ?? '');
       const fallback = `/case/${caseReference}/make-a-claim/task-list`;
+      const errorUrl = `/case/${caseReference}/make-a-claim/your-support-error`;
       const accessToken = req.session.user?.accessToken ?? '';
 
       try {
         // Reading the draft through the claim's event also confirms the claimant may open this case
-        const existing = await ccdCaseService.getCaseByIdForEvent(accessToken, caseReference, MAKE_A_CLAIM_EVENT_ID);
-        const claim = cloneDeep(existing.data?.citizenPossessionClaim ?? {});
+        let existing = await ccdCaseService.getCaseByIdForEvent(accessToken, caseReference, MAKE_A_CLAIM_EVENT_ID);
+        let claim = cloneDeep(existing.data?.citizenPossessionClaim ?? {});
 
         if (await isCuiYourSupportEnabled(req)) {
           try {
             await saveReturnedFlags(accessToken, caseReference, payloadId, claim);
           } catch (error) {
-            // Support is optional, so the claimant still carries on to the next page
-            logger.error(`Failed to save the Your Support answers for case ${caseReference}`, error);
+            if (!isDraftChanged(error)) {
+              throw error;
+            }
+            // Another tab saved first: take the answers on the draft as it now is, and save the flags once more
+            existing = await ccdCaseService.getCaseByIdForEvent(accessToken, caseReference, MAKE_A_CLAIM_EVENT_ID);
+            claim = cloneDeep(existing.data?.citizenPossessionClaim ?? {});
+            await saveReturnedFlags(accessToken, caseReference, payloadId, claim);
           }
         }
         return safeRedirect303(res, await pageAfterSupport(req, claim, caseReference), fallback, ['/case']);
       } catch (error) {
         logger.error(`Failed to handle the Your Support return for case ${caseReference}`, error);
-        return safeRedirect303(res, fallback, '/', ['/case']);
+        return safeRedirect303(res, errorUrl, fallback, ['/case']);
       }
     }
   );

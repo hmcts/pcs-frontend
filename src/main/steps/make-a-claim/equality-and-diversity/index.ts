@@ -6,9 +6,12 @@ import { equalityQuestionsOpen, startClaimantPcq } from '../handOffs';
 import { createInterstitialStep } from '../interstitialStep';
 import { returnToOf } from '../returnTo';
 
+import { Logger } from '@modules/logger';
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
+
+const logger = Logger.getLogger('makeAClaimEqualityAndDiversity');
 
 /** Whether the questions are open, asked once for a render: the guard stores it for the page content. */
 const OPEN_KEY = 'equalityQuestionsOpen';
@@ -45,21 +48,32 @@ export const step: StepDefinition = createInterstitialStep('equality-and-diversi
     if (choice === 'skip' && readClaim(req).otherInformation?.pcqId) {
       return;
     }
-    const handOff = choice === 'continue' ? await startClaimantPcq(req) : null;
-    if (choice === 'continue' && !handOff) {
+    let handOff: Awaited<ReturnType<typeof startClaimantPcq>> = null;
+    try {
+      handOff = choice === 'continue' ? await startClaimantPcq(req) : null;
+      if (choice === 'continue' && !handOff) {
+        return;
+      }
+      await saveFromPage(
+        req,
+        answeredClaim(req, claim => {
+          claim.otherInformation = {
+            ...claim.otherInformation,
+            equalityQuestionsChoice: handOff ? 'CONTINUE' : 'SKIP',
+            ...(handOff ? { pcqId: handOff.pcqId } : {}),
+          };
+        }),
+        readClaim(req).confirmedSections ?? []
+      );
+    } catch (error) {
+      if (choice === 'skip') {
+        throw error;
+      }
+      // The questionnaire is optional: when the hand-off cannot be built or recorded, carry on to the next page
+      // without recording a choice, rather than failing the claimant.
+      logger.error(`Failed to hand the claimant to PCQ for case ${caseReferenceOf(req)}`, error);
       return;
     }
-    await saveFromPage(
-      req,
-      answeredClaim(req, claim => {
-        claim.otherInformation = {
-          ...claim.otherInformation,
-          equalityQuestionsChoice: handOff ? 'CONTINUE' : 'SKIP',
-          ...(handOff ? { pcqId: handOff.pcqId } : {}),
-        };
-      }),
-      readClaim(req).confirmedSections ?? []
-    );
     if (handOff && !req.res?.headersSent) {
       req.res?.redirect(303, handOff.url);
     }

@@ -54,7 +54,7 @@ export async function startClaimantYourSupport(req: Request): Promise<string> {
   const stored = claim.otherInformation?.supportFlags;
   const existingFlags: CuiRaFlags = {
     ...(stored ? toCuiRaFlags(stored) : { details: [] }),
-    partyName: stored?.partyName || claimantNameOf(claim),
+    partyName: claimantNameOf(claim) || stored?.partyName || '',
     roleOnCase: CLAIMANT_ROLE_ON_CASE,
   };
   const baseUrl = `${req.protocol}://${req.get('host')}`;

@@ -59,7 +59,14 @@ export const flowConfig: JourneyFlowConfig = {
   useSessionFormData: false,
   eventId: MAKE_A_CLAIM_EVENT_ID,
   sections: makeAClaimSections,
-  nonSectionStepOrder: ['eligible', 'task-list', 'remove-defendant', 'remove-claimant', 'cannot-continue'],
+  nonSectionStepOrder: [
+    'eligible',
+    'task-list',
+    'remove-defendant',
+    'remove-claimant',
+    'cannot-continue',
+    'your-support-error',
+  ],
   hubStepName: 'task-list',
   steps: {
     'claimant-name': { showCondition: isIndividual },
@@ -138,6 +145,7 @@ export const flowConfig: JourneyFlowConfig = {
     'remove-defendant': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'remove-claimant': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'cannot-continue': { showCondition: REACHED_BY_REDIRECT_ONLY },
+    'your-support-error': { showCondition: REACHED_BY_REDIRECT_ONLY },
   },
 };
 
