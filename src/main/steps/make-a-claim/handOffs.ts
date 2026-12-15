@@ -97,7 +97,8 @@ export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null>
     logger.warn('Missing case or user session, skipping PCQ redirect');
     return null;
   }
-  if (readClaim(req).otherInformation?.pcqId || !(await isPcqAvailable(req))) {
+  const claim = readClaim(req);
+  if (!(await equalityQuestionsOpen(req, claim))) {
     return null;
   }
   const partyId = String(user.uid ?? user.sub ?? '');
@@ -106,7 +107,8 @@ export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null>
     return null;
   }
 
-  const pcqId = uuid();
+  // A claimant who left PCQ without finishing goes back under the id already reserved, which PCQ files answers by.
+  const pcqId = claim.otherInformation?.pcqId ?? uuid();
   const params = {
     serviceId: config.get<string>('pcq.serviceId'),
     actor: config.get<string>('pcq.claimantActor'),
@@ -121,12 +123,13 @@ export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null>
 }
 
 /**
- * Whether the equality questions are still open to the claimant: PCQ can be offered and they have not completed it
- * (no pcqId, so no choice yet or they skipped). A claimant who skipped may go back to reconsider. Where Your Support
- * goes next, and so where Back on the language used page goes. A completed PCQ is never offered again.
+ * Whether the equality questions are still open to the claimant: PCQ can be offered and they have neither come back
+ * from it nor declined, so one who left PCQ part way is offered it again. Where Your Support goes next, and so where
+ * Back on the language used page goes.
  */
 export async function equalityQuestionsOpen(req: Request, claim: CitizenPossessionClaim): Promise<boolean> {
-  if (claim.otherInformation?.pcqId) {
+  const choice = claim.otherInformation?.equalityQuestionsChoice;
+  if (choice === 'CONTINUE' || choice === 'SKIP') {
     return false;
   }
   return isPcqAvailable(req);

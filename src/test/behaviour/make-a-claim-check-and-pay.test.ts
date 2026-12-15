@@ -207,9 +207,11 @@ describe('submitting the claim', () => {
       new JSDOM((await app.get(`/case/${CASE_REFERENCE}/claim-submitted${query}`)).text).window.document
         .querySelector('.govuk-panel__title')
         ?.textContent?.trim();
-    expect(await titleOf('')).toBe('Claim submitted');
-    expect(await titleOf('?status=success')).toBe('Claim submitted');
-    expect(await titleOf('?status=pending')).toBe('Claim submitted');
+    for (const query of ['', '?status=success', '?status=pending']) {
+      expect((await app.get(`/case/${CASE_REFERENCE}/claim-submitted${query}`)).location).toBe(
+        `/case/${CASE_REFERENCE}/pay-claim-fee`
+      );
+    }
 
     ccd.cardPaymentStatus = 'Initiated';
     await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
@@ -297,11 +299,19 @@ describe('submitting the claim', () => {
       expect(card?.change).toBeUndefined();
     });
 
-    it('shows a recorded Skip with Change when PCQ is up, after one health check', async () => {
+    it('shows a recorded Skip without Change when PCQ is up, without a health check', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
       ccd.pcqHealthChecks = 0;
       const card = await equalityCard({ equalityQuestionsChoice: 'SKIP' });
       expect(card?.text).toContain('Not provided');
+      expect(card?.change).toBeUndefined();
+      expect(ccd.pcqHealthChecks).toBe(0);
+    });
+
+    it('offers a claimant who left PCQ part way the questions again, after one health check', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      ccd.pcqHealthChecks = 0;
+      const card = await equalityCard({ pcqId: 'reserved' });
       expect(card?.change).toBe(`${claimPath('equality-and-diversity')}?returnTo=check-your-answers`);
       expect(ccd.pcqHealthChecks).toBe(1);
     });
@@ -620,7 +630,13 @@ describe('the final check your answers page, submit and pay', () => {
       const back = await app.get('/payment/return/internal-1/confirmation');
       expect(back.location).toBe(`/case/${CASE_REFERENCE}/claim-submitted?status=pending`);
       expect(text((await app.get(back.location as string)).text)).toContain('Your payment is being processed');
-      expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).status).toBe(200);
+      expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).location).toBe(
+        `/case/${CASE_REFERENCE}/claim-submitted`
+      );
+      expect((await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {})).location).toBe(
+        `/case/${CASE_REFERENCE}/claim-submitted`
+      );
+      expect(ccd.cardPayments).toHaveLength(1);
     });
 
     it('offers the payment again after a declined card', async () => {
