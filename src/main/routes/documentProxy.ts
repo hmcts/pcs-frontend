@@ -315,10 +315,7 @@ function validateDocumentIndex(indexParam: string, docs: CcdCollectionItem<CcdUp
 }
 
 /** What dm-store says for a file that is empty or not an allowed type (UploadDocumentsCommand's messages). */
-const EMPTY_OR_DAMAGED_REASONS = [
-  'Your upload file size is less than allowed limit.',
-  'Your upload contains a disallowed file type',
-];
+const EMPTY_OR_DAMAGED_REASONS = ['file size is less than allowed limit', 'contains a disallowed file type'];
 
 /**
  * Whether CDAM failed because the document store refused the file as empty or of a disallowed type. dm-store answers
@@ -331,9 +328,9 @@ function isFileEmptyOrDamaged(error: unknown): error is AxiosError<{ error?: unk
     return false;
   }
   const status = error.response?.status;
-  const body = error.response?.data as { error?: unknown } | undefined;
-  const reason = String(body?.error ?? '');
-  const refused = status === 422 || (status === 500 && reason.startsWith('422 UNPROCESSABLE_ENTITY'));
+  const data = error.response?.data as { error?: unknown; message?: unknown } | string | undefined;
+  const reason = (typeof data === 'string' ? data : `${data?.error ?? ''} ${data?.message ?? ''}`).toLowerCase();
+  const refused = status === 422 || (status === 500 && reason.includes('422 unprocessable_entity'));
   return refused && EMPTY_OR_DAMAGED_REASONS.some(known => reason.includes(known));
 }
 
@@ -452,7 +449,7 @@ export default function documentProxyRoutes(app: Application): void {
           if (isFileEmptyOrDamaged(error)) {
             logger.warn('The document store refused the uploaded file as empty or damaged', {
               status: error.response?.status,
-              reason: error.response?.data?.error,
+              reason: String(error.response?.data?.error ?? '').slice(0, 200),
             });
             return res.status(422).json({ error: { message: emptyOrDamaged } });
           }
