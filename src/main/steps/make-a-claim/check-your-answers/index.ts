@@ -144,16 +144,19 @@ export const step: StepDefinition = createMakeAClaimStep({
       }
     }
     try {
-      const fee = await submitClaim(req, claim);
+      const { paymentRequired, fee } = await submitClaim(req, claim);
+      if (!paymentRequired) {
+        return req.res?.redirect(303, makeAClaimPath(CLAIM_SUBMITTED_ROUTE, caseId));
+      }
       if (fee) {
         await persistPaymentSessionState(req, {
           caseReference: caseId,
           serviceRequestReference: fee.serviceRequestReference,
           feeAmountInPence: fee.feeAmount,
         });
-        return req.res?.redirect(303, makeAClaimPath(PAY_CLAIM_FEE_ROUTE, caseId));
       }
-      return req.res?.redirect(303, makeAClaimPath(CLAIM_SUBMITTED_ROUTE, caseId));
+      // The pay page moves on to the claim submitted page itself when the case shows no fee to pay.
+      return req.res?.redirect(303, makeAClaimPath(PAY_CLAIM_FEE_ROUTE, caseId));
     } catch (error) {
       logger.error(`Failed to submit private landlord claim for case ${caseId}`, {
         error: error instanceof Error ? error.message : String(error),

@@ -1,14 +1,8 @@
 import type { Request } from 'express';
 
-import { isLegalRepresentativeUser, isStaffUser } from '../steps/utils/userRole';
-
-import { Logger } from '@modules/logger';
-import type { CcdCase, CcdCaseAddress, ClaimantClaimSummary } from '@services/ccdCase.interface';
+import type { CcdCase } from '@services/ccdCase.interface';
 import { ccdCaseService } from '@services/ccdCaseService';
 import { sanitiseCaseReference } from '@utils/caseReference';
-import { isMakeAClaimEnabled } from '@utils/makeAClaimFlags';
-
-const logger = Logger.getLogger('claimantClaims');
 
 /** The signed-in user's IDAM id, which the case roles CCD holds for them are keyed by. */
 export function sessionUserId(req: Request): string {
@@ -17,47 +11,15 @@ export function sessionUserId(req: Request): string {
 }
 
 /**
- * A case read gives a citizen only pcs-api's read views of the property address, not the claim's own answers, so
- * the address comes from the case details tab, or failing that from the case list postcode.
+ * The case of the claim the citizen created as claimant, or undefined when the case is not one of theirs. This is
+ * the claimant gate: it asks CCD for the citizen's role on this one case rather than going through the search, whose
+ * index can lag a newly created case.
  */
-function propertyAddressOf(ccdCase: CcdCase): CcdCaseAddress | undefined {
-  const { data } = ccdCase;
-  return (
-    data.citizenPossessionClaim?.propertyAddress ??
-    data.detailsTab_PropertyAddress ??
-    (data.postCode ? { PostCode: data.postCode } : undefined)
-  );
-}
-
-function toClaimantClaim(ccdCase: CcdCase): ClaimantClaimSummary {
-  const claim = ccdCase.data.citizenPossessionClaim;
-  const address = propertyAddressOf(ccdCase);
-  return {
-    caseReference: ccdCase.id,
-    state: ccdCase.state,
-    paymentStatus: claim?.submission?.paymentStatus ?? null,
-    helpWithFeesReference: claim?.submission?.helpWithFeesReference ?? null,
-    propertyAddress: address && {
-      addressLine1: address.AddressLine1,
-      addressLine2: address.AddressLine2,
-      addressLine3: address.AddressLine3,
-      postTown: address.PostTown,
-      county: address.County,
-      postcode: address.PostCode,
-    },
-  };
-}
-
-/**
- * The claim the citizen created as claimant, or undefined when the case is not one of theirs. This is the claimant
- * gate: it asks CCD for the citizen's role on this one case rather than going through the search, whose index can
- * lag a newly created case.
- */
-export async function findClaimantClaim(
+export async function findClaimantCase(
   accessToken: string,
   userId: string,
   caseReference: string
-): Promise<ClaimantClaimSummary | undefined> {
+): Promise<CcdCase | undefined> {
   const safeCaseReference = sanitiseCaseReference(caseReference);
   if (!safeCaseReference) {
     return undefined;
@@ -66,23 +28,5 @@ export async function findClaimantClaim(
   if (created !== safeCaseReference) {
     return undefined;
   }
-  return toClaimantClaim(await ccdCaseService.getCaseById(accessToken, safeCaseReference));
-}
-
-/**
- * Whether the signed-in user is the claimant of this case, for pages the claimant and the defendant share. It
- * answers false rather than failing, so such a page falls back to its defendant behaviour.
- */
-export async function isClaimantOfCase(req: Request, caseReference: string): Promise<boolean> {
-  const accessToken = req.session?.user?.accessToken;
-  const userId = sessionUserId(req);
-  if (!accessToken || !userId || isLegalRepresentativeUser(req) || isStaffUser(req)) {
-    return false;
-  }
-  try {
-    return (await isMakeAClaimEnabled(req)) && Boolean(await findClaimantClaim(accessToken, userId, caseReference));
-  } catch (error) {
-    logger.warn('Could not tell whether the user is the claimant of the case', error);
-    return false;
-  }
+  return ccdCaseService.getCaseById(accessToken, safeCaseReference);
 }

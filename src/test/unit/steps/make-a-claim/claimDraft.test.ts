@@ -747,8 +747,8 @@ describe('submitClaim', () => {
     await expect(
       submitClaim(request(), { draftVersion: 7, submission: { statementOfTruthAgreed: 'YES' } })
     ).resolves.toEqual({
-      serviceRequestReference: 'SR-1',
-      feeAmount: '40400',
+      paymentRequired: true,
+      fee: { serviceRequestReference: 'SR-1', feeAmount: '40400' },
     });
     expect(service.updateDraft).toHaveBeenCalledWith(expect.anything(), 'token', CASE, {
       citizenPossessionClaim: { draftVersion: 7, submission: { statementOfTruthAgreed: 'YES' } },
@@ -772,7 +772,10 @@ describe('submitClaim', () => {
       data: { citizenPossessionClaim: { submission: { serviceRequestReference: 'SR-2', feeAmount: '40400' } } },
       after_submit_callback_response: { confirmation_body: 'not json' },
     });
-    await expect(submitClaim(request(), {})).resolves.toEqual({ serviceRequestReference: 'SR-2', feeAmount: '40400' });
+    await expect(submitClaim(request(), {})).resolves.toEqual({
+      paymentRequired: true,
+      fee: { serviceRequestReference: 'SR-2', feeAmount: '40400' },
+    });
   });
 
   it('gives no fee when Help with Fees covers it, even if the claim shows an earlier fee', async () => {
@@ -781,12 +784,12 @@ describe('submitClaim', () => {
       data: { citizenPossessionClaim: { submission: { serviceRequestReference: 'SR-2', feeAmount: '40400' } } },
       after_submit_callback_response: { confirmation_body: JSON.stringify({ paymentRequired: false }) },
     });
-    await expect(submitClaim(request(), {})).resolves.toBeUndefined();
+    await expect(submitClaim(request(), {})).resolves.toEqual({ paymentRequired: false });
   });
 
-  it('gives no fee when pcs-api asks for none', async () => {
+  it('still asks for payment when the answer shows no fee, without saying none is needed', async () => {
     service.submitCaseEvent.mockResolvedValue({ id: CASE, data: {} });
-    await expect(submitClaim(request(), {})).resolves.toBeUndefined();
+    await expect(submitClaim(request(), {})).resolves.toEqual({ paymentRequired: true });
   });
 
   it('refuses to submit without a signed-in user', async () => {

@@ -15,8 +15,6 @@ export const PAY_CLAIM_FEE_START_ROUTE = `${PAY_CLAIM_FEE_ROUTE}/start`;
 
 export const CLAIM_SUBMITTED_ROUTE = '/case/:caseReference/claim-submitted';
 
-export const CLAIMANT_DASHBOARD_ROUTE = '/case/:caseReference/claimant-dashboard';
-
 /** The claimant's account page, "Your property possession account", which lists every claim they have made. */
 export const CLAIMANT_ACCOUNT_URL = '/claims';
 
@@ -26,7 +24,6 @@ export const MAKE_A_CLAIM_ROUTES = [
   MAKE_A_CLAIM_ROUTE,
   PAY_CLAIM_FEE_ROUTE,
   CLAIM_SUBMITTED_ROUTE,
-  CLAIMANT_DASHBOARD_ROUTE,
 ] as const;
 
 export function makeAClaimPath(route: string, caseReference: string): string {

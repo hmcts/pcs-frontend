@@ -23,7 +23,6 @@ import { makeAClaimSections } from './sections.config';
 import { getRequestLanguage } from '@modules/i18n';
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
-import type { CcdCaseAddress } from '@services/ccdCase.interface';
 import {
   type CitizenAdditionalClaimant,
   type CitizenDefendant,
@@ -129,10 +128,6 @@ function withDetail(answer: string | undefined, detail: string | undefined): str
 
 function valueOf(t: TFunction, group: string, value: string | undefined): string | undefined {
   return value ? t(`makeAClaim:values.${group}.${value}`) : undefined;
-}
-
-function address(value: CcdCaseAddress | undefined): string[] {
-  return formatCcdAddressLines(value);
 }
 
 function documents(value: ClaimDocuments | undefined): string[] {
@@ -821,7 +816,7 @@ function propertyCard(req: Request): SummaryCard {
       {
         key: { text: t('makeAClaim:summary.labels.propertyAddress') },
         value: {
-          html: `${linesHtml(address(propertyAddressOf(req)))}<p class="govuk-hint govuk-!-margin-top-2 govuk-!-margin-bottom-0">${escapeHtml(
+          html: `${linesHtml(formatCcdAddressLines(propertyAddressOf(req)))}<p class="govuk-hint govuk-!-margin-top-2 govuk-!-margin-bottom-0">${escapeHtml(
             t('makeAClaim:summary.propertyCannotChange')
           )}</p>`,
         },
@@ -830,7 +825,6 @@ function propertyCard(req: Request): SummaryCard {
   };
 }
 
-/** The cards each task list section adds to the final check your answers page, in order. */
 /** Answers that cost a call to work out, asked for at most once while the cards are built. */
 interface CardContext {
   /** Whether the equality questions are still open to the claimant; no health check once PCQ was handed off. */
@@ -842,6 +836,7 @@ type CardFactory = (
   ctx: CardContext
 ) => SummaryCard | SummaryCard[] | Promise<SummaryCard | SummaryCard[]>;
 
+/** The cards each task list section adds to the final check your answers page, in order. */
 const SECTION_CARDS: Record<string, readonly CardFactory[]> = {
   aboutYou: [aboutYouCard, additionalClaimantCards],
   defendants: [req => defendantsCard(req, true)],

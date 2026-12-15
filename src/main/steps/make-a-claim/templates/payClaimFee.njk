@@ -2,6 +2,7 @@
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
 {% from "govuk/components/table/macro.njk" import govukTable %}
+{% from "macros/csrf.njk" import csrfProtection %}
 
 {% block mainContent %}
   {% if paymentProblem %}
@@ -15,5 +16,12 @@
     head: [{ text: feeHeading }, { text: amountHeading, format: 'numeric' }],
     rows: [[{ text: feeName }, { text: feeAmount, format: 'numeric' }]]
   }) }}
-  {{ govukButton({ text: payButton, href: payUrl }) }}
+  <form method="post" action="{{ payUrl }}" novalidate>
+    {{ govukButton({
+      text: payButton,
+      preventDoubleClick: true,
+      attributes: { type: 'submit' }
+    }) }}
+    {{ csrfProtection(csrfToken) }}
+  </form>
 {% endblock %}
