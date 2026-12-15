@@ -2,6 +2,7 @@ import type { Request } from 'express';
 
 import { ccdCaseService } from '@services/ccdCaseService';
 import {
+  findClaimantCase,
   findClaimantClaim,
   formatClaimantPropertyAddress,
   getClaimantClaims,
@@ -180,6 +181,20 @@ describe('claimantClaims', () => {
     it('fails when no created case can be read, rather than saying there are no claims', async () => {
       (ccdCaseService.getCaseById as jest.Mock).mockRejectedValue(new Error('read down'));
       await expect(getClaimantClaims('token', 'user-1')).rejects.toThrow('read down');
+    });
+  });
+
+  describe('findClaimantCase', () => {
+    it('reads the case after asking for the citizen’s role on that case alone', async () => {
+      expect(await findClaimantCase('token', 'user-1', CASE)).toEqual(
+        expect.objectContaining({ id: CASE, state: 'CASE_ISSUED' })
+      );
+      expect(ccdCaseService.filterCasesCreatedBy).toHaveBeenCalledWith('token', 'user-1', [CASE]);
+    });
+
+    it('is undefined for a case the citizen did not create, and does not read it', async () => {
+      expect(await findClaimantCase('token', 'user-1', '9999999999999999')).toBeUndefined();
+      expect(ccdCaseService.getCaseById).not.toHaveBeenCalled();
     });
   });
 

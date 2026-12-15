@@ -22,6 +22,9 @@ const logger = Logger.getLogger('makeAClaimHandOffs');
 
 const CLAIMANT_ROLE_ON_CASE = 'Claimant';
 
+/** The query PCQ's return to the language used page carries, which records the equality questions as answered. */
+export const PCQ_RETURN_QUERY = 'pcqReturn';
+
 /** Where Your Support (cui-ra) sends the claimant back to; cui-ra fills in the id of the payload it holds. */
 export const REASONABLE_ADJUSTMENTS_CALLBACK_PATH = 'make-a-claim/reasonable-adjustments/callback';
 
@@ -110,7 +113,7 @@ export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null>
     pcqId,
     partyId,
     // The spec requires the return URL without the scheme
-    returnUrl: `${req.get('host')}${getStepUrl('language-used', flowConfig, caseReference)}`,
+    returnUrl: `${req.get('host')}${getStepUrl('language-used', flowConfig, caseReference)}?${PCQ_RETURN_QUERY}=1`,
     language: getValidatedLanguage(req),
     ccdCaseId: caseReference,
   };
