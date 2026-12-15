@@ -15,7 +15,6 @@ export const defendantNameConfirmation = {
   backLink: `Yn ôl`,
   firstNameHiddenTextLabel: `Enw cyntaf`,
   lastNameHiddenTextLabel: `Cyfenw`,
-  cymraegLink: `Cymraeg`,
   firstNameInputText: `John`,
   lastNameInputText: `Doe`,
   thereIsAProblemErrorMessageHeader: `Mae yna broblem`,

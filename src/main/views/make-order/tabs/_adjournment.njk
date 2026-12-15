@@ -1,5 +1,6 @@
 {% import "make-order/_compact.njk" as compact with context %}
 {% import "make-order/_listing.njk" as listing with context %}
+{% import "make-order/_payment-conditions.njk" as conditions with context %}
 
 <h3 class="govuk-heading-m">Adjournment</h3>
 
@@ -11,35 +12,26 @@
   ]) }}
 {% endset %}
 
-{% macro paymentFields(option, amountLabel, instalments=true) %}
-  {% set prefix = "adj-gen-" + option %}
-  {% call compact.row() %}
-    {{ compact.money({ id: prefix + "-amount", label: amountLabel }) }}
-    {% if instalments %}
-      {{ compact.select(prefix + "-frequency", { label: "How often", items: compact.paymentFrequencies, default: "monthly" }) }}
-    {% endif %}
-    {{ compact.date({ id: prefix + "-date", legend: "First payment by" if instalments else "Payment by" }) }}
-  {% endcall %}
-{% endmacro %}
-
+{# Current rent, the payments towards the arrears and automatic strike out may each apply, in any combination. #}
+{# Current rent is ticked unless the judge unticked it when a draft last adjourned generally. #}
+{% set currentRentAsked = draftOrderType == "ADJOURNMENT" and draftChecked("adj-type", "generally") %}
 {% set generallyHtml %}
+  <div class="govuk-form-group">
+    <fieldset class="govuk-fieldset">
+      <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Conditions (optional)</legend>
+      {{ compact.checkboxes("adj-gen-current-rent", {
+        default: "yes" if not currentRentAsked,
+        items: [{ value: "yes", text: "Current rent as it falls due" }]
+      }) }}
+      {{ conditions.paymentTerms("adj-gen") }}
+    </fieldset>
+  </div>
   {{ compact.checkboxes("adj-gen", {
-    legend: "Conditions (optional)",
-    classes: "pcs-divided-options",
-    items: [
-      {
-        value: "current-rent-plus",
-        text: "On payment of current rent plus an additional sum",
-        conditional: { html: paymentFields("current-rent-plus", "Additional sum") }
-      },
-      { value: "payments", text: "On regular payments", conditional: { html: paymentFields("payments", "Payments of") } },
-      { value: "oneoff", text: "On a single payment", conditional: { html: paymentFields("oneoff", "Payment of", false) } },
-      {
-        value: "restore",
-        text: "Automatically struck out unless an application to restore is made",
-        conditional: { html: compact.date({ id: "adj-gen-restore-date", legend: "Application to restore by" }) }
-      }
-    ]
+    items: [{
+      value: "restore",
+      text: "Automatically struck out unless an application to restore is made",
+      conditional: { html: compact.date({ id: "adj-gen-restore-date", legend: "Application to restore by" }) }
+    }]
   }) }}
 {% endset %}
 

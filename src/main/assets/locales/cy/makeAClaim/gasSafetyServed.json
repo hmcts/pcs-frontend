@@ -1,0 +1,14 @@
+{
+  "pageTitle": "cyHave you served a copy of the gas safety report?",
+  "question": "cyHave you served a copy of the gas safety report?",
+  "labels": {
+    "noGasSafetyReportServedReason": "cyExplain why you have not served a copy of the gas safety report."
+  },
+  "errors": {
+    "gasSafetyReportServed": "cySelect whether you have served a copy of the gas safety report",
+    "noGasSafetyReportServedReason": "cyExplain why you have not served a copy of the gas safety report"
+  },
+  "fieldNames": {
+    "noGasSafetyReportServedReason": "cyYour reason for not serving the gas safety report"
+  }
+}

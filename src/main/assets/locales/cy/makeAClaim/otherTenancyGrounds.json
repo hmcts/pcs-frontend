@@ -1,0 +1,15 @@
+{
+  "pageTitle": "cyWhat are your grounds for possession?",
+  "question": "cyWhat are your grounds for possession?",
+  "hint": "cySelect all that apply",
+  "options": {
+    "RENT_ARREARS": "cyRent arrears",
+    "ANTI_SOCIAL": "cyAntisocial behaviour",
+    "BREACH_OF_THE_TENANCY": "cyBreach of the tenancy",
+    "ABSOLUTE_GROUNDS": "cyAbsolute grounds",
+    "OTHER": "cyOther"
+  },
+  "errors": {
+    "otherTenancyGrounds": "cySelect at least one ground for possession"
+  }
+}
