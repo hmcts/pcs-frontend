@@ -41,8 +41,8 @@
     "otherExpenses": "cyHow often do you pay for other expenses?"
   },
   "frequency": {
-    "week": "cyPaid every week",
-    "month": "cyPaid every month"
+    "week": "Telir bob wythnos",
+    "month": "Telir bob mis"
   },
   "previousFrequency": {
     "week": "Wythnos",
