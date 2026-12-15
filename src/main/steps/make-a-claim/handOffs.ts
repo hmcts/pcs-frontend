@@ -94,7 +94,7 @@ export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null>
     logger.warn('Missing case or user session, skipping PCQ redirect');
     return null;
   }
-  if (readClaim(req).otherInformation?.pcqId || !(await isPcqAvailable(req))) {
+  if (!(await isPcqAvailable(req))) {
     return null;
   }
   const partyId = String(user.uid ?? user.sub ?? '');
@@ -103,7 +103,8 @@ export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null>
     return null;
   }
 
-  const pcqId = uuid();
+  // A claimant who goes back to the questions after completing them returns to the same record, not a new one.
+  const pcqId = readClaim(req).otherInformation?.pcqId || uuid();
   const params = {
     serviceId: config.get<string>('pcq.serviceId'),
     actor: config.get<string>('pcq.claimantActor'),
@@ -115,6 +116,18 @@ export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null>
     ccdCaseId: caseReference,
   };
   return { pcqId, url: pcqUrlFor(params) };
+}
+
+/**
+ * Whether the claimant has been through the equality page (chose to answer or to skip) and PCQ can be offered
+ * now, so Back from the language page can safely return to it, since its Continue needs PCQ.
+ */
+export async function equalityQuestionsRevisitable(req: Request, claim: CitizenPossessionClaim): Promise<boolean> {
+  const info = claim.otherInformation;
+  if (!info?.equalityQuestionsChoice && !info?.pcqId) {
+    return false;
+  }
+  return isPcqAvailable(req);
 }
 
 /**
