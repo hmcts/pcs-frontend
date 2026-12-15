@@ -33,9 +33,9 @@ const STEP_FOR_PATH: [pattern: RegExp, step: string][] = [
     /^defendants\[\d+\]\.(addressKnown|addressSameAsPossession|correspondenceAddress(\.[A-Za-z0-9]+)?)$/,
     'defendant-address',
   ],
-  [/^tenancyLicenceDetails\.(PrivateLandlordTypeOfTenancyLicence|DetailsOfOtherTypeOfTenancyLicence)$/, 'tenancy-type'],
+  [/^tenancy_(PrivateLandlordTypeOfTenancyLicence|DetailsOfOtherTypeOfTenancyLicence)$/, 'tenancy-type'],
   [/^occupationLicenceDetailsWales\.(occupationLicenceTypeWales|otherLicenceTypeDetails)$/, 'occupation-contract-type'],
-  [/^tenancyLicenceDetails\.ReasonsForNoTenancyLicenceDocuments$/, 'tenancy-agreement'],
+  [/^tenancy_ReasonsForNoTenancyLicenceDocuments$/, 'tenancy-agreement'],
   [/^occupationLicenceDetailsWales\.reasonsForNoLicenceDocuments$/, 'occupation-contract-agreement'],
   [/^tenancy\.(hasEnergyPerformanceCertificate|noEnergyPerformanceCertificateReason)$/, 'epc-available'],
   [/^tenancy\.energyPerformanceDocuments(\[\d+\])?$/, 'upload-epc'],
@@ -43,7 +43,7 @@ const STEP_FOR_PATH: [pattern: RegExp, step: string][] = [
   [/^tenancy\.gasSafetyReportDocuments(\[\d+\])?$/, 'upload-gas-safety'],
   [/^tenancy\.(hasElectricalInstallationConditionReport|noElectricalInstallationConditionReason)$/, 'eicr-available'],
   [/^tenancy\.electricalInstallationDocuments(\[\d+\])?$/, 'upload-eicr'],
-  [/^tenancyLicenceDetails\.TenancyLicenceDocuments(\[\d+\])?$/, 'upload-tenancy-agreement'],
+  [/^tenancy_TenancyLicenceDocuments(\[\d+\])?$/, 'upload-tenancy-agreement'],
   [/^occupationLicenceDetailsWales\.licenceDocuments(\[\d+\])?$/, 'upload-occupation-contract'],
   [/^tenancy\.(energyPerformanceServed|energyPerformanceNotServedReason)$/, 'epc-served'],
   [/^tenancy\.energyPerformanceService(\.[A-Za-z]+)?$/, 'epc-method'],
@@ -90,24 +90,31 @@ const STEP_FOR_PATH: [pattern: RegExp, step: string][] = [
   [/^rentArrears\.rentIntervalCount$/, 'rent-interval'],
   [/^rentArrears\.rentIntervalUnit$/, 'rent-interval'],
   [/^rentArrears\.recoverySteps$/, 'recovery-steps'],
-  [/^notice\.(noticeServed|noNoticeReason)$/, 'notice-served'],
-  [/^notice\.(noticeType|noticeTypeOther)$/, 'notice-type'],
-  [/^notice\.walesNoticeType$/, 'wales-notice-type'],
-  [/^notice\.noticeUnavailableReason$/, 'notice-available'],
-  [/^notice\.noticeDocuments(\[\d+\])?$/, 'upload-notice'],
+  [/^(noticeServed|noticeNotServedReason|walesNoticeServed|walesNoticeStatement)$/, 'notice-served'],
+  [/^notice_(NoticeType|OtherNoticeTypeDetails)$/, 'notice-type'],
+  [/^walesTypeOfNoticeServed$/, 'wales-notice-type'],
+  [/^notice_(PrivateLandlordAbleToUploadDocument|UnableToUploadReason)$/, 'notice-available'],
+  [/^notice_Documents(\[\d+\])?$/, 'upload-notice'],
   [
-    /^notice\.(noticeMethods|postedDate|deliveredDate|handedToName|handedDate|emailedTo|emailedDate|otherElectronicDetails|otherElectronicDate|otherMethodDetails|otherMethodDate)$/,
+    /^notice_(ServiceMethods|PostedDate|DeliveredDate|PersonName|HandedOverDate|EmailAddress|EmailSentDate|OtherElectronicExplanation|OtherElectronicDate|OtherExplanation|OtherDate)$/,
     'notice-method',
   ],
-  [/^circumstances\.defendantCircumstances$/, 'defendant-circumstances'],
-  [/^circumstances\.claimantCircumstances$/, 'claimant-circumstances'],
+  [/^defendantCircumstances(\.defendantCircumstancesInfo)?$/, 'defendant-circumstances'],
+  [/^claimantCircumstances(\.claimantCircumstancesDetails)?$/, 'claimant-circumstances'],
   [/^helpWithFees\.needHwf$/, 'do-you-need-help-paying-the-fee'],
   [/^helpWithFees\.(appliedForHwf|hwfReference)$/, 'have-you-already-applied-for-help-with-fees'],
-  [/^otherInformation\.languageUsed$/, 'language-used'],
-  [/^otherInformation\.otherReasonsDetail$/, 'other-reasons'],
-  [/^otherInformation\.otherDocuments(\[\d+\])?$/, 'upload-other-documents'],
-  [/^submission\./, 'check-your-answers'],
+  [/^languageUsed$/, 'language-used'],
+  [/^additionalReasonsForPossession(\.(hasReasons|reasons))?$/, 'other-reasons'],
+  [/^otherDocuments(\[\d+\])?$/, 'upload-other-documents'],
+  [/^statementOfTruth\./, 'check-your-answers'],
 ];
+
+/** The check your answers page's field for each part of the statement of truth pcs-api refuses. */
+const STATEMENT_OF_TRUTH_FIELDS: Record<string, string> = {
+  agreementClaimant: 'statementOfTruth',
+  fullNameParty: 'statementOfTruthFullName',
+  positionParty: 'statementOfTruthPosition',
+};
 
 /** The pages that ask a property in Wales the tenancy answers the England pages ask. */
 const WALES_STEPS: Record<string, string> = {
@@ -143,7 +150,8 @@ const SUBMIT_ERROR_KEYS: Record<string, string> = {
   INVALID_FORMAT: 'invalidFormat',
 };
 
-const ANSWER_REFUSAL = /^(REQUIRED|TOO_LONG|INVALID_FORMAT):([A-Za-z]+(?:\[\d+\])?(?:\.[A-Za-z0-9_]+(?:\[\d+\])?)*)$/;
+const ANSWER_REFUSAL =
+  /^(REQUIRED|TOO_LONG|INVALID_FORMAT):([A-Za-z][A-Za-z_]*(?:\[\d+\])?(?:\.[A-Za-z0-9_]+(?:\[\d+\])?)*)$/;
 
 export const DRAFT_CHANGED = 'DRAFT_CHANGED';
 
@@ -214,7 +222,7 @@ function stepForPath(
   // Whether rent is owed is asked on its own page on a regulated tenancy, after Ground 1.
   const step = /^grounds\.hasRentArrearsGrounds$/.test(path) ? englandStep : inPlaceOf[englandStep] || englandStep;
   if (step === 'check-your-answers') {
-    return { step, href: path.endsWith('Agreed') ? '#statementOfTruth' : `#${path.split('.').pop()}` };
+    return { step, href: `#${STATEMENT_OF_TRUTH_FIELDS[path.split('.').pop() ?? ''] ?? 'statementOfTruth'}` };
   }
   return { step, href: answerUrl(step, caseId, queryForPath(path)) };
 }

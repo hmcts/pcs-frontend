@@ -42,6 +42,10 @@ import {
   type YesNo,
   groundReasonsOf,
   groundsNeedingReasons,
+  noNoticeReasonOf,
+  noticeMethodsOf,
+  noticeServedOf,
+  noticeServiceDetailsOf,
   regulatedGroundsOf,
   tenancyTypeOf,
 } from '@services/citizenPossessionClaim.interface';
@@ -358,7 +362,7 @@ const LISTED_OTHER_GROUNDS: readonly string[] = [
 export function tenancyCard(req: Request, agreementFilesOnQuestion = false): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const claim = readClaim(req);
-  const { tenancy = {}, grounds = {}, tenancyLicenceDetails: licence = {} } = claim;
+  const { tenancy = {}, grounds = {} } = claim;
   const occupation = claim.occupationLicenceDetailsWales ?? {};
   const tenancyType = tenancyTypeOf(claim);
   const builder = new CardBuilder(req, t)
@@ -366,25 +370,29 @@ export function tenancyCard(req: Request, agreementFilesOnQuestion = false): Sum
       'tenancy-type',
       'tenancyType',
       tenancyType === 'OTHER'
-        ? [valueOf(t, 'tenancyType', 'OTHER') ?? '', licence.DetailsOfOtherTypeOfTenancyLicence ?? '']
+        ? [valueOf(t, 'tenancyType', 'OTHER') ?? '', claim.tenancy_DetailsOfOtherTypeOfTenancyLicence ?? '']
         : valueOf(t, 'tenancyType', tenancyType)
     )
-    .add('tenancy-start-date', 'tenancyStartDate', formatClaimDate(licence.TenancyLicenceDate, req))
+    .add('tenancy-start-date', 'tenancyStartDate', formatClaimDate(claim.tenancy_TenancyLicenceDate, req))
     .add(
       'tenancy-agreement',
       'tenancyAgreementAvailable',
       agreementValue(
         t,
         {
-          available: licence.HasCopyOfTenancyLicence,
-          reason: licence.ReasonsForNoTenancyLicenceDocuments,
-          files: licence.TenancyLicenceDocuments,
+          available: claim.tenancy_HasCopyOfTenancyLicence,
+          reason: claim.tenancy_ReasonsForNoTenancyLicenceDocuments,
+          files: claim.tenancy_TenancyLicenceDocuments,
         },
         agreementFilesOnQuestion
       )
     );
   if (!agreementFilesOnQuestion) {
-    builder.add('upload-tenancy-agreement', 'tenancyAgreementDocuments', documents(licence.TenancyLicenceDocuments));
+    builder.add(
+      'upload-tenancy-agreement',
+      'tenancyAgreementDocuments',
+      documents(claim.tenancy_TenancyLicenceDocuments)
+    );
   }
   builder
     .add(
@@ -642,27 +650,34 @@ export function walesDocumentsCard(req: Request): SummaryCard {
 
 export function noticeCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
-  const notice = readClaim(req).notice ?? {};
-  const details = notice as Record<string, string | undefined>;
+  const claim = readClaim(req);
   const builder = new CardBuilder(req, t)
-    .add('notice-served', 'noticeServed', withDetail(yesNo(t, notice.noticeServed), notice.noNoticeReason))
+    .add('notice-served', 'noticeServed', withDetail(yesNo(t, noticeServedOf(claim)), noNoticeReasonOf(claim)))
     .add(
       'notice-type',
       'noticeType',
-      notice.noticeType === 'OTHER'
-        ? [valueOf(t, 'noticeType', 'OTHER') ?? '', notice.noticeTypeOther ?? '']
-        : valueOf(t, 'noticeType', notice.noticeType)
+      claim.notice_NoticeType === 'OTHER'
+        ? [valueOf(t, 'noticeType', 'OTHER') ?? '', claim.notice_OtherNoticeTypeDetails ?? '']
+        : valueOf(t, 'noticeType', claim.notice_NoticeType)
     )
-    .add('wales-notice-type', 'walesNoticeType', notice.walesNoticeType);
-  addServiceRows(builder, t, req, 'notice-method', 'noticeMethods', notice.noticeMethods, details);
+    .add('wales-notice-type', 'walesNoticeType', claim.walesTypeOfNoticeServed);
+  addServiceRows(
+    builder,
+    t,
+    req,
+    'notice-method',
+    'noticeMethods',
+    noticeMethodsOf(claim),
+    noticeServiceDetailsOf(claim)
+  );
   const rows = builder
-    .add('arrears-at-notice', 'arrearsAtNoticeDate', money(readClaim(req).rentArrears?.arrearsAtNoticeDate))
+    .add('arrears-at-notice', 'arrearsAtNoticeDate', money(claim.rentArrears?.arrearsAtNoticeDate))
     .add(
       'notice-available',
       'noticeAvailable',
-      withDetail(yesNo(t, notice.noticeAvailable), notice.noticeUnavailableReason)
+      withDetail(yesNo(t, claim.notice_PrivateLandlordAbleToUploadDocument), claim.notice_UnableToUploadReason)
     )
-    .add('upload-notice', 'noticeDocuments', documents(notice.noticeDocuments))
+    .add('upload-notice', 'noticeDocuments', documents(claim.notice_Documents))
     .build();
   return { id: 'notice', title: t('makeAClaim:summary.cards.notice'), rows };
 }
@@ -728,25 +743,33 @@ export function rentStatementCard(req: Request): SummaryCard {
 
 export function circumstancesCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
-  const circumstances = readClaim(req).circumstances ?? {};
+  const claim = readClaim(req);
   // A blank answer says "Not answered", as on every other summary, though the page still counts as answered.
   const answerOf = (answer: string | undefined) => answer || undefined;
   const rows = new CardBuilder(req, t)
-    .add('defendant-circumstances', 'defendantCircumstances', answerOf(circumstances.defendantCircumstances))
-    .add('claimant-circumstances', 'claimantCircumstances', answerOf(circumstances.claimantCircumstances))
+    .add(
+      'defendant-circumstances',
+      'defendantCircumstances',
+      answerOf(claim.defendantCircumstances?.defendantCircumstancesInfo)
+    )
+    .add(
+      'claimant-circumstances',
+      'claimantCircumstances',
+      answerOf(claim.claimantCircumstances?.claimantCircumstancesDetails)
+    )
     .build();
   return { id: 'circumstances', title: t('makeAClaim:summary.cards.circumstances'), rows };
 }
 
 export function uploadDocumentsCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
-  const otherInformation = readClaim(req).otherInformation ?? {};
+  const claim = readClaim(req);
   const rows = new CardBuilder(req, t)
-    .add('upload-other-documents', 'otherDocuments', documents(otherInformation.otherDocuments))
+    .add('upload-other-documents', 'otherDocuments', documents(claim.otherDocuments))
     .add(
       'uploaded-documents',
       'uploadedDocumentChecklist',
-      (otherInformation.uploadedDocumentChecklist ?? []).map(item => valueOf(t, 'uploadedDocument', item) ?? '')
+      (claim.documentsYouveUploaded ?? []).map(item => valueOf(t, 'uploadedDocument', item) ?? '')
     )
     .build();
   return { id: 'uploadDocuments', title: t('makeAClaim:summary.cards.uploadDocuments'), rows };
@@ -768,16 +791,15 @@ function helpWithFeesCard(req: Request): SummaryCard {
 
 export function otherInformationCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
-  const otherInformation = readClaim(req).otherInformation ?? {};
+  const claim = readClaim(req);
+  const reasons = claim.additionalReasonsForPossession ?? {};
   const rows = new CardBuilder(req, t)
     .add(
       'other-reasons',
       'hasOtherReasons',
-      otherInformation.hasOtherReasons === 'YES'
-        ? [yesNo(t, 'YES') ?? '', otherInformation.otherReasonsDetail ?? '']
-        : yesNo(t, otherInformation.hasOtherReasons)
+      reasons.hasReasons === 'YES' ? [yesNo(t, 'YES') ?? '', reasons.reasons ?? ''] : yesNo(t, reasons.hasReasons)
     )
-    .add('general-application', 'generalApplicationIntent', yesNo(t, otherInformation.generalApplicationIntent))
+    .add('general-application', 'generalApplicationIntent', yesNo(t, claim.applicationWithClaim))
     .build();
   return { id: 'otherInformation', title: t('makeAClaim:summary.cards.otherInformation'), rows };
 }
@@ -785,7 +807,7 @@ export function otherInformationCard(req: Request): SummaryCard {
 /** The support the claimant asked for through Your Support, one line for each request. */
 function supportCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
-  const requests = (readClaim(req).otherInformation?.supportFlags?.details ?? [])
+  const requests = (readClaim(req).supportFlags?.details ?? [])
     .map(detail => detail.value)
     .filter(flag => flag.status?.toLowerCase() !== 'inactive')
     .map(flag => flag.subTypeValue || flag.name);
@@ -803,7 +825,7 @@ function supportCard(req: Request): SummaryCard {
 async function equalityCard(req: Request, ctx: CardContext): Promise<SummaryCard[]> {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const claim = readClaim(req);
-  const choice = claim.otherInformation?.equalityQuestionsChoice;
+  const choice = claim.equalityQuestionsChoice;
   const open = await ctx.equalityOpen(claim);
   if (!choice && !open) {
     return [];
@@ -823,9 +845,8 @@ async function equalityCard(req: Request, ctx: CardContext): Promise<SummaryCard
 
 function languageUsedCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
-  const otherInformation = readClaim(req).otherInformation ?? {};
   const rows = new CardBuilder(req, t)
-    .add('language-used', 'languageUsed', valueOf(t, 'languageUsed', otherInformation.languageUsed))
+    .add('language-used', 'languageUsed', valueOf(t, 'languageUsed', readClaim(req).languageUsed))
     .build();
   return { id: 'languageUsed', title: t('makeAClaim:summary.cards.languageUsed'), rows };
 }

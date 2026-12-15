@@ -237,6 +237,29 @@ export const NOTICE_METHODS = [
 
 export type NoticeMethod = (typeof NOTICE_METHODS)[number];
 
+/** The ways of serving notice as pcs-api's NoticeServedDetails names them: the permitted place under its own name. */
+export type NoticeServiceMethod = Exclude<NoticeMethod, 'PERMITTED_PLACE'> | 'DELIVERED_PERMITTED_PLACE';
+
+/** A way of serving notice as the how-served page names it, and as pcs-api keeps it. */
+export const toNoticeServiceMethod = (method: NoticeMethod): NoticeServiceMethod =>
+  method === 'PERMITTED_PLACE' ? 'DELIVERED_PERMITTED_PLACE' : method;
+
+export const fromNoticeServiceMethod = (method: NoticeServiceMethod): NoticeMethod =>
+  method === 'DELIVERED_PERMITTED_PLACE' ? 'PERMITTED_PLACE' : method;
+
+/** Where pcs-api keeps the date and details of each way of serving notice. */
+export const NOTICE_SERVED_METHOD_FIELDS: Record<
+  NoticeMethod,
+  { date: keyof NoticeServedFields; details?: keyof NoticeServedFields }
+> = {
+  FIRST_CLASS_POST: { date: 'notice_PostedDate' },
+  PERMITTED_PLACE: { date: 'notice_DeliveredDate' },
+  PERSONALLY_HANDED: { date: 'notice_HandedOverDate', details: 'notice_PersonName' },
+  EMAIL: { date: 'notice_EmailSentDate', details: 'notice_EmailAddress' },
+  OTHER_ELECTRONIC: { date: 'notice_OtherElectronicDate', details: 'notice_OtherElectronicExplanation' },
+  OTHER: { date: 'notice_OtherDate', details: 'notice_OtherExplanation' },
+};
+
 /** The date and details fields under each way of serving notice. */
 export const NOTICE_METHOD_DETAILS: Record<NoticeMethod, { date: string; details?: string }> = {
   FIRST_CLASS_POST: { date: 'postedDate' },
@@ -341,14 +364,64 @@ export interface GroundReason {
   reason?: string;
 }
 
-/** The England tenancy or licence, as pcs-api's shared TenancyLicenceDetails names its fields. */
-export interface TenancyLicenceDetails {
-  PrivateLandlordTypeOfTenancyLicence?: PrivateLandlordTypeOfTenancyLicence;
-  DetailsOfOtherTypeOfTenancyLicence?: string;
-  TenancyLicenceDate?: string;
-  HasCopyOfTenancyLicence?: YesNo;
-  ReasonsForNoTenancyLicenceDocuments?: string;
-  TenancyLicenceDocuments?: ClaimDocuments;
+/** The England tenancy or licence: pcs-api's shared TenancyLicenceDetails, unwrapped with its `tenancy_` prefix. */
+export interface TenancyLicenceFields {
+  tenancy_PrivateLandlordTypeOfTenancyLicence?: PrivateLandlordTypeOfTenancyLicence;
+  tenancy_DetailsOfOtherTypeOfTenancyLicence?: string;
+  tenancy_TenancyLicenceDate?: string;
+  tenancy_HasCopyOfTenancyLicence?: YesNo;
+  tenancy_ReasonsForNoTenancyLicenceDocuments?: string;
+  tenancy_TenancyLicenceDocuments?: ClaimDocuments;
+}
+
+/** A yes or no answer as CCD's YesOrNo sends it. */
+export type YesOrNo = 'Yes' | 'No';
+
+/** The notice served: pcs-api's shared NoticeServedDetails, unwrapped with its `notice_` prefix. */
+export interface NoticeServedFields {
+  notice_NoticeType?: NoticeType;
+  notice_OtherNoticeTypeDetails?: string;
+  notice_ServiceMethods?: NoticeServiceMethod[];
+  notice_PostedDate?: string;
+  notice_DeliveredDate?: string;
+  notice_PersonName?: string;
+  notice_HandedOverDate?: string;
+  notice_EmailAddress?: string;
+  notice_EmailSentDate?: string;
+  notice_OtherElectronicExplanation?: string;
+  notice_OtherElectronicDate?: string;
+  notice_OtherExplanation?: string;
+  notice_OtherDate?: string;
+  notice_PrivateLandlordAbleToUploadDocument?: YesNo;
+  notice_UnableToUploadReason?: string;
+  notice_Documents?: ClaimDocuments;
+}
+
+/** Every notice served field, which are all dropped once notice was not served. */
+export const NOTICE_SERVED_FIELDS: readonly (keyof NoticeServedFields)[] = [
+  'notice_NoticeType',
+  'notice_OtherNoticeTypeDetails',
+  'notice_ServiceMethods',
+  'notice_PostedDate',
+  'notice_DeliveredDate',
+  'notice_PersonName',
+  'notice_HandedOverDate',
+  'notice_EmailAddress',
+  'notice_EmailSentDate',
+  'notice_OtherElectronicExplanation',
+  'notice_OtherElectronicDate',
+  'notice_OtherExplanation',
+  'notice_OtherDate',
+  'notice_PrivateLandlordAbleToUploadDocument',
+  'notice_UnableToUploadReason',
+  'notice_Documents',
+];
+
+/** The statement of truth, as pcs-api's shared StatementOfTruthDetails holds it. */
+export interface StatementOfTruthDetails {
+  agreementClaimant?: 'BELIEVE_TRUE'[];
+  fullNameParty?: string;
+  positionParty?: string;
 }
 
 /** The Wales occupation contract or licence, as pcs-api's shared OccupationLicenceDetailsWales holds it. */
@@ -361,7 +434,7 @@ export interface OccupationLicenceDetailsWales {
   licenceDocuments?: ClaimDocuments;
 }
 
-export interface CitizenPossessionClaim {
+export interface CitizenPossessionClaim extends TenancyLicenceFields, NoticeServedFields {
   /** The section check your answers pages the claimant has continued from since last changing those answers. */
   confirmedSections?: string[];
   /** The version of the stored draft these answers were read from, which a save sends back. */
@@ -384,7 +457,6 @@ export interface CitizenPossessionClaim {
   additionalDefendants?: YesNo;
   /** Draft only: YES once the claimant has said there are no more defendants to add. */
   defendantsConfirmed?: YesNo;
-  tenancyLicenceDetails?: TenancyLicenceDetails;
   occupationLicenceDetailsWales?: OccupationLicenceDetailsWales;
   /** The Wales documents and landlord answers. */
   tenancy?: {
@@ -445,28 +517,13 @@ export interface CitizenPossessionClaim {
     regulatedGrounds?: RegulatedGround[];
     regulatedGroundReasons?: CcdCollectionItem<GroundReason>[];
   };
-  notice?: {
-    noticeServed?: YesNo;
-    noNoticeReason?: string;
-    noticeType?: NoticeType;
-    noticeTypeOther?: string;
-    /** Wales only: the notice served, typed in, for example Form RHW20. */
-    walesNoticeType?: string;
-    noticeMethods?: NoticeMethod[];
-    postedDate?: string;
-    deliveredDate?: string;
-    handedToName?: string;
-    handedDate?: string;
-    emailedTo?: string;
-    emailedDate?: string;
-    otherElectronicDetails?: string;
-    otherElectronicDate?: string;
-    otherMethodDetails?: string;
-    otherMethodDate?: string;
-    noticeAvailable?: YesNo;
-    noticeUnavailableReason?: string;
-    noticeDocuments?: ClaimDocuments;
-  };
+  /** England: whether notice was served, and why not. */
+  noticeServed?: YesOrNo;
+  noticeNotServedReason?: string;
+  /** Wales: whether notice was served, the notice served typed in, for example Form RHW20, and why it was not. */
+  walesNoticeServed?: YesOrNo;
+  walesTypeOfNoticeServed?: string;
+  walesNoticeStatement?: string;
   rentArrears?: {
     rentAmount?: string;
     rentFrequency?: RentFrequency;
@@ -486,35 +543,30 @@ export interface CitizenPossessionClaim {
     moneyJudgmentWanted?: YesNo;
     recoverySteps?: string;
   };
-  circumstances?: {
-    defendantCircumstances?: string;
-    claimantCircumstances?: string;
-    /** Draft only: that Save and continue was pressed on each page, so a blank answer still counts as answered. */
-    defendantCircumstancesAnswered?: YesNo;
-    claimantCircumstancesAnswered?: YesNo;
-  };
-  otherInformation?: {
-    otherDocuments?: ClaimDocuments;
-    /** Wales only: which documents the claimant says they have uploaded. */
-    uploadedDocumentChecklist?: UploadedDocumentChecklistItem[];
-    hasOtherReasons?: YesNo;
-    otherReasonsDetail?: string;
-    generalApplicationIntent?: YesNo;
-    languageUsed?: LanguageUsed;
-    supportFlags?: CcdFlags;
-    equalityQuestionsChoice?: EqualityQuestionsChoice;
-    pcqId?: string;
-  };
+  claimantCircumstances?: { claimantCircumstancesDetails?: string };
+  defendantCircumstances?: { defendantCircumstancesInfo?: string };
+  /** Draft only: that Save and continue was pressed on each page, so a blank answer still counts as answered. */
+  claimantCircumstancesAnswered?: YesNo;
+  defendantCircumstancesAnswered?: YesNo;
+  otherDocuments?: ClaimDocuments;
+  additionalReasonsForPossession?: { hasReasons?: YesNo; reasons?: string };
+  applicationWithClaim?: YesNo;
+  languageUsed?: LanguageUsed;
+  /** Wales only: which documents the claimant says they have uploaded. */
+  documentsYouveUploaded?: UploadedDocumentChecklistItem[];
+  supportFlags?: CcdFlags;
+  /** Draft only. */
+  equalityQuestionsChoice?: EqualityQuestionsChoice;
+  pcqId?: string;
   /** Whether the claim fee is to be paid with Help with Fees, named as pcs-api names a general application's answers. */
   helpWithFees?: {
     needHwf?: YesNo;
     appliedForHwf?: YesNo;
     hwfReference?: string;
   };
+  statementOfTruth?: StatementOfTruthDetails;
+  /** Read only: set by pcs-api in the case view after submit; anything sent here is dropped. */
   submission?: {
-    statementOfTruthAgreed?: YesNo;
-    statementOfTruthFullName?: string;
-    statementOfTruthPosition?: string;
     serviceRequestReference?: string;
     feeAmount?: string;
     paymentStatus?: 'PAID' | 'NOT_PAID' | 'PARTIALLY_PAID';
@@ -537,9 +589,39 @@ export function isOtherTenancyClaim(claim: CitizenPossessionClaim): boolean {
     : tenancyTypeOf(claim) === 'OTHER';
 }
 
+/** Whether notice was served, in England or in Wales, as a YES or NO. */
+export function noticeServedOf(claim: CitizenPossessionClaim): YesNo | undefined {
+  const served = isWalesClaimData(claim) ? claim.walesNoticeServed : claim.noticeServed;
+  return served === undefined ? undefined : served === 'Yes' ? 'YES' : 'NO';
+}
+
+/** The reason notice was not served, in England or in Wales. */
+export function noNoticeReasonOf(claim: CitizenPossessionClaim): string | undefined {
+  return isWalesClaimData(claim) ? claim.walesNoticeStatement : claim.noticeNotServedReason;
+}
+
+/** The ways the notice was served, as the how-served page names them. */
+export function noticeMethodsOf(claim: CitizenPossessionClaim): NoticeMethod[] | undefined {
+  return claim.notice_ServiceMethods?.map(fromNoticeServiceMethod);
+}
+
+/** The date and details of each way the notice was served, under the names the how-served page gives them. */
+export function noticeServiceDetailsOf(claim: CitizenPossessionClaim): Record<string, string | undefined> {
+  const details: Record<string, string | undefined> = {};
+  for (const method of NOTICE_METHODS) {
+    const kept = NOTICE_SERVED_METHOD_FIELDS[method];
+    const asked = NOTICE_METHOD_DETAILS[method];
+    details[asked.date] = claim[kept.date] as string | undefined;
+    if (asked.details && kept.details) {
+      details[asked.details] = claim[kept.details] as string | undefined;
+    }
+  }
+  return details;
+}
+
 /** The tenancy type page's answer for the England tenancy pcs-api keeps. */
 export function tenancyTypeOf(claim: CitizenPossessionClaim): CitizenTenancyType | undefined {
-  const type = claim.tenancyLicenceDetails?.PrivateLandlordTypeOfTenancyLicence;
+  const type = claim.tenancy_PrivateLandlordTypeOfTenancyLicence;
   return (Object.keys(TENANCY_TYPE_VALUES) as CitizenTenancyType[]).find(key => TENANCY_TYPE_VALUES[key] === type);
 }
 

@@ -90,21 +90,21 @@ describe('normaliseClaim for the rent arrears answers', () => {
 
   it('drops the arrears at the notice date once notice is not served', () => {
     const claim: CitizenPossessionClaim = {
-      notice: { noticeServed: 'NO' },
+      noticeServed: 'No',
       rentArrears: { rentAmount: '100000', arrearsAtNoticeDate: '50000' },
     };
     expect(normaliseClaim(claim).rentArrears).toEqual({ rentAmount: '100000' });
   });
 
   it('keeps the arrears at the time notice was served only when notice was served for a rent arrears ground', () => {
-    const claim = (noticeServed: 'YES' | 'NO', hasRentArrearsGrounds: 'YES' | 'NO'): CitizenPossessionClaim => ({
+    const claim = (noticeServed: 'Yes' | 'No', hasRentArrearsGrounds: 'YES' | 'NO'): CitizenPossessionClaim => ({
       grounds: { hasRentArrearsGrounds, rentArrearsGrounds: ['GROUND_8'] },
-      notice: { noticeServed },
+      noticeServed,
       rentArrears: { rentAmount: '1', arrearsAtNoticeDate: '300000' },
     });
 
-    expect(normaliseClaim(claim('YES', 'YES')).rentArrears?.arrearsAtNoticeDate).toBe('300000');
-    expect(normaliseClaim(claim('NO', 'YES')).rentArrears?.arrearsAtNoticeDate).toBeUndefined();
-    expect(normaliseClaim(claim('YES', 'NO')).rentArrears?.arrearsAtNoticeDate).toBeUndefined();
+    expect(normaliseClaim(claim('Yes', 'YES')).rentArrears?.arrearsAtNoticeDate).toBe('300000');
+    expect(normaliseClaim(claim('No', 'YES')).rentArrears?.arrearsAtNoticeDate).toBeUndefined();
+    expect(normaliseClaim(claim('Yes', 'NO')).rentArrears?.arrearsAtNoticeDate).toBeUndefined();
   });
 });

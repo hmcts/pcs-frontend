@@ -44,22 +44,18 @@ const ANSWERED_CLAIM = {
   helpWithFees: { needHwf: 'NO' },
   additionalDefendants: 'NO',
   defendantsConfirmed: 'YES',
-  tenancyLicenceDetails: {
-    PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
-    TenancyLicenceDate: '2018-01-15',
-    HasCopyOfTenancyLicence: 'NO',
-    ReasonsForNoTenancyLicenceDocuments: 'Lost in a flood',
-  },
+  tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+  tenancy_TenancyLicenceDate: '2018-01-15',
+  tenancy_HasCopyOfTenancyLicence: 'NO',
+  tenancy_ReasonsForNoTenancyLicenceDocuments: 'Lost in a flood',
   grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'NO' },
-  notice: {
-    noticeServed: 'YES',
-    noticeType: 'NOTICE_SEEKING_POSSESSION',
-    noticeMethods: ['PERSONALLY_HANDED'],
-    handedToName: 'Brad Dolan',
-    handedDate: '2026-06-09',
-    noticeAvailable: 'NO',
-    noticeUnavailableReason: 'Lost',
-  },
+  noticeServed: 'Yes',
+  notice_NoticeType: 'NOTICE_SEEKING_POSSESSION',
+  notice_ServiceMethods: ['PERSONALLY_HANDED'],
+  notice_PersonName: 'Brad Dolan',
+  notice_HandedOverDate: '2026-06-09',
+  notice_PrivateLandlordAbleToUploadDocument: 'NO',
+  notice_UnableToUploadReason: 'Lost',
   rentArrears: {
     rentAmount: '100000',
     rentFrequency: 'MONTHLY',
@@ -69,18 +65,14 @@ const ANSWERED_CLAIM = {
     moneyJudgmentWanted: 'NO',
     recoverySteps: 'Sent two letters',
   },
-  circumstances: {
-    defendantCircumstances: '',
-    claimantCircumstances: '',
-    defendantCircumstancesAnswered: 'YES',
-    claimantCircumstancesAnswered: 'YES',
-  },
-  otherInformation: {
-    otherDocuments: [],
-    hasOtherReasons: 'NO',
-    generalApplicationIntent: 'NO',
-    languageUsed: 'ENGLISH',
-  },
+  defendantCircumstances: { defendantCircumstancesInfo: '' },
+  claimantCircumstances: { claimantCircumstancesDetails: '' },
+  defendantCircumstancesAnswered: 'YES',
+  claimantCircumstancesAnswered: 'YES',
+  otherDocuments: [],
+  applicationWithClaim: 'NO',
+  languageUsed: 'ENGLISH',
+  additionalReasonsForPossession: { hasReasons: 'NO' },
 };
 
 const STATEMENT_DOCUMENTS = [{ value: { document: { document_filename: 'statement.pdf' } } }];
@@ -141,7 +133,7 @@ describe('submitting the claim', () => {
     expect(ccd.draftSaves.at(-1)).toMatchObject({
       event_data: {
         citizenPossessionClaim: {
-          submission: { statementOfTruthAgreed: 'YES', statementOfTruthFullName: 'Billy Wright' },
+          statementOfTruth: { agreementClaimant: ['BELIEVE_TRUE'], fullNameParty: 'Billy Wright' },
           claimant: { firstName: 'Billy' },
         },
       },
@@ -261,11 +253,8 @@ describe('submitting the claim', () => {
 
   describe('the equality card on the final check your answers page', () => {
     const FLAGS = { 'release-1.3-enabled': true, 'cui-pcq-enabled': true };
-    const equalityCard = async (otherInformation?: Record<string, unknown>) => {
-      givenClaim({
-        ...COMPLETE_CLAIM,
-        otherInformation: { ...COMPLETE_CLAIM.otherInformation, ...otherInformation },
-      });
+    const equalityCard = async (equality?: Record<string, unknown>) => {
+      givenClaim({ ...COMPLETE_CLAIM, ...equality });
       const document = new JSDOM((await app.get(claimPath('check-your-answers'))).text).window.document;
       const card = [...document.querySelectorAll('.govuk-summary-card')].find(
         element =>
@@ -368,8 +357,11 @@ describe('submitting the claim', () => {
         noElectricalInstallationConditionReason: 'Not inspected',
         ...WALES_LANDLORD_ANSWERS,
       },
-      notice: { ...COMPLETE_CLAIM.notice, noticeType: undefined, walesNoticeType: 'Form RHW20' },
-      otherInformation: { ...COMPLETE_CLAIM.otherInformation, uploadedDocumentChecklist: ['NOTICE_SERVED'] },
+      noticeServed: undefined,
+      walesNoticeServed: 'Yes',
+      notice_NoticeType: undefined,
+      walesTypeOfNoticeServed: 'Form RHW20',
+      documentsYouveUploaded: ['NOTICE_SERVED'],
       grounds: { hasRentArrearsGrounds: 'YES', walesDiscretionaryGrounds: ['RENT_ARREARS_S157'] },
       confirmedSections: [...ALL_SECTION_CYAS, 'wales-documents-cya'],
     });
@@ -458,14 +450,11 @@ describe('the final check your answers page, submit and pay', () => {
       app = await bootMakeAClaim();
       givenClaim({
         ...COMPLETE_CLAIM,
-        tenancyLicenceDetails: {
-          ...COMPLETE_CLAIM.tenancyLicenceDetails,
-          HasCopyOfTenancyLicence: 'YES',
-          ReasonsForNoTenancyLicenceDocuments: undefined,
-          TenancyLicenceDocuments: [
-            { id: 'd1', value: { document_filename: 'agreement.pdf', document_url: 'u', document_binary_url: 'b' } },
-          ],
-        },
+        tenancy_HasCopyOfTenancyLicence: 'YES',
+        tenancy_ReasonsForNoTenancyLicenceDocuments: undefined,
+        tenancy_TenancyLicenceDocuments: [
+          { id: 'd1', value: { document_filename: 'agreement.pdf', document_url: 'u', document_binary_url: 'b' } },
+        ],
       });
       const tenancy = await rowsOf(claimPath('tenancy-cya'));
       expect(tenancy.get('Can you upload a copy of the tenancy or licence agreement?')).toBe('Yes | agreement.pdf');
@@ -480,15 +469,12 @@ describe('the final check your answers page, submit and pay', () => {
       app = await bootMakeAClaim();
       givenClaim({
         ...ANSWERED_CLAIM,
-        notice: {
-          ...ANSWERED_CLAIM.notice,
-          noticeMethods: ['FIRST_CLASS_POST'],
-          postedDate: '2026-05-12',
-          noticeAvailable: 'YES',
-          noticeDocuments: [
-            { id: 'n1', value: { document_filename: 'notice.pdf', document_url: 'u', document_binary_url: 'b' } },
-          ],
-        },
+        notice_ServiceMethods: ['FIRST_CLASS_POST'],
+        notice_PostedDate: '2026-05-12',
+        notice_PrivateLandlordAbleToUploadDocument: 'YES',
+        notice_Documents: [
+          { id: 'n1', value: { document_filename: 'notice.pdf', document_url: 'u', document_binary_url: 'b' } },
+        ],
       });
       const rows = await rowsOf(claimPath('notice-cya'));
       expect(rows.get('When was the document posted?')).toBe('12 May 2026');
@@ -542,9 +528,9 @@ describe('the final check your answers page, submit and pay', () => {
     app = await bootMakeAClaim();
     givenClaim(SUBMITTABLE);
     await app.post(claimPath('check-your-answers'), { ...SIGNED, action: 'saveForLater' });
-    expect(storedClaim().submission).toMatchObject({
-      statementOfTruthAgreed: 'YES',
-      statementOfTruthFullName: 'Billy Wright',
+    expect(storedClaim().statementOfTruth).toMatchObject({
+      agreementClaimant: ['BELIEVE_TRUE'],
+      fullNameParty: 'Billy Wright',
     });
     expect(ccd.submissions).toEqual([]);
   });
@@ -757,10 +743,10 @@ describe('build observation fixes', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...COMPLETE_CLAIM,
-      submission: {
-        statementOfTruthAgreed: 'YES',
-        statementOfTruthFullName: 'Billy Wright',
-        statementOfTruthPosition: 'Director',
+      statementOfTruth: {
+        agreementClaimant: ['BELIEVE_TRUE'],
+        fullNameParty: 'Billy Wright',
+        positionParty: 'Director',
       },
     });
     const document = await page(claimPath('check-your-answers'));

@@ -365,13 +365,13 @@ describe('the Wales private landlord questions and where a claim cannot continue
 
   it('asks a Wales claim to type the notice served, and why there is no notice in Wales terms', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...WALES_CLAIM, notice: { noticeServed: 'YES' } });
+    givenClaim({ ...WALES_CLAIM, walesNoticeServed: 'Yes' });
 
     expect(text((await app.get(claimPath('wales-notice-type'))).text)).toContain('For example, Form RHW20');
     expect((await app.post(claimPath('wales-notice-type'), { walesNoticeType: 'Form RHW20' })).location).toMatch(
       toStep('notice-method')
     );
-    expect(storedClaim().notice.walesNoticeType).toBe('Form RHW20');
+    expect(storedClaim().walesTypeOfNoticeServed).toBe('Form RHW20');
     expect(text((await app.get(claimPath('notice-served'))).text)).toContain(
       'I am a landlord under a tenancy or licence which is not an occupation contract because:'
     );
@@ -519,7 +519,7 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
     await app.post(claimPath('uploaded-documents'), {
       uploadedDocumentChecklist: ['NOTICE_SERVED', 'DEPOSIT_SCHEME', 'NOT_A_DOCUMENT'],
     });
-    expect(storedClaim().otherInformation.uploadedDocumentChecklist).toEqual(['NOTICE_SERVED', 'DEPOSIT_SCHEME']);
+    expect(storedClaim().documentsYouveUploaded).toEqual(['NOTICE_SERVED', 'DEPOSIT_SCHEME']);
   });
 
   it('lists the Wales grounds, discretionary first, in place of the England ones', async () => {
@@ -634,12 +634,10 @@ describe('the mandatory documents and grounds for a property in Wales', () => {
 describe('grounds for possession on an Other occupation contract in Wales', () => {
   const OTHER = {
     eligibility: ELIGIBILITY,
-    tenancyLicenceDetails: {
-      PrivateLandlordTypeOfTenancyLicence: 'OTHER',
-      DetailsOfOtherTypeOfTenancyLicence: 'Company let',
-      TenancyLicenceDate: '2018-01-15',
-      HasCopyOfTenancyLicence: 'NO',
-    },
+    tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER',
+    tenancy_DetailsOfOtherTypeOfTenancyLicence: 'Company let',
+    tenancy_TenancyLicenceDate: '2018-01-15',
+    tenancy_HasCopyOfTenancyLicence: 'NO',
   };
   const WALES_OTHER = {
     eligibility: { ...ELIGIBILITY, legislativeCountry: 'Wales' },

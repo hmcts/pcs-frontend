@@ -20,13 +20,13 @@ export const step: StepDefinition = createMakeAClaimStep({
       return undefined;
     }
     const caseReference = caseReferenceOf(req);
-    const otherInformation = readClaim(req).otherInformation;
-    if (otherInformation?.pcqId && otherInformation.equalityQuestionsChoice !== 'CONTINUE') {
+    const claim = readClaim(req);
+    if (claim.pcqId && claim.equalityQuestionsChoice !== 'CONTINUE') {
       try {
         await saveClaimDraft(
           req,
-          answeredClaim(req, claim => {
-            claim.otherInformation = { ...claim.otherInformation, equalityQuestionsChoice: 'CONTINUE' };
+          answeredClaim(req, answered => {
+            answered.equalityQuestionsChoice = 'CONTINUE';
           })
         );
       } catch (error) {

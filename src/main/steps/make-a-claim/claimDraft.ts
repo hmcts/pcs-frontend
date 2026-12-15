@@ -13,7 +13,8 @@ import { ccdCaseService } from '@services/ccdCaseService';
 import {
   type CitizenPossessionClaim,
   ESTATE_MANAGEMENT_GROUND,
-  NOTICE_METHOD_DETAILS,
+  NOTICE_SERVED_FIELDS,
+  NOTICE_SERVED_METHOD_FIELDS,
   type NoticeMethod,
   OTHER_GROUND,
   WALES_RENT_ARREARS_GROUNDS,
@@ -24,6 +25,8 @@ import {
   isOtherTenancyClaim,
   isRegulatedClaim,
   isWalesClaimData,
+  noticeMethodsOf,
+  noticeServedOf,
   otherTenancyGroundsNeedingReasons,
   walesMandatoryGroundsOffered,
 } from '@services/citizenPossessionClaim.interface';
@@ -167,14 +170,48 @@ function normaliseWalesLandlordAnswers(tenancy: Tenancy): void {
   }
 }
 
+/** The notice answers of the other country, and every notice detail once notice was not served, are dropped. */
+function normaliseNotice(normalised: CitizenPossessionClaim): void {
+  const otherCountry: (keyof CitizenPossessionClaim)[] = isWalesClaimData(normalised)
+    ? ['noticeServed', 'noticeNotServedReason', 'notice_NoticeType', 'notice_OtherNoticeTypeDetails']
+    : ['walesNoticeServed', 'walesTypeOfNoticeServed', 'walesNoticeStatement'];
+  otherCountry.forEach(field => delete normalised[field]);
+  if (noticeServedOf(normalised) === 'NO') {
+    [...NOTICE_SERVED_FIELDS, 'walesTypeOfNoticeServed' as const].forEach(field => delete normalised[field]);
+    return;
+  }
+  delete normalised.noticeNotServedReason;
+  delete normalised.walesNoticeStatement;
+  const methods = noticeMethodsOf(normalised);
+  if (methods) {
+    for (const [method, { date, details }] of Object.entries(NOTICE_SERVED_METHOD_FIELDS)) {
+      if (!methods.includes(method as NoticeMethod)) {
+        delete normalised[date];
+        if (details) {
+          delete normalised[details];
+        }
+      }
+    }
+  }
+  if (normalised.notice_NoticeType && normalised.notice_NoticeType !== 'OTHER') {
+    delete normalised.notice_OtherNoticeTypeDetails;
+  }
+  if (normalised.notice_PrivateLandlordAbleToUploadDocument === 'NO') {
+    delete normalised.notice_Documents;
+  }
+  if (normalised.notice_PrivateLandlordAbleToUploadDocument === 'YES') {
+    delete normalised.notice_UnableToUploadReason;
+  }
+}
+
 /**
  * Drops answers a later change made unreachable, so the saved claim never holds details for a question the
  * claimant no longer sees.
  */
 export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossessionClaim {
   const normalised = cloneDeep(claim);
-  const { claimant, tenancy, grounds, notice, otherInformation } = normalised;
-  const { tenancyLicenceDetails: tenancyLicence, occupationLicenceDetailsWales: occupationLicence } = normalised;
+  const { claimant, tenancy, grounds } = normalised;
+  const { occupationLicenceDetailsWales: occupationLicence } = normalised;
 
   if (claimant?.clientClaimantType === 'INDIVIDUAL') {
     delete claimant.organisationName;
@@ -221,16 +258,16 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
     delete claimant.phoneNumber;
   }
   if (
-    tenancyLicence?.PrivateLandlordTypeOfTenancyLicence &&
-    tenancyLicence.PrivateLandlordTypeOfTenancyLicence !== 'OTHER'
+    normalised.tenancy_PrivateLandlordTypeOfTenancyLicence &&
+    normalised.tenancy_PrivateLandlordTypeOfTenancyLicence !== 'OTHER'
   ) {
-    delete tenancyLicence.DetailsOfOtherTypeOfTenancyLicence;
+    delete normalised.tenancy_DetailsOfOtherTypeOfTenancyLicence;
   }
-  if (tenancyLicence?.HasCopyOfTenancyLicence === 'NO') {
-    delete tenancyLicence.TenancyLicenceDocuments;
+  if (normalised.tenancy_HasCopyOfTenancyLicence === 'NO') {
+    delete normalised.tenancy_TenancyLicenceDocuments;
   }
-  if (tenancyLicence?.HasCopyOfTenancyLicence === 'YES') {
-    delete tenancyLicence.ReasonsForNoTenancyLicenceDocuments;
+  if (normalised.tenancy_HasCopyOfTenancyLicence === 'YES') {
+    delete normalised.tenancy_ReasonsForNoTenancyLicenceDocuments;
   }
   if (occupationLicence?.occupationLicenceTypeWales && occupationLicence.occupationLicenceTypeWales !== 'OTHER') {
     delete occupationLicence.otherLicenceTypeDetails;
@@ -332,38 +369,9 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
     delete grounds.otherGroundsDetails;
     delete grounds.groundReasons;
   }
-  if (notice?.noticeServed === 'NO') {
-    normalised.notice = { noticeServed: 'NO', noNoticeReason: notice.noNoticeReason };
-  }
-  if (rentArrears && (notice?.noticeServed === 'NO' || !claimsRentArrears(normalised))) {
+  normaliseNotice(normalised);
+  if (rentArrears && (noticeServedOf(normalised) === 'NO' || !claimsRentArrears(normalised))) {
     delete rentArrears.arrearsAtNoticeDate;
-  }
-  if (notice?.noticeMethods) {
-    const details = notice as Record<string, unknown>;
-    for (const [method, { date, details: detail }] of Object.entries(NOTICE_METHOD_DETAILS)) {
-      if (!notice.noticeMethods.includes(method as NoticeMethod)) {
-        delete details[date];
-        if (detail) {
-          delete details[detail];
-        }
-      }
-    }
-  }
-  if (notice?.noticeType && notice.noticeType !== 'OTHER') {
-    delete notice.noticeTypeOther;
-  }
-  // England and Wales ask different notice types, so a change of country drops the other country's answer
-  if (notice && isWalesClaimData(normalised)) {
-    delete notice.noticeType;
-    delete notice.noticeTypeOther;
-  } else if (notice) {
-    delete notice.walesNoticeType;
-  }
-  if (notice?.noticeAvailable === 'NO') {
-    delete notice.noticeDocuments;
-  }
-  if (notice?.noticeAvailable === 'YES') {
-    delete notice.noticeUnavailableReason;
   }
   if (rentArrears) {
     delete rentArrears.otherFrequencyDetails;
@@ -393,8 +401,8 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   if (rentArrears?.proofType) {
     keepOnlyProof(rentArrears);
   }
-  if (otherInformation?.hasOtherReasons === 'NO') {
-    delete otherInformation.otherReasonsDetail;
+  if (normalised.additionalReasonsForPossession?.hasReasons === 'NO') {
+    delete normalised.additionalReasonsForPossession.reasons;
   }
   const helpWithFees = normalised.helpWithFees;
   if (helpWithFees && helpWithFees.needHwf !== 'YES') {

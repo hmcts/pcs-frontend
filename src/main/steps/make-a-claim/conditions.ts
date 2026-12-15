@@ -11,6 +11,7 @@ import {
   isExcludedClaim,
   isOtherTenancyClaim,
   isRegulatedClaim,
+  noticeServedOf,
 } from '@services/citizenPossessionClaim.interface';
 
 export const isIndividual = (req: Request): boolean => readClaim(req).claimant?.clientClaimantType === 'INDIVIDUAL';
@@ -28,7 +29,7 @@ export const hasTenancyAgreement = (req: Request): boolean => {
   return (
     (isWalesClaim(req)
       ? claim.occupationLicenceDetailsWales?.hasCopyOfLicence
-      : claim.tenancyLicenceDetails?.HasCopyOfTenancyLicence) === 'YES'
+      : claim.tenancy_HasCopyOfTenancyLicence) === 'YES'
   );
 };
 
@@ -76,7 +77,7 @@ export const hasWalesDocument =
   (req: Request): boolean =>
     isWalesClaim(req) && readClaim(req).tenancy?.[answer] === 'YES';
 
-export const noticeServed = (req: Request): boolean => readClaim(req).notice?.noticeServed === 'YES';
+export const noticeServed = (req: Request): boolean => noticeServedOf(readClaim(req)) === 'YES';
 
 /** England chooses the type of notice served; Wales types it in, for example Form RHW20. */
 export const asksEnglandNoticeType = (req: Request): boolean => isEnglandClaim(req) && noticeServed(req);
@@ -85,7 +86,7 @@ export const asksWalesNoticeType = (req: Request): boolean => isWalesClaim(req) 
 
 /** England warns the claimant that notice should be served when it has not been. */
 export const asksNoticeWarning = (req: Request): boolean =>
-  isEnglandClaim(req) && readClaim(req).notice?.noticeServed === 'NO';
+  isEnglandClaim(req) && noticeServedOf(readClaim(req)) === 'NO';
 
 /** The rent arrears at the time notice was served are asked when notice was served and rent arrears are claimed. */
 export const asksArrearsAtNotice = (req: Request): boolean => noticeServed(req) && claimsRentArrears(readClaim(req));
@@ -122,7 +123,7 @@ export const hasHmoLicenceCopy = (req: Request): boolean =>
   isHouseInMultipleOccupation(req) && readClaim(req).tenancy?.hmoLicenceAvailable === 'YES';
 
 export const hasNoticeCopy = (req: Request): boolean =>
-  noticeServed(req) && readClaim(req).notice?.noticeAvailable === 'YES';
+  noticeServed(req) && readClaim(req).notice_PrivateLandlordAbleToUploadDocument === 'YES';
 
 const rentArrearsOf = (req: Request) => readClaim(req).rentArrears;
 

@@ -59,9 +59,9 @@ describe('the tenancy and grounds pages', () => {
     ['tenancy-details', {}, 'tenancy-type'],
     ['tenancy-type', {}, 'tenancy-start-date'],
     ['tenancy-start-date', {}, 'tenancy-agreement'],
-    ['tenancy-agreement', { tenancyLicenceDetails: { HasCopyOfTenancyLicence: 'YES' } }, 'upload-tenancy-agreement'],
-    ['tenancy-agreement', { tenancyLicenceDetails: { HasCopyOfTenancyLicence: 'NO' } }, 'rent-arrears-claim'],
-    ['upload-tenancy-agreement', { tenancyLicenceDetails: { HasCopyOfTenancyLicence: 'YES' } }, 'rent-arrears-claim'],
+    ['tenancy-agreement', { tenancy_HasCopyOfTenancyLicence: 'YES' }, 'upload-tenancy-agreement'],
+    ['tenancy-agreement', { tenancy_HasCopyOfTenancyLicence: 'NO' }, 'rent-arrears-claim'],
+    ['upload-tenancy-agreement', { tenancy_HasCopyOfTenancyLicence: 'YES' }, 'rent-arrears-claim'],
     ['rent-arrears-claim', { grounds: { hasRentArrearsGrounds: 'YES' } }, 'rent-arrears-grounds'],
     ['rent-arrears-claim', { grounds: { hasRentArrearsGrounds: 'NO' } }, 'other-grounds'],
     ['rent-arrears-grounds', { grounds: { hasRentArrearsGrounds: 'YES' } }, 'other-grounds-claim'],
@@ -81,13 +81,13 @@ describe('the tenancy and grounds pages', () => {
 
   it('goes back to the page before, skipping the pages not asked', async () => {
     const owedRent: CitizenPossessionClaim = {
-      tenancyLicenceDetails: { HasCopyOfTenancyLicence: 'YES' },
+      tenancy_HasCopyOfTenancyLicence: 'YES',
       grounds: { hasRentArrearsGrounds: 'YES', hasOtherGrounds: 'YES' },
     };
     await expect(previous(owedRent, 'rent-arrears-claim')).resolves.toBe('upload-tenancy-agreement');
     await expect(previous(owedRent, 'other-grounds')).resolves.toBe('other-grounds-claim');
     const notOwed: CitizenPossessionClaim = {
-      tenancyLicenceDetails: { HasCopyOfTenancyLicence: 'NO' },
+      tenancy_HasCopyOfTenancyLicence: 'NO',
       grounds: { hasRentArrearsGrounds: 'NO' },
     };
     await expect(previous(notOwed, 'rent-arrears-claim')).resolves.toBe('tenancy-agreement');
@@ -96,7 +96,8 @@ describe('the tenancy and grounds pages', () => {
 
   describe('on an excluded tenancy', () => {
     const excluded = (grounds: CitizenPossessionClaim['grounds'] = {}): CitizenPossessionClaim => ({
-      tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY', HasCopyOfTenancyLicence: 'NO' },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY',
+      tenancy_HasCopyOfTenancyLicence: 'NO',
       grounds,
     });
 
@@ -123,11 +124,9 @@ describe('the tenancy and grounds pages', () => {
 
   describe('on an Other tenancy', () => {
     const other = (grounds: CitizenPossessionClaim['grounds'] = {}): CitizenPossessionClaim => ({
-      tenancyLicenceDetails: {
-        PrivateLandlordTypeOfTenancyLicence: 'OTHER',
-        DetailsOfOtherTypeOfTenancyLicence: 'Company let',
-        HasCopyOfTenancyLicence: 'NO',
-      },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER',
+      tenancy_DetailsOfOtherTypeOfTenancyLicence: 'Company let',
+      tenancy_HasCopyOfTenancyLicence: 'NO',
       grounds,
     });
 
@@ -156,10 +155,8 @@ describe('the tenancy and grounds pages', () => {
 
   describe('on a regulated tenancy', () => {
     const regulated = (grounds: CitizenPossessionClaim['grounds'] = {}): CitizenPossessionClaim => ({
-      tenancyLicenceDetails: {
-        PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
-        HasCopyOfTenancyLicence: 'NO',
-      },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
+      tenancy_HasCopyOfTenancyLicence: 'NO',
       grounds,
     });
 
@@ -194,10 +191,8 @@ describe('the tenancy and grounds pages', () => {
         previous(
           {
             ...regulated(),
-            tenancyLicenceDetails: {
-              PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
-              HasCopyOfTenancyLicence: 'YES',
-            },
+            tenancy_PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
+            tenancy_HasCopyOfTenancyLicence: 'YES',
           },
           'regulated-grounds'
         )
@@ -245,45 +240,41 @@ describe('the notice questions', () => {
   const wales = { eligibility: { legislativeCountry: 'Wales' as const } };
 
   it('asks England for the type of notice and Wales to type it in, then how it was served', async () => {
-    await expect(next({ notice: { noticeServed: 'YES' } }, 'notice-served')).resolves.toBe('notice-type');
-    await expect(next({ ...wales, notice: { noticeServed: 'YES' } }, 'notice-served')).resolves.toBe(
-      'wales-notice-type'
-    );
-    await expect(next({ notice: { noticeServed: 'YES' } }, 'notice-type')).resolves.toBe('notice-method');
-    await expect(next({ ...wales, notice: { noticeServed: 'YES' } }, 'wales-notice-type')).resolves.toBe(
-      'notice-method'
-    );
+    await expect(next({ noticeServed: 'Yes' }, 'notice-served')).resolves.toBe('notice-type');
+    await expect(next({ ...wales, walesNoticeServed: 'Yes' }, 'notice-served')).resolves.toBe('wales-notice-type');
+    await expect(next({ noticeServed: 'Yes' }, 'notice-type')).resolves.toBe('notice-method');
+    await expect(next({ ...wales, walesNoticeServed: 'Yes' }, 'wales-notice-type')).resolves.toBe('notice-method');
   });
 
   it('asks for the copy only when there is one, and skips the rest when notice was not served', async () => {
-    const served = { noticeServed: 'YES' as const };
-    await expect(next({ notice: { ...served, noticeAvailable: 'YES' } }, 'notice-available')).resolves.toBe(
-      'upload-notice'
-    );
-    await expect(next({ notice: { ...served, noticeAvailable: 'NO' } }, 'notice-available')).resolves.toBe(
-      'notice-cya'
-    );
-    await expect(next({ notice: { noticeServed: 'NO' } }, 'notice-served')).resolves.toBe('notice-warning');
-    await expect(next({ ...wales, notice: { noticeServed: 'NO' } }, 'notice-served')).resolves.toBe('notice-cya');
-    await expect(next({ notice: { noticeServed: 'NO' } }, 'notice-warning')).resolves.toBe('notice-cya');
+    const served = { noticeServed: 'Yes' as const };
+    await expect(
+      next({ ...served, notice_PrivateLandlordAbleToUploadDocument: 'YES' }, 'notice-available')
+    ).resolves.toBe('upload-notice');
+    await expect(
+      next({ ...served, notice_PrivateLandlordAbleToUploadDocument: 'NO' }, 'notice-available')
+    ).resolves.toBe('notice-cya');
+    await expect(next({ noticeServed: 'No' }, 'notice-served')).resolves.toBe('notice-warning');
+    await expect(next({ ...wales, walesNoticeServed: 'No' }, 'notice-served')).resolves.toBe('notice-cya');
+    await expect(next({ noticeServed: 'No' }, 'notice-warning')).resolves.toBe('notice-cya');
   });
 
   describe('the notice section', () => {
-    const served = { notice: { noticeServed: 'YES' as const } };
+    const served = { noticeServed: 'Yes' as const };
     const rentArrears = { ...served, grounds: { hasRentArrearsGrounds: 'YES' as const } };
 
     it('warns that notice should be served after No, in England only', () => {
-      expect(visible({ notice: { noticeServed: 'NO' } }, 'notice-warning')).toBe(true);
+      expect(visible({ noticeServed: 'No' }, 'notice-warning')).toBe(true);
       expect(visible(served, 'notice-warning')).toBe(false);
-      expect(visible({ ...wales, notice: { noticeServed: 'NO' } }, 'notice-warning')).toBe(false);
+      expect(visible({ ...wales, walesNoticeServed: 'No' }, 'notice-warning')).toBe(false);
     });
 
     it('asks the arrears at the time notice was served only when notice was served for a rent arrears ground', () => {
       expect(visible(rentArrears, 'arrears-at-notice')).toBe(true);
       expect(visible(served, 'arrears-at-notice')).toBe(false);
-      expect(
-        visible({ grounds: { hasRentArrearsGrounds: 'YES' }, notice: { noticeServed: 'NO' } }, 'arrears-at-notice')
-      ).toBe(false);
+      expect(visible({ grounds: { hasRentArrearsGrounds: 'YES' }, noticeServed: 'No' }, 'arrears-at-notice')).toBe(
+        false
+      );
     });
 
     it('asks the arrears after how notice was served and before whether a copy can be uploaded', async () => {

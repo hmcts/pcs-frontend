@@ -19,10 +19,8 @@ describe('normaliseClaim for a property in Wales', () => {
   it('drops the Wales grounds on an Other tenancy, and the rent arrears without the rent arrears ground', () => {
     expect(
       normaliseClaim({
-        tenancyLicenceDetails: {
-          PrivateLandlordTypeOfTenancyLicence: 'OTHER',
-          DetailsOfOtherTypeOfTenancyLicence: 'Company let',
-        },
+        tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER',
+        tenancy_DetailsOfOtherTypeOfTenancyLicence: 'Company let',
         grounds: { walesDiscretionaryGrounds: ['RENT_ARREARS_S157'], otherTenancyGrounds: ['ANTI_SOCIAL'] },
       }).grounds
     ).toEqual({ otherTenancyGrounds: ['ANTI_SOCIAL'] });

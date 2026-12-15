@@ -54,6 +54,7 @@ import {
   MANDATORY_GROUNDS_LISTED,
   NOTICE_METHODS,
   NOTICE_METHOD_DETAILS,
+  NOTICE_SERVED_METHOD_FIELDS,
   type NoticeMethod,
   OTHER_GROUND,
   type OtherGround,
@@ -83,7 +84,13 @@ import {
   isOtherTenancyClaim,
   isRegulatedClaim,
   isRentArrearsGround,
+  isWalesClaimData,
+  noNoticeReasonOf,
+  noticeMethodsOf,
+  noticeServedOf,
+  noticeServiceDetailsOf,
   tenancyTypeOf,
+  toNoticeServiceMethod,
   walesMandatoryGroundsOffered,
 } from '@services/citizenPossessionClaim.interface';
 import { todayInLondon } from '@utils/formatLocalisedDate';
@@ -403,16 +410,24 @@ function circumstancesStep(
   field: 'defendantCircumstances' | 'claimantCircumstances',
   answeredField: 'defendantCircumstancesAnswered' | 'claimantCircumstancesAnswered'
 ): StepMapping {
+  const read = (claim: CitizenPossessionClaim) =>
+    field === 'defendantCircumstances'
+      ? claim.defendantCircumstances?.defendantCircumstancesInfo
+      : claim.claimantCircumstances?.claimantCircumstancesDetails;
   return {
-    toForm: claim => ({ [field]: claim.circumstances?.[field] }),
-    fromForm: (claim, body) =>
-      setNested(claim, 'circumstances', circumstances => {
-        circumstances[field] = text(body[field]) ?? '';
-        if (!isSaveForLater(body)) {
-          circumstances[answeredField] = 'YES';
-        }
-      }),
-    isAnswered: claim => claim.circumstances?.[answeredField] === 'YES',
+    toForm: claim => ({ [field]: read(claim) }),
+    fromForm: (claim, body) => {
+      const answer = text(body[field]) ?? '';
+      if (field === 'defendantCircumstances') {
+        claim.defendantCircumstances = { ...claim.defendantCircumstances, defendantCircumstancesInfo: answer };
+      } else {
+        claim.claimantCircumstances = { ...claim.claimantCircumstances, claimantCircumstancesDetails: answer };
+      }
+      if (!isSaveForLater(body)) {
+        claim[answeredField] = 'YES';
+      }
+    },
+    isAnswered: claim => claim[answeredField] === 'YES',
   };
 }
 
@@ -436,20 +451,24 @@ function yesNoStep<K extends keyof CitizenPossessionClaim>(
  * answers are kept under the form's own names unless `stored` names the fields pcs-api keeps them in.
  */
 function withReason(
-  key: 'tenancy' | 'notice' | 'tenancyLicenceDetails' | 'occupationLicenceDetailsWales',
+  key: 'tenancy' | 'occupationLicenceDetailsWales' | undefined,
   field: string,
   reasonField: string,
   stored: { answer: string; reason: string } = { answer: field, reason: reasonField }
 ): StepMapping {
-  const read = (claim: CitizenPossessionClaim) => claim[key] as Record<string, string | undefined> | undefined;
+  const read = (claim: CitizenPossessionClaim) =>
+    (key ? claim[key] : claim) as Record<string, string | undefined> | undefined;
+  const write = (claim: CitizenPossessionClaim, update: (writable: Record<string, unknown>) => void) =>
+    key
+      ? setNested(claim, key, value => update(value as Record<string, unknown>))
+      : update(claim as Record<string, unknown>);
   return {
     toForm: claim => ({
       [field]: fromYesNo(read(claim)?.[stored.answer] as 'YES' | 'NO' | undefined),
       [`${field}.${reasonField}`]: read(claim)?.[stored.reason],
     }),
     fromForm: (claim, body) =>
-      setNested(claim, key, value => {
-        const writable = value as Record<string, unknown>;
+      write(claim, writable => {
         writable[stored.answer] = toYesNo(body[field]);
         writable[stored.reason] = body[field] === 'no' ? text(body[`${field}.${reasonField}`]) : undefined;
       }),
@@ -949,41 +968,39 @@ export const claimMappings: Record<string, StepMapping> = {
   'tenancy-type': {
     toForm: claim => ({
       tenancyType: tenancyTypeOf(claim),
-      'tenancyType.otherTenancyTypeDetails': claim.tenancyLicenceDetails?.DetailsOfOtherTypeOfTenancyLicence,
+      'tenancyType.otherTenancyTypeDetails': claim.tenancy_DetailsOfOtherTypeOfTenancyLicence,
     }),
     fromForm: (claim, body) =>
       changeTenancyType(
         claim,
-        () =>
-          setNested(claim, 'tenancyLicenceDetails', tenancy => {
-            const type = oneOf(body.tenancyType, TENANCY_TYPES);
-            tenancy.PrivateLandlordTypeOfTenancyLicence = type && TENANCY_TYPE_VALUES[type];
-            tenancy.DetailsOfOtherTypeOfTenancyLicence =
-              type === 'OTHER' ? text(body['tenancyType.otherTenancyTypeDetails']) : undefined;
-          }),
-        answered => answered.tenancyLicenceDetails?.PrivateLandlordTypeOfTenancyLicence !== undefined
+        () => {
+          const type = oneOf(body.tenancyType, TENANCY_TYPES);
+          claim.tenancy_PrivateLandlordTypeOfTenancyLicence = type && TENANCY_TYPE_VALUES[type];
+          claim.tenancy_DetailsOfOtherTypeOfTenancyLicence =
+            type === 'OTHER' ? text(body['tenancyType.otherTenancyTypeDetails']) : undefined;
+        },
+        answered => answered.tenancy_PrivateLandlordTypeOfTenancyLicence !== undefined
       ),
     isAnswered: claim =>
       tenancyTypeOf(claim) !== undefined &&
-      (tenancyTypeOf(claim) !== 'OTHER' || Boolean(claim.tenancyLicenceDetails?.DetailsOfOtherTypeOfTenancyLicence)),
+      (tenancyTypeOf(claim) !== 'OTHER' || Boolean(claim.tenancy_DetailsOfOtherTypeOfTenancyLicence)),
   },
 
   'tenancy-start-date': {
-    toForm: claim => ({ tenancyStartDate: toDateParts(claim.tenancyLicenceDetails?.TenancyLicenceDate) }),
-    fromForm: (claim, body) =>
-      setNested(claim, 'tenancyLicenceDetails', tenancy => {
-        tenancy.TenancyLicenceDate = readDate(body, 'tenancyStartDate');
-      }),
-    isAnswered: claim => claim.tenancyLicenceDetails?.TenancyLicenceDate !== undefined,
+    toForm: claim => ({ tenancyStartDate: toDateParts(claim.tenancy_TenancyLicenceDate) }),
+    fromForm: (claim, body) => {
+      claim.tenancy_TenancyLicenceDate = readDate(body, 'tenancyStartDate');
+    },
+    isAnswered: claim => claim.tenancy_TenancyLicenceDate !== undefined,
   },
 
-  'tenancy-agreement': withReason('tenancyLicenceDetails', 'tenancyAgreementAvailable', 'noTenancyAgreementReason', {
-    answer: 'HasCopyOfTenancyLicence',
-    reason: 'ReasonsForNoTenancyLicenceDocuments',
+  'tenancy-agreement': withReason(undefined, 'tenancyAgreementAvailable', 'noTenancyAgreementReason', {
+    answer: 'tenancy_HasCopyOfTenancyLicence',
+    reason: 'tenancy_ReasonsForNoTenancyLicenceDocuments',
   }),
 
   'upload-tenancy-agreement': {
-    isAnswered: claim => documentsAnswered(claim.tenancyLicenceDetails?.TenancyLicenceDocuments),
+    isAnswered: claim => documentsAnswered(claim.tenancy_TenancyLicenceDocuments),
   },
 
   'occupation-contract-type': {
@@ -1156,56 +1173,52 @@ export const claimMappings: Record<string, StepMapping> = {
   'upload-other-documents': {
     fromForm: (claim, body) => {
       if (body.action !== 'saveForLater') {
-        setNested(claim, 'otherInformation', otherInformation => {
-          otherInformation.otherDocuments = otherInformation.otherDocuments ?? [];
-        });
+        claim.otherDocuments = claim.otherDocuments ?? [];
       }
     },
-    isAnswered: claim => Array.isArray(claim.otherInformation?.otherDocuments),
+    isAnswered: claim => Array.isArray(claim.otherDocuments),
   },
 
   'uploaded-documents': {
-    toForm: claim => ({ uploadedDocumentChecklist: claim.otherInformation?.uploadedDocumentChecklist ?? [] }),
+    toForm: claim => ({ uploadedDocumentChecklist: claim.documentsYouveUploaded ?? [] }),
     fromForm: (claim, body) => {
       const ticked = checkedValues(body.uploadedDocumentChecklist, UPLOADED_DOCUMENT_CHECKLIST);
-      setNested(claim, 'otherInformation', otherInformation => {
-        // Nothing ticked is an answer only on Save and continue, so Save for later leaves the task unfinished
-        otherInformation.uploadedDocumentChecklist =
-          body.action === 'saveForLater' && ticked.length === 0 ? undefined : ticked;
-      });
+      // Nothing ticked is an answer only on Save and continue, so Save for later leaves the task unfinished
+      claim.documentsYouveUploaded = body.action === 'saveForLater' && ticked.length === 0 ? undefined : ticked;
     },
-    isAnswered: claim => Array.isArray(claim.otherInformation?.uploadedDocumentChecklist),
+    isAnswered: claim => Array.isArray(claim.documentsYouveUploaded),
   },
 
   'other-reasons': {
     toForm: claim => ({
-      hasOtherReasons: fromYesNo(claim.otherInformation?.hasOtherReasons),
-      'hasOtherReasons.otherReasonsDetail': claim.otherInformation?.otherReasonsDetail,
+      hasOtherReasons: fromYesNo(claim.additionalReasonsForPossession?.hasReasons),
+      'hasOtherReasons.otherReasonsDetail': claim.additionalReasonsForPossession?.reasons,
     }),
     fromForm: (claim, body) =>
-      setNested(claim, 'otherInformation', otherInformation => {
-        otherInformation.hasOtherReasons = toYesNo(body.hasOtherReasons);
-        otherInformation.otherReasonsDetail =
-          otherInformation.hasOtherReasons === 'YES' ? text(body['hasOtherReasons.otherReasonsDetail']) : undefined;
+      setNested(claim, 'additionalReasonsForPossession', reasons => {
+        reasons.hasReasons = toYesNo(body.hasOtherReasons);
+        reasons.reasons = reasons.hasReasons === 'YES' ? text(body['hasOtherReasons.otherReasonsDetail']) : undefined;
       }),
     isAnswered: claim =>
-      claim.otherInformation?.hasOtherReasons === 'NO' ||
-      (claim.otherInformation?.hasOtherReasons === 'YES' && Boolean(claim.otherInformation.otherReasonsDetail)),
+      claim.additionalReasonsForPossession?.hasReasons === 'NO' ||
+      (claim.additionalReasonsForPossession?.hasReasons === 'YES' &&
+        Boolean(claim.additionalReasonsForPossession.reasons)),
   },
 
-  'general-application': yesNoStep(
-    'otherInformation',
-    'generalApplicationIntent',
-    claim => claim.otherInformation?.generalApplicationIntent
-  ),
+  'general-application': {
+    toForm: claim => ({ generalApplicationIntent: fromYesNo(claim.applicationWithClaim) }),
+    fromForm: (claim, body) => {
+      claim.applicationWithClaim = toYesNo(body.generalApplicationIntent);
+    },
+    isAnswered: claim => claim.applicationWithClaim !== undefined,
+  },
 
   'language-used': {
-    toForm: claim => ({ languageUsed: claim.otherInformation?.languageUsed }),
-    fromForm: (claim, body) =>
-      setNested(claim, 'otherInformation', otherInformation => {
-        otherInformation.languageUsed = oneOf(body.languageUsed, LANGUAGES);
-      }),
-    isAnswered: claim => claim.otherInformation?.languageUsed !== undefined,
+    toForm: claim => ({ languageUsed: claim.languageUsed }),
+    fromForm: (claim, body) => {
+      claim.languageUsed = oneOf(body.languageUsed, LANGUAGES);
+    },
+    isAnswered: claim => claim.languageUsed !== undefined,
   },
 
   'rent-arrears-claim': yesNoStep('grounds', 'hasRentArrearsGrounds', claim => claim.grounds?.hasRentArrearsGrounds),
@@ -1423,47 +1436,74 @@ export const claimMappings: Record<string, StepMapping> = {
     isAnswered: claim => Boolean(claim.grounds?.otherTenancyGrounds?.length),
   },
 
-  'notice-served': withReason('notice', 'noticeServed', 'noNoticeReason'),
+  'notice-served': {
+    toForm: claim => ({
+      noticeServed: fromYesNo(noticeServedOf(claim)),
+      'noticeServed.noNoticeReason': noNoticeReasonOf(claim),
+    }),
+    fromForm: (claim, body) => {
+      const served = toYesNo(body.noticeServed);
+      const answer = served && (served === 'YES' ? 'Yes' : 'No');
+      const reason = body.noticeServed === 'no' ? text(body['noticeServed.noNoticeReason']) : undefined;
+      if (isWalesClaimData(claim)) {
+        claim.walesNoticeServed = answer;
+        claim.walesNoticeStatement = reason;
+      } else {
+        claim.noticeServed = answer;
+        claim.noticeNotServedReason = reason;
+      }
+    },
+    isAnswered: claim =>
+      noticeServedOf(claim) === 'YES' || (noticeServedOf(claim) === 'NO' && Boolean(noNoticeReasonOf(claim))),
+  },
 
   'notice-type': {
     toForm: claim => ({
-      noticeType: claim.notice?.noticeType,
-      'noticeType.noticeTypeOther': claim.notice?.noticeTypeOther,
+      noticeType: claim.notice_NoticeType,
+      'noticeType.noticeTypeOther': claim.notice_OtherNoticeTypeDetails,
     }),
-    fromForm: (claim, body) =>
-      setNested(claim, 'notice', notice => {
-        notice.noticeType = oneOf(body.noticeType, NOTICE_TYPES);
-        notice.noticeTypeOther = notice.noticeType === 'OTHER' ? text(body['noticeType.noticeTypeOther']) : undefined;
-      }),
+    fromForm: (claim, body) => {
+      claim.notice_NoticeType = oneOf(body.noticeType, NOTICE_TYPES);
+      claim.notice_OtherNoticeTypeDetails =
+        claim.notice_NoticeType === 'OTHER' ? text(body['noticeType.noticeTypeOther']) : undefined;
+    },
     isAnswered: claim =>
-      claim.notice?.noticeType !== undefined &&
-      (claim.notice.noticeType !== 'OTHER' || Boolean(claim.notice.noticeTypeOther)),
+      claim.notice_NoticeType !== undefined &&
+      (claim.notice_NoticeType !== 'OTHER' || Boolean(claim.notice_OtherNoticeTypeDetails)),
   },
 
   'notice-method': {
-    toForm: claim => serviceToForm('noticeMethods', claim.notice?.noticeMethods, (claim.notice ?? {}) as ServiceFields),
-    fromForm: (claim, body) =>
-      setNested(claim, 'notice', notice => {
-        const { methods, details } = serviceFromBody(body, 'noticeMethods');
-        Object.assign(notice, details);
-        notice.noticeMethods = methods;
-      }),
-    isAnswered: claim => serviceDetailed(claim.notice?.noticeMethods, claim.notice),
+    toForm: claim => serviceToForm('noticeMethods', noticeMethodsOf(claim), noticeServiceDetailsOf(claim)),
+    fromForm: (claim, body) => {
+      const { methods, details } = serviceFromBody(body, 'noticeMethods');
+      for (const method of NOTICE_METHODS) {
+        const kept = NOTICE_SERVED_METHOD_FIELDS[method];
+        const asked = NOTICE_METHOD_DETAILS[method];
+        (claim as Record<string, unknown>)[kept.date] = details[asked.date];
+        if (kept.details && asked.details) {
+          (claim as Record<string, unknown>)[kept.details] = details[asked.details];
+        }
+      }
+      claim.notice_ServiceMethods = methods.map(toNoticeServiceMethod);
+    },
+    isAnswered: claim => serviceDetailed(noticeMethodsOf(claim), noticeServiceDetailsOf(claim)),
   },
 
   'wales-notice-type': {
-    toForm: claim => ({ walesNoticeType: claim.notice?.walesNoticeType }),
-    fromForm: (claim, body) =>
-      setNested(claim, 'notice', notice => {
-        notice.walesNoticeType = text(body.walesNoticeType);
-      }),
-    isAnswered: claim => claim.notice?.walesNoticeType !== undefined,
+    toForm: claim => ({ walesNoticeType: claim.walesTypeOfNoticeServed }),
+    fromForm: (claim, body) => {
+      claim.walesTypeOfNoticeServed = text(body.walesNoticeType);
+    },
+    isAnswered: claim => claim.walesTypeOfNoticeServed !== undefined,
   },
 
-  'notice-available': withReason('notice', 'noticeAvailable', 'noticeUnavailableReason'),
+  'notice-available': withReason(undefined, 'noticeAvailable', 'noticeUnavailableReason', {
+    answer: 'notice_PrivateLandlordAbleToUploadDocument',
+    reason: 'notice_UnableToUploadReason',
+  }),
 
   'upload-notice': {
-    isAnswered: claim => documentsAnswered(claim.notice?.noticeDocuments),
+    isAnswered: claim => documentsAnswered(claim.notice_Documents),
   },
 
   'rent-amount': {
@@ -1739,19 +1779,22 @@ export const claimMappings: Record<string, StepMapping> = {
   },
 
   'check-your-answers': {
+    // The page asks two confirmations; pcs-api keeps them as the one BELIEVE_TRUE agreement.
     toForm: claim => ({
-      statementOfTruth: claim.submission?.statementOfTruthAgreed === 'YES' ? ['contempt', 'belief'] : [],
-      statementOfTruthFullName: claim.submission?.statementOfTruthFullName,
-      statementOfTruthPosition: claim.submission?.statementOfTruthPosition,
+      statementOfTruth: claim.statementOfTruth?.agreementClaimant?.includes('BELIEVE_TRUE')
+        ? ['contempt', 'belief']
+        : [],
+      statementOfTruthFullName: claim.statementOfTruth?.fullNameParty,
+      statementOfTruthPosition: claim.statementOfTruth?.positionParty,
     }),
     fromForm: (claim, body) =>
-      setNested(claim, 'submission', submission => {
+      setNested(claim, 'statementOfTruth', statementOfTruth => {
         const agreed = checkedValues(body.statementOfTruth, ['contempt', 'belief'] as const);
-        submission.statementOfTruthAgreed = agreed.length === 2 ? 'YES' : undefined;
-        submission.statementOfTruthFullName = text(body.statementOfTruthFullName);
-        submission.statementOfTruthPosition = text(body.statementOfTruthPosition);
+        statementOfTruth.agreementClaimant = agreed.length === 2 ? ['BELIEVE_TRUE'] : undefined;
+        statementOfTruth.fullNameParty = text(body.statementOfTruthFullName);
+        statementOfTruth.positionParty = text(body.statementOfTruthPosition);
       }),
-    isAnswered: claim => claim.submission?.statementOfTruthAgreed === 'YES',
+    isAnswered: claim => Boolean(claim.statementOfTruth?.agreementClaimant?.includes('BELIEVE_TRUE')),
   },
 };
 

@@ -42,7 +42,7 @@ export const step: StepDefinition = createInterstitialStep('equality-and-diversi
       throw new HTTPError('Invalid equality and diversity choice', 400);
     }
     // A claimant PCQ has sent back keeps CONTINUE: a later skip must not undo it.
-    if (choice === 'skip' && readClaim(req).otherInformation?.equalityQuestionsChoice === 'CONTINUE') {
+    if (choice === 'skip' && readClaim(req).equalityQuestionsChoice === 'CONTINUE') {
       return;
     }
     const handOff = choice === 'continue' ? await startClaimantPcq(req) : null;
@@ -54,10 +54,11 @@ export const step: StepDefinition = createInterstitialStep('equality-and-diversi
     await saveFromPage(
       req,
       answeredClaim(req, claim => {
-        claim.otherInformation = {
-          ...claim.otherInformation,
-          ...(handOff ? { pcqId: handOff.pcqId } : { equalityQuestionsChoice: 'SKIP' }),
-        };
+        if (handOff) {
+          claim.pcqId = handOff.pcqId;
+        } else {
+          claim.equalityQuestionsChoice = 'SKIP';
+        }
       }),
       readClaim(req).confirmedSections ?? []
     );

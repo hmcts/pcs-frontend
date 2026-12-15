@@ -58,21 +58,17 @@ afterEach(() => app?.close());
 describe('grounds for possession on an excluded tenancy', () => {
   const EXCLUDED = {
     eligibility: ELIGIBILITY,
-    tenancyLicenceDetails: {
-      PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY',
-      TenancyLicenceDate: '2018-01-15',
-      HasCopyOfTenancyLicence: 'NO',
-    },
+    tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY',
+    tenancy_TenancyLicenceDate: '2018-01-15',
+    tenancy_HasCopyOfTenancyLicence: 'NO',
   };
 
   it('asks about grounds after the agreement pages instead of whether rent is owed', async () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...EXCLUDED,
-      tenancyLicenceDetails: {
-        PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY',
-        TenancyLicenceDate: '2018-01-15',
-      },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY',
+      tenancy_TenancyLicenceDate: '2018-01-15',
     });
     const answered = await app.post(claimPath('tenancy-agreement'), {
       tenancyAgreementAvailable: 'no',
@@ -85,10 +81,8 @@ describe('grounds for possession on an excluded tenancy', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...EXCLUDED,
-      tenancyLicenceDetails: {
-        PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
-        TenancyLicenceDate: '2018-01-15',
-      },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+      tenancy_TenancyLicenceDate: '2018-01-15',
     });
     const answered = await app.post(claimPath('tenancy-agreement'), {
       tenancyAgreementAvailable: 'no',
@@ -229,11 +223,9 @@ describe('grounds for possession on an excluded tenancy', () => {
 describe('grounds for possession on a regulated tenancy', () => {
   const REGULATED = {
     eligibility: ELIGIBILITY,
-    tenancyLicenceDetails: {
-      PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
-      TenancyLicenceDate: '2018-01-15',
-      HasCopyOfTenancyLicence: 'NO',
-    },
+    tenancy_PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
+    tenancy_TenancyLicenceDate: '2018-01-15',
+    tenancy_HasCopyOfTenancyLicence: 'NO',
   };
   const AGREEMENT = {
     value: { document_url: 'http://dm/1', document_binary_url: 'http://dm/1/binary', document_filename: 'tenancy.pdf' },
@@ -247,10 +239,8 @@ describe('grounds for possession on a regulated tenancy', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...REGULATED,
-      tenancyLicenceDetails: {
-        PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
-        TenancyLicenceDate: '2018-01-15',
-      },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
+      tenancy_TenancyLicenceDate: '2018-01-15',
     });
     const cannot = await app.post(claimPath('tenancy-agreement'), {
       tenancyAgreementAvailable: 'no',
@@ -260,11 +250,9 @@ describe('grounds for possession on a regulated tenancy', () => {
 
     givenClaim({
       ...REGULATED,
-      tenancyLicenceDetails: {
-        PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
-        HasCopyOfTenancyLicence: 'YES',
-        TenancyLicenceDocuments: [AGREEMENT],
-      },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
+      tenancy_HasCopyOfTenancyLicence: 'YES',
+      tenancy_TenancyLicenceDocuments: [AGREEMENT],
     });
     const can = await app.post(claimPath('upload-tenancy-agreement'), {});
     expect(can.location).toMatch(new RegExp(`^${claimPath('regulated-grounds')}`));
@@ -504,7 +492,7 @@ describe('grounds for possession on a regulated tenancy', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...REGULATED,
-      tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY' },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
       grounds: {
         hasRentArrearsGrounds: 'YES',
         rentArrearsGrounds: ['GROUND_8'],
@@ -567,12 +555,10 @@ describe('grounds for possession on a regulated tenancy', () => {
 describe('grounds for possession on an Other tenancy', () => {
   const OTHER = {
     eligibility: ELIGIBILITY,
-    tenancyLicenceDetails: {
-      PrivateLandlordTypeOfTenancyLicence: 'OTHER',
-      DetailsOfOtherTypeOfTenancyLicence: 'Company let',
-      TenancyLicenceDate: '2018-01-15',
-      HasCopyOfTenancyLicence: 'NO',
-    },
+    tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER',
+    tenancy_DetailsOfOtherTypeOfTenancyLicence: 'Company let',
+    tenancy_TenancyLicenceDate: '2018-01-15',
+    tenancy_HasCopyOfTenancyLicence: 'NO',
   };
   const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
   const labelsIn = (document: Document) =>
@@ -590,7 +576,7 @@ describe('grounds for possession on an Other tenancy', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...OTHER,
-      tenancyLicenceDetails: { ...OTHER.tenancyLicenceDetails, HasCopyOfTenancyLicence: undefined },
+      tenancy_HasCopyOfTenancyLicence: undefined,
     });
     const answered = await app.post(claimPath('tenancy-agreement'), {
       tenancyAgreementAvailable: 'no',
@@ -813,7 +799,7 @@ describe('grounds for possession on an Other tenancy', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...OTHER,
-      tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: type },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: type,
       grounds,
       rentArrears: { rentAmount: '100000' },
     });
@@ -912,7 +898,7 @@ describe('the hand-off to Your Support', () => {
 
   it('sends the claimant to Your Support with the case as the correlation id and a way back', async () => {
     app = await bootMakeAClaim({ flags: { 'cui-your-support-enabled': true } });
-    givenClaim({ ...CLAIM, otherInformation: { supportFlags: SUPPORT_FLAGS } });
+    givenClaim({ ...CLAIM, supportFlags: SUPPORT_FLAGS });
     const answered = await app.post(claimPath('your-support'), { choice: 'continue' });
     expect(answered.location).toBe('https://cui-ra.test/start');
     expect(ccd.cuiRaRequests).toHaveLength(1);
@@ -953,17 +939,17 @@ describe('the hand-off to Your Support', () => {
 
   it('offers the equality questions again to a claimant who left PCQ part way, but not after Skip', async () => {
     app = await bootMakeAClaim({ flags: { 'release-1.3-enabled': true, 'cui-pcq-enabled': true } });
-    givenClaim({ ...CLAIM, otherInformation: { pcqId: 'reserved' } });
+    givenClaim({ ...CLAIM, pcqId: 'reserved' });
     expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(
       claimPath('equality-and-diversity')
     );
-    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'SKIP' } });
+    givenClaim({ ...CLAIM, equalityQuestionsChoice: 'SKIP' });
     expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(claimPath('language-used'));
   });
 
   it('goes on to the language used when the equality questions were completed', async () => {
     app = await bootMakeAClaim({ flags: { 'release-1.3-enabled': true, 'cui-pcq-enabled': true } });
-    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
+    givenClaim({ ...CLAIM, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
     expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(claimPath('language-used'));
   });
 
@@ -986,8 +972,8 @@ describe('the hand-off to Your Support', () => {
 
     it('goes back to the equality questions when PCQ is up and they are not answered or declined', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
-      for (const otherInformation of [undefined, { pcqId: 'reserved' }]) {
-        givenClaim({ ...CLAIM, otherInformation });
+      for (const equality of [undefined, { pcqId: 'reserved' }]) {
+        givenClaim({ ...CLAIM, ...equality });
         expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
       }
     });
@@ -995,22 +981,22 @@ describe('the hand-off to Your Support', () => {
     it('goes back to Your Support when PCQ is down, whether or not they skipped', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
       ccd.pcqStatus = 'DOWN';
-      for (const otherInformation of [undefined, { equalityQuestionsChoice: 'SKIP' }]) {
-        givenClaim({ ...CLAIM, otherInformation });
+      for (const equality of [undefined, { equalityQuestionsChoice: 'SKIP' }]) {
+        givenClaim({ ...CLAIM, ...equality });
         expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('your-support')}`));
       }
     });
 
     it('goes back to Your Support once the claimant declined, without a health check', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
-      givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'SKIP' } });
+      givenClaim({ ...CLAIM, equalityQuestionsChoice: 'SKIP' });
       expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('your-support')}`));
       expect(ccd.pcqHealthChecks).toBe(0);
     });
 
     it('goes back to Your Support once PCQ was completed, without a health check', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
-      givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
+      givenClaim({ ...CLAIM, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
       expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('your-support')}`));
       // A recorded choice short-circuits before PCQ is asked about its health.
       expect(ccd.pcqHealthChecks).toBe(0);
@@ -1018,7 +1004,7 @@ describe('the hand-off to Your Support', () => {
 
     it('checks PCQ once to render the page, and not at all on a save that goes on', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
-      givenClaim({ ...CLAIM, otherInformation: { pcqId: 'reserved' } });
+      givenClaim({ ...CLAIM, pcqId: 'reserved' });
       await app.get(claimPath('language-used'));
       expect(ccd.pcqHealthChecks).toBe(1);
       ccd.pcqHealthChecks = 0;
@@ -1029,7 +1015,7 @@ describe('the hand-off to Your Support', () => {
 
     it('keeps the Back link rule when the page is shown again with an error', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
-      givenClaim({ ...CLAIM, otherInformation: { pcqId: 'reserved' } });
+      givenClaim({ ...CLAIM, pcqId: 'reserved' });
       expect(await backOnError()).toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
       ccd.pcqStatus = 'DOWN';
       expect(await backOnError()).toMatch(new RegExp(`^${claimPath('your-support')}`));
@@ -1060,7 +1046,7 @@ describe('the hand-off to Your Support', () => {
       const returned = await app.get(callback());
       expect(returned.location).toBe(claimPath('equality-and-diversity'));
       expect(storedClaim().claimant).toEqual(CLAIM.claimant);
-      expect(storedClaim().otherInformation.supportFlags).toEqual({
+      expect(storedClaim().supportFlags).toEqual({
         partyName: 'Billy Wright',
         roleOnCase: 'Claimant',
         details: [
@@ -1083,7 +1069,7 @@ describe('the hand-off to Your Support', () => {
       expect((await app.get(callback())).location).toBe(claimPath('language-used'));
       ccd.cuiRaPayload = { action: 'submit', correlationId: '1111111111111111', ...flags };
       expect((await app.get(callback())).location).toBe(claimPath('language-used'));
-      expect(storedClaim().otherInformation).toBeUndefined();
+      expect(storedClaim().supportFlags).toBeUndefined();
     });
   });
 });
@@ -1091,6 +1077,10 @@ describe('the hand-off to Your Support', () => {
 describe('the hand-off to the PCQ equality questions', () => {
   const CLAIM = { eligibility: ELIGIBILITY, claimant: CLAIMANT };
   const FLAGS = { 'release-1.3-enabled': true, 'cui-pcq-enabled': true };
+  const equalityAnswers = () => {
+    const { equalityQuestionsChoice, pcqId } = storedClaim();
+    return { equalityQuestionsChoice, pcqId };
+  };
 
   it('shows the equality page with its two choices', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
@@ -1101,7 +1091,7 @@ describe('the hand-off to the PCQ equality questions', () => {
   });
 
   describe('when the page is opened by URL', () => {
-    const SKIPPED = { ...CLAIM, otherInformation: { equalityQuestionsChoice: 'SKIP' } };
+    const SKIPPED = { ...CLAIM, equalityQuestionsChoice: 'SKIP' };
 
     it('goes on to the language used when PCQ is down', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
@@ -1127,7 +1117,7 @@ describe('the hand-off to the PCQ equality questions', () => {
 
     it('goes on once PCQ was handed off, without a health check', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
-      givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
+      givenClaim({ ...CLAIM, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
       ccd.pcqHealthChecks = 0;
       expect((await app.get(claimPath('equality-and-diversity'))).location).toBe(claimPath('language-used'));
       expect(ccd.pcqHealthChecks).toBe(0);
@@ -1161,11 +1151,11 @@ describe('the hand-off to the PCQ equality questions', () => {
     for (const secure of ['token', 'authTag', 'iv', 'salt']) {
       expect(params.get(secure)).toBeTruthy();
     }
-    expect(storedClaim().otherInformation).toEqual({ pcqId: params.get('pcqId') });
+    expect(equalityAnswers()).toEqual({ pcqId: params.get('pcqId') });
 
     const returned = await app.get(`${claimPath('language-used')}?pcqReturn=1`);
     expect(returned.location).toBe(claimPath('language-used'));
-    expect(storedClaim().otherInformation).toEqual({
+    expect(equalityAnswers()).toEqual({
       equalityQuestionsChoice: 'CONTINUE',
       pcqId: params.get('pcqId'),
     });
@@ -1176,20 +1166,20 @@ describe('the hand-off to the PCQ equality questions', () => {
     givenClaim(CLAIM);
     await app.post(claimPath('equality-and-diversity'), { choice: 'continue' });
     expect((await app.get(claimPath('language-used'))).status).toBe(200);
-    expect(storedClaim().otherInformation.equalityQuestionsChoice).toBeUndefined();
+    expect(storedClaim().equalityQuestionsChoice).toBeUndefined();
   });
 
   it('does not send the claimant to PCQ a second time', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
-    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
+    givenClaim({ ...CLAIM, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
     const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'continue' });
     expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
-    expect(storedClaim().otherInformation).toEqual({ equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
+    expect(equalityAnswers()).toEqual({ equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
   });
 
   it('hands a claimant who left PCQ part way back to it under the id already reserved', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
-    givenClaim({ ...CLAIM, otherInformation: { pcqId: 'reserved' } });
+    givenClaim({ ...CLAIM, pcqId: 'reserved' });
     const page = await app.get(claimPath('equality-and-diversity'));
     expect(page.status).toBe(200);
     expect(buttons(page.text)).toEqual(['Continue to the questions', 'I do not want to answer these questions']);
@@ -1197,12 +1187,12 @@ describe('the hand-off to the PCQ equality questions', () => {
     const url = new URL(answered.location ?? '');
     expect(url.origin + url.pathname).toBe(`${process.env.PCQ_URL}/service-endpoint`);
     expect(url.searchParams.get('pcqId')).toBe('reserved');
-    expect(storedClaim().otherInformation).toEqual({ pcqId: 'reserved' });
+    expect(equalityAnswers()).toEqual({ pcqId: 'reserved' });
   });
 
   it('does not offer the questions again once the claimant declined', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
-    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'SKIP' } });
+    givenClaim({ ...CLAIM, equalityQuestionsChoice: 'SKIP' });
     expect((await app.get(claimPath('equality-and-diversity'))).location).toBe(claimPath('language-used'));
   });
 
@@ -1211,15 +1201,15 @@ describe('the hand-off to the PCQ equality questions', () => {
     givenClaim(CLAIM);
     const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'skip' });
     expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
-    expect(storedClaim().otherInformation).toEqual({ equalityQuestionsChoice: 'SKIP' });
+    expect(equalityAnswers()).toEqual({ equalityQuestionsChoice: 'SKIP' });
   });
 
   it('keeps the PCQ choice when the claimant skips after already going to PCQ', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
-    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
+    givenClaim({ ...CLAIM, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
     const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'skip' });
     expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
-    expect(storedClaim().otherInformation).toEqual({ equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
+    expect(equalityAnswers()).toEqual({ equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
   });
 
   it('carries on without recording an answer when PCQ is unavailable', async () => {
@@ -1228,14 +1218,16 @@ describe('the hand-off to the PCQ equality questions', () => {
     ccd.pcqStatus = 'DOWN';
     const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'continue' });
     expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
-    expect(storedClaim().otherInformation).toBeUndefined();
+    expect(equalityAnswers()).toEqual({});
   });
 
   it('shows the support and equality answers on check your answers', async () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...CLAIM,
-      otherInformation: { supportFlags: SUPPORT_FLAGS, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' },
+      supportFlags: SUPPORT_FLAGS,
+      equalityQuestionsChoice: 'CONTINUE',
+      pcqId: 'reserved',
     });
     const page = await app.get(claimPath('check-your-answers'));
     const redirected = page.location ? await app.get(page.location) : page;

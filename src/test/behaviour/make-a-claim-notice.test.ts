@@ -34,11 +34,9 @@ const BEFORE_NOTICE = {
   ],
   additionalDefendants: 'NO',
   defendantsConfirmed: 'YES',
-  tenancyLicenceDetails: {
-    PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
-    TenancyLicenceDate: '2018-01-15',
-    HasCopyOfTenancyLicence: 'NO',
-  },
+  tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+  tenancy_TenancyLicenceDate: '2018-01-15',
+  tenancy_HasCopyOfTenancyLicence: 'NO',
   grounds: { hasRentArrearsGrounds: 'NO', hasOtherGrounds: 'YES', otherGrounds: ['GROUND_7A'] },
 };
 
@@ -48,12 +46,12 @@ const WALES_BEFORE_NOTICE = {
 };
 
 const SERVED_NOTICE = {
-  noticeServed: 'YES',
-  noticeType: 'NOTICE_SEEKING_POSSESSION',
-  noticeMethods: ['FIRST_CLASS_POST'],
-  postedDate: '2026-05-12',
-  noticeAvailable: 'YES',
-  noticeDocuments: [
+  noticeServed: 'Yes',
+  notice_NoticeType: 'NOTICE_SEEKING_POSSESSION',
+  notice_ServiceMethods: ['FIRST_CLASS_POST'],
+  notice_PostedDate: '2026-05-12',
+  notice_PrivateLandlordAbleToUploadDocument: 'YES',
+  notice_Documents: [
     { id: 'n1', value: { document_filename: 'notice.pdf', document_url: 'u', document_binary_url: 'b' } },
   ],
 };
@@ -107,17 +105,17 @@ describe('the notice you served', () => {
       next('upload-notice')
     );
 
-    const notice = storedClaim().notice;
+    const notice = storedClaim();
     expect(notice).toMatchObject({
-      noticeServed: 'YES',
-      noticeType: 'OTHER',
-      noticeTypeOther: 'Section 21',
-      noticeMethods: ['EMAIL'],
-      emailedTo: 'tenant@example.com',
-      emailedDate: '2026-10-02',
-      noticeAvailable: 'YES',
+      noticeServed: 'Yes',
+      notice_NoticeType: 'OTHER',
+      notice_OtherNoticeTypeDetails: 'Section 21',
+      notice_ServiceMethods: ['EMAIL'],
+      notice_EmailAddress: 'tenant@example.com',
+      notice_EmailSentDate: '2026-10-02',
+      notice_PrivateLandlordAbleToUploadDocument: 'YES',
     });
-    expect(notice.postedDate).toBeUndefined();
+    expect(notice.notice_PostedDate).toBeUndefined();
   });
 
   it('warns after No to notice served, keeping the reason, then goes on to the summary', async () => {
@@ -128,7 +126,7 @@ describe('the notice you served', () => {
       (await app.post(claimPath('notice-served'), { noticeServed: 'no', 'noticeServed.noNoticeReason': 'Not needed' }))
         .location
     ).toBe(next('notice-warning'));
-    expect(storedClaim().notice).toMatchObject({ noticeServed: 'NO', noNoticeReason: 'Not needed' });
+    expect(storedClaim()).toMatchObject({ noticeServed: 'No', noticeNotServedReason: 'Not needed' });
 
     const warning = await page(claimPath('notice-warning'));
     expect(warning.title).toMatch(/^You should serve notice to the defendants – /);
@@ -176,7 +174,7 @@ describe('the notice you served', () => {
 
   it('checks the format of the email address the notice was sent to, and names each method in its date errors', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...BEFORE_NOTICE, notice: { noticeServed: 'YES', noticeType: 'NOTICE_TO_QUIT' } });
+    givenClaim({ ...BEFORE_NOTICE, noticeServed: 'Yes', notice_NoticeType: 'NOTICE_TO_QUIT' });
 
     const refused = text(
       (
@@ -210,12 +208,12 @@ describe('the notice you served', () => {
     expect((await app.post(claimPath('wales-notice-type'), { walesNoticeType: 'Form RHW20' })).location).toBe(
       next('notice-method')
     );
-    expect(storedClaim().notice.walesNoticeType).toBe('Form RHW20');
+    expect(storedClaim().walesTypeOfNoticeServed).toBe('Form RHW20');
   });
 
   it('shows the answers on the summary as the design labels them', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...BEFORE_NOTICE, notice: SERVED_NOTICE });
+    givenClaim({ ...BEFORE_NOTICE, ...SERVED_NOTICE });
 
     const rows = await rowsOf(claimPath('notice-cya'));
     expect(rows.get('Have you served notice?')).toBe('Yes');
@@ -226,7 +224,7 @@ describe('the notice you served', () => {
 
   it('marks the notice task done once its summary is continued from', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...BEFORE_NOTICE, notice: SERVED_NOTICE });
+    givenClaim({ ...BEFORE_NOTICE, ...SERVED_NOTICE });
     const taskList = async () => text((await app.get(claimPath('task-list'))).text);
 
     expect(await taskList()).toContain('About the notice you served In progress');

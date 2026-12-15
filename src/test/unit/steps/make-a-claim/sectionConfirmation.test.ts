@@ -59,7 +59,7 @@ describe('confirmationsAfterSave', () => {
   const saved: CitizenPossessionClaim = {
     confirmedSections: ['claimant-cya', 'tenancy-cya', 'notice-cya'],
     claimant: { clientClaimantType: 'INDIVIDUAL', firstName: 'Billy' },
-    tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY' },
+    tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
   };
 
   it('withdraws the confirmation of the summary showing a changed answer', () => {

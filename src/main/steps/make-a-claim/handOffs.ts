@@ -54,7 +54,7 @@ export async function startClaimantYourSupport(req: Request): Promise<string> {
   }
 
   const claim = readClaim(req);
-  const stored = claim.otherInformation?.supportFlags;
+  const stored = claim.supportFlags;
   const existingFlags: CuiRaFlags = {
     ...(stored ? toCuiRaFlags(stored) : { details: [] }),
     partyName: stored?.partyName || claimantNameOf(claim),
@@ -108,7 +108,7 @@ export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null>
   }
 
   // A claimant who left PCQ without finishing goes back under the id already reserved, which PCQ files answers by.
-  const pcqId = claim.otherInformation?.pcqId ?? uuid();
+  const pcqId = claim.pcqId ?? uuid();
   const params = {
     serviceId: config.get<string>('pcq.serviceId'),
     actor: config.get<string>('pcq.claimantActor'),
@@ -128,7 +128,7 @@ export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null>
  * Back on the language used page goes.
  */
 export async function equalityQuestionsOpen(req: Request, claim: CitizenPossessionClaim): Promise<boolean> {
-  const choice = claim.otherInformation?.equalityQuestionsChoice;
+  const choice = claim.equalityQuestionsChoice;
   if (choice === 'CONTINUE' || choice === 'SKIP') {
     return false;
   }

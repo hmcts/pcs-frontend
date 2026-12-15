@@ -73,6 +73,6 @@ async function saveReturnedFlags(
   if (!flags?.details?.length) {
     return;
   }
-  claim.otherInformation = { ...claim.otherInformation, supportFlags: toCcdFlags(flags) };
+  claim.supportFlags = toCcdFlags(flags);
   await saveClaimDraftForCase(accessToken, caseReference, claim);
 }

@@ -11,11 +11,9 @@ const AGREEMENT = {
 };
 const ASSURED = {
   ...STARTED,
-  tenancyLicenceDetails: {
-    PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
-    TenancyLicenceDate: '2022-09-27',
-    HasCopyOfTenancyLicence: 'NO',
-  },
+  tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+  tenancy_TenancyLicenceDate: '2022-09-27',
+  tenancy_HasCopyOfTenancyLicence: 'NO',
 };
 
 function text(html: string): string {
@@ -128,7 +126,7 @@ describe('the tenancy or licence type', () => {
     givenClaim(STARTED);
     const saved = await app.post(claimPath('tenancy-type'), { tenancyType: 'ASSURED' });
     expect(saved.location).toBe(`${claimPath('tenancy-start-date')}?nav=1`);
-    expect(storedClaim().tenancyLicenceDetails).toEqual({ PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY' });
+    expect(storedClaim().tenancy_PrivateLandlordTypeOfTenancyLicence).toBe('ASSURED_TENANCY');
   });
 
   it.each([
@@ -156,10 +154,8 @@ describe('the tenancy or licence type', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...STARTED,
-      tenancyLicenceDetails: {
-        PrivateLandlordTypeOfTenancyLicence: 'OTHER',
-        DetailsOfOtherTypeOfTenancyLicence: 'Company let',
-      },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER',
+      tenancy_DetailsOfOtherTypeOfTenancyLicence: 'Company let',
     });
     const document = await page(claimPath('tenancy-type'));
     expect(checkedValue(document, 'tenancyType')).toBe('OTHER');
@@ -167,7 +163,8 @@ describe('the tenancy or licence type', () => {
       'Company let'
     );
     await app.post(claimPath('tenancy-type'), { tenancyType: 'REGULATED' });
-    expect(storedClaim().tenancyLicenceDetails).toEqual({ PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY' });
+    expect(storedClaim().tenancy_PrivateLandlordTypeOfTenancyLicence).toBe('REGULATED_TENANCY');
+    expect(storedClaim().tenancy_DetailsOfOtherTypeOfTenancyLicence).toBeUndefined();
   });
 });
 
@@ -203,7 +200,7 @@ describe('when the tenancy or licence began', () => {
     givenClaim(STARTED);
     const saved = await app.post(claimPath('tenancy-start-date'), date('27', '9', '2022'));
     expect(saved.location).toBe(`${claimPath('tenancy-agreement')}?nav=1`);
-    expect(storedClaim().tenancyLicenceDetails.TenancyLicenceDate).toBe('2022-09-27');
+    expect(storedClaim().tenancy_TenancyLicenceDate).toBe('2022-09-27');
     expect((await app.post(claimPath('tenancy-start-date'), today())).location).toBe(
       `${claimPath('tenancy-agreement')}?nav=1`
     );
@@ -235,7 +232,7 @@ describe('when the tenancy or licence began', () => {
 
   it('shows the saved date again', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...STARTED, tenancyLicenceDetails: { TenancyLicenceDate: '2022-09-27' } });
+    givenClaim({ ...STARTED, tenancy_TenancyLicenceDate: '2022-09-27' });
     const document = await page(claimPath('tenancy-start-date'));
     expect(
       ['day', 'month', 'year'].map(
@@ -250,10 +247,8 @@ describe('the tenancy or licence agreement', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...STARTED,
-      tenancyLicenceDetails: {
-        PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
-        TenancyLicenceDate: '2022-09-27',
-      },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+      tenancy_TenancyLicenceDate: '2022-09-27',
     });
     const document = await page(claimPath('tenancy-agreement'));
     expect(document.title).toMatch(/^Can you upload a copy of the tenancy or licence agreement\? – /);
@@ -309,10 +304,7 @@ describe('the tenancy or licence agreement', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...ASSURED,
-      tenancyLicenceDetails: {
-        ...ASSURED.tenancyLicenceDetails,
-        ReasonsForNoTenancyLicenceDocuments: 'Lost in a flood',
-      },
+      tenancy_ReasonsForNoTenancyLicenceDocuments: 'Lost in a flood',
     });
     const document = await page(claimPath('tenancy-agreement'));
     expect(checkedValue(document, 'tenancyAgreementAvailable')).toBe('no');
@@ -321,28 +313,25 @@ describe('the tenancy or licence agreement', () => {
     ).toBe('Lost in a flood');
 
     await app.post(claimPath('tenancy-agreement'), { tenancyAgreementAvailable: 'yes' });
-    expect(storedClaim().tenancyLicenceDetails.ReasonsForNoTenancyLicenceDocuments).toBeUndefined();
+    expect(storedClaim().tenancy_ReasonsForNoTenancyLicenceDocuments).toBeUndefined();
 
     givenClaim({
       ...ASSURED,
-      tenancyLicenceDetails: {
-        ...ASSURED.tenancyLicenceDetails,
-        HasCopyOfTenancyLicence: 'YES',
-        TenancyLicenceDocuments: [AGREEMENT],
-      },
+      tenancy_HasCopyOfTenancyLicence: 'YES',
+      tenancy_TenancyLicenceDocuments: [AGREEMENT],
     });
     await app.post(claimPath('tenancy-agreement'), {
       tenancyAgreementAvailable: 'no',
       'tenancyAgreementAvailable.noTenancyAgreementReason': 'Lost in a flood',
     });
-    expect(storedClaim().tenancyLicenceDetails.TenancyLicenceDocuments).toBeUndefined();
+    expect(storedClaim().tenancy_TenancyLicenceDocuments).toBeUndefined();
   });
 });
 
 describe('uploading the tenancy or licence agreement', () => {
   const WITH_UPLOAD = {
     ...ASSURED,
-    tenancyLicenceDetails: { ...ASSURED.tenancyLicenceDetails, HasCopyOfTenancyLicence: 'YES' },
+    tenancy_HasCopyOfTenancyLicence: 'YES',
   };
 
   it('shows the upload page, going back to the agreement question', async () => {
@@ -389,7 +378,7 @@ describe('uploading the tenancy or licence agreement', () => {
       content: Buffer.from('content'),
     });
     expect(uploaded.status).toBe(200);
-    expect(storedClaim().tenancyLicenceDetails.TenancyLicenceDocuments).toEqual([
+    expect(storedClaim().tenancy_TenancyLicenceDocuments).toEqual([
       expect.objectContaining({ value: expect.objectContaining({ document_filename: 'statement.pdf' }) }),
     ]);
     const listed = await page(claimPath('upload-tenancy-agreement'));
@@ -401,7 +390,7 @@ describe('uploading the tenancy or licence agreement', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...WITH_UPLOAD,
-      tenancyLicenceDetails: { ...WITH_UPLOAD.tenancyLicenceDetails, TenancyLicenceDocuments: [AGREEMENT] },
+      tenancy_TenancyLicenceDocuments: [AGREEMENT],
     });
     expect((await app.post(claimPath('upload-tenancy-agreement'), {})).location).toBe(
       `${claimPath('rent-arrears-claim')}?nav=1`
@@ -439,11 +428,8 @@ describe('the grounds for possession on an assured tenancy', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...NOT_OWED_RENT,
-      tenancyLicenceDetails: {
-        ...ASSURED.tenancyLicenceDetails,
-        HasCopyOfTenancyLicence: 'YES',
-        TenancyLicenceDocuments: [AGREEMENT],
-      },
+      tenancy_HasCopyOfTenancyLicence: 'YES',
+      tenancy_TenancyLicenceDocuments: [AGREEMENT],
     });
     expect(backLink(await page(claimPath('rent-arrears-claim')))).toBe(claimPath('upload-tenancy-agreement'));
   });
@@ -810,7 +796,7 @@ describe('changing an answer from the tenancy check your answers page', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...COMPLETE,
-      tenancyLicenceDetails: { ...ASSURED.tenancyLicenceDetails, ReasonsForNoTenancyLicenceDocuments: undefined },
+      tenancy_ReasonsForNoTenancyLicenceDocuments: undefined,
     });
     const changed = await app.post(`${claimPath('tenancy-start-date')}?returnTo=tenancy-cya`, {
       'tenancyStartDate-day': '1',
@@ -840,7 +826,7 @@ describe('changes that leave answers behind', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...STARTED,
-      tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY' },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY',
       grounds: { hasExcludedGrounds: 'YES', excludedGrounds: ['RENT_ARREARS'] },
       rentArrears: { rentAmount: '100000' },
     });
@@ -858,7 +844,7 @@ describe('changes that leave answers behind', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...STARTED,
-      tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: tenancyType },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: tenancyType,
       grounds: {},
     });
     expect((await app.get(claimPath('ground-reason'))).location).toBe(claimPath(grounds));
@@ -870,7 +856,7 @@ describe('the grounds rows of the check your answers page', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...STARTED,
-      tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY' },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
       grounds: {
         hasRentArrearsGrounds: 'YES',
         rentArrearsGrounds: ['GROUND_11', 'GROUND_8'],
@@ -891,7 +877,7 @@ describe('the grounds rows of the check your answers page', () => {
     ).toEqual(['(Ground 8)', 'Ground 11)']);
     givenClaim({
       ...STARTED,
-      tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY' },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY',
       grounds: { hasExcludedGrounds: 'YES', excludedGrounds: ['OTHER', 'ANTI_SOCIAL', 'RENT_ARREARS'] },
     });
     expect(
@@ -990,23 +976,19 @@ describe('the reason for each ground', () => {
 describe('the tenancy and grounds check your answers page', () => {
   const COMPLETE = {
     ...STARTED,
-    tenancyLicenceDetails: {
-      PrivateLandlordTypeOfTenancyLicence: 'OTHER',
-      DetailsOfOtherTypeOfTenancyLicence: 'Company let',
-      TenancyLicenceDate: '2022-09-27',
-      HasCopyOfTenancyLicence: 'YES',
-      TenancyLicenceDocuments: [AGREEMENT, { value: { document_filename: 'schedule.pdf' } }],
-    },
+    tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER',
+    tenancy_DetailsOfOtherTypeOfTenancyLicence: 'Company let',
+    tenancy_TenancyLicenceDate: '2022-09-27',
+    tenancy_HasCopyOfTenancyLicence: 'YES',
+    tenancy_TenancyLicenceDocuments: [AGREEMENT, { value: { document_filename: 'schedule.pdf' } }],
     grounds: { otherTenancyGrounds: ['BREACH_OF_THE_TENANCY'] },
   };
   const ASSURED_COMPLETE = {
     ...STARTED,
-    tenancyLicenceDetails: {
-      PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
-      TenancyLicenceDate: '2022-09-27',
-      HasCopyOfTenancyLicence: 'NO',
-      ReasonsForNoTenancyLicenceDocuments: 'Lost in a flood',
-    },
+    tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+    tenancy_TenancyLicenceDate: '2022-09-27',
+    tenancy_HasCopyOfTenancyLicence: 'NO',
+    tenancy_ReasonsForNoTenancyLicenceDocuments: 'Lost in a flood',
     grounds: {
       hasRentArrearsGrounds: 'YES',
       rentArrearsGrounds: ['GROUND_8'],
@@ -1090,7 +1072,7 @@ describe('the tenancy and grounds check your answers page', () => {
 
   it('shows Not answered for a question not answered', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...STARTED, tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY' } });
+    givenClaim({ ...STARTED, tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY' });
     const rows = await rowsOf(claimPath('tenancy-cya'));
     expect(rows.find(row => row.key === 'When did the tenancy or licence begin?')?.value).toBe('Not answered');
   });

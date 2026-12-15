@@ -35,20 +35,16 @@ const ANSWERED_CLAIM = {
   ],
   additionalDefendants: 'NO',
   defendantsConfirmed: 'YES',
-  tenancyLicenceDetails: {
-    PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
-    TenancyLicenceDate: '2018-01-15',
-    HasCopyOfTenancyLicence: 'NO',
-  },
+  tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+  tenancy_TenancyLicenceDate: '2018-01-15',
+  tenancy_HasCopyOfTenancyLicence: 'NO',
   grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'NO' },
-  notice: {
-    noticeServed: 'YES',
-    noticeType: 'NOTICE_SEEKING_POSSESSION',
-    noticeMethods: ['PERSONALLY_HANDED'],
-    handedToName: 'Brad Dolan',
-    handedDate: '2026-06-09',
-    noticeAvailable: 'NO',
-  },
+  noticeServed: 'Yes',
+  notice_NoticeType: 'NOTICE_SEEKING_POSSESSION',
+  notice_ServiceMethods: ['PERSONALLY_HANDED'],
+  notice_PersonName: 'Brad Dolan',
+  notice_HandedOverDate: '2026-06-09',
+  notice_PrivateLandlordAbleToUploadDocument: 'NO',
   rentArrears: {
     rentAmount: '100000',
     rentFrequency: 'MONTHLY',
@@ -58,13 +54,12 @@ const ANSWERED_CLAIM = {
     moneyJudgmentWanted: 'NO',
     recoverySteps: 'Sent two letters',
   },
-  circumstances: { defendantCircumstances: '', claimantCircumstances: '' },
-  otherInformation: {
-    otherDocuments: [],
-    hasOtherReasons: 'NO',
-    generalApplicationIntent: 'NO',
-    languageUsed: 'ENGLISH',
-  },
+  defendantCircumstances: { defendantCircumstancesInfo: '' },
+  claimantCircumstances: { claimantCircumstancesDetails: '' },
+  otherDocuments: [],
+  applicationWithClaim: 'NO',
+  languageUsed: 'ENGLISH',
+  additionalReasonsForPossession: { hasReasons: 'NO' },
 };
 
 const STATEMENT_DOCUMENTS = [{ value: { document: { document_filename: 'statement.pdf' } } }];
@@ -418,7 +413,8 @@ describe('proof of rent arrears', () => {
 
     givenClaim({
       ...ANSWERED_CLAIM,
-      notice: { noticeServed: 'NO', noNoticeReason: 'Not needed' },
+      noticeServed: 'No',
+      noticeNotServedReason: 'Not needed',
       rentArrears: { ...ANSWERED_CLAIM.rentArrears, arrearsAtNoticeDate: undefined },
     });
     expect(await keysOf('notice-cya')).not.toContain(label);
@@ -428,7 +424,7 @@ describe('proof of rent arrears', () => {
     app = await bootMakeAClaim();
     givenClaim(ANSWERED_CLAIM);
     await app.post(claimPath('notice-served'), { noticeServed: 'no', 'noticeServed.noNoticeReason': 'Not needed' });
-    expect(storedClaim().notice.noticeServed).toBe('NO');
+    expect(storedClaim().noticeServed).toBe('No');
     expect(storedClaim().rentArrears.arrearsAtNoticeDate).toBeUndefined();
 
     givenClaim({ ...ANSWERED_CLAIM, grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_1A'] } });
@@ -438,13 +434,13 @@ describe('proof of rent arrears', () => {
 
   describe('the notice task on the task list', () => {
     const taskList = async () => text((await app.get(claimPath('task-list'))).text);
-    const notice = { ...ANSWERED_CLAIM.notice, noticeUnavailableReason: 'Lost' };
+    const notice = { notice_UnableToUploadReason: 'Lost' };
 
     it('is not Done until the arrears at the time notice was served are answered and the summary continued from', async () => {
       app = await bootMakeAClaim();
       givenClaim({
         ...ANSWERED_CLAIM,
-        notice,
+        ...notice,
         rentArrears: { ...ANSWERED_CLAIM.rentArrears, arrearsAtNoticeDate: undefined },
       });
       expect(await taskList()).toContain('About the notice you served In progress');
@@ -458,7 +454,31 @@ describe('proof of rent arrears', () => {
 
     it('is Done after No, the warning and the summary, as the warning has nothing to answer', async () => {
       app = await bootMakeAClaim();
-      givenClaim({ ...ANSWERED_CLAIM, notice: undefined, confirmedSections: [] });
+      givenClaim({
+        ...ANSWERED_CLAIM,
+        noticeServed: undefined,
+        noticeNotServedReason: undefined,
+        walesNoticeServed: undefined,
+        walesTypeOfNoticeServed: undefined,
+        walesNoticeStatement: undefined,
+        notice_NoticeType: undefined,
+        notice_OtherNoticeTypeDetails: undefined,
+        notice_ServiceMethods: undefined,
+        notice_PostedDate: undefined,
+        notice_DeliveredDate: undefined,
+        notice_PersonName: undefined,
+        notice_HandedOverDate: undefined,
+        notice_EmailAddress: undefined,
+        notice_EmailSentDate: undefined,
+        notice_OtherElectronicExplanation: undefined,
+        notice_OtherElectronicDate: undefined,
+        notice_OtherExplanation: undefined,
+        notice_OtherDate: undefined,
+        notice_PrivateLandlordAbleToUploadDocument: undefined,
+        notice_UnableToUploadReason: undefined,
+        notice_Documents: undefined,
+        confirmedSections: [],
+      });
       await app.post(claimPath('notice-served'), { noticeServed: 'no', 'noticeServed.noNoticeReason': 'Not needed' });
       await app.post(claimPath('notice-warning'), {});
       await app.post(claimPath('notice-cya'), {});
@@ -467,7 +487,7 @@ describe('proof of rent arrears', () => {
 
     it('is not Done while a way notice was served has no date', async () => {
       app = await bootMakeAClaim();
-      givenClaim({ ...ANSWERED_CLAIM, notice: { ...notice, handedDate: undefined } });
+      givenClaim({ ...ANSWERED_CLAIM, ...notice, notice_HandedOverDate: undefined });
       expect(await taskList()).toContain('About the notice you served In progress');
     });
   });

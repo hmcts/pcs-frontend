@@ -291,7 +291,7 @@ describe('Wales landlord mappings', () => {
 
   it('saves the Wales notice type as typed', () => {
     const { saved, answered } = roundTrip('wales-notice-type', { walesNoticeType: ' Form RHW20 ' });
-    expect(saved.notice?.walesNoticeType).toBe('Form RHW20');
+    expect(saved.walesTypeOfNoticeServed).toBe('Form RHW20');
     expect(answered).toBe(true);
   });
 
@@ -299,7 +299,7 @@ describe('Wales landlord mappings', () => {
     expect(roundTrip('uploaded-documents', {}).answered).toBe(true);
     expect(
       roundTrip('uploaded-documents', { uploadedDocumentChecklist: ['NOTICE_SERVED', 'NOT_A_DOCUMENT'] }).saved
-        .otherInformation?.uploadedDocumentChecklist
+        .documentsYouveUploaded
     ).toEqual(['NOTICE_SERVED']);
   });
 });

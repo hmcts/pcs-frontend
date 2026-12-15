@@ -20,7 +20,7 @@ describe('groundsNeedingReasons', () => {
   it('lists the regulated tenancy grounds in the grounds page order, the mandatory ones first', () => {
     expect(
       groundsNeedingReasons({
-        tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY' },
+        tenancy_PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
         grounds: { regulatedGrounds: ['REGULATED_GROUND_9', 'REGULATED_GROUND_1', 'REGULATED_GROUND_13'] },
       })
     ).toEqual(['REGULATED_GROUND_13', 'REGULATED_GROUND_1', 'REGULATED_GROUND_9']);
@@ -29,7 +29,7 @@ describe('groundsNeedingReasons', () => {
   it('lists an Other tenancy’s grounds in the grounds page order, without Rent arrears', () => {
     expect(
       groundsNeedingReasons({
-        tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'OTHER' },
+        tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER',
         grounds: { otherTenancyGrounds: ['OTHER', 'RENT_ARREARS', 'ABSOLUTE_GROUNDS', 'ANTI_SOCIAL'] },
       })
     ).toEqual(['ANTI_SOCIAL', 'ABSOLUTE_GROUNDS', 'OTHER']);
@@ -42,10 +42,10 @@ describe('groundsNeedingReasons', () => {
 
 describe('where the reasons are kept', () => {
   it.each([
-    [{ tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY' } }, 'groundReasons'],
-    [{ tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY' } }, 'groundReasons'],
-    [{ tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY' } }, 'regulatedGroundReasons'],
-    [{ tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'OTHER' } }, 'otherTenancyGroundReasons'],
+    [{ tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY' }, 'groundReasons'],
+    [{ tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY' }, 'groundReasons'],
+    [{ tenancy_PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY' }, 'regulatedGroundReasons'],
+    [{ tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER' }, 'otherTenancyGroundReasons'],
   ] as [CitizenPossessionClaim, string][])('for %j is %s', (claim, key) => {
     expect(groundReasonsKeyOf(claim)).toBe(key);
   });
@@ -54,7 +54,7 @@ describe('where the reasons are kept', () => {
 describe('a property in Wales', () => {
   const wales = (tenancyType: 'REGULATED' | 'OTHER'): CitizenPossessionClaim => ({
     eligibility: { legislativeCountry: 'Wales' },
-    tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: TENANCY_TYPE_VALUES[tenancyType] },
+    tenancy_PrivateLandlordTypeOfTenancyLicence: TENANCY_TYPE_VALUES[tenancyType],
   });
 
   it('has neither a regulated nor an Other tenancy', () => {
@@ -70,49 +70,49 @@ describe('claimsRentArrears', () => {
     [{ grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_6'] } }, false],
     [
       {
-        tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY' },
+        tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY',
         grounds: { hasExcludedGrounds: 'YES', excludedGrounds: ['RENT_ARREARS'] },
       },
       true,
     ],
     [
       {
-        tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY' },
+        tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY',
         grounds: { hasExcludedGrounds: 'NO', excludedGrounds: ['RENT_ARREARS'] },
       },
       false,
     ],
     [
       {
-        tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'OTHER' },
+        tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER',
         grounds: { otherTenancyGrounds: ['RENT_ARREARS', 'OTHER'] },
       },
       true,
     ],
     [
       {
-        tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'OTHER' },
+        tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER',
         grounds: { otherTenancyGrounds: ['ANTI_SOCIAL'] },
       },
       false,
     ],
     [
       {
-        tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY' },
+        tenancy_PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
         grounds: { regulatedGrounds: ['REGULATED_GROUND_1'], hasRentArrearsGrounds: 'YES' },
       },
       true,
     ],
     [
       {
-        tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY' },
+        tenancy_PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
         grounds: { regulatedGrounds: ['REGULATED_GROUND_1'], hasRentArrearsGrounds: 'NO' },
       },
       false,
     ],
     [
       {
-        tenancyLicenceDetails: { PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY' },
+        tenancy_PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
         grounds: { regulatedGrounds: ['REGULATED_GROUND_13'], hasRentArrearsGrounds: 'YES' },
       },
       false,

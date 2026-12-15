@@ -1138,12 +1138,10 @@ describe('the task list', () => {
   it('confirms the tenancy and the notice sections separately', async () => {
     app = await bootMakeAClaim();
     givenClaim({
-      tenancyLicenceDetails: {
-        PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
-        TenancyLicenceDate: '2022-09-27',
-        HasCopyOfTenancyLicence: 'NO',
-        ReasonsForNoTenancyLicenceDocuments: 'Lost in a flood',
-      },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+      tenancy_TenancyLicenceDate: '2022-09-27',
+      tenancy_HasCopyOfTenancyLicence: 'NO',
+      tenancy_ReasonsForNoTenancyLicenceDocuments: 'Lost in a flood',
       grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['OTHER'], otherGroundsDetails: 'Subletting' },
       confirmedSections: ['tenancy-cya'],
     });

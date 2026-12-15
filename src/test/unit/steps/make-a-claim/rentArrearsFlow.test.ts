@@ -28,8 +28,8 @@ describe('the rent arrears pages', () => {
     ['rent-frequency', { rentArrears: { rentFrequency: 'OTHER' } }, 'rent-payment-pattern'],
     ['rent-frequency', { rentArrears: { rentFrequency: 'MONTHLY' } }, 'current-arrears'],
     ['rent-payment-pattern', { rentArrears: { rentFrequency: 'OTHER' } }, 'current-arrears'],
-    ['current-arrears', { notice: { noticeServed: 'YES' } }, 'money-judgment'],
-    ['current-arrears', { notice: { noticeServed: 'NO' } }, 'money-judgment'],
+    ['current-arrears', { noticeServed: 'Yes' }, 'money-judgment'],
+    ['current-arrears', { noticeServed: 'No' }, 'money-judgment'],
     ['money-judgment', {}, 'recovery-steps'],
     ['recovery-steps', {}, 'rent-summary'],
     ['rent-summary', { rentArrears: { rentFrequency: 'MONTHLY' } }, 'arrears-proof'],
@@ -93,7 +93,7 @@ describe('the rent arrears pages', () => {
   it('goes back through the rent arrears questions in order', async () => {
     const other: CitizenPossessionClaim = {
       rentArrears: { rentFrequency: 'OTHER', rentPaymentPattern: 'INFORMAL' },
-      notice: { noticeServed: 'YES' },
+      noticeServed: 'Yes',
     };
     await expect(previous(other, 'upload-rent-statement')).resolves.toBe('rent-summary');
     await expect(previous(other, 'rent-summary')).resolves.toBe('recovery-steps');
