@@ -1,3 +1,4 @@
+import { parseDraftVersion } from '../../utils/buildDraftDefendantResponse';
 import { readClaim } from '../claimDraft';
 import { flowConfig } from '../flow.config';
 import { createMakeAClaimStep } from '../formStep';
@@ -48,7 +49,7 @@ export const step: StepDefinition = createMakeAClaimStep({
         { name: field, value },
         { name: CONFIRM_DELETE_FIELD, value: 'yes' },
       ],
-      draftVersion: carriedVersionOf(req) ?? readClaim(req).draftVersion,
+      draftVersion: carriedVersionOf(req) ?? parseDraftVersion(readClaim(req).draftVersion),
       continueAction: carriedActionOf(req),
       saveAndContinue: t(carriedActionOf(req) === 'saveForLater' ? 'deleteAndSaveForLater' : 'deleteAndContinue'),
       warningButton: true,
