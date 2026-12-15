@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import type { Request } from 'express';
 
 import { penceToPounds, strictPoundsToPence } from '../utils/currencyConversion';
+import { normaliseHwfReference } from '../utils/helpWithFeesFields';
 
 import { offeredProofTypes } from './conditions';
 import { FIELD_LIMITS } from './fieldLimits';
@@ -225,6 +226,7 @@ export const RENT_FREQUENCIES: readonly RentFrequency[] = ['WEEKLY', 'MONTHLY', 
 export const RENT_PAYMENT_PATTERNS: readonly RentPaymentPattern[] = ['FIXED_INTERVALS', 'INFORMAL'];
 export const RENT_WEEKDAY_VALUES: readonly RentWeekday[] = RENT_WEEKDAYS;
 export const PROOF_TYPES: readonly ProofType[] = ['UPLOAD_STATEMENT', 'TABLE'];
+export const LANGUAGES = ['ENGLISH', 'WELSH', 'ENGLISH_AND_WELSH'] as const;
 export const ORGANISATION_TYPES = ['INDIVIDUAL', 'ORGANISATION'] as const;
 
 /** The prefix of the additional claimant address page's fields. */
@@ -386,6 +388,32 @@ function setNested<K extends keyof CitizenPossessionClaim>(
  */
 function optionalText(value: unknown, body: FormBody): string | undefined {
   return body.action === 'saveForLater' ? text(value) : (text(value) ?? '');
+}
+
+function isSaveForLater(body: FormBody): boolean {
+  return body.action === 'saveForLater';
+}
+
+/**
+ * One of the circumstances pages: an optional answer, answered by Save and continue even when blank. The page carries
+ * its own marker for that, so a blank answer is still answered and Save for later neither answers a page nor
+ * un-answers one. A cleared answer is kept as an empty string, not dropped, so it replaces the saved one.
+ */
+function circumstancesStep(
+  field: 'defendantCircumstances' | 'claimantCircumstances',
+  answeredField: 'defendantCircumstancesAnswered' | 'claimantCircumstancesAnswered'
+): StepMapping {
+  return {
+    toForm: claim => ({ [field]: claim.circumstances?.[field] }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'circumstances', circumstances => {
+        circumstances[field] = text(body[field]) ?? '';
+        if (!isSaveForLater(body)) {
+          circumstances[answeredField] = 'YES';
+        }
+      }),
+    isAnswered: claim => claim.circumstances?.[answeredField] === 'YES',
+  };
 }
 
 function yesNoStep<K extends keyof CitizenPossessionClaim>(
@@ -613,6 +641,32 @@ function documentsAnswered(documents: unknown[] | undefined): boolean {
 }
 
 export const claimMappings: Record<string, StepMapping> = {
+  'do-you-need-help-paying-the-fee': {
+    toForm: claim => ({ helpWithFeesNeeded: fromYesNo(claim.helpWithFees?.needHwf) }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'helpWithFees', helpWithFees => {
+        helpWithFees.needHwf = toYesNo(body.helpWithFeesNeeded);
+      }),
+    isAnswered: claim => claim.helpWithFees?.needHwf !== undefined,
+  },
+
+  'have-you-already-applied-for-help-with-fees': {
+    toForm: claim => ({
+      alreadyAppliedForHwf: fromYesNo(claim.helpWithFees?.appliedForHwf),
+      'alreadyAppliedForHwf.hwfReference': claim.helpWithFees?.hwfReference,
+    }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'helpWithFees', helpWithFees => {
+        helpWithFees.appliedForHwf = toYesNo(body.alreadyAppliedForHwf);
+        helpWithFees.hwfReference =
+          helpWithFees.appliedForHwf === 'YES'
+            ? normaliseHwfReference(text(body['alreadyAppliedForHwf.hwfReference']) ?? '') || undefined
+            : undefined;
+      }),
+    /** Answered only once the claimant has applied and given the reference: having not applied stops the claim. */
+    isAnswered: claim => claim.helpWithFees?.appliedForHwf === 'YES' && Boolean(claim.helpWithFees.hwfReference),
+  },
+
   'individual-or-organisation': {
     toForm: claim => ({ individualOrOrganisation: claim.claimant?.individualOrOrganisation }),
     fromForm: (claim, body) =>
@@ -1118,6 +1172,15 @@ export const claimMappings: Record<string, StepMapping> = {
     'generalApplicationIntent',
     claim => claim.otherInformation?.generalApplicationIntent
   ),
+
+  'language-used': {
+    toForm: claim => ({ languageUsed: claim.otherInformation?.languageUsed }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'otherInformation', otherInformation => {
+        otherInformation.languageUsed = oneOf(body.languageUsed, LANGUAGES);
+      }),
+    isAnswered: claim => claim.otherInformation?.languageUsed !== undefined,
+  },
 
   'rent-arrears-claim': yesNoStep('grounds', 'hasRentArrearsGrounds', claim => claim.grounds?.hasRentArrearsGrounds),
 
@@ -1627,6 +1690,10 @@ export const claimMappings: Record<string, StepMapping> = {
     isAnswered: claim => Boolean(claim.rentArrears?.recoverySteps),
   },
 
+  'defendant-circumstances': circumstancesStep('defendantCircumstances', 'defendantCircumstancesAnswered'),
+
+  'claimant-circumstances': circumstancesStep('claimantCircumstances', 'claimantCircumstancesAnswered'),
+
   'remove-defendant': {
     fromForm: (claim, body, req) => {
       const index = itemIndexOf(req, claim.defendants);
@@ -1643,6 +1710,22 @@ export const claimMappings: Record<string, StepMapping> = {
         removeAdditionalClaimant(claim, index);
       }
     },
+  },
+
+  'check-your-answers': {
+    toForm: claim => ({
+      statementOfTruth: claim.submission?.statementOfTruthAgreed === 'YES' ? ['contempt', 'belief'] : [],
+      statementOfTruthFullName: claim.submission?.statementOfTruthFullName,
+      statementOfTruthPosition: claim.submission?.statementOfTruthPosition,
+    }),
+    fromForm: (claim, body) =>
+      setNested(claim, 'submission', submission => {
+        const agreed = checkedValues(body.statementOfTruth, ['contempt', 'belief'] as const);
+        submission.statementOfTruthAgreed = agreed.length === 2 ? 'YES' : undefined;
+        submission.statementOfTruthFullName = text(body.statementOfTruthFullName);
+        submission.statementOfTruthPosition = text(body.statementOfTruthPosition);
+      }),
+    isAnswered: claim => claim.submission?.statementOfTruthAgreed === 'YES',
   },
 };
 

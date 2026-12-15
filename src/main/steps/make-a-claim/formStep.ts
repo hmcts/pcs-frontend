@@ -29,7 +29,7 @@ export const caseReferenceOf = (req: Request): string => req.res?.locals.validat
 
 export const QUESTION_TEMPLATE = 'make-a-claim/templates/question.njk';
 
-type MakeAClaimStepConfig = Omit<FormBuilderConfig, 'journeyFolder' | 'flowConfig' | 'basePath' | 'stepDir'> & {
+export type MakeAClaimStepConfig = Omit<FormBuilderConfig, 'journeyFolder' | 'flowConfig' | 'basePath' | 'stepDir'> & {
   stepDir?: string;
   /** A page with nothing to answer: one Continue button and no Save for later. */
   interstitial?: boolean;
@@ -125,7 +125,7 @@ function pageTextForErrors(req: Request, formContent: BuiltFormContent): Record<
 }
 
 /** Pages with nothing to answer that a change must still show when it leads to them. */
-const SHOWN_AFTER_CHANGE = new Set(['notice-warning']);
+const SHOWN_AFTER_CHANGE = new Set(['notice-warning', 'you-need-to-apply-for-help-with-your-claim-fee']);
 
 /**
  * Whether a page counts as answered for a return from a change: pages with nothing to answer always do, except a

@@ -15,12 +15,15 @@ import {
 import { usesTable } from './conditions';
 import { formatClaimDate } from './dates';
 import { flowConfig } from './flow.config';
+import { equalityQuestionsOpen } from './handOffs';
 import { formatPence } from './rentHistory';
 import { rentStatementRows } from './rentTables';
+import { makeAClaimSections } from './sections.config';
 
 import { getRequestLanguage } from '@modules/i18n';
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
+import type { CcdCaseAddress } from '@services/ccdCase.interface';
 import {
   type CitizenAdditionalClaimant,
   type CitizenDefendant,
@@ -128,13 +131,17 @@ function valueOf(t: TFunction, group: string, value: string | undefined): string
   return value ? t(`makeAClaim:values.${group}.${value}`) : undefined;
 }
 
+function address(value: CcdCaseAddress | undefined): string[] {
+  return formatCcdAddressLines(value);
+}
+
 function documents(value: ClaimDocuments | undefined): string[] {
   return (value ?? []).map(item => item.value.document_filename);
 }
 
 /** "Yes" with the names of the uploaded files, or "No" with the reason. */
-function agreementValue(t: TFunction, tenancy: CitizenTenancy): string | string[] | undefined {
-  if (tenancy.tenancyAgreementAvailable === 'YES') {
+function agreementValue(t: TFunction, tenancy: CitizenTenancy, withFiles: boolean): string | string[] | undefined {
+  if (withFiles && tenancy.tenancyAgreementAvailable === 'YES') {
     return [yesNo(t, 'YES') ?? '', ...documents(tenancy.tenancyAgreementDocuments)];
   }
   return withDetail(yesNo(t, tenancy.tenancyAgreementAvailable), tenancy.noTenancyAgreementReason);
@@ -271,11 +278,15 @@ export function additionalClaimantCards(req: Request): SummaryCard[] {
   });
 }
 
-export function defendantsCard(req: Request): SummaryCard {
+/** The defendants' card; the final check your answers page opens it with the statement about adults in possession. */
+export function defendantsCard(req: Request, opensWithAdultsStatement = false): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const claim = readClaim(req);
   const defendants = claim.defendants ?? [];
   const builder = new CardBuilder(req, t);
+  if (opensWithAdultsStatement && defendants.length > 0) {
+    builder.add('additional-defendants', 'moreThanOneAdult', yesNo(t, defendants.length > 1 ? 'YES' : 'NO'));
+  }
   defendants.forEach((defendant, index) => {
     const query = index > 0 ? `?index=${index}` : '';
     const nameKnown = defendant.value.nameKnown === 'YES' && defendantDisplayName(defendant.value, req);
@@ -338,7 +349,11 @@ const LISTED_OTHER_GROUNDS: readonly string[] = [
   OTHER_GROUND,
 ];
 
-export function tenancyCard(req: Request): SummaryCard {
+/**
+ * The tenancy card. On the tenancy summary the uploaded agreement is listed under the question about it;
+ * on the final check your answers page it has a row of its own.
+ */
+export function tenancyCard(req: Request, agreementFilesOnQuestion = false): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const claim = readClaim(req);
   const { tenancy = {}, grounds = {} } = claim;
@@ -351,7 +366,11 @@ export function tenancyCard(req: Request): SummaryCard {
         : valueOf(t, 'tenancyType', tenancy.tenancyType)
     )
     .add('tenancy-start-date', 'tenancyStartDate', formatClaimDate(tenancy.tenancyStartDate, req))
-    .add('tenancy-agreement', 'tenancyAgreementAvailable', agreementValue(t, tenancy))
+    .add('tenancy-agreement', 'tenancyAgreementAvailable', agreementValue(t, tenancy, agreementFilesOnQuestion));
+  if (!agreementFilesOnQuestion) {
+    builder.add('upload-tenancy-agreement', 'tenancyAgreementDocuments', documents(tenancy.tenancyAgreementDocuments));
+  }
+  builder
     .add(
       'occupation-contract-type',
       'occupationContractType',
@@ -364,7 +383,18 @@ export function tenancyCard(req: Request): SummaryCard {
       'occupationContractStartDate',
       formatClaimDate(tenancy.tenancyStartDate, req)
     )
-    .add('occupation-contract-agreement', 'occupationContractAgreementAvailable', agreementValue(t, tenancy));
+    .add(
+      'occupation-contract-agreement',
+      'occupationContractAgreementAvailable',
+      agreementValue(t, tenancy, agreementFilesOnQuestion)
+    );
+  if (!agreementFilesOnQuestion) {
+    builder.add(
+      'upload-occupation-contract',
+      'occupationContractDocuments',
+      documents(tenancy.tenancyAgreementDocuments)
+    );
+  }
   addWrittenTermsAndLicence(builder, t, tenancy, req);
   builder
     .add('excluded-grounds-claim', 'hasExcludedGrounds', yesNo(t, grounds.hasExcludedGrounds))
@@ -676,6 +706,18 @@ export function rentStatementCard(req: Request): SummaryCard {
   return { id: 'rentStatement', title, rows };
 }
 
+export function circumstancesCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const circumstances = readClaim(req).circumstances ?? {};
+  // A blank answer says "Not answered", as on every other summary, though the page still counts as answered.
+  const answerOf = (answer: string | undefined) => answer || undefined;
+  const rows = new CardBuilder(req, t)
+    .add('defendant-circumstances', 'defendantCircumstances', answerOf(circumstances.defendantCircumstances))
+    .add('claimant-circumstances', 'claimantCircumstances', answerOf(circumstances.claimantCircumstances))
+    .build();
+  return { id: 'circumstances', title: t('makeAClaim:summary.cards.circumstances'), rows };
+}
+
 export function uploadDocumentsCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const otherInformation = readClaim(req).otherInformation ?? {};
@@ -688,6 +730,20 @@ export function uploadDocumentsCard(req: Request): SummaryCard {
     )
     .build();
   return { id: 'uploadDocuments', title: t('makeAClaim:summary.cards.uploadDocuments'), rows };
+}
+
+/** Whether the claimant needs help paying the claim fee, and the Help with Fees reference they gave. */
+function helpWithFeesCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const helpWithFees = readClaim(req).helpWithFees ?? {};
+  const builder = new CardBuilder(req, t)
+    .add('do-you-need-help-paying-the-fee', 'needHwf', valueOf(t, 'needHwf', helpWithFees.needHwf))
+    .add('have-you-already-applied-for-help-with-fees', 'appliedForHwf', yesNo(t, helpWithFees.appliedForHwf));
+  if (helpWithFees.appliedForHwf === 'YES') {
+    builder.add('have-you-already-applied-for-help-with-fees', 'hwfReference', helpWithFees.hwfReference);
+  }
+  const rows = builder.build();
+  return { id: 'helpWithFees', title: t('makeAClaim:summary.cards.helpWithFees'), rows };
 }
 
 export function otherInformationCard(req: Request): SummaryCard {
@@ -704,4 +760,117 @@ export function otherInformationCard(req: Request): SummaryCard {
     .add('general-application', 'generalApplicationIntent', yesNo(t, otherInformation.generalApplicationIntent))
     .build();
   return { id: 'otherInformation', title: t('makeAClaim:summary.cards.otherInformation'), rows };
+}
+
+/** The support the claimant asked for through Your Support, one line for each request. */
+function supportCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const requests = (readClaim(req).otherInformation?.supportFlags?.details ?? [])
+    .map(detail => detail.value)
+    .filter(flag => flag.status?.toLowerCase() !== 'inactive')
+    .map(flag => flag.subTypeValue || flag.name);
+  const rows = new CardBuilder(req, t)
+    .add('your-support', 'supportRequests', requests.length ? requests : [t('makeAClaim:summary.noSupportRequested')])
+    .build();
+  return { id: 'yourSupport', title: t('makeAClaim:summary.cards.yourSupport'), rows };
+}
+
+/**
+ * Whether the claimant answered the equality and diversity questions, which pcs-api never shows them back. Without a
+ * recorded choice the card is left out while PCQ cannot take them (the questions are skipped); the Change link is only
+ * there while the questions are still open.
+ */
+async function equalityCard(req: Request, ctx: CardContext): Promise<SummaryCard[]> {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const claim = readClaim(req);
+  const choice = claim.otherInformation?.equalityQuestionsChoice;
+  const open = await ctx.equalityOpen(claim);
+  if (!choice && !open) {
+    return [];
+  }
+  const rows = new CardBuilder(req, t)
+    .add(
+      'equality-and-diversity',
+      'equalityQuestions',
+      t(`makeAClaim:summary.${choice === 'CONTINUE' ? 'provided' : 'notProvided'}`)
+    )
+    .build();
+  if (!open) {
+    rows.forEach(row => delete row.actions);
+  }
+  return [{ id: 'equality', title: t('makeAClaim:summary.cards.equality'), rows }];
+}
+
+function languageUsedCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+  const otherInformation = readClaim(req).otherInformation ?? {};
+  const rows = new CardBuilder(req, t)
+    .add('language-used', 'languageUsed', valueOf(t, 'languageUsed', otherInformation.languageUsed))
+    .build();
+  return { id: 'languageUsed', title: t('makeAClaim:summary.cards.languageUsed'), rows };
+}
+
+/** The property, which cannot be changed once the claim exists. */
+function propertyCard(req: Request): SummaryCard {
+  const t = getTranslationFunction(req, ['makeAClaim', 'common']);
+
+  return {
+    id: 'property',
+    title: t('makeAClaim:summary.cards.property'),
+    rows: [
+      {
+        key: { text: t('makeAClaim:summary.labels.propertyAddress') },
+        value: {
+          html: `${linesHtml(address(propertyAddressOf(req)))}<p class="govuk-hint govuk-!-margin-top-2 govuk-!-margin-bottom-0">${escapeHtml(
+            t('makeAClaim:summary.propertyCannotChange')
+          )}</p>`,
+        },
+      },
+    ],
+  };
+}
+
+/** The cards each task list section adds to the final check your answers page, in order. */
+/** Answers that cost a call to work out, asked for at most once while the cards are built. */
+interface CardContext {
+  /** Whether the equality questions are still open to the claimant; no health check once PCQ was handed off. */
+  equalityOpen: (claim: CitizenPossessionClaim) => Promise<boolean>;
+}
+
+type CardFactory = (
+  req: Request,
+  ctx: CardContext
+) => SummaryCard | SummaryCard[] | Promise<SummaryCard | SummaryCard[]>;
+
+const SECTION_CARDS: Record<string, readonly CardFactory[]> = {
+  aboutYou: [aboutYouCard, additionalClaimantCards],
+  defendants: [req => defendantsCard(req, true)],
+  tenancyAndGrounds: [req => tenancyCard(req)],
+  notice: [noticeCard],
+  rentArrears: [rentSummaryCard, rentStatementCard],
+  circumstances: [circumstancesCard],
+  walesDocuments: [walesDocumentsCard],
+  uploadDocuments: [uploadDocumentsCard],
+  checkAndSubmit: [otherInformationCard, supportCard, equalityCard, languageUsedCard],
+};
+
+/**
+ * Every card the final check your answers page shows: the property and Help with Fees, answered before the claim
+ * existed, then a card for each task list section.
+ */
+export async function allCards(req: Request): Promise<SummaryCard[]> {
+  const cards = [propertyCard(req), helpWithFeesCard(req)];
+  let equalityOpen: Promise<boolean> | undefined;
+  const ctx: CardContext = {
+    equalityOpen: claim => (equalityOpen ??= equalityQuestionsOpen(req, claim)),
+  };
+  for (const section of makeAClaimSections) {
+    if (section.isApplicable && !(await section.isApplicable(req))) {
+      continue;
+    }
+    for (const card of SECTION_CARDS[section.id] ?? []) {
+      cards.push(...[await card(req, ctx)].flat());
+    }
+  }
+  return cards;
 }

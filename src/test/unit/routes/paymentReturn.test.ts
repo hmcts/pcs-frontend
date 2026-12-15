@@ -21,6 +21,7 @@ jest.mock('../../../main/services/pcsApi/paymentService', () => ({
     getCardPaymentStatus: mockGetCardPaymentStatus,
   },
   getPaymentOutcome: jest.requireActual('../../../main/services/pcsApi/paymentService').getPaymentOutcome,
+  isDeclinedPaymentStatus: jest.requireActual('../../../main/services/pcsApi/paymentService').isDeclinedPaymentStatus,
 }));
 
 import type { Application, Request, Response } from 'express';
@@ -142,6 +143,85 @@ describe('paymentReturn routes', () => {
       });
     });
 
+    it('keeps the internal reference of a claim fee payment, which its status is looked up by', async () => {
+      const handler = mockRouterGet.mock.calls[0][2] as (req: Request, res: Response) => Promise<void>;
+      mockGetCardPaymentStatus.mockResolvedValue({ status: 'Success' });
+      const req = {
+        session: {
+          user: { accessToken: 'token-123' },
+          claimFeePayments: { '1234567890123456': 'RC-123' },
+          payment: {
+            paymentReference: 'RC-123',
+            caseReference: '1234567890123456',
+            successRedirectUrl: '/case/1234567890123456/claim-submitted?status=success',
+          },
+          save: jest.fn(callback => {
+            callback?.(undefined);
+            return req.session;
+          }),
+        },
+        params: { internalReference: 'e44c5090-e207-48ac-b8dd-344a63829deb' },
+      } as unknown as Request;
+
+      await handler(req, { redirect: jest.fn() } as unknown as Response);
+
+      expect(req.session.claimFeeInternalReferences).toEqual({
+        '1234567890123456': 'e44c5090-e207-48ac-b8dd-344a63829deb',
+      });
+    });
+
+    it('keeps no claim fee reference for a payment that is not a claim fee', async () => {
+      const handler = mockRouterGet.mock.calls[0][2] as (req: Request, res: Response) => Promise<void>;
+      mockGetCardPaymentStatus.mockResolvedValue({ status: 'Success' });
+      const req = {
+        session: {
+          user: { accessToken: 'token-123' },
+          payment: {
+            paymentReference: 'RC-123',
+            caseReference: '1234567890123456',
+            successRedirectUrl: '/case/1234567890123456/respond-to-claim/payment-successful',
+          },
+          save: jest.fn(callback => {
+            callback?.(undefined);
+            return req.session;
+          }),
+        },
+        params: { internalReference: 'e44c5090-e207-48ac-b8dd-344a63829deb' },
+      } as unknown as Request;
+
+      await handler(req, { redirect: jest.fn() } as unknown as Response);
+
+      expect(req.session.claimFeeInternalReferences).toBeUndefined();
+    });
+
+    it("keeps the claim fee's reference when an application fee on the same case returns", async () => {
+      const handler = mockRouterGet.mock.calls[0][2] as (req: Request, res: Response) => Promise<void>;
+      mockGetCardPaymentStatus.mockResolvedValue({ status: 'Failed' });
+      const req = {
+        session: {
+          user: { accessToken: 'token-123' },
+          claimFeePayments: { '1234567890123456': 'RC-CLAIM' },
+          claimFeeInternalReferences: { '1234567890123456': 'claim-fee-internal-reference' },
+          payment: {
+            paymentReference: 'RC-APPLICATION',
+            caseReference: '1234567890123456',
+            successRedirectUrl: '/case/1234567890123456/make-an-application/application-submitted?status=success',
+          },
+          save: jest.fn(callback => {
+            callback?.(undefined);
+            return req.session;
+          }),
+        },
+        params: { internalReference: 'e44c5090-e207-48ac-b8dd-344a63829deb' },
+      } as unknown as Request;
+
+      await handler(req, { redirect: jest.fn() } as unknown as Response);
+
+      expect(req.session.claimFeeInternalReferences).toEqual({
+        '1234567890123456': 'claim-fee-internal-reference',
+      });
+    });
+
     it('redirects to success URL when Demo-style confirmation token is present in path', async () => {
       const handler = mockRouterGet.mock.calls[0][2] as (req: Request, res: Response) => Promise<void>;
 
@@ -215,6 +295,36 @@ describe('paymentReturn routes', () => {
         caseReference: '1234567890123456',
         failureRedirectUrl: '/case/1234567890123456/respond-to-claim/payment-failed',
       });
+    });
+
+    it.each([
+      ['a declined card to the declined URL when the journey gives one', 'Declined', '/pay?payment=declined'],
+      ['any other failure to the failure URL', 'Failed', '/pay?payment=failed'],
+    ])('sends %s', async (_case, status, expected) => {
+      const handler = mockRouterGet.mock.calls[0][2] as (req: Request, res: Response) => Promise<void>;
+      mockGetCardPaymentStatus.mockResolvedValue({ status });
+      const req = {
+        session: {
+          user: { accessToken: 'token-123' },
+          payment: {
+            paymentReference: 'RC-123',
+            caseReference: '1234567890123456',
+            failureRedirectUrl: '/case/1234567890123456/pay?payment=failed',
+            declinedRedirectUrl: '/case/1234567890123456/pay?payment=declined',
+          },
+          save: jest.fn(callback => {
+            callback?.(undefined);
+            return req.session;
+          }),
+        },
+        params: { internalReference: 'e44c5090-e207-48ac-b8dd-344a63829deb' },
+      } as unknown as Request;
+      const res = { redirect: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.redirect).toHaveBeenCalledWith(303, `/case/1234567890123456${expected}`);
+      expect(req.session.payment?.paymentReference).toBeUndefined();
     });
 
     it('redirects to pending URL and keeps session state on pending status', async () => {

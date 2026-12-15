@@ -170,3 +170,10 @@ export const asksRentInterval = (req: Request): boolean =>
 export const needsGroundReasons = (req: Request): boolean =>
   (asksOtherGrounds(req) || isRegulatedTenancy(req) || isOtherTenancy(req)) &&
   groundsNeedingReasons(readClaim(req)).length > 0;
+
+/** Whether the claimant needs help paying the claim fee, which asks whether they have already applied for it. */
+export const needsHelpWithFees = (req: Request): boolean => readClaim(req).helpWithFees?.needHwf === 'YES';
+
+/** Whether the claimant needs help with the fee and has not applied for it, which stops the claim until they have. */
+export const mustApplyForHelpWithFees = (req: Request): boolean =>
+  needsHelpWithFees(req) && readClaim(req).helpWithFees?.appliedForHwf === 'NO';

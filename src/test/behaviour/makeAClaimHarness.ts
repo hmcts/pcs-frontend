@@ -9,9 +9,11 @@ import { type AddressInfo } from 'node:net';
 import express, { type Express, type Request, type Response } from 'express';
 
 export const CASE_REFERENCE = '1777027600017761';
+export const CARD_PAYMENT_INTERNAL_REFERENCE = 'internal-1';
 
 export interface StoredCase {
   state?: string;
+  propertyAddress?: Record<string, string>;
   citizenPossessionClaim?: Record<string, unknown>;
 }
 
@@ -21,9 +23,13 @@ export const ccd = {
   createRequests: [] as Record<string, unknown>[],
   /** The draft saves sent to CCD's validate, each with its page id. */
   draftSaves: [] as Record<string, unknown>[],
+  submissions: [] as Record<string, unknown>[],
+  cardPayments: [] as Record<string, unknown>[],
   refuseCreate: undefined as string | undefined,
+  refuseSubmit: undefined as string[] | undefined,
   /** Whether another tab saves the claim just before the next draft save arrives. */
   changeDraftBeforeNextSave: false,
+  cardPaymentStatus: 'Success',
   /** pcs-api's answer to the property eligibility check, or an HTTP error code it fails with. */
   propertyEligibility: { status: 'ELIGIBLE', legislativeCountry: 'England' } as
     Record<string, string | string[]> | number,
@@ -33,6 +39,19 @@ export const ccd = {
   /** The service tokens the claim issue fee was asked with. */
   claimIssueFeeRequests: [] as (string | undefined)[],
   searches: [] as Record<string, unknown>[],
+  /** The bodies CCD was sent when asked which case roles the citizen holds. */
+  roleSearches: [] as Record<string, unknown>[],
+  /** Whether CCD fails reporting the citizen's case roles. */
+  caseRolesFail: false,
+  /** Whether the stored case is one the signed-in citizen created as claimant, rather than defends. */
+  storedCaseIsTheirs: true,
+  /** What Your Support (cui-ra) was asked, and what it returns for a payload id. */
+  cuiRaRequests: [] as Record<string, unknown>[],
+  cuiRaPayload: undefined as Record<string, unknown> | undefined,
+  /** The status PCQ's health check answers with. */
+  pcqStatus: 'UP',
+  /** How many times PCQ's health check was called. */
+  pcqHealthChecks: 0,
   /** Files CDAM was asked to store. */
   cdamUploads: 0,
 };
@@ -61,6 +80,21 @@ function ccdStub(): Express {
     return typeof ccd.claimIssueFee === 'number'
       ? res.status(ccd.claimIssueFee).json({ message: 'Unavailable' })
       : res.json(ccd.claimIssueFee);
+  });
+  stub.post('/case-users/search', (req: Request, res: Response) => {
+    ccd.roleSearches.push(req.body);
+    if (ccd.caseRolesFail) {
+      return res.status(500).json({ message: 'Unavailable' });
+    }
+    const userId = req.body.user_ids?.[0];
+    const caseRole = ccd.storedCaseIsTheirs ? '[CREATOR]' : '[DEFENDANT]';
+    res.json({
+      case_users: ccd.stored
+        ? (req.body.case_ids as string[])
+            .filter(id => id === CASE_REFERENCE)
+            .map(id => ({ case_id: id, user_id: userId, case_role: caseRole }))
+        : [],
+    });
   });
   stub.get('/case-types/:caseType/event-triggers/citizenCreatePossessionClaim', (_req, res) => {
     res.json({ token: 'create-token' });
@@ -144,7 +178,69 @@ function ccdStub(): Express {
     if (!ccd.stored || req.params.id !== CASE_REFERENCE) {
       return res.status(404).json({ message: 'Case not found' });
     }
-    res.json({ id: CASE_REFERENCE, state: ccd.stored.state, data: {} });
+    res.json({ id: CASE_REFERENCE, state: ccd.stored.state, data: caseReadView(ccd.stored) });
+  });
+  stub.post('/cases/:id/events', (req: Request, res: Response) => {
+    ccd.submissions.push(req.body);
+    if (ccd.refuseSubmit) {
+      return res.status(422).json({ callbackErrors: ccd.refuseSubmit });
+    }
+    if (req.body.data?.citizenPossessionClaim?.draftVersion !== draftVersion()) {
+      return res.status(422).json({ callbackErrors: ['DRAFT_CHANGED'] });
+    }
+    const draft = ccd.stored?.citizenPossessionClaim ?? {};
+    const helpWithFees = draft.helpWithFees as
+      { needHwf?: string; appliedForHwf?: string; hwfReference?: string } | undefined;
+    if (helpWithFees?.needHwf === 'YES' && helpWithFees.appliedForHwf === 'YES' && helpWithFees.hwfReference) {
+      // As pcs-api does for a Help with Fees reference: no service request, and the claim is issued
+      ccd.stored = {
+        ...ccd.stored,
+        state: 'CASE_ISSUED',
+        citizenPossessionClaim: {
+          ...draft,
+          submission: { ...(draft.submission as object), helpWithFeesReference: helpWithFees.hwfReference },
+        },
+      };
+      return res.json({
+        id: CASE_REFERENCE,
+        data: {},
+        after_submit_callback_response: { confirmation_body: JSON.stringify({ paymentRequired: false }) },
+      });
+    }
+    const fee = { serviceRequestReference: '2026-1777027600017', feeAmount: '40400' };
+    ccd.stored = {
+      ...ccd.stored,
+      state: 'PENDING_CASE_ISSUED',
+      citizenPossessionClaim: { ...draft, submission: { ...(draft.submission as object), ...fee } },
+    };
+    res.json({
+      id: CASE_REFERENCE,
+      data: {},
+      after_submit_callback_response: { confirmation_body: JSON.stringify(fee) },
+    });
+  });
+  stub.post('/api/payload', (req: Request, res: Response) => {
+    ccd.cuiRaRequests.push(req.body);
+    res.json({ url: 'https://cui-ra.test/start' });
+  });
+  stub.get('/api/payload/:id', (_req: Request, res: Response) => {
+    res.json(ccd.cuiRaPayload ?? { action: 'cancel', correlationId: CASE_REFERENCE });
+  });
+  stub.get('/pcq/health', (_req: Request, res: Response) => {
+    ccd.pcqHealthChecks += 1;
+    res.json({ status: ccd.pcqStatus });
+  });
+  // Payments finds a card payment by GOV.UK Pay's internal reference, the one in the return URL, not by its RC reference.
+  stub.get('/payment/card-payment/:reference/status', (req: Request, res: Response) => {
+    if (req.params.reference !== CARD_PAYMENT_INTERNAL_REFERENCE) {
+      res.status(404).json({ message: 'The internal Reference is not found' });
+      return;
+    }
+    res.json({ status: ccd.cardPaymentStatus });
+  });
+  stub.post('/payment/service-request/:reference/card-payment', (req: Request, res: Response) => {
+    ccd.cardPayments.push({ reference: req.params.reference, ...req.body });
+    res.json({ paymentReference: 'RC-1111', status: 'Initiated', nextUrl: 'https://card.payments.test/pay/1' });
   });
   return stub;
 }
@@ -173,24 +269,38 @@ let backend: http.Server | undefined;
 afterAll(() => backend?.close());
 
 export async function bootMakeAClaim(
-  options: { enabled?: boolean; email?: string; signedIn?: boolean } = {}
+  options: { enabled?: boolean; email?: string; signedIn?: boolean; flags?: Record<string, boolean> } = {}
 ): Promise<TestApp> {
   ccd.stored = undefined;
   ccd.createRequests = [];
   ccd.draftSaves = [];
+  ccd.submissions = [];
+  ccd.cardPayments = [];
   ccd.refuseCreate = undefined;
+  ccd.refuseSubmit = undefined;
   ccd.changeDraftBeforeNextSave = false;
+  ccd.cardPaymentStatus = 'Success';
   ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'England' };
   ccd.eligibilityChecks = [];
   ccd.claimIssueFee = { amount: '404.00', code: 'FEE0412', version: 4 };
   ccd.claimIssueFeeRequests = [];
   ccd.searches = [];
+  ccd.storedCaseIsTheirs = true;
+  ccd.caseRolesFail = false;
+  ccd.roleSearches = [];
+  ccd.cuiRaRequests = [];
+  ccd.cuiRaPayload = undefined;
+  ccd.pcqStatus = 'UP';
+  ccd.pcqHealthChecks = 0;
   ccd.cdamUploads = 0;
   backend ??= await listen(ccdStub());
   const backendUrl = `http://127.0.0.1:${(backend.address() as AddressInfo).port}`;
   process.env.CCD_URL = backendUrl;
   process.env.PCS_API_URL = backendUrl;
+  process.env.CUI_RA_URL = backendUrl;
   process.env.CDAM_URL = backendUrl;
+  process.env.PCQ_URL = `${backendUrl}/pcq`;
+  process.env.PAYMENT_RETURN_URL = 'https://pcs.test/payment/return';
 
   const [
     { Nunjucks },
@@ -200,6 +310,9 @@ export async function bootMakeAClaim(
     { registerAllJourneys },
     { default: makeAClaimRoutes },
     { default: documentProxyRoutes },
+    { default: paymentReturnRoutes },
+    { default: viewDocumentsRoutes },
+    { default: reasonableAdjustmentsCallbackRoutes },
     middleware,
   ] = await Promise.all([
     import('../../main/modules/nunjucks'),
@@ -209,6 +322,9 @@ export async function bootMakeAClaim(
     import('../../main/routes/registerSteps'),
     import('../../main/routes/makeAClaim'),
     import('../../main/routes/documentProxy'),
+    import('../../main/routes/paymentReturn'),
+    import('../../main/routes/viewDocuments'),
+    import('../../main/routes/makeAClaimReasonableAdjustmentsCallback'),
     import('../../main/middleware'),
   ]);
   httpService.setToken('s2s-token', Date.now() + 60 * 60 * 1000);
@@ -243,7 +359,9 @@ export async function bootMakeAClaim(
   // LaunchDarkly as the Test environment is set up: the journey on.
   app.locals.launchDarklyClient = {
     variation: async (flag: string, _context: unknown, fallback: unknown) =>
-      flag === 'private-landlord-make-a-claim-enabled' ? (options.enabled ?? true) : fallback,
+      flag === 'private-landlord-make-a-claim-enabled'
+        ? (options.enabled ?? true)
+        : (options.flags?.[flag] ?? fallback),
   };
 
   const user = {
@@ -269,6 +387,9 @@ export async function bootMakeAClaim(
   registerAllJourneys(app);
   makeAClaimRoutes(app);
   documentProxyRoutes(app);
+  paymentReturnRoutes(app);
+  viewDocumentsRoutes(app);
+  reasonableAdjustmentsCallbackRoutes(app);
   setupErrorHandlers(app, 'test');
   const server = await listen(app);
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -328,11 +449,27 @@ export function claimPath(step: string): string {
   return `/case/${CASE_REFERENCE}/make-a-claim/${step}`;
 }
 
-/** The claim as the last draft save or its creation left it in CCD. */
+/** The claim as the last draft save or submission left it in CCD. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- tests read nested answers without restating the DTO
 export function storedClaim(): Record<string, any> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return (ccd.stored?.citizenPossessionClaim ?? {}) as Record<string, any>;
+}
+
+/**
+ * What CCD's case read gives a citizen: pcs-api's read views, not the claim's own answers. The claim keeps only the
+ * fee payment details pcs-api's CitizenPossessionClaimView adds, and the property address comes as the details tab
+ * address and the case list postcode, as pcs-api's CaseDetailsTabView and CaseListView fill them.
+ */
+function caseReadView(stored: Record<string, unknown>): Record<string, unknown> {
+  const { citizenPossessionClaim, ...rest } = stored as { citizenPossessionClaim?: Record<string, unknown> };
+  const address = citizenPossessionClaim?.propertyAddress as Record<string, string> | undefined;
+  const submission = citizenPossessionClaim?.submission;
+  return {
+    ...rest,
+    ...(submission ? { citizenPossessionClaim: { submission } } : {}),
+    ...(address ? { detailsTab_PropertyAddress: address, postCode: address.PostCode } : {}),
+  };
 }
 
 /** Puts a case with this claim in CCD, as if the claimant had already started it. */

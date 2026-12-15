@@ -34,7 +34,15 @@ describe('before the claim exists', () => {
     ['trespass', { isTrespass: 'yes' }, 'trespass-ineligible'],
     ['trespass', { isTrespass: 'no' }, 'property-address'],
     ['property-address', {}, 'claimant-type'],
-    ['who-is-claiming', { whoIsClaiming: 'MYSELF' }, 'check-your-answers'],
+    ['who-is-claiming', { whoIsClaiming: 'MYSELF' }, 'do-you-need-help-paying-the-fee'],
+    ['do-you-need-help-paying-the-fee', { helpWithFeesNeeded: 'no' }, 'check-your-answers'],
+    ['do-you-need-help-paying-the-fee', { helpWithFeesNeeded: 'yes' }, 'have-you-already-applied-for-help-with-fees'],
+    ['have-you-already-applied-for-help-with-fees', { alreadyAppliedForHwf: 'yes' }, 'check-your-answers'],
+    [
+      'have-you-already-applied-for-help-with-fees',
+      { alreadyAppliedForHwf: 'no' },
+      'you-need-to-apply-for-help-with-your-claim-fee',
+    ],
     ['who-is-claiming', { whoIsClaiming: 'SOLICITOR' }, 'solicitor-ineligible'],
     ['who-is-claiming', { whoIsClaiming: 'LITIGATION_FRIEND' }, 'litigation-friend-ineligible'],
     ['who-is-claiming', { whoIsClaiming: 'AGENT' }, 'agent-ineligible'],
@@ -196,8 +204,27 @@ describe('the claim journey', () => {
     ['claimant-phone', { claimant: { contactByPhone: 'YES' } }, 'claimant-text-message'],
     ['claimant-phone', { claimant: { contactByPhone: 'NO' } }, 'claimant-text-message'],
     ['multiple-claimants', {}, 'claimant-cya'],
+    ['language-used', {}, 'check-your-answers'],
   ] as [string, CitizenPossessionClaim, string][])('goes from %s with %j to %s', async (step, claim, expected) => {
     await expect(next(claim, step)).resolves.toBe(expected);
+  });
+});
+
+describe('the circumstances pages', () => {
+  it.each([
+    ['circumstances', 'defendant-circumstances'],
+    ['defendant-circumstances', 'claimant-circumstances'],
+    ['claimant-circumstances', 'situation-cya'],
+  ])('goes from %s to %s', async (step, expected) => {
+    await expect(next({}, step)).resolves.toBe(expected);
+  });
+
+  it.each([
+    ['defendant-circumstances', 'circumstances'],
+    ['claimant-circumstances', 'defendant-circumstances'],
+    ['situation-cya', 'claimant-circumstances'],
+  ])('goes back from %s to %s', async (step, expected) => {
+    await expect(previous({}, step)).resolves.toBe(expected);
   });
 });
 
@@ -277,9 +304,10 @@ describe('the upload documents and check your answers and submit sections', () =
     await expect(previous({}, 'other-information')).resolves.toBe('task-list');
   });
 
-  it('leaves the pages after the general application unreachable', () => {
-    for (const step of ['your-support', 'equality-and-diversity', 'language-used', 'check-your-answers']) {
-      expect([step, visible({}, step)]).toEqual([step, false]);
-    }
+  it('goes on from the general application to the support, equality and language pages', async () => {
+    await expect(next({}, 'general-application')).resolves.toBe('your-support');
+    await expect(next({}, 'your-support')).resolves.toBe('equality-and-diversity');
+    await expect(next({}, 'equality-and-diversity')).resolves.toBe('language-used');
+    await expect(previous({}, 'your-support')).resolves.toBe('general-application');
   });
 });

@@ -4,7 +4,7 @@ import { oidcMiddleware } from '../middleware/oidc';
 
 import { Logger } from '@modules/logger';
 import { clearPaymentReferenceOnly, retainPaymentReferenceOnly } from '@services/paymentSessionService';
-import { getPaymentOutcome, paymentService } from '@services/pcsApi/paymentService';
+import { getPaymentOutcome, isDeclinedPaymentStatus, paymentService } from '@services/pcsApi/paymentService';
 import { safeRedirect303 } from '@utils/safeRedirect';
 
 const logger = Logger.getLogger('paymentReturn');
@@ -29,6 +29,15 @@ async function handlePaymentReturnConfirmation(req: Request, res: Response): Pro
     return res.status(401).render('error', { error: 'Authentication required' });
   }
 
+  const caseReference = paymentSession.caseReference;
+  // Only for the claim fee's own payment: an application fee on the same case also carries its case reference.
+  if (caseReference && req.session.claimFeePayments?.[caseReference] === paymentSession.paymentReference) {
+    req.session.claimFeeInternalReferences = {
+      ...req.session.claimFeeInternalReferences,
+      [caseReference]: internalPaymentReference,
+    };
+  }
+
   const defaultReturnPath = getDefaultReturnPath(paymentSession.caseReference);
 
   try {
@@ -45,7 +54,8 @@ async function handlePaymentReturnConfirmation(req: Request, res: Response): Pro
       redirectTarget = successRedirectUrl;
       await retainPaymentReferenceOnly(req);
     } else if (outcome === 'failure') {
-      redirectTarget = failureRedirectUrl;
+      redirectTarget =
+        (isDeclinedPaymentStatus(statusResponse.status) && paymentSession.declinedRedirectUrl) || failureRedirectUrl;
       await clearPaymentReferenceOnly(req);
     } else {
       await retainPaymentReferenceOnly(req);

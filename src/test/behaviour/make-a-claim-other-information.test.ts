@@ -257,11 +257,11 @@ describe('General applications', () => {
   it.each([
     ['yes', 'YES'],
     ['no', 'NO'],
-  ])('saves %s and returns to the task list, as the pages after it are not built', async (answer, saved) => {
+  ])('saves %s and goes on to Your Support', async (answer, saved) => {
     app = await bootMakeAClaim();
     givenClaim(ENGLAND_CLAIM);
     const response = await app.post(claimPath('general-application'), { generalApplicationIntent: answer });
-    expect(response.location).toBe(claimPath('task-list'));
+    expect(response.location).toBe(next('your-support'));
     expect(storedClaim().otherInformation.generalApplicationIntent).toBe(saved);
   });
 
@@ -272,14 +272,6 @@ describe('General applications', () => {
     expect(errors(new JSDOM(unanswered.text).window.document)).toEqual([
       'Select whether you need to make a general application',
     ]);
-  });
-
-  it('keeps the pages after it unreachable', async () => {
-    app = await bootMakeAClaim();
-    givenClaim(ENGLAND_CLAIM);
-    for (const step of ['your-support', 'equality-and-diversity', 'language-used', 'check-your-answers']) {
-      expect([step, (await app.get(claimPath(step))).status]).not.toEqual([step, 200]);
-    }
   });
 });
 

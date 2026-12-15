@@ -41,9 +41,17 @@ afterEach(() => app?.close());
 
 const CHECK_YOUR_ANSWERS = '/make-a-claim/check-your-answers';
 
-/** Answers "Myself" and continues from the check page, where the claim is created. */
-async function confirmMyself(): Promise<string | undefined> {
+const NEED_HELP_WITH_FEES = '/make-a-claim/do-you-need-help-paying-the-fee';
+
+/** Answers "Myself", then that no help is needed paying the fee, and gives where that goes: the check page. */
+async function claimForMyself(): Promise<string | undefined> {
   await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+  return (await app.post(NEED_HELP_WITH_FEES, { helpWithFeesNeeded: 'no' })).location;
+}
+
+/** Answers "Myself" and the Help with Fees question, and continues from the check page, where the claim is created. */
+async function confirmMyself(): Promise<string | undefined> {
+  await claimForMyself();
   return (await app.post(CHECK_YOUR_ANSWERS, {})).location;
 }
 
@@ -280,15 +288,19 @@ describe('before a claim exists', () => {
         href: '/make-a-claim/who-is-claiming',
         hidden: 'Who are you making this claim for?',
       },
+      {
+        key: 'Do you need help paying the claim fee?',
+        value: ['I do not need help paying the fee'],
+        href: NEED_HELP_WITH_FEES,
+        hidden: 'Do you need help paying the claim fee?',
+      },
     ];
 
     it('is reached by answering Myself, and creates nothing', async () => {
       app = await bootMakeAClaim();
       await answer();
       await app.post('/make-a-claim/property-address', PROPERTY);
-      expect((await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' })).location).toBe(
-        CHECK_YOUR_ANSWERS
-      );
+      expect(await claimForMyself()).toBe(CHECK_YOUR_ANSWERS);
       expect(ccd.createRequests).toEqual([]);
       expect(ccd.searches).toEqual([]);
     });
@@ -297,7 +309,7 @@ describe('before a claim exists', () => {
       app = await bootMakeAClaim();
       await answer();
       await app.post('/make-a-claim/property-address', PROPERTY);
-      await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+      await claimForMyself();
       const shown = await app.get(CHECK_YOUR_ANSWERS);
       const page = new JSDOM(shown.text).window.document;
 
@@ -310,7 +322,7 @@ describe('before a claim exists', () => {
       const button = page.querySelector('form button[value="continue"]');
       expect(button?.textContent?.trim()).toBe('Continue');
       expect(button?.getAttribute('data-prevent-double-click')).toBe('true');
-      expect(page.querySelector('.govuk-back-link')?.getAttribute('href')).toBe('/make-a-claim/who-is-claiming');
+      expect(page.querySelector('.govuk-back-link')?.getAttribute('href')).toBe(NEED_HELP_WITH_FEES);
       expect(text(shown.text)).not.toContain('Save for later');
     });
 
@@ -321,7 +333,7 @@ describe('before a claim exists', () => {
       await app.post('/make-a-claim/property-address', PROPERTY);
       ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'England' };
       await app.post('/make-a-claim/property-country', { legislativeCountry: 'England' });
-      await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+      await claimForMyself();
 
       expect(await rowsOf()).toEqual([
         ...england.slice(0, 2),
@@ -340,7 +352,7 @@ describe('before a claim exists', () => {
       await answer();
       ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'Wales' };
       await app.post('/make-a-claim/property-address', PROPERTY);
-      await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+      await claimForMyself();
 
       expect(await rowsOf()).toEqual(england);
     });
@@ -352,7 +364,7 @@ describe('before a claim exists', () => {
       await app.post('/make-a-claim/property-address', PROPERTY);
       ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'Wales' };
       await app.post('/make-a-claim/property-country', { legislativeCountry: 'Wales' });
-      await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+      await claimForMyself();
 
       expect((await app.post('/make-a-claim/property-country', { legislativeCountry: 'Wales' })).location).toBe(
         CHECK_YOUR_ANSWERS
@@ -364,7 +376,7 @@ describe('before a claim exists', () => {
       app = await bootMakeAClaim();
       await answer();
       await app.post('/make-a-claim/property-address', PROPERTY);
-      await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+      await claimForMyself();
 
       const change = (await rowsOf()).find(row => row.key === 'Property address')?.href;
       expect(change).toBe('/make-a-claim/property-address');
@@ -375,9 +387,7 @@ describe('before a claim exists', () => {
       expect((await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' })).location).toBe(
         '/make-a-claim/who-is-claiming'
       );
-      expect((await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' })).location).toBe(
-        CHECK_YOUR_ANSWERS
-      );
+      expect(await claimForMyself()).toBe(CHECK_YOUR_ANSWERS);
       expect((await rowsOf())[1].value).toEqual(['17 Garden Drive', 'Luton', 'LU1 1AB']);
     });
 
@@ -385,7 +395,7 @@ describe('before a claim exists', () => {
       app = await bootMakeAClaim();
       await answer();
       await app.post('/make-a-claim/property-address', PROPERTY);
-      await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+      await claimForMyself();
       expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe(claimPath('eligible'));
       expect(ccd.createRequests).toHaveLength(1);
     });
@@ -395,7 +405,7 @@ describe('before a claim exists', () => {
       givenClaim({ eligibility: { claimantType: 'PRIVATE_LANDLORD', isTrespass: 'NO', whoIsClaiming: 'MYSELF' } });
       await answer();
       await app.post('/make-a-claim/property-address', PROPERTY);
-      await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+      await claimForMyself();
       expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe(claimPath('eligible'));
       expect(ccd.createRequests).toHaveLength(1);
       expect(ccd.searches).toEqual([]);
@@ -406,7 +416,7 @@ describe('before a claim exists', () => {
       ccd.refuseCreate = 'POSTCODE_NOT_ASSIGNED_TO_COURT';
       await answer();
       await app.post('/make-a-claim/property-address', PROPERTY);
-      await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+      await claimForMyself();
       expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe('/make-a-claim/property-no-court');
     });
 
@@ -426,14 +436,14 @@ describe('before a claim exists', () => {
           await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
           await app.post('/make-a-claim/trespass', { isTrespass: 'yes' });
           await app.post('/make-a-claim/property-address', PROPERTY);
-          await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+          await claimForMyself();
         },
       ],
       [
         'no property address',
         async () => {
           await answer();
-          await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+          await claimForMyself();
         },
       ],
     ])('sends answers that do not make the claimant eligible (%s) back to the start', async (_name, given) => {
@@ -468,9 +478,7 @@ describe('before a claim exists', () => {
     await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
     expect((await app.post('/make-a-claim/property-address', PROPERTY)).location).toBe('/make-a-claim/claimant-type');
 
-    expect((await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' })).location).toBe(
-      CHECK_YOUR_ANSWERS
-    );
+    expect(await claimForMyself()).toBe(CHECK_YOUR_ANSWERS);
     expect(ccd.createRequests).toEqual([]);
 
     expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe(claimPath('eligible'));
@@ -481,6 +489,7 @@ describe('before a claim exists', () => {
           citizenPossessionClaim: {
             propertyAddress: { AddressLine1: '15 Garden Drive', PostTown: 'Luton', PostCode: 'LU1 1AB' },
             eligibility: { claimantType: 'PRIVATE_LANDLORD', isTrespass: 'NO', whoIsClaiming: 'MYSELF' },
+            helpWithFees: { needHwf: 'NO' },
           },
         },
       }),
@@ -502,6 +511,7 @@ describe('before a claim exists', () => {
         whoIsClaiming: 'MYSELF',
         legislativeCountry: 'England',
       },
+      helpWithFees: { needHwf: 'NO' },
       claimant: { individualOrOrganisation: 'INDIVIDUAL' },
       draftVersion: 2,
     });
@@ -513,7 +523,7 @@ describe('before a claim exists', () => {
     await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
     await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
     await app.post('/make-a-claim/property-address', PROPERTY);
-    await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+    await claimForMyself();
     expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe('/make-a-claim/property-country');
     expect(text((await app.get('/make-a-claim/property-country')).text)).toContain(
       'Is the property in England or Wales?'
@@ -533,7 +543,7 @@ describe('before a claim exists', () => {
     await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
     await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
     await app.post('/make-a-claim/property-address', PROPERTY);
-    await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+    await claimForMyself();
     await app.post(CHECK_YOUR_ANSWERS, {});
     await app.post('/make-a-claim/property-country', { legislativeCountry: 'England' });
     expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe(claimPath('eligible'));
@@ -543,7 +553,7 @@ describe('before a claim exists', () => {
     await app.post('/make-a-claim/claimant-type', { claimantType: 'PRIVATE_LANDLORD' });
     await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
     await app.post('/make-a-claim/property-address', { ...PROPERTY, 'property-addressLine1': '17 Garden Drive' });
-    await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+    await claimForMyself();
     expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe('/make-a-claim/property-country');
   });
 
@@ -553,7 +563,7 @@ describe('before a claim exists', () => {
     await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
     await app.post('/make-a-claim/property-address', PROPERTY);
     ccd.refuseCreate = 'LEGISLATIVE_COUNTRY_REQUIRED';
-    await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+    await claimForMyself();
     await app.post(CHECK_YOUR_ANSWERS, {});
     for (const page of [CHECK_YOUR_ANSWERS, '/make-a-claim/property-country']) {
       const shown = await app.get(page);
@@ -587,7 +597,7 @@ describe('before a claim exists', () => {
     await app.post('/make-a-claim/trespass', { isTrespass: 'no' });
     await app.post('/make-a-claim/property-address', { ...PROPERTY, 'property-postcode': 'AB10 1XG' });
 
-    await app.post('/make-a-claim/who-is-claiming', { whoIsClaiming: 'MYSELF' });
+    await claimForMyself();
 
     expect((await app.post(CHECK_YOUR_ANSWERS, {})).location).toBe(page);
   });
@@ -1182,10 +1192,10 @@ describe('the task list', () => {
     expect(text((await app.get(`${claimPath('task-list')}?lang=cy`)).text)).toContain('cyCase number:');
   });
 
-  it('is not shown once the claim is no longer a draft', async () => {
+  it('sends the claimant on to the claim fee once the claim is no longer a draft', async () => {
     app = await bootMakeAClaim();
     givenClaim({}, 'PENDING_CASE_ISSUED');
-    expect((await app.get(claimPath('task-list'))).status).toBe(422);
+    expect((await app.get(claimPath('task-list'))).location).toBe(`/case/${CASE_REFERENCE}/pay-claim-fee`);
   });
 
   it('needs the claimant to be signed in', async () => {
@@ -3734,7 +3744,7 @@ describe('changing an answer from a check your answers page', () => {
   it('ignores a returnTo that is not one of the journey summaries', async () => {
     app = await bootMakeAClaim();
     givenClaim(ABOUT_YOU);
-    for (const returnTo of ['https://example.com', 'check-your-answers', 'task-list']) {
+    for (const returnTo of ['https://example.com', 'task-list']) {
       const changed = await app.post(`${claimPath('claimant-name')}?returnTo=${encodeURIComponent(returnTo)}`, {
         firstName: 'Bill',
         lastName: 'Wright',

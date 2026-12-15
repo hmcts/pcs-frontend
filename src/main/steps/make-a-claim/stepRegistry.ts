@@ -10,7 +10,10 @@ import { step as arrearsAtNotice } from './arrears-at-notice';
 import { step as arrearsCya } from './arrears-cya';
 import { step as arrearsProof } from './arrears-proof';
 import { step as cannotContinue } from './cannot-continue';
+import { step as checkYourAnswers } from './check-your-answers';
+import { step as circumstances } from './circumstances';
 import { step as claimantAddress } from './claimant-address';
+import { step as claimantCircumstances } from './claimant-circumstances';
 import { step as claimantCya } from './claimant-cya';
 import { step as claimantEmail } from './claimant-email';
 import { step as claimantName } from './claimant-name';
@@ -18,11 +21,13 @@ import { step as claimantPhone } from './claimant-phone';
 import { step as claimantTextMessage } from './claimant-text-message';
 import { step as currentArrears } from './current-arrears';
 import { step as defendantAddress } from './defendant-address';
+import { step as defendantCircumstances } from './defendant-circumstances';
 import { step as defendantCya } from './defendant-cya';
 import { step as defendantDetails } from './defendant-details';
 import { step as defendantName } from './defendant-name';
 import { step as depositProtected } from './deposit-protected';
 import { step as depositReceived } from './deposit-received';
+import { step as doYouNeedHelpPayingTheFee } from './do-you-need-help-paying-the-fee';
 import { step as eicrAvailable } from './eicr-available';
 import { step as eicrMethod } from './eicr-method';
 import { step as eicrServed } from './eicr-served';
@@ -30,6 +35,7 @@ import { step as eligible } from './eligible';
 import { step as epcAvailable } from './epc-available';
 import { step as epcMethod } from './epc-method';
 import { step as epcServed } from './epc-served';
+import { step as equalityAndDiversity } from './equality-and-diversity';
 import { step as excludedGrounds } from './excluded-grounds';
 import { step as excludedGroundsClaim } from './excluded-grounds-claim';
 import { step as excludedReason } from './excluded-reason';
@@ -38,9 +44,11 @@ import { step as gasSafetyMethod } from './gas-safety-method';
 import { step as gasSafetyServed } from './gas-safety-served';
 import { step as generalApplication } from './general-application';
 import { step as groundReason } from './ground-reason';
+import { step as haveYouAlreadyAppliedForHelpWithFees } from './have-you-already-applied-for-help-with-fees';
 import { step as hmo } from './hmo';
 import { step as hmoLicenceAvailable } from './hmo-licence-available';
 import { step as individualOrOrganisation } from './individual-or-organisation';
+import { step as languageUsed } from './language-used';
 import { step as licensedAgent } from './licensed-agent';
 import { step as mandatoryDocuments } from './mandatory-documents';
 import { step as moneyJudgment } from './money-judgment';
@@ -80,6 +88,7 @@ import { step as rentStatementDue } from './rent-statement-due';
 import { step as rentStatementPayment } from './rent-statement-payment';
 import { step as rentStatementRemovePayment } from './rent-statement-remove-payment';
 import { step as rentSummary } from './rent-summary';
+import { step as situationCya } from './situation-cya';
 import { step as statementPeriod } from './statement-period';
 import { step as taskList } from './task-list';
 import { step as tenancyAgreement } from './tenancy-agreement';
@@ -104,13 +113,18 @@ import { step as walesNoticeType } from './wales-notice-type';
 import { step as writtenTermsAvailable } from './written-terms-available';
 import { step as writtenTermsMethod } from './written-terms-method';
 import { step as writtenTermsServed } from './written-terms-served';
+import { step as youNeedToApplyForHelpWithYourClaimFee } from './you-need-to-apply-for-help-with-your-claim-fee';
 import { step as yourDetails } from './your-details';
+import { step as yourSupport } from './your-support';
 
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 
 export const stepRegistry: Record<string, StepDefinition> = {
   eligible,
   'task-list': taskList,
+  'do-you-need-help-paying-the-fee': doYouNeedHelpPayingTheFee,
+  'have-you-already-applied-for-help-with-fees': haveYouAlreadyAppliedForHelpWithFees,
+  'you-need-to-apply-for-help-with-your-claim-fee': youNeedToApplyForHelpWithYourClaimFee,
   'your-details': yourDetails,
   'individual-or-organisation': individualOrOrganisation,
   'claimant-name': claimantName,
@@ -189,6 +203,10 @@ export const stepRegistry: Record<string, StepDefinition> = {
   'money-judgment': moneyJudgment,
   'recovery-steps': recoverySteps,
   'arrears-cya': arrearsCya,
+  circumstances,
+  'defendant-circumstances': defendantCircumstances,
+  'claimant-circumstances': claimantCircumstances,
+  'situation-cya': situationCya,
   'deposit-received': depositReceived,
   'deposit-protected': depositProtected,
   hmo,
@@ -213,6 +231,10 @@ export const stepRegistry: Record<string, StepDefinition> = {
   'other-information': otherInformation,
   'other-reasons': otherReasons,
   'general-application': generalApplication,
+  'your-support': yourSupport,
+  'equality-and-diversity': equalityAndDiversity,
+  'language-used': languageUsed,
+  'check-your-answers': checkYourAnswers,
   'remove-defendant': removeDefendant,
   'remove-claimant': removeClaimant,
   'cannot-continue': cannotContinue,

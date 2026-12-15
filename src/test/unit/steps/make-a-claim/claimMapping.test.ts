@@ -1173,3 +1173,103 @@ describe('the upload files and other information pages', () => {
     expect(saved.otherInformation?.uploadedDocumentChecklist).toEqual(['DEPOSIT_SCHEME']);
   });
 });
+
+describe('the Help with fees pages', () => {
+  it('saves whether the claimant needs help paying the fee and reads it back', () => {
+    const { saved, form, answered } = roundTrip('do-you-need-help-paying-the-fee', { helpWithFeesNeeded: 'yes' });
+    expect(saved).toEqual({ helpWithFees: { needHwf: 'YES' } });
+    expect(form).toEqual({ helpWithFeesNeeded: 'yes' });
+    expect(answered).toBe(true);
+  });
+
+  it('leaves the question unanswered when it is saved for later without an answer', () => {
+    const { saved, answered } = roundTrip('do-you-need-help-paying-the-fee', { action: 'saveForLater' });
+    expect(saved).toEqual({ helpWithFees: { needHwf: undefined } });
+    expect(answered).toBe(false);
+  });
+
+  it('saves the reference of a claimant who has applied, trimmed, and reads it back', () => {
+    const { saved, form, answered } = roundTrip(
+      'have-you-already-applied-for-help-with-fees',
+      { alreadyAppliedForHwf: 'yes', 'alreadyAppliedForHwf.hwfReference': ' HWF-A1B-23C ' },
+      { helpWithFees: { needHwf: 'YES' } }
+    );
+    expect(saved).toEqual({ helpWithFees: { needHwf: 'YES', appliedForHwf: 'YES', hwfReference: 'HWF-A1B-23C' } });
+    expect(form).toEqual({ alreadyAppliedForHwf: 'yes', 'alreadyAppliedForHwf.hwfReference': 'HWF-A1B-23C' });
+    expect(answered).toBe(true);
+  });
+
+  it('saves the reference in the format Help with Fees issues it', () => {
+    const { saved } = roundTrip(
+      'have-you-already-applied-for-help-with-fees',
+      { alreadyAppliedForHwf: 'yes', 'alreadyAppliedForHwf.hwfReference': 'hwf a1b23c' },
+      { helpWithFees: { needHwf: 'YES' } }
+    );
+    expect(saved.helpWithFees?.hwfReference).toBe('HWF-A1B-23C');
+  });
+
+  it('drops a reference typed before No was chosen, and does not count No as answered', () => {
+    const { saved, answered } = roundTrip('have-you-already-applied-for-help-with-fees', {
+      alreadyAppliedForHwf: 'no',
+      'alreadyAppliedForHwf.hwfReference': 'HWF-A1B-23C',
+    });
+    expect(saved.helpWithFees).toEqual({ appliedForHwf: 'NO', hwfReference: undefined });
+    expect(answered).toBe(false);
+  });
+
+  it('does not count Yes without a reference as answered', () => {
+    const { answered } = roundTrip('have-you-already-applied-for-help-with-fees', {
+      action: 'saveForLater',
+      alreadyAppliedForHwf: 'yes',
+    });
+    expect(answered).toBe(false);
+  });
+
+  it('has nothing to save on the page that tells the claimant to apply', () => {
+    expect(claimMappings['you-need-to-apply-for-help-with-your-claim-fee']).toBeUndefined();
+  });
+});
+
+describe('the circumstances pages and the statement of truth', () => {
+  it.each([
+    ['defendant-circumstances', 'defendantCircumstances', 'defendantCircumstancesAnswered'],
+    ['claimant-circumstances', 'claimantCircumstances', 'claimantCircumstancesAnswered'],
+  ] as const)('answers %s on Save and continue even when it is blank', (step, field, marker) => {
+    const { saved, answered } = roundTrip(step, { [field]: '   ' });
+    expect(saved.circumstances?.[field]).toBe('');
+    expect(saved.circumstances?.[marker]).toBe('YES');
+    expect(answered).toBe(true);
+  });
+
+  it.each([
+    ['defendant-circumstances', 'defendantCircumstances', 'defendantCircumstancesAnswered'],
+    ['claimant-circumstances', 'claimantCircumstances', 'claimantCircumstancesAnswered'],
+  ] as const)('does not answer %s on Save for later, and keeps it answered when it was', (step, field, marker) => {
+    const later = roundTrip(step, { [field]: 'Half written', action: 'saveForLater' });
+    expect(later.saved.circumstances?.[field]).toBe('Half written');
+    expect(later.answered).toBe(false);
+    const kept = roundTrip(
+      step,
+      { [field]: '', action: 'saveForLater' },
+      { circumstances: { [field]: '', [marker]: 'YES' } }
+    );
+    expect(kept.saved.circumstances?.[marker]).toBe('YES');
+    expect(kept.answered).toBe(true);
+  });
+
+  it('agrees the statement of truth only when both parts are confirmed', () => {
+    expect(
+      roundTrip('check-your-answers', { statementOfTruth: ['belief'] }).saved.submission?.statementOfTruthAgreed
+    ).toBeUndefined();
+    expect(
+      roundTrip('check-your-answers', {
+        statementOfTruth: ['contempt', 'belief'],
+        statementOfTruthFullName: 'Billy Wright',
+      }).saved.submission
+    ).toEqual({
+      statementOfTruthAgreed: 'YES',
+      statementOfTruthFullName: 'Billy Wright',
+      statementOfTruthPosition: undefined,
+    });
+  });
+});

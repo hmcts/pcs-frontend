@@ -386,6 +386,13 @@ export function normaliseClaim(claim: CitizenPossessionClaim): CitizenPossession
   if (otherInformation?.hasOtherReasons === 'NO') {
     delete otherInformation.otherReasonsDetail;
   }
+  const helpWithFees = normalised.helpWithFees;
+  if (helpWithFees && helpWithFees.needHwf !== 'YES') {
+    delete helpWithFees.appliedForHwf;
+  }
+  if (helpWithFees && helpWithFees.appliedForHwf !== 'YES') {
+    delete helpWithFees.hwfReference;
+  }
   return normalised;
 }
 
@@ -481,8 +488,16 @@ function answersOf(claim: CitizenPossessionClaim | undefined): unknown {
     propertyAddress: _address,
     confirmedSections: _confirmed,
     saveForLater: _later,
+    submission,
     ...answers
   } = claim ?? {};
+  const {
+    serviceRequestReference: _reference,
+    feeAmount: _fee,
+    paymentStatus: _status,
+    helpWithFeesReference: _helpWithFees,
+    ...signed
+  } = submission ?? {};
   const withoutIds = (value: unknown): unknown => {
     if (Array.isArray(value)) {
       const items = value.map(withoutIds);
@@ -497,7 +512,7 @@ function answersOf(claim: CitizenPossessionClaim | undefined): unknown {
     }
     return value;
   };
-  return withoutIds(answers);
+  return withoutIds({ ...answers, submission: signed });
 }
 
 /** Whether saving `updated` over `saved` would change any of the claimant's answers. */
@@ -552,4 +567,56 @@ export async function saveClaimDraft(
       data: { ...validatedCase.data, citizenPossessionClaim: saved ?? normalised },
     });
   }
+}
+
+interface ClaimFee {
+  serviceRequestReference: string;
+  feeAmount: string;
+}
+
+/** What pcs-api's submit confirmation says; it takes no payment when Help with Fees covers the claim fee. */
+interface SubmitConfirmation extends Partial<ClaimFee> {
+  paymentRequired?: boolean;
+}
+
+/** The claim fee pcs-api's submit created, from the confirmation it answers with or the claim it returns. */
+function claimFeeFrom(submitted: CcdCase): ClaimFee | undefined {
+  const body = submitted.after_submit_callback_response?.confirmation_body;
+  let confirmation: SubmitConfirmation = {};
+  if (body) {
+    try {
+      confirmation = JSON.parse(body) as SubmitConfirmation;
+    } catch {
+      confirmation = {};
+    }
+  }
+  if (confirmation.paymentRequired === false) {
+    return undefined;
+  }
+  const submission = submitted.data?.citizenPossessionClaim?.submission;
+  const serviceRequestReference = confirmation.serviceRequestReference ?? submission?.serviceRequestReference;
+  const feeAmount = confirmation.feeAmount ?? submission?.feeAmount;
+  return serviceRequestReference && feeAmount ? { serviceRequestReference, feeAmount: String(feeAmount) } : undefined;
+}
+
+/**
+ * Submits the claim. pcs-api submits the saved draft, not what the submit sends, so the last answers are saved
+ * first and the submit names the draft version that save left. It answers with the claim fee's service request when there is a fee to pay.
+ */
+export async function submitClaim(req: Request, claim: CitizenPossessionClaim): Promise<ClaimFee | undefined> {
+  const accessToken = req.session?.user?.accessToken;
+  const caseId = req.res?.locals.validatedCase?.id;
+  if (!accessToken || !caseId) {
+    throw new HTTPError('Cannot submit the claim without a signed-in user and a case', 500);
+  }
+  await saveClaimDraft(req, claim);
+  const started = await ccdCaseService.startCaseEvent(accessToken, caseId, MAKE_A_CLAIM_EVENT_ID);
+  const submitted = await ccdCaseService.submitCaseEvent(
+    accessToken,
+    caseId,
+    MAKE_A_CLAIM_EVENT_ID,
+    started.eventToken,
+    { citizenPossessionClaim: { draftVersion: readClaim(req).draftVersion } }
+  );
+  return claimFeeFrom(submitted);
 }

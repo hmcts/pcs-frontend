@@ -10,12 +10,15 @@ import {
   normaliseClaim,
   restoreUnreadable,
   saveClaimDraft,
+  submitClaim,
 } from '../../../../main/steps/make-a-claim/claimDraft';
 import { UNREADABLE } from '../../../../main/steps/make-a-claim/formValues';
 
 jest.mock('../../../../main/services/ccdCaseService', () => ({
   ccdCaseService: {
     updateDraft: jest.fn(),
+    startCaseEvent: jest.fn(),
+    submitCaseEvent: jest.fn(),
     getCaseByIdForEvent: jest.fn(),
   },
 }));
@@ -37,6 +40,20 @@ function request(): Request {
 }
 
 describe('normaliseClaim', () => {
+  it.each([
+    [{ needHwf: 'NO', appliedForHwf: 'YES', hwfReference: 'HWF-A1B-23C' }, { needHwf: 'NO' }],
+    [
+      { needHwf: 'YES', appliedForHwf: 'NO', hwfReference: 'HWF-A1B-23C' },
+      { needHwf: 'YES', appliedForHwf: 'NO' },
+    ],
+    [
+      { needHwf: 'YES', appliedForHwf: 'YES', hwfReference: 'HWF-A1B-23C' },
+      { needHwf: 'YES', appliedForHwf: 'YES', hwfReference: 'HWF-A1B-23C' },
+    ],
+  ] as const)('keeps only the Help with Fees answers that still apply to %j', (helpWithFees, kept) => {
+    expect(normaliseClaim({ helpWithFees: { ...helpWithFees } }).helpWithFees).toEqual(kept);
+  });
+
   it('drops the name of an individual once the claimant says they are a registered company', () => {
     expect(
       normaliseClaim({ claimant: { individualOrOrganisation: 'ORGANISATION', firstName: 'A', lastName: 'B' } })
@@ -709,5 +726,72 @@ describe('answersChanged', () => {
       )
     ).toBe(false);
     expect(answersChanged({ claimant: { firstName: 'A' } }, { claimant: { firstName: 'B' } })).toBe(true);
+  });
+});
+
+describe('submitClaim', () => {
+  beforeEach(() => {
+    service.updateDraft.mockResolvedValue({ id: CASE, data: { citizenPossessionClaim: { draftVersion: 8 } } });
+    service.startCaseEvent.mockResolvedValue({ id: CASE, data: {}, eventToken: 'event-token' });
+  });
+
+  it('saves the last answers as the draft, then submits the event, which submits the saved draft', async () => {
+    service.submitCaseEvent.mockResolvedValue({
+      id: CASE,
+      data: {},
+      after_submit_callback_response: {
+        confirmation_body: JSON.stringify({ serviceRequestReference: 'SR-1', feeAmount: '40400' }),
+      },
+    });
+
+    await expect(
+      submitClaim(request(), { draftVersion: 7, submission: { statementOfTruthAgreed: 'YES' } })
+    ).resolves.toEqual({
+      serviceRequestReference: 'SR-1',
+      feeAmount: '40400',
+    });
+    expect(service.updateDraft).toHaveBeenCalledWith(expect.anything(), 'token', CASE, {
+      citizenPossessionClaim: { draftVersion: 7, submission: { statementOfTruthAgreed: 'YES' } },
+    });
+    expect(service.updateDraft.mock.invocationCallOrder[0]).toBeLessThan(
+      service.submitCaseEvent.mock.invocationCallOrder[0]
+    );
+    expect(service.submitCaseEvent).toHaveBeenCalledWith('token', CASE, 'citizenMakePossessionClaim', 'event-token', {
+      citizenPossessionClaim: { draftVersion: 8 },
+    });
+  });
+
+  it('passes on a refusal because the draft changed elsewhere', async () => {
+    service.submitCaseEvent.mockRejectedValue(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
+    await expect(submitClaim(request(), {})).rejects.toMatchObject({ reasons: ['DRAFT_CHANGED'] });
+  });
+
+  it('reads the fee from the claim when the confirmation has none', async () => {
+    service.submitCaseEvent.mockResolvedValue({
+      id: CASE,
+      data: { citizenPossessionClaim: { submission: { serviceRequestReference: 'SR-2', feeAmount: '40400' } } },
+      after_submit_callback_response: { confirmation_body: 'not json' },
+    });
+    await expect(submitClaim(request(), {})).resolves.toEqual({ serviceRequestReference: 'SR-2', feeAmount: '40400' });
+  });
+
+  it('gives no fee when Help with Fees covers it, even if the claim shows an earlier fee', async () => {
+    service.submitCaseEvent.mockResolvedValue({
+      id: CASE,
+      data: { citizenPossessionClaim: { submission: { serviceRequestReference: 'SR-2', feeAmount: '40400' } } },
+      after_submit_callback_response: { confirmation_body: JSON.stringify({ paymentRequired: false }) },
+    });
+    await expect(submitClaim(request(), {})).resolves.toBeUndefined();
+  });
+
+  it('gives no fee when pcs-api asks for none', async () => {
+    service.submitCaseEvent.mockResolvedValue({ id: CASE, data: {} });
+    await expect(submitClaim(request(), {})).resolves.toBeUndefined();
+  });
+
+  it('refuses to submit without a signed-in user', async () => {
+    const req = request();
+    delete (req.session as { user?: unknown }).user;
+    await expect(submitClaim(req, {})).rejects.toThrow('Cannot submit the claim');
   });
 });

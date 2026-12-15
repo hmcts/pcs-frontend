@@ -1,4 +1,5 @@
 import type { CcdCaseAddress, CcdCollectionItem, CcdDocumentReference } from './ccdCase.interface';
+import type { CcdFlags } from './cuiRa/cuiRa.interface';
 
 /** The private landlord's possession claim as pcs-api's `citizenPossessionClaim` field holds it. */
 export type YesNo = 'YES' | 'NO';
@@ -265,6 +266,10 @@ export const UPLOADED_DOCUMENT_CHECKLIST = [
 
 export type UploadedDocumentChecklistItem = (typeof UPLOADED_DOCUMENT_CHECKLIST)[number];
 
+export type EqualityQuestionsChoice = 'CONTINUE' | 'SKIP';
+
+export type LanguageUsed = 'ENGLISH' | 'WELSH' | 'ENGLISH_AND_WELSH';
+
 export type LegislativeCountry = 'England' | 'Wales';
 
 export type ClaimantKind = 'INDIVIDUAL' | 'ORGANISATION';
@@ -449,6 +454,13 @@ export interface CitizenPossessionClaim {
     moneyJudgmentWanted?: YesNo;
     recoverySteps?: string;
   };
+  circumstances?: {
+    defendantCircumstances?: string;
+    claimantCircumstances?: string;
+    /** Draft only: that Save and continue was pressed on each page, so a blank answer still counts as answered. */
+    defendantCircumstancesAnswered?: YesNo;
+    claimantCircumstancesAnswered?: YesNo;
+  };
   otherInformation?: {
     otherDocuments?: ClaimDocuments;
     /** Wales only: which documents the claimant says they have uploaded. */
@@ -456,6 +468,26 @@ export interface CitizenPossessionClaim {
     hasOtherReasons?: YesNo;
     otherReasonsDetail?: string;
     generalApplicationIntent?: YesNo;
+    languageUsed?: LanguageUsed;
+    supportFlags?: CcdFlags;
+    equalityQuestionsChoice?: EqualityQuestionsChoice;
+    pcqId?: string;
+  };
+  /** Whether the claim fee is to be paid with Help with Fees, named as pcs-api names a general application's answers. */
+  helpWithFees?: {
+    needHwf?: YesNo;
+    appliedForHwf?: YesNo;
+    hwfReference?: string;
+  };
+  submission?: {
+    statementOfTruthAgreed?: YesNo;
+    statementOfTruthFullName?: string;
+    statementOfTruthPosition?: string;
+    serviceRequestReference?: string;
+    feeAmount?: string;
+    paymentStatus?: 'PAID' | 'NOT_PAID' | 'PARTIALLY_PAID';
+    /** Set by pcs-api when Help with Fees covers the claim fee, so no fee is to be paid. */
+    helpWithFeesReference?: string;
   };
 }
 

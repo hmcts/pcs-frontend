@@ -1,8 +1,10 @@
 import type { Request } from 'express';
 
+import { CallbackRejectedError } from '../../../../main/HttpError';
 import type { CitizenPossessionClaim } from '../../../../main/services/citizenPossessionClaim.interface';
 import { claimMappings } from '../../../../main/steps/make-a-claim/claimMapping';
 import { prefixValidator } from '../../../../main/steps/make-a-claim/formValues';
+import { submitRefusalOutcome } from '../../../../main/steps/make-a-claim/submitErrors';
 import {
   cannotContinueUrl,
   firstBlockUrl,
@@ -133,6 +135,20 @@ describe('cannotContinueUrl with no page given, as from check your answers or su
     expect(cannotContinueUrl(requestFor(WALES), 'WRITTEN_TERMS_NOT_SERVED')).toBe(
       `/case/${CASE}/make-a-claim/cannot-continue?reason=WRITTEN_TERMS_NOT_SERVED`
     );
+  });
+});
+
+describe('submitRefusalOutcome for a Wales claim', () => {
+  it('sends a blocked claim to cannot continue', () => {
+    expect(submitRefusalOutcome(new CallbackRejectedError(['BLOCKED:NOT_LICENSED_BY_RENT_SMART_WALES'], 422))).toEqual({
+      blocked: 'NOT_LICENSED_BY_RENT_SMART_WALES',
+    });
+  });
+
+  it('ignores a block it does not know', () => {
+    expect(submitRefusalOutcome(new CallbackRejectedError(['BLOCKED:SOMETHING_ELSE'], 422))).toEqual({
+      codes: ['failed'],
+    });
   });
 });
 
