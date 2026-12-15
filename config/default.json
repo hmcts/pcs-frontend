@@ -22,6 +22,11 @@
     "timeout": 10000,
     "deadline": 15000
   },
+  "accessCodeRateLimit": {
+    "enabled": true,
+    "maxFailures": 5,
+    "windowMinutes": 15
+  },
   "api": {
     "url": "http://pcs-api-aat.service.core-compute-aat.internal"
   },

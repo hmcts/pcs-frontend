@@ -7957,6 +7957,18 @@ __metadata:
   languageName: node
   linkType: hard
 
+"express-rate-limit@npm:8.7.5":
+  version: 8.7.5
+  resolution: "express-rate-limit@npm:8.7.5"
+  dependencies:
+    debug: "npm:^4.4.3"
+    ip-address: "npm:^10.2.0"
+  peerDependencies:
+    express: ">= 4.11"
+  checksum: 10/c34a1d17e57081ac11b0d039fc4b29cbab83b7e10c7ae0ebe2504412959186106c291044b3f7b06575956765912acb43c86cb42d70a90a20f2c1bdbb2c24daef
+  languageName: node
+  linkType: hard
+
 "express-session@npm:1.19.0":
   version: 1.19.0
   resolution: "express-session@npm:1.19.0"
@@ -12046,6 +12058,7 @@ __metadata:
     eslint-plugin-import: "npm:2.32.0"
     eslint-plugin-jest: "npm:29.17.4"
     express: "npm:5.3.0"
+    express-rate-limit: "npm:8.7.5"
     express-session: "npm:1.19.0"
     git-rev-sync: "npm:3.0.2"
     glob: "npm:14.0.9"
@@ -12077,6 +12090,7 @@ __metadata:
     playwright-core: "npm:1.62.1"
     postcss: "npm:8.5.33"
     prettier: "npm:3.9.10"
+    rate-limit-redis: "npm:6.0.2"
     sass: "npm:1.106.1"
     sass-loader: "npm:17.0.1"
     saucectl: "npm:^0.214.0"
@@ -12832,6 +12846,15 @@ __metadata:
   version: 1.3.0
   resolution: "range-parser@npm:1.3.0"
   checksum: 10/f0b7a34de67333b80da0a1098cc02579bd5f74da717fdc0807caf87f043af6641d98d94c64a60477a8f88ba7c214aede965fd0e0c3036ea35c9fe89e1149923d
+  languageName: node
+  linkType: hard
+
+"rate-limit-redis@npm:6.0.2":
+  version: 6.0.2
+  resolution: "rate-limit-redis@npm:6.0.2"
+  peerDependencies:
+    express-rate-limit: ">= 8.6.0"
+  checksum: 10/00673bb20776e8fe2bd3e3a0c4cafad63adec043fe86902b6dacb1a5d0d762b783dc84cf13c6ecbf206d420c83cfa19878bf60211d99edeeb4fd891ab90cc6d7
   languageName: node
   linkType: hard
 

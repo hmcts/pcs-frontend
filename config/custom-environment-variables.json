@@ -20,6 +20,20 @@
   "api": {
     "url": "PCS_API_URL"
   },
+  "accessCodeRateLimit": {
+    "enabled": {
+      "__name": "ACCESS_CODE_RATE_LIMIT_ENABLED",
+      "__format": "json"
+    },
+    "maxFailures": {
+      "__name": "ACCESS_CODE_RATE_LIMIT_MAX_FAILURES",
+      "__format": "json"
+    },
+    "windowMinutes": {
+      "__name": "ACCESS_CODE_RATE_LIMIT_WINDOW_MINUTES",
+      "__format": "json"
+    }
+  },
   "node-env": "NODE_ENV",
   "use-ssl": "USE_SSL",
   "appInsights": {

@@ -1,5 +1,6 @@
 import type { Application, Request, Response } from 'express';
 
+import { accessCodeRateLimit, markAccessCodeRejected } from '../middleware/accessCodeRateLimit';
 import { oidcMiddleware } from '../middleware/oidc';
 
 import { getTranslationFunction } from '@modules/i18n';
@@ -109,7 +110,7 @@ export default function citizenCaseLinkRoutes(app: Application): void {
     return renderForm(res);
   });
 
-  app.post('/access-your-case', oidcMiddleware, async (req: Request, res: Response) => {
+  app.post('/access-your-case', oidcMiddleware, accessCodeRateLimit(app), async (req: Request, res: Response) => {
     const claimNumber = typeof req.body.claimNumber === 'string' ? req.body.claimNumber.trim() : '';
     const accessCode = typeof req.body.accessCode === 'string' ? req.body.accessCode.trim() : '';
 
@@ -158,6 +159,11 @@ export default function citizenCaseLinkRoutes(app: Application): void {
       if (result.valid) {
         logger.info(`Access code validated successfully for case ${caseId}`);
         return safeRedirect303(res, `/case/${caseId}/dashboard`, '/', ['/case']);
+      }
+
+      // 'unknown' is pcs-api failing or refusing the call, not a verdict on what the user entered.
+      if (result.error !== 'unknown') {
+        markAccessCodeRejected(res);
       }
 
       const { field, key } = API_ERROR_MESSAGES[result.error];
