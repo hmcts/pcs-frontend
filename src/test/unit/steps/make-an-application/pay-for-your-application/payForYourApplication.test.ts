@@ -139,6 +139,8 @@ describe('pay-for-your-application', () => {
     it('sends Continue to payment to "Application submitted" without starting another payment', async () => {
       const { req, redirect } = paidReq();
 
+      // The form's POST handler reads the page content before beforeRedirect, so neither may refuse.
+      await expect(extendGetContent(req)).resolves.toEqual({});
       await beforeRedirect(req);
 
       expect(mockCreateCardPaymentRequest).not.toHaveBeenCalled();
