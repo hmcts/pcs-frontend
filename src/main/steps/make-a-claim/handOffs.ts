@@ -94,7 +94,7 @@ export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null>
     logger.warn('Missing case or user session, skipping PCQ redirect');
     return null;
   }
-  if (!(await isPcqAvailable(req))) {
+  if (readClaim(req).otherInformation?.pcqId || !(await isPcqAvailable(req))) {
     return null;
   }
   const partyId = String(user.uid ?? user.sub ?? '');
@@ -103,8 +103,7 @@ export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null>
     return null;
   }
 
-  // A claimant who goes back to the questions after completing them returns to the same record, not a new one.
-  const pcqId = readClaim(req).otherInformation?.pcqId || uuid();
+  const pcqId = uuid();
   const params = {
     serviceId: config.get<string>('pcq.serviceId'),
     actor: config.get<string>('pcq.claimantActor'),
@@ -119,37 +118,25 @@ export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null>
 }
 
 /**
- * Whether the claimant has been through the equality page (chose to answer or to skip) and PCQ can be offered
- * now, so Back from the language page can safely return to it, since its Continue needs PCQ.
+ * Whether the equality questions are still open to the claimant: PCQ can be offered and they have not completed it
+ * (no pcqId, so no choice yet or they skipped). A claimant who skipped may go back to reconsider. Where Your Support
+ * goes next, and so where Back on the language used page goes. A completed PCQ is never offered again.
  */
-export async function equalityQuestionsRevisitable(req: Request, claim: CitizenPossessionClaim): Promise<boolean> {
-  const info = claim.otherInformation;
-  if (!info?.equalityQuestionsChoice && !info?.pcqId) {
+export async function equalityQuestionsOpen(req: Request, claim: CitizenPossessionClaim): Promise<boolean> {
+  if (claim.otherInformation?.pcqId) {
     return false;
   }
   return isPcqAvailable(req);
 }
 
 /**
- * Whether the claimant is to be offered the equality questions next: not answered or declined yet, and PCQ is up.
- * Where Your Support goes next, and so where Back on the language used page goes.
- */
-export async function equalityQuestionsDue(req: Request, claim: CitizenPossessionClaim): Promise<boolean> {
-  if (claim.otherInformation?.equalityQuestionsChoice) {
-    return false;
-  }
-  return isPcqAvailable(req);
-}
-
-/**
- * The page after Your Support: the equality questions, unless they cannot be offered or were answered or declined
- * already, then the language used.
+ * The page after Your Support: the equality questions while they are open, otherwise the language used.
  */
 export async function pageAfterSupport(
   req: Request,
   claim: CitizenPossessionClaim,
   caseReference: string
 ): Promise<string> {
-  const offered = await equalityQuestionsDue(req, claim);
+  const offered = await equalityQuestionsOpen(req, claim);
   return getStepUrl(offered ? 'equality-and-diversity' : 'language-used', flowConfig, caseReference);
 }
