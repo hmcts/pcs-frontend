@@ -96,7 +96,8 @@
     "manageCaseReturnURL": "REDIRECTS_MANAGE_CASE_RETURN_URL"
   },
   "payment": {
-    "returnUrl": "PAYMENT_RETURN_URL"
+    "returnUrl": "PAYMENT_RETURN_URL",
+    "govPayUrl": "GOV_PAY_URL"
   },
   "pcq": {
     "url": "PCQ_URL",

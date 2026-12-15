@@ -148,14 +148,17 @@ export const step: StepDefinition = createMakeAClaimStep({
       if (!paymentRequired) {
         return req.res?.redirect(303, makeAClaimPath(CLAIM_SUBMITTED_ROUTE, caseId));
       }
+      // Kept so the pay page cannot take a claim pcs-api asked to be paid for as having nothing to pay.
+      req.session.claimFeesRequired = { ...req.session.claimFeesRequired, [caseId]: true };
       if (fee) {
         await persistPaymentSessionState(req, {
           caseReference: caseId,
           serviceRequestReference: fee.serviceRequestReference,
           feeAmountInPence: fee.feeAmount,
         });
+      } else {
+        logger.warn(`pcs-api asked for the claim fee of case ${caseId} without saying what it is`);
       }
-      // The pay page moves on to the claim submitted page itself when the case shows no fee to pay.
       return req.res?.redirect(303, makeAClaimPath(PAY_CLAIM_FEE_ROUTE, caseId));
     } catch (error) {
       logger.error(`Failed to submit private landlord claim for case ${caseId}`, {
