@@ -1179,6 +1179,7 @@ describe('every page renders', () => {
       'upload-gas-safety': claimPath('task-list'),
       'upload-eicr': claimPath('task-list'),
       'upload-hmo-licence': claimPath('task-list'),
+      'uploaded-documents': claimPath('task-list'),
     };
     const failures: string[] = [];
     for (const name of Object.keys(stepRegistry)) {

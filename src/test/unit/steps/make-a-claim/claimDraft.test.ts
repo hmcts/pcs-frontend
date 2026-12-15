@@ -56,6 +56,30 @@ describe('normaliseClaim', () => {
     expect(normaliseClaim({ helpWithFees: { ...helpWithFees } }).helpWithFees).toEqual(kept);
   });
 
+  describe('the other information', () => {
+    it('drops the other reasons details once the claimant says there are none', () => {
+      expect(
+        normaliseClaim({ otherInformation: { hasOtherReasons: 'NO', otherReasonsDetail: 'The tenant sublet' } })
+      ).toEqual({ otherInformation: { hasOtherReasons: 'NO' } });
+    });
+
+    it('keeps the other reasons details when there are other reasons', () => {
+      const claim = { otherInformation: { hasOtherReasons: 'YES' as const, otherReasonsDetail: 'The tenant sublet' } };
+      expect(normaliseClaim(claim)).toEqual(claim);
+    });
+
+    it('keeps the files, the general application answer and the Wales checklist', () => {
+      const claim = {
+        otherInformation: {
+          otherDocuments: [],
+          generalApplicationIntent: 'YES' as const,
+          uploadedDocumentChecklist: ['DEPOSIT_SCHEME' as const],
+        },
+      };
+      expect(normaliseClaim(claim)).toEqual(claim);
+    });
+  });
+
   it('drops the details of an occupation contract that is not Other', () => {
     expect(
       normaliseClaim({ tenancy: { occupationContractType: 'SECURE_CONTRACT', otherOccupationContractDetails: 'Old' } })

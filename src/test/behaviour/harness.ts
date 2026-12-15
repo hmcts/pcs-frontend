@@ -404,7 +404,11 @@ export async function bootApp(
     ])
   );
   // pcs-api always lists the case's hearings, the one the order is made at among them.
-  envelope.caseContext.hearings = [...hearings.values()].map(({ id, date }) => ({ id, date }));
+  envelope.caseContext.hearings = [...hearings.values()].map(({ id, date, orders }) => ({
+    id,
+    date,
+    ...(orders ? { orders } : {}),
+  }));
   newOrderHearing = envelope.hearing;
   startTokens = [];
   startContexts = [];

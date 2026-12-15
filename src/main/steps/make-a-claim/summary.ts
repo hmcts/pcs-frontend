@@ -720,7 +720,7 @@ export function circumstancesCard(req: Request): SummaryCard {
   return { id: 'circumstances', title: t('makeAClaim:summary.cards.circumstances'), rows };
 }
 
-function uploadDocumentsCard(req: Request): SummaryCard {
+export function uploadDocumentsCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const otherInformation = readClaim(req).otherInformation ?? {};
   const rows = new CardBuilder(req, t)
@@ -748,7 +748,7 @@ function helpWithFeesCard(req: Request): SummaryCard {
   return { id: 'helpWithFees', title: t('makeAClaim:summary.cards.helpWithFees'), rows };
 }
 
-function otherInformationCard(req: Request): SummaryCard {
+export function otherInformationCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const otherInformation = readClaim(req).otherInformation ?? {};
   const rows = new CardBuilder(req, t)

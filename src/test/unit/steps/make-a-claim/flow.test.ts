@@ -557,3 +557,25 @@ describe('the notice section', () => {
     await expect(previous(rentArrears, 'arrears-at-notice')).resolves.toBe('notice-method');
   });
 });
+
+describe('the upload documents and check your answers and submit sections', () => {
+  const wales = { eligibility: { legislativeCountry: 'Wales' as const } };
+
+  it('asks the Wales checklist after the upload files page for a property in Wales only', async () => {
+    await expect(next(wales, 'upload-other-documents')).resolves.toBe('uploaded-documents');
+    expect(visible({}, 'uploaded-documents')).toBe(false);
+    await expect(previous(wales, 'uploaded-documents')).resolves.toBe('upload-other-documents');
+  });
+
+  it('goes from the final questions to the other reasons, then the general application', async () => {
+    await expect(next({}, 'other-information')).resolves.toBe('other-reasons');
+    await expect(next({}, 'other-reasons')).resolves.toBe('general-application');
+    await expect(previous({}, 'general-application')).resolves.toBe('other-reasons');
+    await expect(previous({}, 'other-reasons')).resolves.toBe('other-information');
+  });
+
+  it('has Back from the first page of each section go to the task list', async () => {
+    await expect(previous({}, 'upload-other-documents')).resolves.toBe('task-list');
+    await expect(previous({}, 'other-information')).resolves.toBe('task-list');
+  });
+});
