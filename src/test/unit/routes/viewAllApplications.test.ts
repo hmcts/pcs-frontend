@@ -104,7 +104,7 @@ describe('View All Application Route', () => {
       expect.objectContaining({
         caseReference: `${caseReference}`,
         dashboardUrl: `/case/${caseReference}/dashboard`,
-        formattedCaseReference: '1234 5678 9012 3456',
+        formattedCaseReference: '1234-5678-9012-3456',
         otherPartyGenAppsMap: expectedOtherPartyMap,
         userGenApps: [
           {

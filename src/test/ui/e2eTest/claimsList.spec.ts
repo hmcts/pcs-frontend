@@ -31,7 +31,7 @@ test.describe('Claims list - e2e Journey @nightly', async () => {
     await performAction('fetchPINsAPI');
     await performAction('validateAccessCodeAPI');
     await performAction('reloadPage');
-    await performValidation('elementToBeVisible', process.env.CASE_NUMBER);
+    await performValidation('elementToBeVisible', process.env.CASE_FID);
     await performAction('clickLink', claims.viewClaimDynamicLink);
     await performValidation('elementToBeVisible', taskList.mainHeader);
   });

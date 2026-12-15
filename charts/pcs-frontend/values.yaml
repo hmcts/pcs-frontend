@@ -16,7 +16,8 @@ nodejs:
   keyVaults:
     pcs:
       secrets:
-        - redis-connection-string
+        - name: azure-managed-redis-connection-string
+          alias: redis-connection-string
         - pcs-session-secret
         - app-insights-connection-string
         - pcs-frontend-s2s-secret
@@ -32,6 +33,7 @@ nodejs:
     OIDC_REDIRECT_URI: 'https://pcs.{{ .Values.global.environment }}.platform.hmcts.net/oauth2/callback'
     CCD_URL: 'http://ccd-data-store-api-{{ .Values.global.environment }}.service.core-compute-{{ .Values.global.environment }}.internal'
     OIDC_ISSUER: 'https://idam-web-public.{{ .Values.global.environment }}.platform.hmcts.net/o'
+    OIDC_SIGN_IN_ORIGIN: 'https://hmcts-access.{{ .Values.global.environment }}.platform.hmcts.net'
     # TODO: confirm the prod PCQ host before release. May need explicit override.
     PCQ_URL: 'https://pcq.{{ .Values.global.environment }}.platform.hmcts.net'
     OTEL_SERVICE_NAME: 'pcs-frontend'

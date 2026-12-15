@@ -35,7 +35,7 @@ describe('make an order: limits', () => {
     const tooLong = 'a'.repeat(30001);
     expect(
       await errors('tab-free-form', {
-        'hearing-notes': tooLong,
+        'hearing-1-notes': tooLong,
         recitals: 'yes',
         'recitals-text': tooLong,
         'staff-message': 'yes',
@@ -62,7 +62,7 @@ describe('make an order: limits', () => {
     const atTheLimit = `${'a'.repeat(29998)}\r\na`;
     expect(
       await errors('tab-free-form', {
-        'hearing-notes': atTheLimit,
+        'hearing-1-notes': atTheLimit,
         'recitals-text': 'a'.repeat(30001),
         'staff-message-text': 'a'.repeat(30001),
       })
@@ -89,7 +89,7 @@ describe('make an order: limits', () => {
     expect(
       await errors('tab-outright', {
         ...judgment,
-        'current-rent': '1,000,000,000',
+        'hearing-1-current-rent': '1,000,000,000',
         'outright-mj-arrears': '1000000000.00',
         'outright-mj-interest': '0.5',
         'costs-def-pay-cl-fixed-amount': '355',
@@ -98,9 +98,9 @@ describe('make an order: limits', () => {
     expect(
       await errors('tab-outright', {
         ...judgment,
-        'arrears-notice': '-5',
-        'current-rent': '750.001',
-        'arrears-today': '1000000000.01',
+        'hearing-1-arrears-notice': '-5',
+        'hearing-1-current-rent': '750.001',
+        'hearing-1-arrears-today': '1000000000.01',
         'outright-mj-arrears': '2,000,000,000',
         'outright-mj-interest': 'ten pounds',
         'costs-def-pay-cl-fixed-amount': '1000000001',
@@ -115,40 +115,63 @@ describe('make an order: limits', () => {
     ]);
   });
 
+  it('asks for pence after a full stop rather than guess at a decimal comma', async () => {
+    const judgment = {
+      'outright-possession': 'forthwith',
+      'outright-grounds-type': 'mandatory',
+      'outright-options': 'money-judgment',
+      'outright-mj-sections': 'arrears',
+      costs: 'yes',
+      'costs-choice': 'def-pay-cl-fixed',
+    };
+    expect(
+      await errors('tab-outright', {
+        ...judgment,
+        'outright-mj-arrears': '12,50',
+        'costs-def-pay-cl-fixed-amount': '100,00',
+      })
+    ).toEqual([
+      'Enter a valid arrears amount using numbers and a full stop for pence, like 12.50',
+      'Enter a valid costs amount using numbers and a full stop for pence, like 12.50',
+    ]);
+    expect(
+      await errors('tab-outright', {
+        ...judgment,
+        'outright-mj-arrears': '1,000.50',
+        'costs-def-pay-cl-fixed-amount': '1,250.00',
+      })
+    ).toEqual([]);
+  });
+
   it('takes adjourned payments every week, fortnight or month', async () => {
     const payments = {
       'adj-type': 'generally',
-      'adj-gen': 'payments',
-      'adj-gen-payments-amount': '100',
-      'adj-gen-payments-date-day': '1',
-      'adj-gen-payments-date-month': '10',
-      'adj-gen-payments-date-year': '2026',
+      'adj-gen-payment-terms': 'instalments',
+      'adj-gen-instalment-amount': '100',
+      'adj-gen-instalment-date-day': '1',
+      'adj-gen-instalment-date-month': '10',
+      'adj-gen-instalment-date-year': '2026',
     };
-    expect(await errors('tab-adjournment', { ...payments, 'adj-gen-payments-frequency': 'fortnightly' })).toEqual([]);
-    expect(await errors('tab-adjournment', { ...payments, 'adj-gen-payments-frequency': 'yearly' })).toEqual([
+    expect(await errors('tab-adjournment', { ...payments, 'adj-gen-instalment-frequency': 'fortnightly' })).toEqual([]);
+    expect(await errors('tab-adjournment', { ...payments, 'adj-gen-instalment-frequency': 'yearly' })).toEqual([
       'Select weekly, fortnightly or monthly payments',
     ]);
   });
 
-  it('needs a real time for a hearing on a specific date', async () => {
+  it('takes a hearing on a specific date with no time, but not one it cannot read', async () => {
     const hearing = {
       'adj-type': 'further-hearing',
       'adj-when': 'specific',
       'adj-hearing-date-specific-day': '1',
       'adj-hearing-date-specific-month': '10',
       'adj-hearing-date-specific-year': '2026',
-      'adj-time-estimate': '30',
+      'adj-time-estimate-minutes': '30',
     };
-    for (const time of ['10:30am', '2 p.m.', '14:30', '09.15', '12am']) {
-      expect(await errors('tab-adjournment', { ...hearing, 'adj-specific-time': time })).toEqual([]);
-    }
-    expect(await errors('tab-adjournment', { ...hearing, 'adj-specific-time': '' })).toEqual([
-      'Enter the time of hearing',
+    // The times parseTime reads are its unit test's; here, that the page refuses one it cannot read.
+    expect(await errors('tab-adjournment', { ...hearing, 'adj-specific-time': '2 p.m.' })).toEqual([]);
+    expect(await errors('tab-adjournment', { ...hearing, 'adj-specific-time': '' })).toEqual([]);
+    expect(await errors('tab-adjournment', { ...hearing, 'adj-specific-time': 'after lunch' })).toEqual([
+      'Enter a valid time of hearing, like 10:30am or 14:30',
     ]);
-    for (const time of ['25:00', '13pm', '0:30am', '1030', 'after lunch']) {
-      expect(await errors('tab-adjournment', { ...hearing, 'adj-specific-time': time })).toEqual([
-        'Enter a valid time of hearing, like 10:30am or 14:30',
-      ]);
-    }
   });
 });

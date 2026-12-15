@@ -5,6 +5,7 @@ import { oidcMiddleware } from '../middleware/oidc';
 import { getTranslationFunction } from '@modules/i18n';
 import { Logger } from '@modules/logger';
 import { getCitizenClaims } from '@services/pcsApi/pcsApiService';
+import { formatCaseReferenceForDisplay } from '@utils/caseReference';
 
 const logger = Logger.getLogger('claimList');
 
@@ -26,7 +27,7 @@ export default function claimListRoutes(app: Application): void {
       const tableRows = claimsAgainst
         .filter(claim => claim.caseReference)
         .map(claim => [
-          { text: claim.caseReference },
+          { text: formatCaseReferenceForDisplay(claim.caseReference ?? '') },
           { text: claim.claimantName },
           { text: claim.propertyPostcode },
           {

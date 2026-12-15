@@ -64,6 +64,12 @@ export class TriggerPageFunctionalTestsAction implements IAction {
       return;
     }
 
+    // An access-denied page keeps the URL of the page it blocks, so it is not that page; check the real page later.
+    if (await TriggerPageFunctionalTestsAction.isAccessDeniedPage(page)) {
+      console.log(`[PFT] Skipped access-denied page | url=${shortUrl(page.url())}`);
+      return;
+    }
+
     TriggerPageFunctionalTestsAction.pagesTestedInCurrentRun.add(pageName);
 
     if (enable_content_validation === 'true') {
@@ -235,6 +241,14 @@ export class TriggerPageFunctionalTestsAction implements IAction {
     } else {
       PageNavigationValidation.trackMissingNavigationMethod(pageName);
     }
+  }
+
+  private static async isAccessDeniedPage(page: Page): Promise<boolean> {
+    const heading = page.locator('h1').first();
+    if ((await heading.count()) === 0) {
+      return false;
+    }
+    return ((await heading.textContent()) ?? '').trim() === 'You do not have access to this page';
   }
 
   /** Dashboard is not in url mapping; skip PFT warn. */

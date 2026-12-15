@@ -1,0 +1,8 @@
+{
+  "pageTitle": "What were the rent arrears at the time notice was served?",
+  "question": "What were the rent arrears at the time notice was served?",
+  "errors": {
+    "arrearsAtNoticeDate": "Enter the rent arrears at the time notice was served",
+    "arrearsAtNoticeDateInvalid": "Enter the arrears as an amount of money, like 3000 or 3000.50"
+  }
+}

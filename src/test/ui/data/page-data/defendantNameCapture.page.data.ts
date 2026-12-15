@@ -5,7 +5,6 @@ export const defendantNameCapture = {
   lastNameTextLabel: `Last name`,
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   firstNameTextInput: `John`,
   lastNameTextInput: `Doe`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,

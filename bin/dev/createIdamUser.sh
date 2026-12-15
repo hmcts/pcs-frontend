@@ -28,7 +28,7 @@ rolesStr=$1
 email=$2
 surname=${3:-Test}
 forename=${4:-User}
-password="Pa$$word"
+password=$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 24)
 
 for arg in "$@"; do
     case "$arg" in

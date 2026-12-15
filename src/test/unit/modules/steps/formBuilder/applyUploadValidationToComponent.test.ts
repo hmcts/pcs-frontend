@@ -62,4 +62,27 @@ describe('applyUploadValidationToComponent', () => {
     expect(component.maxDocumentMB).toBe(1024);
     expect(component.maxMediaMB).toBe(500);
   });
+
+  it('wires the allowed extensions, size cap and restricted messages when a restriction is set', () => {
+    const component: Record<string, unknown> = {};
+    applyUploadValidationToComponent(
+      component,
+      {
+        restriction: {
+          types: [
+            { extension: 'pdf', mimeType: 'application/pdf' },
+            { extension: 'docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
+          ],
+          maxBytes: 20 * MB,
+          wrongTypeKey: 'testRestriction.wrongType',
+          tooLargeKey: 'testRestriction.tooLarge',
+        },
+      },
+      t
+    );
+    expect(component.allowedExtensions).toBe('pdf,docx');
+    expect(component.maxFileSize).toBe(20);
+    expect(component.errorWrongType).toBe('common:testRestriction.wrongType');
+    expect(component.errorFileTooLarge).toBe('common:testRestriction.tooLarge(maxSize=20MB)');
+  });
 });

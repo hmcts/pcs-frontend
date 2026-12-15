@@ -13,6 +13,21 @@ const monthNames = [
   'December',
 ] as const;
 
+const welshMonthNames = [
+  'Ionawr',
+  'Chwefror',
+  'Mawrth',
+  'Ebrill',
+  'Mai',
+  'Mehefin',
+  'Gorffennaf',
+  'Awst',
+  'Medi',
+  'Hydref',
+  'Tachwedd',
+  'Rhagfyr',
+] as const;
+
 // Returns a date relative to today as zero-padded day, month, and year parts.
 export function getRelativeDate(daysOffset: number = 0): {
   day: string;
@@ -52,7 +67,8 @@ export function formatDateFromParts(day?: unknown, month?: unknown, year?: unkno
     return undefined;
   }
 
-  return `${dayNumber} ${monthNames[monthNumber - 1]} ${yearNumber}`;
+  const isWelsh = process.env.RUN_E2E_IN_WELSH === 'true' && process.env.WELSH_ENABLED === 'true';
+  return `${dayNumber} ${(isWelsh ? welshMonthNames : monthNames)[monthNumber - 1]} ${yearNumber}`;
 }
 
 const getOrdinal = (value: number): string => {
@@ -88,3 +104,12 @@ export function convertDateFormat(dateString: string): string {
     month: 'long',
   })} ${date.getFullYear()}`;
 }
+
+export const getFormattedDate = (date = new Date()): string =>
+  new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+    .format(date)
+    .replace(',', '');

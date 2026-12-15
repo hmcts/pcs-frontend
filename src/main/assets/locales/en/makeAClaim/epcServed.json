@@ -1,0 +1,14 @@
+{
+  "pageTitle": "Have you served a copy of the energy performance certificate?",
+  "question": "Have you served a copy of the energy performance certificate?",
+  "labels": {
+    "noEnergyPerformanceServedReason": "Explain why you have not served a copy of the energy performance certificate."
+  },
+  "errors": {
+    "energyPerformanceServed": "Select whether you have served a copy of the energy performance certificate",
+    "noEnergyPerformanceServedReason": "Explain why you have not served a copy of the energy performance certificate"
+  },
+  "fieldNames": {
+    "noEnergyPerformanceServedReason": "Your reason for not serving the energy performance certificate"
+  }
+}

@@ -3,7 +3,20 @@
 <h3 class="govuk-heading-m">Outright possession</h3>
 
 {% set byDateHtml %}
-  {{ compact.date({ id: "outright-by-date", legend: "Date possession is ordered by", legendHidden: true }) }}
+  {{ compact.date({
+    id: "outright-by-date",
+    legend: "Date possession is ordered by",
+    legendHidden: true,
+    pillsFrom: "hearing",
+    defaultPill: 14
+  }) }}
+  {{ compact.text("outright-by-time", {
+    label: "Time (optional)",
+    hint: "For example, 16:00",
+    classes: "govuk-input--width-5",
+    spellcheck: false,
+    optional: true
+  }) }}
 {% endset %}
 {{ compact.radios("outright-possession", {
   legend: "Possession",
@@ -25,7 +38,7 @@
 
 {# This field continues the Grounds question, so it has no divider. #}
 {{ compact.text("outright-grounds-details", {
-  label: "Details of grounds (optional)",
+  label: "Namely (details of grounds, optional)",
   optional: true,
   formGroupClasses: "pcs-continues-question"
 }) }}
@@ -44,7 +57,7 @@
 {% endset %}
 
 {% set lumpHtml %}
-  {% call compact.row({ groupLabel: "Payment to claimant" }) %}
+  {% call compact.row({ groupLabel: "Initial payment" }) %}
     {{ compact.copy("Initial payment of") }}
     {{ compact.money({ id: "outright-mj-lump-amount", label: "Payment amount", labelHidden: true }) }}
     {{ compact.copy("by") }}
@@ -54,17 +67,17 @@
 {% endset %}
 
 {% set instalmentsHtml %}
-  {% call compact.row({ groupLabel: "Instalment payments" }) %}
-    {{ compact.copy("Instalment payments of") }}
-    {{ compact.money({ id: "outright-mj-inst-amount", label: "Instalment amount", labelHidden: true }) }}
+  {% call compact.row({ groupLabel: "Regular payments" }) %}
+    {{ compact.copy("Payments of") }}
+    {{ compact.money({ id: "outright-mj-inst-amount", label: "Regular payment amount", labelHidden: true }) }}
     {{ compact.select("outright-mj-inst-freq", {
-      label: "Instalment frequency",
+      label: "Payment frequency",
       labelHidden: true,
       items: compact.paymentFrequencies,
       default: "monthly"
     }) }}
-    {{ compact.copy("the first instalment to be paid on or before") }}
-    {{ compact.date({ id: "outright-mj-inst-date", legend: "First instalment deadline", legendHidden: true }) }}
+    {{ compact.copy("the first payment to be made on or before") }}
+    {{ compact.date({ id: "outright-mj-inst-date", legend: "First payment deadline", legendHidden: true }) }}
   {% endcall %}
 {% endset %}
 
@@ -74,8 +87,8 @@
     legend: "How the sums must be paid",
     legendHidden: true,
     items: [
-      { value: "lump", text: "Payment to claimant", conditional: { html: lumpHtml } },
-      { value: "instalments", text: "Instalment payments", conditional: { html: instalmentsHtml } }
+      { value: "lump", text: "Initial payment", conditional: { html: lumpHtml } },
+      { value: "instalments", text: "Regular payments", conditional: { html: instalmentsHtml } }
     ]
   }) }}
 {% endset %}
@@ -104,7 +117,6 @@
   classes: "pcs-divided-options",
   items: [
     { value: "money-judgment", text: "Money judgment", conditional: { html: moneyJudgmentHtml } },
-    { value: "use-occupation", text: "Damages for unlawful occupation", conditional: { html: useOccupationHtml } },
-    { value: "transfer-high-court", text: "Transfer to High Court for enforcement" }
+    { value: "use-occupation", text: "Damages for unlawful occupation", conditional: { html: useOccupationHtml } }
   ]
 }) }}

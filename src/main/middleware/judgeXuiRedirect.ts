@@ -12,10 +12,14 @@ const JUDGE_JOURNEY_PATHS = [
   /^\/cases\/\d+\/event\/ext:confirmOrderReview$/,
   /^\/case\/\d+\/confirm-order-review(?:\/.*)?$/,
   /^\/docweave\/templates(?:\/.*)?$/,
+  // The documents filed with an application the judge is deciding, which its panel links to.
+  /^\/case\/\d+\/view-documents\/[0-9a-fA-F-]+$/,
 ] as const;
 
 const NON_PAGE_PATHS = [
   /^\/active$/,
+  // Browser errors reported from the make order and order review pages.
+  /^\/client-error$/,
   /^\/assets(?:\/.*)?$/,
   /^\/(?:health|info|ready|readiness|liveness)(?:\/.*)?$/,
 ] as const;

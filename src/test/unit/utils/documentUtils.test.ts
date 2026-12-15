@@ -2,6 +2,22 @@ import { formatCaseReferenceForDisplay } from '@utils/caseReference';
 import { extractCaseDocuments, extractViewDocumentFolders, findCaseDocumentById } from '@utils/documentUtils';
 
 describe('documentUtils', () => {
+  it("finds the case bundle a judge's case data carries", () => {
+    const bundle = findCaseDocumentById(
+      {
+        caseBundles: [
+          {
+            id: 'a1a1a1a1-0000-4000-8000-000000000001',
+            value: { document_url: 'http://dm-store/documents/b0b0b0b0-0000-4000-8000-000000000002' },
+          },
+        ],
+      },
+      'b0b0b0b0-0000-4000-8000-000000000002'
+    );
+
+    expect(bundle?.binaryUrl).toBe('http://dm-store/documents/b0b0b0b0-0000-4000-8000-000000000002/binary');
+  });
+
   it('extracts documents only from supported categories', () => {
     const folders = extractViewDocumentFolders({
       allDocuments: [
@@ -307,8 +323,8 @@ describe('documentUtils', () => {
     ]);
   });
 
-  it('formats case references with spaces', () => {
-    expect(formatCaseReferenceForDisplay('1777570813792018')).toBe('1777 5708 1379 2018');
+  it('formats case references with hyphens', () => {
+    expect(formatCaseReferenceForDisplay('1777570813792018')).toBe('1777-5708-1379-2018');
   });
 
   it('extracts direct links from allDocuments only', () => {

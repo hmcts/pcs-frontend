@@ -447,7 +447,7 @@ async function isSectionApplicableAtRuntime(section: SectionConfig, req: Request
   return section.isApplicable(req);
 }
 
-function isStepVisible(flowConfig: JourneyFlowConfig, stepName: string, req: Request): boolean {
+export function isStepVisible(flowConfig: JourneyFlowConfig, stepName: string, req: Request): boolean {
   const stepConfig = flowConfig.steps[stepName];
   if (!stepConfig || !stepConfig.showCondition) {
     return true;

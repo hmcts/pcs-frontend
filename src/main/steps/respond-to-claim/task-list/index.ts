@@ -9,6 +9,7 @@ import {
   respondToClaimSections,
 } from '../sections.config';
 import { stepRegistry } from '../stepRegistry';
+import { forgetYourSupportOrigin } from '../yourSupportSection';
 
 import { createGetController, createStepNavigation, getTranslationFunction } from '@modules/steps';
 import type { SectionConfig, SectionStatus } from '@modules/steps/stepFlow.interface';
@@ -17,6 +18,7 @@ import { getDashboardUrl } from '@routes/dashboard';
 import type { CcdCaseModel } from '@services/ccdCaseData.model';
 import { getAllSectionStatuses, getFirstVisibleStep, getStatusTagClasses } from '@services/sectionStatus';
 import { getUserVariant } from '@steps';
+import { formatCaseReferenceForDisplay } from '@utils/caseReference';
 
 const stepName = 'task-list';
 const VIEW = 'respond-to-claim/task-list/taskList.njk';
@@ -65,6 +67,9 @@ export const step: StepDefinition = {
       const validatedCase = req.res?.locals.validatedCase;
       const t: TFunction = getTranslationFunction(req);
 
+      // Landing here ends any Your Support detour for this case, so drop its remembered origin.
+      forgetYourSupportOrigin(req, validatedCase?.id);
+
       const allStatuses = await getAllSectionStatuses(flowConfig, stepRegistry, req);
       const groups = buildGroups(validatedCase, allStatuses, t, req);
 
@@ -72,7 +77,7 @@ export const step: StepDefinition = {
       return {
         backUrl: getDashboardUrl(caseId) ?? '/',
         propertyAddress: formatPropertyAddress(validatedCase),
-        caseNumber: formatCaseNumber(caseId),
+        caseNumber: caseId ? formatCaseReferenceForDisplay(caseId) : '',
         groups,
         iWantToLinks: [
           {
@@ -133,19 +138,12 @@ function buildItem(
 
   // Locked sections render the same tag as the rest, but without a link target.
   const firstStep = status === 'NOT_AVAILABLE_YET' ? undefined : getFirstVisibleStep(section, flowConfig, req);
-  const href = firstStep ? `/case/${caseRef}/respond-to-claim/${firstStep}` : undefined;
+  const entryQuery = section.entryQuery ? `?${section.entryQuery}` : '';
+  const href = firstStep ? `/case/${caseRef}/respond-to-claim/${firstStep}${entryQuery}` : undefined;
 
   return {
     title,
     href,
     status: { tag: { text: statusText, classes: getStatusTagClasses(status) ?? '' } },
   };
-}
-
-// 4-digit groups, e.g. 1234567890123456 -> "1234 5678 9012 3456".
-function formatCaseNumber(caseId: string | undefined): string {
-  if (!caseId) {
-    return '';
-  }
-  return caseId.replace(/(\d{4})(?=\d)/g, '$1 ');
 }

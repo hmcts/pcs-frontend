@@ -3,11 +3,16 @@ import * as path from 'path';
 
 import { Page, test } from '@playwright/test';
 
+import { home } from '../../../data/index.selector';
 import { contactUs } from '../../../data/section-data/contactUs.section.data';
+import { contactUsCy } from '../../../data/section-data/contactUs.section.data.cy';
+import { isLdFlagged, resolveLdFlagged } from '../../actions/custom-actions/launchDarkly.action';
 import { takeValidationFailureScreenshot } from '../../common/pft-validation-screenshot';
 import { escapeForRegex, exactTextWithOptionalWhitespaceRegex } from '../../common/string.utils';
 import { performAction } from '../../controller';
 import { IValidation } from '../../interfaces';
+
+const isWelsh = (): boolean => process.env.RUN_E2E_IN_WELSH === 'true' && process.env.WELSH_ENABLED === 'true';
 
 const ELEMENT_TYPES = [
   'Button',
@@ -39,6 +44,9 @@ export class PageContentValidation implements IValidation {
 
   private static readonly PAGE_DATA_DIR = path.join(__dirname, '../../../data/page-data');
   private static readonly PAGE_DATA_LR_DIR = path.join(__dirname, '../../../data/page-data/lr-page-data');
+  private static readonly PAGE_DATA_CY_DIR = path.join(__dirname, '../../../data/page-data-cy');
+  private static readonly PAGE_READY_TIMEOUT_MS = 15_000;
+  private static readonly ELEMENT_TIMEOUT_MS = 3_000;
 
   private readonly locatorPatterns = {
     Button: (page: Page, value: string) =>
@@ -141,7 +149,22 @@ export class PageContentValidation implements IValidation {
   async validate(_page: Page, _validation: string, _fieldName?: string, _data?: never): Promise<void> {}
 
   async validateCurrentPage(page: Page, pageName: string): Promise<void> {
+    if (isWelsh()) {
+      const cymraegLink = page.getByText(home.cymraegLink, { exact: true });
+      if (await cymraegLink.isVisible()) {
+        await performAction('clickLink', home.cymraegLink);
+        // Wait for the Welsh reload (Cymraeg link goes away), otherwise the checks below run against the old English page
+        await cymraegLink
+          .waitFor({ state: 'hidden', timeout: PageContentValidation.PAGE_READY_TIMEOUT_MS })
+          .catch(() => undefined);
+      }
+    }
     await page.waitForLoadState('load');
+    await page
+      .locator('h1')
+      .first()
+      .waitFor({ state: 'visible', timeout: PageContentValidation.PAGE_READY_TIMEOUT_MS })
+      .catch(() => undefined);
     const pageUrl = page.url();
     const pageResults: ValidationResult[] = [];
     try {
@@ -165,10 +188,11 @@ export class PageContentValidation implements IValidation {
         ) {
           continue;
         }
-        if (typeof value === 'string' && value.trim() !== '') {
+        const expected = isLdFlagged(value) ? await resolveLdFlagged(value) : value;
+        if (typeof expected === 'string' && expected.trim() !== '') {
           const elementType = this.getElementType(key);
-          const isVisible = await this.isElementVisible(page, value as string, elementType);
-          pageResults.push({ element: key, expected: value as string, status: isVisible ? 'pass' : 'fail' });
+          const isVisible = await this.isElementVisible(page, expected, elementType);
+          pageResults.push({ element: key, expected, status: isVisible ? 'pass' : 'fail' });
         }
       }
 
@@ -191,10 +215,16 @@ export class PageContentValidation implements IValidation {
 
   private async getPageData(pageName: string): Promise<object | null> {
     const pageData = this.loadPageDataFile(pageName);
-    if (!(pageName === 'home' || pageName === 'claims') && !test.info().title.includes('@LR')) {
+    if (
+      !(pageName === 'home' || pageName === 'claims' || pageName === 'accessYourCase') &&
+      !test.info().title.includes('@LR')
+    ) {
       const contactUsData = this.loadSectionDataFile('contactUs');
       if (contactUsData) {
-        await performAction('clickSummary', contactUs.contactUsForHelpParagraph);
+        await performAction(
+          'clickSummary',
+          isWelsh() ? contactUsCy.contactUsForHelpParagraph : contactUs.contactUsForHelpParagraph
+        );
         return { ...pageData, ...contactUsData };
       }
     }
@@ -202,9 +232,14 @@ export class PageContentValidation implements IValidation {
   }
 
   private loadPageDataFile(fileName: string): object | null {
-    const isLR = test.info().title.includes('@LR') || false;
-    const baseDir = isLR ? PageContentValidation.PAGE_DATA_LR_DIR : PageContentValidation.PAGE_DATA_DIR;
-    const filePath = this.resolveDataFilePath(baseDir, `${fileName}${isLR ? '.page.data.lr.ts' : '.page.data.ts'}`);
+    const isLR = !isWelsh() && (test.info().title.includes('@LR') || false);
+    const baseDir = isWelsh()
+      ? PageContentValidation.PAGE_DATA_CY_DIR
+      : isLR
+        ? PageContentValidation.PAGE_DATA_LR_DIR
+        : PageContentValidation.PAGE_DATA_DIR;
+    const suffix = isWelsh() ? '.page.data.cy.ts' : isLR ? '.page.data.lr.ts' : '.page.data.ts';
+    const filePath = this.resolveDataFilePath(baseDir, `${fileName}${suffix}`);
 
     if (!filePath || !fs.existsSync(filePath)) {
       console.warn(`Path not found for the file ${fileName}`);
@@ -214,7 +249,8 @@ export class PageContentValidation implements IValidation {
     try {
       delete require.cache[require.resolve(filePath)];
       const module = require(filePath);
-      return module.default || module[fileName] || module[Object.keys(module)[0]];
+      const data = module.default || module[fileName] || module[Object.keys(module)[0]];
+      return typeof data === 'function' ? data(test.info().title) : data;
     } catch {
       PageContentValidation.missingDataFiles.add(fileName);
       return null;
@@ -222,7 +258,11 @@ export class PageContentValidation implements IValidation {
   }
 
   private loadSectionDataFile(fileName: string): object | null {
-    const filePath = path.join(__dirname, '../../../data/section-data', `${fileName}.section.data.ts`);
+    const filePath = path.join(
+      __dirname,
+      '../../../data/section-data',
+      `${fileName}.section.data${isWelsh() ? '.cy' : ''}.ts`
+    );
     if (!fs.existsSync(filePath)) {
       return null;
     }
@@ -264,7 +304,11 @@ export class PageContentValidation implements IValidation {
     }
     try {
       const locator = pattern(page, expectedValue);
-      return await locator.filter({ visible: true }).first().isVisible({ timeout: 5000 });
+      await locator
+        .filter({ visible: true })
+        .first()
+        .waitFor({ state: 'visible', timeout: PageContentValidation.ELEMENT_TIMEOUT_MS });
+      return true;
     } catch {
       return false;
     }

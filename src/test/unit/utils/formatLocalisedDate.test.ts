@@ -1,4 +1,4 @@
-import { formatLocalisedDate, toDateLocale } from '@utils/formatLocalisedDate';
+import { formatLocalisedDate, toDateLocale, todayInLondon } from '@utils/formatLocalisedDate';
 
 describe('formatLocalisedDate', () => {
   it.each([
@@ -88,5 +88,15 @@ describe('toDateLocale', () => {
     [undefined, 'en-gb'],
   ])('maps %p to %p', (language, expected) => {
     expect(toDateLocale(language)).toBe(expected);
+  });
+});
+
+describe('todayInLondon', () => {
+  it.each([
+    ['2024-03-20T12:00:00Z', '2024-03-20'],
+    ['2024-06-20T23:30:00Z', '2024-06-21'],
+    ['2024-12-20T23:30:00Z', '2024-12-20'],
+  ])('gives the UK date for %s', (instant, expected) => {
+    expect(todayInLondon(new Date(instant))).toBe(expected);
   });
 });

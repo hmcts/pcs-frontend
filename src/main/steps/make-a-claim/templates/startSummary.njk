@@ -1,0 +1,8 @@
+{% extends "make-a-claim/templates/question.njk" %}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+{% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
+
+{% block formFields %}
+  {{ govukSummaryList({ rows: rows, attributes: { id: 'start-answers' } }) }}
+  {{ govukWarningText({ text: warningText, iconFallbackText: warningFallback }) }}
+{% endblock %}

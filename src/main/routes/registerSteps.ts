@@ -3,11 +3,12 @@ import type { RequestHandler } from 'express';
 
 import {
   caseReferenceParamMiddleware,
-  legalRepresentativeHeaderMiddleware,
+  citizenOnlyStepsAccessMiddleware,
   legalRepresentativeSpecificStepsAccessMiddleware,
   oidcMiddleware,
   requireEventAccess,
   respondToClaimFeatureMiddleware,
+  xuiUserHeaderMiddleware,
 } from '../middleware';
 
 import { Logger } from '@modules/logger';
@@ -47,7 +48,8 @@ function buildGetMiddleware(
   requiresAuth: boolean,
   flowConfig: JourneyFlowConfig | ((req: Request) => JourneyFlowConfig),
   stepContext: RequestHandler,
-  stepMiddleware?: RequestHandler[]
+  stepMiddleware: RequestHandler[] | undefined,
+  featureMiddleware: RequestHandler
 ): RequestHandler[] {
   const authMiddlewares = requiresAuth ? [oidcMiddleware] : [];
   const dependencyCheck = stepDependencyCheckMiddleware(flowConfig);
@@ -59,16 +61,18 @@ function buildGetMiddleware(
         dependencyCheck,
         ...stepMiddleware,
         legalRepresentativeSpecificStepsAccessMiddleware,
-        legalRepresentativeHeaderMiddleware,
-        respondToClaimFeatureMiddleware,
+        citizenOnlyStepsAccessMiddleware,
+        xuiUserHeaderMiddleware,
+        featureMiddleware,
       ]
     : [
         stepContext,
         ...authMiddlewares,
         dependencyCheck,
         legalRepresentativeSpecificStepsAccessMiddleware,
-        legalRepresentativeHeaderMiddleware,
-        respondToClaimFeatureMiddleware,
+        citizenOnlyStepsAccessMiddleware,
+        xuiUserHeaderMiddleware,
+        featureMiddleware,
       ];
 }
 
@@ -114,9 +118,16 @@ function registerStepRoutes(
   const requiresAuth = stepConfig?.requiresAuth !== false;
   const authMiddlewares = requiresAuth ? [oidcMiddleware] : [];
   const stepContext = withStepContext({ name: step.name, journey: journeyName });
+  const featureMiddleware = journeyRegistry[journeyName]?.featureMiddleware ?? respondToClaimFeatureMiddleware;
 
   if (step.getController) {
-    const allGetMiddleware = buildGetMiddleware(requiresAuth, flowConfigResolver, stepContext, step.middleware);
+    const allGetMiddleware = buildGetMiddleware(
+      requiresAuth,
+      flowConfigResolver,
+      stepContext,
+      step.middleware,
+      featureMiddleware
+    );
     router.get(step.url, ...allGetMiddleware, createGetHandler(step, journeyName));
   }
 
@@ -126,8 +137,9 @@ function registerStepRoutes(
       stepContext,
       ...authMiddlewares,
       legalRepresentativeSpecificStepsAccessMiddleware,
-      legalRepresentativeHeaderMiddleware,
-      respondToClaimFeatureMiddleware,
+      citizenOnlyStepsAccessMiddleware,
+      xuiUserHeaderMiddleware,
+      featureMiddleware,
       (req, res, next) => {
         const resolvedStep = getStepForJourney(journeyName, step.name, req) || step;
         return resolvedStep.postController?.post ? resolvedStep.postController.post(req, res, next) : next();
@@ -212,13 +224,7 @@ export function registerAllJourneys(app: Application): void {
     // Apply journey-specific middleware
     // Note: Auto-save is handled via formBuilder's beforeRedirect, not middleware
     journeyRouter.param('caseReference', caseReferenceParamMiddleware);
-    journeyRouter.use(basePath, requireEventAccess(eventId));
-
-    // Stacked onto the :caseReference param callback so handlers fire after
-    // validatedCase loads, before per-step middleware. Mounting via .use() would fire too early.
-    for (const handler of journey.routeMiddleware ?? []) {
-      journeyRouter.param('caseReference', (req, res, next) => handler(req, res, next));
-    }
+    journeyRouter.use(basePath, requireEventAccess(eventId), ...(journey.routeMiddleware ?? []));
 
     // Register all steps for this journey on the journey router
     registerSteps(journeyRouter, journeyName);

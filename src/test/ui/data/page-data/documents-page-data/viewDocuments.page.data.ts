@@ -1,7 +1,7 @@
 const formatCaseNumber = (value: string): string =>
   value
     .replace(/-/g, '')
-    .replace(/(\d{4})(?=\d)/g, '$1 ')
+    .replace(/(\d{4})(?=\d)/g, '$1-')
     .trim();
 
 const formatSubmittedDate = (): string =>
@@ -26,6 +26,8 @@ export const viewDocuments = {
 
   claimFormLink: `Claim - Claimant 1.pdf`,
   noticeServiceJurisdictionLink: `NoticeServiceJurisdiction - Claimant 1.docx`,
+  counterclaimFormLink: (defendantNumber: string | number): string =>
+    `Counterclaim CC1 - Defendant ${defendantNumber}.pdf`,
   rentStatementLink: `RentStatement - Claimant 1.pdf`,
   witnessStatementLink: `WitnessStatement - Claimant 1.png`,
   certificateOfSuitabilityLink: `CertificateOfSuitability - Claimant 1.xlsx`,

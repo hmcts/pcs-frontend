@@ -20,6 +20,8 @@ export interface ClientContextHeaders {
   selectedPartyId?: string;
   /** The order a caseworker chose to review, from the case's draft orders tab. */
   orderId?: string;
+  /** The general application a judge's task asks them to decide. */
+  genAppId?: string;
   /** The hearing a judge is making an order for, from the link they followed. */
   hearingId?: string;
 }
@@ -35,6 +37,8 @@ interface CustomSessionData extends SessionData {
   returnToCya?: string;
   respondToClaimPostSubmitRedirect?: string;
   respondToClaimSubmitRejection?: string;
+  // Where the citizen launched Your Support from, keyed by case reference (see yourSupportSection.ts).
+  yourSupportReturnTo?: Record<string, 'dashboard' | 'task-list'>;
   ccdCase?: CcdCase;
   // Generated application ID for the make-an-application journey, keyed by case reference.
   applicationIds?: Record<string, string>;
@@ -42,6 +46,10 @@ interface CustomSessionData extends SessionData {
   ordersSentForReview?: Record<string, { caseReference: string; propertyAddress: string; caseName: string }>;
   orderReviews?: Record<string, import('../main/utils/orderReview').OrderReviewSession>;
   payment?: PaymentSessionState;
+  // The date each private landlord claim's rent statement starts, which the claim has no field for, keyed by case reference.
+  rentStatementPeriods?: Record<string, { statementStart: string }>;
+  // The groups of the other grounds page "Others" was last ticked in, keyed by case reference.
+  otherGroundsGroups?: Record<string, string[]>;
   destroy(callback: (err?: Error) => void): void;
   clientContext?: ClientContextHeaders;
 }

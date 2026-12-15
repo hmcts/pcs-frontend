@@ -46,7 +46,7 @@ export function normalizeValueData(value: unknown): string {
 
 // Removes a trailing "(optional)" suffix while keeping any ending question mark.
 export function stripOptionalSuffix(question: string): string {
-  return question.replace(/\s*\(optional\)(\?)?\s*$/i, '$1').trim();
+  return question.replace(/\s*\((?:optional|dewisol)\)(\?)?\s*$/i, '$1').trim();
 }
 
 // Removes bracketed helper text when it appears at the end of a label.
@@ -96,4 +96,10 @@ export function stringToCamelCase(input: string): string {
     .split(/\s+/)
     .map((word, index) => (index === 0 ? word : word.charAt(0).toUpperCase() + word.slice(1)))
     .join('');
+}
+
+export function extractFrequencyUnit(frequencyLabel: string): string {
+  // Strips a leading "Paid every " or "Received every " (case-insensitive) from a radio label,
+  // leaving just the unit, e.g. "month" or "week".
+  return frequencyLabel.replace(/^(paid|received)\s+every\s+/i, '').trim();
 }
