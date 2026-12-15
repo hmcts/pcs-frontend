@@ -35,6 +35,17 @@ const UNTRANSLATED_ALLOWLIST = new Set([
   // Private landlord make a claim upload limits, awaiting the Welsh Language Unit
   'common.json::errors.documentUpload.restrictedFileTooLarge',
 
+  // Private landlord claimant account page, behind private-landlord-make-a-claim-enabled
+  'claimList.json::claimantHeading',
+  'claimList.json::claimsMade.heading',
+  'claimList.json::claimsMade.claimState',
+  'claimList.json::claimsMade.claimNumber',
+  'claimList.json::claimsMade.draftClaim',
+  'claimList.json::claimsMade.submittedClaim',
+  'claimList.json::claimsMade.noClaims',
+  'claimList.json::claimsMade.makeAClaim',
+  'claimList.json::claimsMade.unpaidClaim',
+  'claimList.json::claimsMade.unavailable',
   // HDPI-1234: Awaiting approved Welsh translation.
   'viewTheResponse.json::defendant.smsMobileNumber',
 
@@ -502,6 +513,7 @@ const AWAITING_TRANSLATION = new Set<string>([
   'makeAClaim/doYouNeedHelpPayingTheFee.json',
   'makeAClaim/haveYouAlreadyAppliedForHelpWithFees.json',
   'makeAClaim/youNeedToApplyForHelpWithYourClaimFee.json',
+  'claimantDashboard.json',
 ]);
 
 type Json = string | number | boolean | null | Json[] | { [k: string]: Json };

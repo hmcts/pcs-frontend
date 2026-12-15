@@ -1,5 +1,6 @@
 import type { Request } from 'express';
 
+import { AWAITING_SUBMISSION } from '../steps/make-a-claim/submittedClaim';
 import { isLegalRepresentativeUser, isStaffUser } from '../steps/utils/userRole';
 
 import { Logger } from '@modules/logger';
@@ -14,6 +15,26 @@ const logger = Logger.getLogger('claimantClaims');
 export function sessionUserId(req: Request): string {
   const uid = req.session?.user?.uid;
   return typeof uid === 'string' ? uid : '';
+}
+
+export function isDraftClaim(claim: ClaimantClaimSummary): boolean {
+  return claim.state === AWAITING_SUBMISSION;
+}
+
+export function formatClaimantPropertyAddress(address: ClaimantClaimSummary['propertyAddress']): string | undefined {
+  if (!address) {
+    return undefined;
+  }
+  return [
+    address.addressLine1,
+    address.addressLine2,
+    address.addressLine3,
+    address.postTown,
+    address.county,
+    address.postcode,
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
 
 /**
@@ -46,6 +67,30 @@ function toClaimantClaim(ccdCase: CcdCase): ClaimantClaimSummary {
       postcode: address.PostCode,
     },
   };
+}
+
+/**
+ * The claims the citizen created as claimant, newest first. CCD's case search returns every case the citizen holds
+ * a role on, including those they defend, so the ones they hold [CREATOR] on are picked out. The search result is
+ * not relied on for the row's fields: a decentralised case's data lives in pcs-api, so each created case is read
+ * singly, which a claimant has few of. A case that cannot be read is logged and left out, so it does not hide the rest.
+ */
+export async function getClaimantClaims(accessToken: string, userId: string): Promise<ClaimantClaimSummary[]> {
+  const ownCases = await ccdCaseService.searchOwnCases(accessToken);
+  const created = await ccdCaseService.filterCasesCreatedBy(accessToken, userId, ownCases);
+  const results = await Promise.allSettled(created.map(caseId => ccdCaseService.getCaseById(accessToken, caseId)));
+  const firstFailure = results.find(result => result.status === 'rejected');
+  // None readable is an outage, not "no claims": fail so the page says the claims cannot be shown.
+  if (firstFailure && results.every(result => result.status === 'rejected')) {
+    throw firstFailure.reason;
+  }
+  return results.flatMap((result, index) => {
+    if (result.status === 'fulfilled') {
+      return [toClaimantClaim(result.value)];
+    }
+    logger.error(`Failed to read claimant case ${created[index]}`, result.reason);
+    return [];
+  });
 }
 
 /**
