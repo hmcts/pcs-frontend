@@ -50,7 +50,7 @@ export const step: StepDefinition = createMakeAClaimStep({
       ],
       draftVersion: carriedVersionOf(req) ?? readClaim(req).draftVersion,
       continueAction: carriedActionOf(req),
-      saveAndContinue: t('deleteAndContinue'),
+      saveAndContinue: t(carriedActionOf(req) === 'saveForLater' ? 'deleteAndSaveForLater' : 'deleteAndContinue'),
       warningButton: true,
       saveForLater: undefined,
       cancel: t('goBack'),

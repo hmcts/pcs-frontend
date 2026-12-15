@@ -68,7 +68,7 @@ const shownVersionOf = (req: Request): number | undefined => {
 /** Where to send a request made from a page that is out of date with the saved claim, as a refused save would. */
 export function staleDraftRedirect(req: Request): string | undefined {
   const shown = shownVersionOf(req);
-  return shown !== undefined && shown !== readClaim(req).draftVersion
+  return shown !== undefined && shown !== parseDraftVersion(readClaim(req).draftVersion)
     ? draftChangedUrl(req.res?.locals.validatedCase?.id ?? '')
     : undefined;
 }

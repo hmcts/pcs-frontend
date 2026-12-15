@@ -37,6 +37,16 @@ describe('the rent statement deletion warning', () => {
   const warning = (from: string, returnTo = '') =>
     `/case/1234/make-a-claim/delete-rent-statement?from=${from}${returnTo}`;
 
+  it('does not treat a draft version stored as a string as out of date', () => {
+    const stored = { ...created, draftVersion: '5' } as unknown as CitizenPossessionClaim;
+    expect(warnOnProof(request(stored, { proofType: 'UPLOAD_STATEMENT', draftVersion: '5' }))).toContain(
+      'delete-rent-statement?from=arrears-proof'
+    );
+    expect(warnOnProof(request(stored, { proofType: 'UPLOAD_STATEMENT', draftVersion: '4' }))).toContain(
+      'submitError='
+    );
+  });
+
   it('counts a statement as created only when it has a period', () => {
     expect(hasCreatedStatement(created)).toBe(true);
     expect(hasCreatedStatement({ rentArrears: { proofType: 'TABLE', rentHistoryTable: [] } })).toBe(false);

@@ -295,6 +295,9 @@ describe('warning before a created rent statement is deleted (HDPI-10518)', () =
     expect(post.location).toContain('action=saveForLater');
     const { action, body, page } = await confirmation(post.location!);
     expect(page.querySelector('form button[name="action"]')?.getAttribute('value')).toBe('saveForLater');
+    expect(page.querySelector('form button[name="action"]')?.textContent?.trim()).toBe(
+      'Delete my rent statement and save for later'
+    );
     const confirmed = await app.post(action, { ...body, action: 'saveForLater' });
     givenClaim(ANSWERED_CLAIM);
     const plain = await app.post(claimPath('arrears-proof'), { proofType: 'UPLOAD_STATEMENT', action: 'saveForLater' });
