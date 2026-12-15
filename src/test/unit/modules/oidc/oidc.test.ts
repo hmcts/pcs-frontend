@@ -77,6 +77,20 @@ describe('OIDCModule', () => {
     ...overrides,
   });
 
+  const regeneratingSession = (overrides = {}) =>
+    createMockSession({
+      regenerate: jest.fn().mockImplementation(function (callback) {
+        mockRequest.session = createMockSession({
+          id: 'regenerated-session-id',
+          save: jest.fn().mockImplementation(function (saved) {
+            saved(null);
+          }),
+        });
+        callback(null);
+      }),
+      ...overrides,
+    });
+
   beforeEach(() => {
     jest.clearAllMocks();
 
@@ -97,6 +111,9 @@ describe('OIDCModule', () => {
       }
       if (key === 'session.cookieName') {
         return 'pcs_session';
+      }
+      if (key === 'node-env') {
+        return 'development';
       }
       return undefined;
     });
@@ -394,7 +411,7 @@ describe('OIDCModule', () => {
         (authorizationCodeGrant as jest.Mock).mockResolvedValue(mockTokens);
         (fetchUserInfo as jest.Mock).mockResolvedValue(mockUserInfo);
 
-        mockRequest.session = createMockSession({
+        mockRequest.session = regeneratingSession({
           codeVerifier: 'test-verifier',
           nonce: 'test-nonce',
           save: jest.fn().mockImplementation(function (callback) {
@@ -412,9 +429,54 @@ describe('OIDCModule', () => {
           refreshToken: 'test-refresh-token',
           ...mockUserInfo,
         });
-        expect(mockRequest.session).not.toHaveProperty('codeVerifier');
-        expect(mockRequest.session).not.toHaveProperty('nonce');
+        expect(mockRequest.session.codeVerifier).toBeUndefined();
+        expect(mockRequest.session.nonce).toBeUndefined();
         expect(mockResponse.redirect).toHaveBeenCalledWith('/claims');
+      });
+
+      it('issues a new session id once signed in, so an id planted before sign-in is worthless', async () => {
+        (authorizationCodeGrant as jest.Mock).mockResolvedValue({
+          access_token: 'test-token',
+          id_token: 'test-id-token',
+          refresh_token: 'test-refresh-token',
+          claims: jest.fn().mockReturnValue({ sub: 'test-sub' }),
+        });
+        (fetchUserInfo as jest.Mock).mockResolvedValue({ email: 'test@example.com' });
+        const signedOutSession = regeneratingSession({ codeVerifier: 'test-verifier' });
+        mockRequest.session = signedOutSession;
+
+        oidcModule.enableFor(mockApp);
+        const callbackHandler = (mockApp.get as jest.Mock).mock.calls[1][1];
+        await callbackHandler(mockRequest, mockResponse, mockNext);
+
+        expect(signedOutSession.regenerate).toHaveBeenCalled();
+        expect(signedOutSession.user).toBeUndefined();
+        expect(mockRequest.session.id).toBe('regenerated-session-id');
+        expect(mockRequest.session).toHaveProperty('user.accessToken', 'test-token');
+      });
+
+      it('fails the sign-in when the session cannot be regenerated', async () => {
+        (authorizationCodeGrant as jest.Mock).mockResolvedValue({
+          access_token: 'test-token',
+          id_token: 'test-id-token',
+          refresh_token: 'test-refresh-token',
+          claims: jest.fn().mockReturnValue({ sub: 'test-sub' }),
+        });
+        (fetchUserInfo as jest.Mock).mockResolvedValue({ email: 'test@example.com' });
+        mockRequest.session = createMockSession({
+          codeVerifier: 'test-verifier',
+          regenerate: jest.fn().mockImplementation(function (callback) {
+            callback(new Error('store unavailable'));
+          }),
+        });
+
+        oidcModule.enableFor(mockApp);
+        const callbackHandler = (mockApp.get as jest.Mock).mock.calls[1][1];
+        await callbackHandler(mockRequest, mockResponse, mockNext);
+
+        expect(mockNext).toHaveBeenCalledWith(expect.any(OIDCCallbackError));
+        expect(mockRequest.session.user).toBeUndefined();
+        expect(mockResponse.redirect).not.toHaveBeenCalled();
       });
 
       it('leaves out the unsigned iss parameter IDAM adds to the callback', async () => {
@@ -455,7 +517,7 @@ describe('OIDCModule', () => {
         (authorizationCodeGrant as jest.Mock).mockResolvedValue(mockTokens);
         (fetchUserInfo as jest.Mock).mockResolvedValue(mockUserInfo);
 
-        mockRequest.session = createMockSession({
+        mockRequest.session = regeneratingSession({
           codeVerifier: 'test-verifier',
           nonce: 'test-nonce',
           returnTo: '/dashboard',
@@ -524,7 +586,7 @@ describe('OIDCModule', () => {
         (authorizationCodeGrant as jest.Mock).mockResolvedValue(mockTokens);
         (fetchUserInfo as jest.Mock).mockResolvedValue(mockUserInfo);
 
-        mockRequest.session = createMockSession({
+        mockRequest.session = regeneratingSession({
           codeVerifier: 'test-verifier',
           nonce: 'test-nonce',
           save: jest.fn().mockImplementation(function (callback) {
