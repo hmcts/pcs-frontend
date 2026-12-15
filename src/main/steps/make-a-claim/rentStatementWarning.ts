@@ -2,7 +2,7 @@ import type { Request } from 'express';
 
 import { parseDraftVersion } from '../utils/buildDraftDefendantResponse';
 
-import { normaliseClaim, readClaim } from './claimDraft';
+import { normaliseClaim, proofUsesCreatedStatement, readClaim } from './claimDraft';
 import { flowConfig } from './flow.config';
 import { returnToOf, withReturnTo } from './returnTo';
 import { draftChangedUrl } from './submitErrors';
@@ -120,11 +120,12 @@ function withQuery(url: string, params: Record<string, string | undefined>): str
 }
 
 /**
- * The remembered start date goes once a saved claim no longer uses a created rent statement: its created statement
- * was deleted, or the claim is no longer proved by one, even if the date was remembered with no rows to show for it
- * (as Save for later allows). Call it after the save went through.
+ * The remembered start date goes once the stored claim no longer uses a created rent statement: its created
+ * statement was deleted, or the claim is proved another way, even if the date was remembered with no rows to show
+ * for it (as Save for later allows). An unanswered proof type keeps the date, as the statement may still be being
+ * created. Call it after the save went through, with the claim as stored.
  */
-export function forgetStatementStartWhenDeleted(
+export function forgetStatementStartWhenUnused(
   req: Request,
   saved: CitizenPossessionClaim,
   updated: CitizenPossessionClaim
@@ -136,7 +137,7 @@ export function forgetStatementStartWhenDeleted(
   }
   const after = normaliseClaim(updated);
   const proofType = after.rentArrears?.proofType;
-  const noLongerTable = !after.rentArrears || (proofType !== undefined && proofType !== 'TABLE');
+  const noLongerTable = !after.rentArrears || (proofType !== undefined && !proofUsesCreatedStatement(proofType));
   const deleted = hasCreatedStatement(normaliseClaim(saved)) && !hasCreatedStatement(after);
   if (noLongerTable || deleted) {
     const { [caseId]: _forgotten, ...others } = remembered;

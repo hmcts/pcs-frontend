@@ -6,7 +6,7 @@ import { answeredClaim, readClaim, saveClaimDraft } from './claimDraft';
 import { claimMappings } from './claimMapping';
 import { MAKE_A_CLAIM_JOURNEY, MAKE_A_CLAIM_ROUTE, flowConfig, taskListPath } from './flow.config';
 import { languageToggleFor } from './languageToggle';
-import { forgetStatementStartWhenDeleted } from './rentStatementWarning';
+import { forgetStatementStartWhenUnused } from './rentStatementWarning';
 import {
   type ReturnToStep,
   cardsReturningTo,
@@ -242,7 +242,7 @@ async function saveAnswers(req: Request, stepName: string, apply: (claim: Citize
   });
   // Only once the save went through: a failed one leaves the statement, and so its start date, as it was.
   if (done) {
-    forgetStatementStartWhenDeleted(req, saved, claim);
+    forgetStatementStartWhenUnused(req, saved, readClaim(req));
   }
 }
 

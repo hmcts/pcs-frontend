@@ -51,6 +51,10 @@ const PROOF_EVIDENCE = {
   TABLE: 'rentHistoryTable',
 } as const;
 
+/** Whether a way of proving the arrears is by a created rent statement, as {@link PROOF_EVIDENCE} has it. */
+export const proofUsesCreatedStatement = (proofType: keyof typeof PROOF_EVIDENCE): boolean =>
+  PROOF_EVIDENCE[proofType] === 'rentHistoryTable';
+
 function keepOnlyProof(rentArrears: NonNullable<CitizenPossessionClaim['rentArrears']>): void {
   for (const [proofType, evidence] of Object.entries(PROOF_EVIDENCE)) {
     if (proofType !== rentArrears.proofType) {

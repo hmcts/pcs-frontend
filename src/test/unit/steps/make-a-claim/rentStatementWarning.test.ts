@@ -2,7 +2,7 @@ import type { Request } from 'express';
 
 import { flowConfig } from '../../../../main/steps/make-a-claim/flow.config';
 import {
-  forgetStatementStartWhenDeleted,
+  forgetStatementStartWhenUnused,
   hasCreatedStatement,
   warnBeforeClearingStatement,
   warnedStepOf,
@@ -108,19 +108,19 @@ describe('the rent statement deletion warning', () => {
 
     it('is forgotten for the claim whose created statement the save deletes, and for no other', () => {
       const req = withSession(remembered);
-      forgetStatementStartWhenDeleted(req, created, deleted);
+      forgetStatementStartWhenUnused(req, created, deleted);
       expect(req.session.rentStatementPeriods).toEqual({ '5678': { statementStart: '2026-01-01' } });
     });
 
     it('is kept when the statement is kept, as when the claimant goes back and nothing is saved', () => {
       const req = withSession(remembered);
-      forgetStatementStartWhenDeleted(req, created, created);
+      forgetStatementStartWhenUnused(req, created, created);
       expect(req.session.rentStatementPeriods).toEqual(remembered);
     });
 
     it('is kept when there was no created statement to delete', () => {
       const req = withSession(remembered);
-      forgetStatementStartWhenDeleted(
+      forgetStatementStartWhenUnused(
         req,
         { rentArrears: { proofType: 'TABLE' } },
         { rentArrears: { proofType: 'TABLE' } }
@@ -130,7 +130,7 @@ describe('the rent statement deletion warning', () => {
 
     it('is forgotten with no rows when the claim is no longer proved by a created statement', () => {
       const req = withSession(remembered);
-      forgetStatementStartWhenDeleted(
+      forgetStatementStartWhenUnused(
         req,
         { rentArrears: { proofType: 'TABLE' } },
         { rentArrears: { proofType: 'UPLOAD_STATEMENT' } }
@@ -140,7 +140,7 @@ describe('the rent statement deletion warning', () => {
 
     it('is kept when a date is remembered ahead of any rows for a statement still being created', () => {
       const req = withSession(remembered);
-      forgetStatementStartWhenDeleted(
+      forgetStatementStartWhenUnused(
         req,
         { rentArrears: { proofType: 'TABLE' } },
         { rentArrears: { proofType: 'TABLE' } }
@@ -150,7 +150,7 @@ describe('the rent statement deletion warning', () => {
 
     it('does nothing when no date is remembered', () => {
       const req = withSession(undefined);
-      forgetStatementStartWhenDeleted(req, created, deleted);
+      forgetStatementStartWhenUnused(req, created, deleted);
       expect(req.session.rentStatementPeriods).toBeUndefined();
     });
   });
