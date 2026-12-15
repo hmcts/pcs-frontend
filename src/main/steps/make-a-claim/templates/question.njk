@@ -89,7 +89,7 @@
           }) }}
         {% endif %}
       </div>
-      {% if not saveForLater and dashboardUrl %}
+      {% if not saveForLater and dashboardUrl and not hideCancel %}
         <p class="govuk-body"><a href="{{ dashboardUrl }}" class="govuk-link">{{ cancel }}</a></p>
       {% endif %}
     {% endblock %}
