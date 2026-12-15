@@ -100,12 +100,26 @@ describe('the support requests deletion warning', () => {
     expect(isUnconfirmedNoSupport(request(requested, skip, {}, 'GET'))).toBe(false);
   });
 
-  it('clears the requests and nothing else, so check your answers shows no support requested', () => {
-    const claim = withFlags('Requested');
+  it('carries only a well-formed draft version through the warning', () => {
+    expect(warnBeforeClearingSupport(request(requested, { ...skip, draftVersion: '5abc' }))).toBe(warning);
+    expect(warnBeforeClearingSupport(request(requested, { ...skip, draftVersion: 'x' }))).toBe(warning);
+    expect(warnBeforeClearingSupport(request({ ...requested, draftVersion: 5 }, { ...skip, draftVersion: '5' }))).toBe(
+      `${warning}?draftVersion=5`
+    );
+  });
+
+  it('clears the requests still wanted, keeping inactive ones and the party, so check your answers shows none', () => {
+    const claim = withFlags('Requested', 'Inactive');
     expect(supportCard(request(claim)).rows[0].value.html).toBe('Phone hearing');
     clearSupportRequests(claim);
-    expect(claim.otherInformation).toEqual({ languageUsed: 'WELSH' });
+    expect(claim.otherInformation?.languageUsed).toBe('WELSH');
+    expect(claim.otherInformation?.supportFlags).toMatchObject({ partyName: 'Billy', roleOnCase: 'Claimant' });
+    expect(claim.otherInformation?.supportFlags?.details.map(d => d.value.status)).toEqual(['Inactive']);
     expect(supportCard(request(claim)).rows[0].value.html).toBe('makeAClaim:summary.noSupportRequested');
+    const onlyWanted = withFlags('Requested');
+    clearSupportRequests(onlyWanted);
+    expect(onlyWanted.otherInformation?.supportFlags?.details).toEqual([]);
+    expect(supportCard(request(onlyWanted)).rows[0].value.html).toBe('makeAClaim:summary.noSupportRequested');
     expect(() => clearSupportRequests({})).not.toThrow();
   });
 

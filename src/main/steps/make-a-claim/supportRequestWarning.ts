@@ -1,5 +1,7 @@
 import type { Request } from 'express';
 
+import { parseDraftVersion } from '../utils/buildDraftDefendantResponse';
+
 import { readClaim } from './claimDraft';
 import { flowConfig } from './flow.config';
 import { staleDraftRedirect } from './rentStatementWarning';
@@ -26,10 +28,14 @@ export const hasSupportRequests = (claim: CitizenPossessionClaim): boolean =>
     detail => detail.value?.status?.toLowerCase() !== 'inactive'
   );
 
-/** Drops the support requests from a copy of the claim, so none is sent to the court. */
+/**
+ * Drops the support requests still wanted from a copy of the claim, so none is sent to the court. The inactive ones
+ * stay, as does the party's name and role.
+ */
 export function clearSupportRequests(claim: CitizenPossessionClaim): void {
-  if (claim.otherInformation) {
-    delete claim.otherInformation.supportFlags;
+  const flags = claim.otherInformation?.supportFlags;
+  if (flags) {
+    flags.details = (flags.details ?? []).filter(detail => detail.value?.status?.toLowerCase() === 'inactive');
   }
 }
 
@@ -56,9 +62,9 @@ export function warnBeforeClearingSupport(req: Request): string | undefined {
   if (returnTo) {
     query.set('returnTo', returnTo);
   }
-  const version = req.body?.draftVersion;
-  if (typeof version === 'string' && version) {
-    query.set('draftVersion', version);
+  const version = parseDraftVersion(req.body?.draftVersion);
+  if (version !== undefined) {
+    query.set('draftVersion', version.toString());
   }
   return query.size ? `${url}?${query.toString()}` : url;
 }

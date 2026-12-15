@@ -1,5 +1,4 @@
 import { readClaim } from '../claimDraft';
-import { flowConfig } from '../flow.config';
 import { createMakeAClaimStep } from '../formStep';
 import { carriedVersionOf, staleDraftRedirect, stepUrlKeepingReturn } from '../rentStatementWarning';
 import {
@@ -10,7 +9,6 @@ import {
 } from '../supportRequestWarning';
 
 import { getTranslationFunction } from '@modules/steps';
-import { getStepUrl } from '@modules/steps/flow';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 
 /**
@@ -44,7 +42,5 @@ export const step: StepDefinition = createMakeAClaimStep({
       backUrl: back,
     };
   },
-  resolveRedirectAfterPost: async req =>
-    stepUrlKeepingReturn(req, YOUR_SUPPORT_STEP) ||
-    getStepUrl('task-list', flowConfig, req.res?.locals.validatedCase?.id),
+  resolveRedirectAfterPost: async req => stepUrlKeepingReturn(req, YOUR_SUPPORT_STEP),
 });

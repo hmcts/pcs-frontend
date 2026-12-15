@@ -113,6 +113,22 @@ describe('the Cancel link on Your Support (HDPI-10597 AC01)', () => {
     expect(ccd.draftSaves).toEqual([]);
   });
 
+  it('keeps the Change link through Cancel, and Continue returns to check your answers', async () => {
+    app = await bootMakeAClaim({ flags: FLAGS });
+    givenClaim(withSupport());
+    const before = storedClaim();
+    const support = await document(`${claimPath('your-support')}?returnTo=check-your-answers`);
+    const cancel = [...support.querySelectorAll('main a')].find(a => a.textContent?.trim() === 'Cancel')!;
+    const notChanged = `${claimPath('your-support-not-changed')}?returnTo=check-your-answers`;
+    expect(cancel.getAttribute('href')).toBe(notChanged);
+    const { action, body, page } = await confirmation(notChanged);
+    expect(page.querySelector('.govuk-back-link')?.getAttribute('href')).toBe(
+      `${claimPath('your-support')}?returnTo=check-your-answers`
+    );
+    expect((await app.post(action, body)).location).toBe(claimPath('check-your-answers'));
+    expect(storedClaim()).toEqual(before);
+  });
+
   it('is never reached as the next page of the claim', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
     givenClaim(CLAIM);
@@ -167,7 +183,7 @@ describe('the warning before earlier support requests are cleared (HDPI-10597 AC
     const { action, body } = await confirmation(warning);
     const response = await app.post(action, body);
     expect(response.location).toBe(claimPath('language-used'));
-    expect(storedClaim().otherInformation?.supportFlags).toBeUndefined();
+    expect(storedClaim().otherInformation?.supportFlags).toEqual({ ...SUPPORT_FLAGS, details: [] });
     expect(JSON.stringify(ccd.draftSaves.at(-1))).not.toContain('Phone hearing');
   });
 
@@ -177,7 +193,7 @@ describe('the warning before earlier support requests are cleared (HDPI-10597 AC
     const { action, body } = await confirmation(warning);
     const response = await app.post(action, body);
     expect(response.location).toBe(claimPath('equality-and-diversity'));
-    expect(storedClaim().otherInformation?.supportFlags).toBeUndefined();
+    expect(storedClaim().otherInformation?.supportFlags).toEqual({ ...SUPPORT_FLAGS, details: [] });
   });
 
   it('keeps the rest of the claim when clearing the requests (AC03)', async () => {

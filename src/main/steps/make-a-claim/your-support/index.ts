@@ -1,8 +1,8 @@
 import { answeredClaim, readClaim } from '../claimDraft';
-import { flowConfig } from '../flow.config';
 import { caseReferenceOf, saveFromPage } from '../formStep';
 import { pageAfterSupport, startClaimantYourSupport } from '../handOffs';
 import { createInterstitialStep } from '../interstitialStep';
+import { stepUrlKeepingReturn } from '../rentStatementWarning';
 import {
   CONFIRM_CLEAR_FIELD,
   NO_SUPPORT_CHOICE,
@@ -13,7 +13,6 @@ import {
 
 import { Logger } from '@modules/logger';
 import { getTranslationFunction } from '@modules/steps';
-import { getStepUrl } from '@modules/steps/flow';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 import { isCuiYourSupportEnabled } from '@utils/isCuiYourSupportEnabled';
 
@@ -29,7 +28,7 @@ export const step: StepDefinition = createInterstitialStep('your-support', __dir
       handOffAvailable: await isCuiYourSupportEnabled(req),
       continueButton: t('continueButton'),
       skipButton: t('skipButton'),
-      cancelUrl: getStepUrl('your-support-not-changed', flowConfig, caseReferenceOf(req)),
+      cancelUrl: stepUrlKeepingReturn(req, 'your-support-not-changed'),
     };
   },
   beforeRedirect: async req => {
