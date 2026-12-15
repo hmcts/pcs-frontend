@@ -118,25 +118,25 @@ export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null>
 }
 
 /**
- * Whether the claimant is to be offered the equality questions next: not answered or declined yet, and PCQ is up.
- * Where Your Support goes next, and so where Back on the language used page goes.
+ * Whether the equality questions are still open to the claimant: PCQ can be offered and they have not completed it
+ * (no pcqId, so no choice yet or they skipped). A claimant who skipped may go back to reconsider. Where Your Support
+ * goes next, and so where Back on the language used page goes. A completed PCQ is never offered again.
  */
-export async function equalityQuestionsDue(req: Request, claim: CitizenPossessionClaim): Promise<boolean> {
-  if (claim.otherInformation?.equalityQuestionsChoice) {
+export async function equalityQuestionsOpen(req: Request, claim: CitizenPossessionClaim): Promise<boolean> {
+  if (claim.otherInformation?.pcqId) {
     return false;
   }
   return isPcqAvailable(req);
 }
 
 /**
- * The page after Your Support: the equality questions, unless they cannot be offered or were answered or declined
- * already, then the language used.
+ * The page after Your Support: the equality questions while they are open, otherwise the language used.
  */
 export async function pageAfterSupport(
   req: Request,
   claim: CitizenPossessionClaim,
   caseReference: string
 ): Promise<string> {
-  const offered = await equalityQuestionsDue(req, claim);
+  const offered = await equalityQuestionsOpen(req, claim);
   return getStepUrl(offered ? 'equality-and-diversity' : 'language-used', flowConfig, caseReference);
 }

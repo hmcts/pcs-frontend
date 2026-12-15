@@ -1166,6 +1166,7 @@ describe('every page renders', () => {
     });
     const { stepRegistry } = await import('../../main/steps/make-a-claim/stepRegistry');
     // No ground needs a reason and there is no additional claimant in this claim, so those pages send the claimant on.
+    // The equality questions are not open when PCQ is off, so that page sends the claimant on.
     // Upload pages this claim doesn't ask for send the claimant back to the question before them.
     const redirected: Record<string, string> = {
       'ground-reason': claimPath('other-grounds'),
@@ -1180,6 +1181,7 @@ describe('every page renders', () => {
       'upload-eicr': claimPath('task-list'),
       'upload-hmo-licence': claimPath('task-list'),
       'uploaded-documents': claimPath('task-list'),
+      'equality-and-diversity': claimPath('language-used'),
     };
     const failures: string[] = [];
     for (const name of Object.keys(stepRegistry)) {
@@ -3263,10 +3265,73 @@ describe('submitting the claim', () => {
       'Upload documents',
       'Other information',
       'Your support',
-      'Equality and diversity questions',
       'Language used',
     ]);
     expect(text(document.body.innerHTML)).toContain('Is there more than one adult in possession of the property? No');
+  });
+
+  describe('the equality card on the final check your answers page', () => {
+    const FLAGS = { 'release-1.3-enabled': true, 'cui-pcq-enabled': true };
+    const equalityCard = async (otherInformation?: Record<string, unknown>) => {
+      givenClaim({
+        ...COMPLETE_CLAIM,
+        otherInformation: { ...COMPLETE_CLAIM.otherInformation, ...otherInformation },
+      });
+      const document = new JSDOM((await app.get(claimPath('check-your-answers'))).text).window.document;
+      const card = [...document.querySelectorAll('.govuk-summary-card')].find(
+        element =>
+          element.querySelector('.govuk-summary-card__title')?.textContent?.trim() ===
+          'Equality and diversity questions'
+      );
+      return card
+        ? {
+            text: text(card.innerHTML),
+            change: card.querySelector('.govuk-summary-list__actions a')?.getAttribute('href'),
+          }
+        : undefined;
+    };
+
+    it('is left out when PCQ is down and no choice was recorded', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      ccd.pcqStatus = 'DOWN';
+      expect(await equalityCard()).toBeUndefined();
+    });
+
+    it('is left out when PCQ is off and no choice was recorded', async () => {
+      app = await bootMakeAClaim();
+      expect(await equalityCard()).toBeUndefined();
+    });
+
+    it('shows a recorded Skip without Change when PCQ is down', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      ccd.pcqStatus = 'DOWN';
+      const card = await equalityCard({ equalityQuestionsChoice: 'SKIP' });
+      expect(card?.text).toContain('Not provided');
+      expect(card?.change).toBeUndefined();
+    });
+
+    it('shows a recorded Skip with Change when PCQ is up, after one health check', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      ccd.pcqHealthChecks = 0;
+      const card = await equalityCard({ equalityQuestionsChoice: 'SKIP' });
+      expect(card?.text).toContain('Not provided');
+      expect(card?.change).toBe(`${claimPath('equality-and-diversity')}?returnTo=check-your-answers`);
+      expect(ccd.pcqHealthChecks).toBe(1);
+    });
+
+    it('shows no choice with Change when PCQ is up', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      expect((await equalityCard())?.change).toBeDefined();
+    });
+
+    it('shows a handed-off claimant as provided, without Change and without a health check', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      ccd.pcqHealthChecks = 0;
+      const card = await equalityCard({ equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
+      expect(card?.text).toContain('Provided');
+      expect(card?.change).toBeUndefined();
+      expect(ccd.pcqHealthChecks).toBe(0);
+    });
   });
 
   it('shows the additional claimants and the Wales tenancy answers on the final check your answers page', async () => {
@@ -3326,7 +3391,6 @@ describe('submitting the claim', () => {
       'Upload documents',
       'Other information',
       'Your support',
-      'Equality and diversity questions',
       'Language used',
     ]);
     const body = text(document.body.innerHTML);

@@ -68,6 +68,7 @@ jest.mock('../../../main/modules/redisLock', () => {
   };
 });
 
+import { AxiosError } from 'axios';
 import type { Application, Request, Response } from 'express';
 import multer from 'multer';
 
@@ -661,6 +662,141 @@ describe('documentProxyRoutes', () => {
       const savedDocs = (mockSave as jest.Mock).mock.calls[0][1];
       expect(savedDocs).toHaveLength(1);
       expect(savedDocs[0].id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+    });
+
+    const restricted = (req: Request): Request => {
+      (req as unknown as { uploadValidation: unknown }).uploadValidation = {
+        restriction: {
+          types: [{ extension: '.pdf', mimeType: 'application/pdf' }],
+          maxBytes: 20 * 1024 * 1024,
+          wrongTypeKey: 'errors.documentUpload.wrongFileTypeDocStore',
+          tooLargeKey: 'errors.documentUpload.restrictedFileTooLarge',
+        },
+      };
+      return req;
+    };
+
+    it('returns 400 with the empty-or-damaged message for a 0-byte file on a make a claim upload, without calling CDAM', async () => {
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from(''), size: 0 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.fileEmptyOrDamaged' } });
+      expect(mockUploadDocument).not.toHaveBeenCalled();
+    });
+
+    it('returns 422 with the empty-or-damaged message when the document store rejects a make a claim upload', async () => {
+      mockUploadDocument.mockRejectedValue(
+        new AxiosError('rejected', '422', undefined, undefined, { status: 422 } as never)
+      );
+
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(422);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.fileEmptyOrDamaged' } });
+    });
+
+    it("returns 422 with the empty-or-damaged message for CDAM's 500 wrapping a document store 422", async () => {
+      mockUploadDocument.mockRejectedValue(
+        new AxiosError('wrapped', '500', undefined, undefined, {
+          status: 500,
+          data: {
+            error: '422 UNPROCESSABLE_ENTITY: "Your upload contains a disallowed file type"',
+            exception: 'uk.gov.hmcts.reform.ccd.documentam.controller.advice.HttpClientExceptionWrapper',
+          },
+        } as never)
+      );
+
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(422);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.fileEmptyOrDamaged' } });
+    });
+
+    it('keeps the generic try-again message for a CDAM 500 that is not a document store refusal', async () => {
+      mockUploadDocument.mockRejectedValue(
+        new AxiosError('boom', '500', undefined, undefined, {
+          status: 500,
+          data: { error: 'Internal Server Error', exception: 'java.lang.NullPointerException' },
+        } as never)
+      );
+
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(502);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadFailed' } });
+    });
+
+    it('keeps the translated generic message for an empty file on other journeys, until the new one is in Welsh', async () => {
+      const req = makeReqWithDocs({
+        file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from(''), size: 0 },
+      });
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadFailed' } });
+      expect(mockUploadDocument).not.toHaveBeenCalled();
+    });
+
+    it('keeps the translated generic message when the document store rejects a file on other journeys', async () => {
+      mockUploadDocument.mockRejectedValue(
+        new AxiosError('rejected', '422', undefined, undefined, { status: 422 } as never)
+      );
+
+      const req = makeReqWithDocs({
+        file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+      });
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(422);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadFailed' } });
+    });
+
+    it('keeps the generic try-again message for a 5xx from CDAM', async () => {
+      mockUploadDocument.mockRejectedValue(
+        new AxiosError('down', '503', undefined, undefined, { status: 503 } as never)
+      );
+
+      const req = makeReqWithDocs({
+        file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+      });
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(502);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadFailed' } });
     });
 
     it('returns 502 when cdamService throws', async () => {
