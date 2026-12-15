@@ -65,7 +65,7 @@
 
   {% block beforeForm %}{% endblock %}
 
-  <form method="post" action="{{ url }}" novalidate>
+  <form method="post" action="{{ formAction or url }}" novalidate>
     {% block formFields %}
       {% for field in fields %}
         {{ formField(field) }}
@@ -76,8 +76,9 @@
       <div class="govuk-button-group">
         {{ govukButton({
           text: saveAndContinue,
+          classes: 'govuk-button--warning' if warningButton else '',
           preventDoubleClick: true,
-          attributes: { name: 'action', value: 'continue' }
+          attributes: { name: 'action', value: continueAction or 'continue' }
         }) }}
         {% if saveForLater %}
           {{ govukButton({
