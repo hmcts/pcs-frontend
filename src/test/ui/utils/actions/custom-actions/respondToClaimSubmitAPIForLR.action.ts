@@ -5,6 +5,7 @@ import Axios from 'axios';
 import { VERY_SHORT_TIMEOUT, actionRetries } from '../../../../../../playwright.config';
 import { respondPossessionClaimSolicitorEventTokenApiData } from '../../../data/api-data';
 import { submitPossessionClaimResponseApiDataForLR } from '../../../data/api-data/respondPossessionClaimSubmitLR.api.data';
+import { withUploadedTestDocuments } from '../../common/uploadDocument.utils';
 import { IAction } from '../../interfaces';
 
 export class SubmitPossessionClaimResponseAPIAction implements IAction {
@@ -42,9 +43,11 @@ export class SubmitPossessionClaimResponseAPIAction implements IAction {
       try {
         const submitResponseLR = await submitPossessionClaimResponseApi.post(
           submitPossessionClaimResponseApiDataForLR.submitPossessionClaimResponseApiEndPoint(),
-          submitPossessionClaimResponseApiDataForLR.submitPossessionClaimResponsePayload(
-            RESPONDCLAIM_EVENT_TOKEN,
-            draftVersion
+          await withUploadedTestDocuments(
+            submitPossessionClaimResponseApiDataForLR.submitPossessionClaimResponsePayload(
+              RESPONDCLAIM_EVENT_TOKEN,
+              draftVersion
+            )
           )
         );
 
