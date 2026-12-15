@@ -6,8 +6,8 @@ export const whatOtherRegularExpensesDoYouHave = {
   householdBillsParagraph: `Biliau’r cartref (e.e. treth y cyngor, nwy, trydan, dŵr, rhyngrwyd)`,
   householdBillsAmountPaidHiddenLabel: `Swm a dalwyd`,
   householdBillsTotalAmountInput: `450.00`,
-  householdBillsWeekHiddenRadioOption: `Paid every week`,
-  householdBillsMonthHiddenRadioOption: `Paid every month`,
+  householdBillsWeekHiddenRadioOption: `cyPaid every week`, //Might be a bug
+  householdBillsMonthHiddenRadioOption: `cyPaid every month`, //Might be a bug
   amountReceivedHiddenTextLabel: `Swm a dalwyd`,
 
   // Loan Payments
@@ -15,58 +15,58 @@ export const whatOtherRegularExpensesDoYouHave = {
   loanPaymentsAmountPaidHiddenLabel: `Swm a dalwyd`,
   loanPaymentsTotalAmountInput: `200.00`,
   loanPaymentsTotalAmountTextInput: `200`,
-  loanPaymentsWeekHiddenRadioOption: `Paid every week`,
-  loanPaymentsMonthHiddenRadioOption: `Paid every month`,
+  loanPaymentsWeekHiddenRadioOption: `cyPaid every week`,
+  loanPaymentsMonthHiddenRadioOption: `cyPaid every month`,
 
   // Child or Spousal Maintenance
   childSpousalMaintenanceParagraph: `Cynhaliaeth plant neu ŵr/gwraig`,
   childSpousalMaintenanceAmountHiddenPaidLabel: `Swm a dalwyd`,
   childSpousalMaintenanceTotalAmountInput: `150.00`,
-  childSpousalMaintenanceWeekHiddenRadioOption: `Paid every week`,
-  childSpousalMaintenanceMonthHiddenRadioOption: `Paid every month`,
+  childSpousalMaintenanceWeekHiddenRadioOption: `cyPaid every week`,
+  childSpousalMaintenanceMonthHiddenRadioOption: `cyPaid every month`,
 
   // Mobile Phone
   mobilePhoneParagraph: `Ffôn symudol`,
   mobilePhoneAmountPaidHiddenLabel: `Swm a dalwyd`,
   mobilePhoneTotalAmountInput: `50.00`,
-  mobilePhoneWeekHiddenRadioOption: `Paid every week`,
-  mobilePhoneMonthHiddenRadioOption: `Paid every month`,
+  mobilePhoneWeekHiddenRadioOption: `cyPaid every week`,
+  mobilePhoneMonthHiddenRadioOption: `cyPaid every month`,
 
   // Grocery Shopping
   groceryShoppingParagraph: `Siopa bwyd`,
   groceryShoppingAmountPaidHiddenLabel: `Swm a dalwyd`,
   groceryShoppingTotalAmountInput: `300.00`,
   groceryShoppingTotalAmountTextInput: `300`,
-  groceryShoppingWeekHiddenRadioOption: `Paid every week`,
-  groceryShoppingMonthHiddenRadioOption: `Paid every month`,
+  groceryShoppingWeekHiddenRadioOption: `cyPaid every week`,
+  groceryShoppingMonthHiddenRadioOption: `cyPaid every month`,
 
   // Fuel, Parking and Transport
   fuelParkingTransportParagraph: `Tanwydd, parcio a chludiant`,
   fuelParkingTransportAmountPaidHiddenLabel: `Swm a dalwyd`,
   fuelParkingTransportTotalAmountInput: `250.00`,
-  fuelParkingTransportWeekHiddenRadioOption: `Paid every week`,
-  fuelParkingTransportMonthHiddenRadioOption: `Paid every month`,
+  fuelParkingTransportWeekHiddenRadioOption: `cyPaid every week`,
+  fuelParkingTransportMonthHiddenRadioOption: `cyPaid every month`,
 
   // School Costs
   schoolCostsParagraph: `Costau ysgol (er enghraifft, gwisg a chinio ysgol)`,
   schoolCostsAmountPaidHiddenLabel: `Swm a dalwyd`,
   schoolCostsTotalAmountInput: `180.00`,
-  schoolCostsWeekHiddenRadioOption: `Paid every week`,
-  schoolCostsMonthHiddenRadioOption: `Paid every month`,
+  schoolCostsWeekHiddenRadioOption: `cyPaid every week`,
+  schoolCostsMonthHiddenRadioOption: `cyPaid every month`,
 
   // Clothing
   clothingParagraph: `Dillad`,
   clothingAmountPaidHiddenLabel: `Swm a dalwyd`,
   clothingTotalAmountInput: `100.00`,
-  clothingWeekHiddenRadioOption: `Paid every week`,
-  clothingMonthHiddenRadioOption: `Paid every month`,
+  clothingWeekHiddenRadioOption: `cyPaid every week`,
+  clothingMonthHiddenRadioOption: `cyPaid every month`,
 
   // Other
   otherExpensesParagraph: `Arall`,
   otherExpensesAmountPaidHiddenLabel: `Swm a dalwyd`,
   otherExpensesTotalAmountInput: `75.00`,
-  otherExpensesWeekHiddenRadioOption: `Paid every week`,
-  otherExpensesMonthHiddenRadioOption: `Paid every month`,
+  otherExpensesWeekHiddenRadioOption: `cyPaid every week`,
+  otherExpensesMonthHiddenRadioOption: `cyPaid every month`,
 
   errorValidationHeader: `Mae yna broblem`,
   // Mandatory Field Errors - Amount Missing
@@ -121,7 +121,6 @@ export const whatOtherRegularExpensesDoYouHave = {
   testInputZero: `0.00`,
   saveAndContinueButton: `Cadw a pharhau`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
-  cymraegLink: `Cymraeg`,
   feedbackLink: `adborth (yn agor mewn tab newydd)`,
   pageSlug: `what-regular-income-do-you-receive`,
 };

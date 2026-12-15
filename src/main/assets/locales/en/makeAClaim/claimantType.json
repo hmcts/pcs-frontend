@@ -4,6 +4,7 @@
   "options": {
     "PRIVATE_LANDLORD": "Private landlord",
     "SOCIAL_LANDLORD": "Registered provider of social housing (housing association or local authority)",
+    "COMMUNITY_LANDLORD": "Registered community landlord",
     "MORTGAGE_LENDER": "Mortgage provider"
   },
   "errors": {

@@ -10,7 +10,6 @@ export const defendantNameConfirmation = {
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
   backLink: `Back`,
-  cymraegLink: `Cymraeg`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,
   youMustSayErrorMessage(clientFirstName: string, clientLastName: string): string {
     return `You must say if the defendant’s name is ${clientFirstName} ${clientLastName}`;

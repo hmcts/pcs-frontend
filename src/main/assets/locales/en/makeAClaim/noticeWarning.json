@@ -1,0 +1,10 @@
+{
+  "pageTitle": "You should serve notice to the defendants",
+  "heading": "You should serve notice to the defendants",
+  "warningText": "You can continue to make your possession claim, but a judge might not grant a possession order if notice has not been served correctly.",
+  "warningFallback": "Warning",
+  "body": [
+    "Before you make a possession claim, you should give the defendants notice of your intention to begin possession proceedings and wait for the notice period to expire. Each ground for possession has a specific notice period.",
+    "Further information on the notice periods for each ground can be found at:<br><a class=\"govuk-link\" href=\"https://www.gov.uk/government/publications/understanding-the-possession-action-process-guidance-for-landlords-and-tenants\">www.gov.uk/government/publications/understanding-the-possession-action-process-guidance-for-landlords-and-tenants</a>."
+  ]
+}
