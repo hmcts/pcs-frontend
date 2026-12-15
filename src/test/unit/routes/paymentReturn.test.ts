@@ -143,13 +143,14 @@ describe('paymentReturn routes', () => {
       });
     });
 
-    it('keeps the internal reference of a claim fee payment, which its status is looked up by', async () => {
+    it('keeps the internal reference of every claim fee payment that comes back, which its status is looked up by', async () => {
       const handler = mockRouterGet.mock.calls[0][2] as (req: Request, res: Response) => Promise<void>;
       mockGetCardPaymentStatus.mockResolvedValue({ status: 'Success' });
       const req = {
         session: {
           user: { accessToken: 'token-123' },
-          claimFeePayments: { '1234567890123456': 'RC-123' },
+          claimFeePayments: { '1234567890123456': ['RC-OLDER', 'RC-123'] },
+          claimFeeInternalReferences: { '1234567890123456': ['older-internal-reference'] },
           payment: {
             paymentReference: 'RC-123',
             caseReference: '1234567890123456',
@@ -166,7 +167,7 @@ describe('paymentReturn routes', () => {
       await handler(req, { redirect: jest.fn() } as unknown as Response);
 
       expect(req.session.claimFeeInternalReferences).toEqual({
-        '1234567890123456': 'e44c5090-e207-48ac-b8dd-344a63829deb',
+        '1234567890123456': ['older-internal-reference', 'e44c5090-e207-48ac-b8dd-344a63829deb'],
       });
     });
 
@@ -200,8 +201,8 @@ describe('paymentReturn routes', () => {
       const req = {
         session: {
           user: { accessToken: 'token-123' },
-          claimFeePayments: { '1234567890123456': 'RC-CLAIM' },
-          claimFeeInternalReferences: { '1234567890123456': 'claim-fee-internal-reference' },
+          claimFeePayments: { '1234567890123456': ['RC-CLAIM'] },
+          claimFeeInternalReferences: { '1234567890123456': ['claim-fee-internal-reference'] },
           payment: {
             paymentReference: 'RC-APPLICATION',
             caseReference: '1234567890123456',
@@ -218,7 +219,7 @@ describe('paymentReturn routes', () => {
       await handler(req, { redirect: jest.fn() } as unknown as Response);
 
       expect(req.session.claimFeeInternalReferences).toEqual({
-        '1234567890123456': 'claim-fee-internal-reference',
+        '1234567890123456': ['claim-fee-internal-reference'],
       });
     });
 
