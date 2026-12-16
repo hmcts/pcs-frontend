@@ -4,6 +4,7 @@ import { PROOF_TYPES } from '../claimMapping';
 import { offeredProofTypes } from '../conditions';
 import { radioQuestion } from '../fieldBuilders';
 import { createMakeAClaimStep } from '../formStep';
+import { warnBeforeClearingStatement } from '../rentStatementWarning';
 
 import type { BuiltFormContent } from '@modules/steps/formBuilder/formFieldConfig.interface';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
@@ -12,6 +13,7 @@ import type { ProofType } from '@services/citizenPossessionClaim.interface';
 export const step: StepDefinition = createMakeAClaimStep({
   stepName: 'arrears-proof',
   stepDir: __dirname,
+  redirectWhen: warnBeforeClearingStatement('arrears-proof'),
   fields: [
     radioQuestion('proofType', PROOF_TYPES, {
       isPageHeading: false,
