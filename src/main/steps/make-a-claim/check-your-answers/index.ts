@@ -15,6 +15,7 @@ import { stepRegistry } from '../stepRegistry';
 import {
   draftChangedUrl,
   isDraftChanged,
+  loadSubmitErrorTranslations,
   submitErrorCodes,
   submitErrorItems,
   submitRefusalOutcome,
@@ -119,7 +120,9 @@ export const step: StepDefinition = createMakeAClaimStep({
   ],
   extendGetContent: async (req, formContent) => {
     const t = getTranslationFunction(req);
-    const submitErrors = submitErrorItems(req, submitErrorCodes(req.query?.submitError));
+    const codes = submitErrorCodes(req.query?.submitError);
+    await loadSubmitErrorTranslations(req, codes);
+    const submitErrors = submitErrorItems(req, codes);
     return {
       ...(isRendering(formContent) ? { cards: await allCards(req) } : {}),
       saveAndContinue: t('submitButton'),

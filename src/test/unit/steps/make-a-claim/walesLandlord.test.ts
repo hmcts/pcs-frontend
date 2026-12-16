@@ -1,7 +1,11 @@
 import type { Request } from 'express';
 
 import { CallbackRejectedError } from '../../../../main/HttpError';
-import type { CitizenPossessionClaim } from '../../../../main/services/citizenPossessionClaim.interface';
+import type {
+  CitizenGrounds,
+  CitizenPossessionClaim,
+} from '../../../../main/services/citizenPossessionClaim.interface';
+import { withGrounds } from '../../../../main/services/citizenPossessionClaim.interface';
 import { claimMappings } from '../../../../main/steps/make-a-claim/claimMapping';
 import { prefixValidator } from '../../../../main/steps/make-a-claim/formValues';
 import { submitRefusalOutcome } from '../../../../main/steps/make-a-claim/submitErrors';
@@ -14,7 +18,7 @@ import {
 
 const CASE = '1777027600017761';
 const WALES = { eligibility: { legislativeCountry: 'Wales' } } as const;
-const S178 = { walesMandatoryGrounds: ['LANDLORD_NOTICE_PERIODIC_S178'] } as CitizenPossessionClaim['grounds'];
+const S178 = { walesMandatoryGrounds: ['LANDLORD_NOTICE_PERIODIC_S178'] } as CitizenGrounds;
 
 function requestFor(claim: CitizenPossessionClaim = {}): Request {
   return {
@@ -39,76 +43,79 @@ describe('walesBlocksOf', () => {
     expect(
       walesBlocksOf({
         eligibility: { legislativeCountry: 'England' },
-        tenancy: { writtenTermsServed: 'NO', rentSmartWalesLicensed: 'NO', licensedAgentAppointed: 'NO' },
+        welshCompliance: { writtenTermsServed: 'NO', rentSmartWalesLicensed: 'NO', licensedAgentAppointed: 'NO' },
       })
     ).toEqual([]);
   });
 
   it('blocks written terms not served', () => {
-    expect(walesBlocksOf({ ...WALES, tenancy: { writtenTermsServed: 'NO' } })).toEqual(['WRITTEN_TERMS_NOT_SERVED']);
+    expect(walesBlocksOf({ ...WALES, welshCompliance: { writtenTermsServed: 'NO' } })).toEqual([
+      'WRITTEN_TERMS_NOT_SERVED',
+    ]);
   });
 
   it('blocks only when neither licensed nor using a licensed agent', () => {
-    expect(walesBlocksOf({ ...WALES, tenancy: { rentSmartWalesLicensed: 'NO' } })).toEqual([]);
+    expect(walesBlocksOf({ ...WALES, welshCompliance: { rentSmartWalesLicensed: 'NO' } })).toEqual([]);
     expect(
-      walesBlocksOf({ ...WALES, tenancy: { rentSmartWalesLicensed: 'NO', licensedAgentAppointed: 'YES' } })
+      walesBlocksOf({ ...WALES, welshCompliance: { rentSmartWalesLicensed: 'NO', licensedAgentAppointed: 'YES' } })
     ).toEqual([]);
     expect(
-      walesBlocksOf({ ...WALES, tenancy: { rentSmartWalesLicensed: 'NO', licensedAgentAppointed: 'NO' } })
+      walesBlocksOf({ ...WALES, welshCompliance: { rentSmartWalesLicensed: 'NO', licensedAgentAppointed: 'NO' } })
     ).toEqual(['NOT_LICENSED_BY_RENT_SMART_WALES']);
   });
 
-  it.each([
-    'hasEnergyPerformanceCertificate',
-    'energyPerformanceServed',
-    'hasGasSafetyReport',
-    'gasSafetyReportServed',
-    'hasElectricalInstallationConditionReport',
-    'electricalInstallationServed',
-  ])('blocks %s No on a section 178 claim only', answer => {
-    const tenancy = { [answer]: 'NO' } as CitizenPossessionClaim['tenancy'];
-    expect(walesBlocksOf({ ...WALES, tenancy })).toEqual([]);
-    expect(walesBlocksOf({ ...WALES, tenancy, grounds: S178 })).toEqual(['MANDATORY_DOCUMENT_MISSING']);
+  it.each<[string, CitizenPossessionClaim]>([
+    ['hasEnergyPerformanceCertificate', { walesDocs_HasEnergyPerformanceCertificate: 'NO' }],
+    ['energyPerformanceServed', { welshCompliance: { energyPerformanceServed: 'NO' } }],
+    ['hasGasSafetyReport', { walesDocs_HasGasSafetyReport: 'NO' }],
+    ['gasSafetyReportServed', { welshCompliance: { gasSafetyReportServed: 'NO' } }],
+    ['hasElectricalInstallationConditionReport', { walesDocs_HasElectricalInstallationConditionReport: 'NO' }],
+    ['electricalInstallationServed', { welshCompliance: { electricalInstallationServed: 'NO' } }],
+  ])('blocks %s No on a section 178 claim only', (_answer, answers) => {
+    expect(walesBlocksOf({ ...WALES, ...answers })).toEqual([]);
+    expect(walesBlocksOf(withGrounds({ ...WALES, ...answers }, S178))).toEqual(['MANDATORY_DOCUMENT_MISSING']);
   });
 });
 
 describe('redirectWhenBlocked', () => {
   it('sends a page whose answer stops the claim to cannot continue, with Back to that page', async () => {
-    const req = requestFor({ ...WALES, tenancy: { writtenTermsServed: 'NO' } });
+    const req = requestFor({ ...WALES, welshCompliance: { writtenTermsServed: 'NO' } });
     await expect(redirectWhenBlocked('written-terms-served', 'WRITTEN_TERMS_NOT_SERVED')(req)).resolves.toBe(
       `/case/${CASE}/make-a-claim/cannot-continue?reason=WRITTEN_TERMS_NOT_SERVED&from=written-terms-served`
     );
   });
 
   it('lets the claimant carry on when the page did not cause the block', async () => {
-    const req = requestFor({ ...WALES, tenancy: { writtenTermsServed: 'NO' } });
+    const req = requestFor({ ...WALES, welshCompliance: { writtenTermsServed: 'NO' } });
     await expect(redirectWhenBlocked('hmo', 'MANDATORY_DOCUMENT_MISSING')(req)).resolves.toBeUndefined();
   });
 
   it('stops a claimant who ticks section 178 after saying a document is missing', async () => {
-    const req = requestFor({ ...WALES, tenancy: { hasGasSafetyReport: 'NO' }, grounds: S178 });
+    const req = requestFor(withGrounds({ ...WALES, walesDocs_HasGasSafetyReport: 'NO' }, S178));
     await expect(redirectWhenBlocked('wales-grounds', 'MANDATORY_DOCUMENT_MISSING')(req)).resolves.toBe(
       cannotContinueUrl(req, 'MANDATORY_DOCUMENT_MISSING', 'wales-grounds')
     );
   });
 
   it('sends Back to the document answered No, not to a document page kept at Yes', async () => {
-    const req = requestFor({
-      ...WALES,
-      tenancy: { energyPerformanceServed: 'YES', hasGasSafetyReport: 'NO' },
-      grounds: S178,
-    });
+    const req = requestFor(
+      withGrounds(
+        { ...WALES, walesDocs_HasGasSafetyReport: 'NO', welshCompliance: { energyPerformanceServed: 'YES' } },
+        S178
+      )
+    );
     await expect(redirectWhenBlocked('epc-served', 'MANDATORY_DOCUMENT_MISSING')(req)).resolves.toBe(
       `/case/${CASE}/make-a-claim/cannot-continue?reason=MANDATORY_DOCUMENT_MISSING&from=gas-safety-available`
     );
   });
 
   it('keeps Back on a document page whose own answer is No', async () => {
-    const req = requestFor({
-      ...WALES,
-      tenancy: { hasGasSafetyReport: 'NO', electricalInstallationServed: 'NO' },
-      grounds: S178,
-    });
+    const req = requestFor(
+      withGrounds(
+        { ...WALES, walesDocs_HasGasSafetyReport: 'NO', welshCompliance: { electricalInstallationServed: 'NO' } },
+        S178
+      )
+    );
     await expect(redirectWhenBlocked('eicr-served', 'MANDATORY_DOCUMENT_MISSING')(req)).resolves.toBe(
       `/case/${CASE}/make-a-claim/cannot-continue?reason=MANDATORY_DOCUMENT_MISSING&from=eicr-served`
     );
@@ -126,7 +133,7 @@ describe('cannotContinueUrl with no page given, as from check your answers or su
     ],
     [{ energyPerformanceServed: 'NO' }, S178, 'MANDATORY_DOCUMENT_MISSING', 'epc-served'],
   ] as const)('sends Back to the answer that stopped the claim (%j)', (tenancy, grounds, block, from) => {
-    const req = requestFor({ ...WALES, tenancy: { ...tenancy }, ...(grounds ? { grounds } : {}) });
+    const req = requestFor(withGrounds({ ...WALES, welshCompliance: { ...tenancy } }, grounds ?? {}));
     expect(firstBlockUrl(req)).toBe(`/case/${CASE}/make-a-claim/cannot-continue?reason=${block}&from=${from}`);
     expect(cannotContinueUrl(req, block)).toBe(firstBlockUrl(req));
   });
@@ -166,9 +173,9 @@ describe('Wales landlord mappings', () => {
         'methods.postedDate-month': '1',
         'methods.postedDate-year': '2026',
       },
-      { ...WALES, tenancy: { energyPerformanceServed: 'YES' } }
+      { ...WALES, welshCompliance: { energyPerformanceServed: 'YES' } }
     );
-    expect(saved.tenancy?.energyPerformanceService).toEqual(
+    expect(saved.welshCompliance?.energyPerformanceService).toEqual(
       expect.objectContaining({
         methods: ['EMAIL'],
         emailedTo: 'holder@example.test',
@@ -180,10 +187,29 @@ describe('Wales landlord mappings', () => {
     expect(answered).toBe(true);
   });
 
+  it('stores a permitted place under the case data’s name for it, and shows it as the page’s', () => {
+    const { saved, form, answered } = roundTrip(
+      'written-terms-method',
+      {
+        methods: ['PERMITTED_PLACE'],
+        'methods.deliveredDate-day': '4',
+        'methods.deliveredDate-month': '2',
+        'methods.deliveredDate-year': '2026',
+      },
+      { ...WALES, welshCompliance: { writtenTermsServed: 'YES' } }
+    );
+    expect(saved.welshCompliance?.writtenTermsService).toMatchObject({
+      methods: ['DELIVERED_PERMITTED_PLACE'],
+      deliveredDate: '2026-02-04',
+    });
+    expect(form).toMatchObject({ methods: ['PERMITTED_PLACE'] });
+    expect(answered).toBe(true);
+  });
+
   describe('a how-served page counts as answered only when each way ticked has its date and details', () => {
     it.each(['written-terms-method', 'epc-method', 'gas-safety-method', 'eicr-method'])('%s', step => {
       const tenancy = (service: Record<string, unknown>) => ({
-        tenancy: {
+        welshCompliance: {
           writtenTermsService: service,
           energyPerformanceService: service,
           gasSafetyReportService: service,
@@ -228,20 +254,22 @@ describe('Wales landlord mappings', () => {
     ['deposit-protected', { depositProtected: 'YES', depositSchemeNumber: 'DPS-1' }, true],
     ['deposit-protected', { depositProtected: 'NO' }, false],
     ['deposit-protected', { depositProtected: 'NO', depositNotProtectedReason: 'Returned' }, true],
-    ['occupation-contract-type', { occupationContractType: 'OTHER' }, false],
-    [
-      'occupation-contract-type',
-      { occupationContractType: 'OTHER', otherOccupationContractDetails: 'A licence' },
-      true,
-    ],
-    ['occupation-contract-type', { occupationContractType: 'SECURE_CONTRACT' }, true],
     ['written-terms-available', { writtenTermsAvailable: 'NO' }, false],
     ['written-terms-available', { writtenTermsAvailable: 'NO', noWrittenTermsReason: 'Lost' }, true],
     ['epc-served', { energyPerformanceServed: 'NO' }, false],
     ['epc-served', { energyPerformanceServed: 'NO', noEnergyPerformanceServedReason: 'Not given' }, true],
   ] as const)('counts %s with %j as answered: %s', (step, tenancy, answered) => {
-    const claim = { ...WALES, tenancy } as CitizenPossessionClaim;
+    const claim = { ...WALES, welshCompliance: tenancy } as CitizenPossessionClaim;
     expect(claimMappings[step].isAnswered!(claim, requestFor(claim))).toBe(answered);
+  });
+
+  it.each([
+    [{ occupationLicenceTypeWales: 'OTHER' }, false],
+    [{ occupationLicenceTypeWales: 'OTHER', otherLicenceTypeDetails: 'A licence' }, true],
+    [{ occupationLicenceTypeWales: 'SECURE_CONTRACT' }, true],
+  ] as const)('counts occupation-contract-type with %j as answered: %s', (occupationLicenceDetailsWales, answered) => {
+    const claim = { ...WALES, occupationLicenceDetailsWales } as CitizenPossessionClaim;
+    expect(claimMappings['occupation-contract-type'].isAnswered!(claim, requestFor(claim))).toBe(answered);
   });
 
   it.each([
@@ -255,7 +283,7 @@ describe('Wales landlord mappings', () => {
     ],
     [{}, false],
   ] as const)('counts the Wales grounds %j as answered: %s', (grounds, answered) => {
-    const claim = { ...WALES, grounds } as CitizenPossessionClaim;
+    const claim = withGrounds({ ...WALES }, grounds as CitizenGrounds);
     expect(claimMappings['wales-grounds'].isAnswered!(claim, requestFor(claim))).toBe(answered);
   });
 
@@ -263,9 +291,9 @@ describe('Wales landlord mappings', () => {
     const { saved } = roundTrip(
       'rent-smart-wales',
       { rentSmartWalesLicensed: 'yes', 'rentSmartWalesLicensed.landlordRegistrationNumber': ' RSW123 ' },
-      { tenancy: { licensedAgentAppointed: 'NO' } }
+      { welshCompliance: { licensedAgentAppointed: 'NO' } }
     );
-    expect(saved.tenancy).toEqual(
+    expect(saved.welshCompliance).toEqual(
       expect.objectContaining({
         rentSmartWalesLicensed: 'YES',
         landlordRegistrationNumber: 'RSW123',
@@ -279,17 +307,17 @@ describe('Wales landlord mappings', () => {
       'depositProtected.depositSchemeNumber': 'DPS-1',
       'depositProtected.depositNotProtectedReason': 'It was returned',
     };
-    expect(roundTrip('deposit-protected', { ...body, depositProtected: 'yes' }).saved.tenancy).toEqual(
+    expect(roundTrip('deposit-protected', { ...body, depositProtected: 'yes' }).saved.welshCompliance).toEqual(
       expect.objectContaining({ depositSchemeNumber: 'DPS-1', depositNotProtectedReason: undefined })
     );
-    expect(roundTrip('deposit-protected', { ...body, depositProtected: 'no' }).saved.tenancy).toEqual(
+    expect(roundTrip('deposit-protected', { ...body, depositProtected: 'no' }).saved.welshCompliance).toEqual(
       expect.objectContaining({ depositSchemeNumber: undefined, depositNotProtectedReason: 'It was returned' })
     );
   });
 
   it('saves the Wales notice type as typed', () => {
     const { saved, answered } = roundTrip('wales-notice-type', { walesNoticeType: ' Form RHW20 ' });
-    expect(saved.notice?.walesNoticeType).toBe('Form RHW20');
+    expect(saved.walesTypeOfNoticeServed).toBe('Form RHW20');
     expect(answered).toBe(true);
   });
 
@@ -297,7 +325,7 @@ describe('Wales landlord mappings', () => {
     expect(roundTrip('uploaded-documents', {}).answered).toBe(true);
     expect(
       roundTrip('uploaded-documents', { uploadedDocumentChecklist: ['NOTICE_SERVED', 'NOT_A_DOCUMENT'] }).saved
-        .otherInformation?.uploadedDocumentChecklist
+        .documentsYouveUploaded
     ).toEqual(['NOTICE_SERVED']);
   });
 });

@@ -21,6 +21,8 @@ jest.mock('../../../main/services/pcsApi/paymentService', () => ({
     getCardPaymentStatus: mockGetCardPaymentStatus,
   },
   getPaymentOutcome: jest.requireActual('../../../main/services/pcsApi/paymentService').getPaymentOutcome,
+  getClaimFeePaymentOutcome: jest.requireActual('../../../main/services/pcsApi/paymentService')
+    .getClaimFeePaymentOutcome,
   isDeclinedPaymentStatus: jest.requireActual('../../../main/services/pcsApi/paymentService').isDeclinedPaymentStatus,
 }));
 
@@ -143,14 +145,18 @@ describe('paymentReturn routes', () => {
       });
     });
 
-    it('keeps the internal reference of every claim fee payment that comes back, which its status is looked up by', async () => {
+    it('keeps the internal reference a claim fee payment this session started comes back with, against that payment', async () => {
       const handler = mockRouterGet.mock.calls[0][2] as (req: Request, res: Response) => Promise<void>;
       mockGetCardPaymentStatus.mockResolvedValue({ status: 'Success' });
       const req = {
         session: {
           user: { accessToken: 'token-123' },
-          claimFeePayments: { '1234567890123456': ['RC-OLDER', 'RC-123'] },
-          claimFeeInternalReferences: { '1234567890123456': ['older-internal-reference'] },
+          claimFeePayments: {
+            '1234567890123456': [
+              { paymentReference: 'RC-OLDER', internalReference: 'older-internal-reference' },
+              { paymentReference: 'RC-123' },
+            ],
+          },
           payment: {
             paymentReference: 'RC-123',
             caseReference: '1234567890123456',
@@ -166,9 +172,69 @@ describe('paymentReturn routes', () => {
 
       await handler(req, { redirect: jest.fn() } as unknown as Response);
 
-      expect(req.session.claimFeeInternalReferences).toEqual({
-        '1234567890123456': ['older-internal-reference', 'e44c5090-e207-48ac-b8dd-344a63829deb'],
+      expect(req.session.claimFeePayments).toEqual({
+        '1234567890123456': [
+          { paymentReference: 'RC-OLDER', internalReference: 'older-internal-reference' },
+          { paymentReference: 'RC-123', internalReference: 'e44c5090-e207-48ac-b8dd-344a63829deb' },
+        ],
       });
+    });
+
+    it('keeps the first internal reference a claim fee payment came back with, not a later one', async () => {
+      const handler = mockRouterGet.mock.calls[0][2] as (req: Request, res: Response) => Promise<void>;
+      mockGetCardPaymentStatus.mockResolvedValue({ status: 'Success' });
+      const req = {
+        session: {
+          user: { accessToken: 'token-123' },
+          claimFeePayments: { '1234567890123456': [{ paymentReference: 'RC-123', internalReference: 'first' }] },
+          payment: { paymentReference: 'RC-123', caseReference: '1234567890123456' },
+          save: jest.fn(callback => {
+            callback?.(undefined);
+            return req.session;
+          }),
+        },
+        params: { internalReference: 'another-payment' },
+      } as unknown as Request;
+
+      await handler(req, { redirect: jest.fn() } as unknown as Response);
+
+      expect(req.session.claimFeePayments).toEqual({
+        '1234567890123456': [{ paymentReference: 'RC-123', internalReference: 'first' }],
+      });
+    });
+
+    it.each([
+      [
+        'a claim fee payment, as failed so it can be paid again',
+        { '1234567890123456': [{ paymentReference: 'RC-123' }] },
+        '/fail',
+      ],
+      ['any other payment, as pending', undefined, '/pending'],
+    ])('treats a status Payments does not name on %s', async (_case, claimFeePayments, expected) => {
+      const handler = mockRouterGet.mock.calls[0][2] as (req: Request, res: Response) => Promise<void>;
+      mockGetCardPaymentStatus.mockResolvedValue({ status: 'Something new' });
+      const req = {
+        session: {
+          user: { accessToken: 'token-123' },
+          claimFeePayments,
+          payment: {
+            paymentReference: 'RC-123',
+            caseReference: '1234567890123456',
+            failureRedirectUrl: '/case/1234567890123456/fail',
+            pendingRedirectUrl: '/case/1234567890123456/pending',
+          },
+          save: jest.fn(callback => {
+            callback?.(undefined);
+            return req.session;
+          }),
+        },
+        params: { internalReference: 'e44c5090-e207-48ac-b8dd-344a63829deb' },
+      } as unknown as Request;
+      const res = { redirect: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.redirect).toHaveBeenCalledWith(303, `/case/1234567890123456${expected}`);
     });
 
     it('keeps no claim fee reference for a payment that is not a claim fee', async () => {
@@ -192,7 +258,7 @@ describe('paymentReturn routes', () => {
 
       await handler(req, { redirect: jest.fn() } as unknown as Response);
 
-      expect(req.session.claimFeeInternalReferences).toBeUndefined();
+      expect(req.session.claimFeePayments).toBeUndefined();
     });
 
     it("keeps the claim fee's reference when an application fee on the same case returns", async () => {
@@ -201,8 +267,9 @@ describe('paymentReturn routes', () => {
       const req = {
         session: {
           user: { accessToken: 'token-123' },
-          claimFeePayments: { '1234567890123456': ['RC-CLAIM'] },
-          claimFeeInternalReferences: { '1234567890123456': ['claim-fee-internal-reference'] },
+          claimFeePayments: {
+            '1234567890123456': [{ paymentReference: 'RC-CLAIM', internalReference: 'claim-fee-internal-reference' }],
+          },
           payment: {
             paymentReference: 'RC-APPLICATION',
             caseReference: '1234567890123456',
@@ -218,8 +285,8 @@ describe('paymentReturn routes', () => {
 
       await handler(req, { redirect: jest.fn() } as unknown as Response);
 
-      expect(req.session.claimFeeInternalReferences).toEqual({
-        '1234567890123456': ['claim-fee-internal-reference'],
+      expect(req.session.claimFeePayments).toEqual({
+        '1234567890123456': [{ paymentReference: 'RC-CLAIM', internalReference: 'claim-fee-internal-reference' }],
       });
     });
 
@@ -387,6 +454,68 @@ describe('paymentReturn routes', () => {
       await handler(req, res);
 
       expect(res.redirect).toHaveBeenCalledWith(303, '/case/1234567890123456');
+    });
+  });
+
+  describe('GET /payment/return/claim-fee', () => {
+    const CASE = '1234567890123456';
+    const handler = () => mockRouterGet.mock.calls[1][2] as (req: Request, res: Response) => Promise<void>;
+    const requestFor = (returnKey: string, internalReference: string, latest = 'RC-LATER') =>
+      ({
+        session: {
+          user: { accessToken: 'token-123' },
+          claimFeePayments: {
+            [CASE]: [
+              { paymentReference: 'RC-EARLIER', returnKey: 'key-earlier' },
+              { paymentReference: 'RC-LATER', returnKey: 'key-later' },
+            ],
+          },
+          payment: { paymentReference: latest, caseReference: CASE },
+          save: jest.fn(callback => callback?.(undefined)),
+        },
+        params: { returnKey, internalReference },
+      }) as unknown as Request;
+
+    it('registers the claim fee return with oidc middleware', () => {
+      expect(mockRouterGet).toHaveBeenCalledWith(
+        '/payment/return/claim-fee/:returnKey/:internalReference/confirmation{/:confirmationToken}',
+        mockOidcMiddleware,
+        expect.any(Function)
+      );
+    });
+
+    it.each([
+      ['key-earlier', 'internal-earlier', 0],
+      ['key-later', 'internal-later', 1],
+    ])(
+      'keeps the internal reference against the payment %s names, whichever returns first',
+      async (key, internal, index) => {
+        mockGetCardPaymentStatus.mockResolvedValue({ status: 'Success' });
+        const req = requestFor(key, internal);
+        const res = { redirect: jest.fn() } as unknown as Response;
+        await handler()(req, res);
+        const payments = req.session.claimFeePayments?.[CASE] ?? [];
+        expect(payments[index].internalReference).toBe(internal);
+        expect(payments[1 - index].internalReference).toBeUndefined();
+        expect(mockGetCardPaymentStatus).toHaveBeenCalledWith('token-123', internal);
+        expect(res.redirect).toHaveBeenCalledWith(303, `/case/${CASE}/claim-submitted?status=success`);
+      }
+    );
+
+    it('sends a declined card to the pay page to say so, and leaves the latest payment in the session alone', async () => {
+      mockGetCardPaymentStatus.mockResolvedValue({ status: 'Declined' });
+      const req = requestFor('key-earlier', 'internal-earlier');
+      const res = { redirect: jest.fn() } as unknown as Response;
+      await handler()(req, res);
+      expect(res.redirect).toHaveBeenCalledWith(303, `/case/${CASE}/pay-claim-fee?payment=declined`);
+      expect(req.session.payment?.paymentReference).toBe('RC-LATER');
+    });
+
+    it('goes home for a payment this session did not start', async () => {
+      const res = { redirect: jest.fn() } as unknown as Response;
+      await handler()(requestFor('key-unknown', 'internal'), res);
+      expect(res.redirect).toHaveBeenCalledWith(303, '/');
+      expect(mockGetCardPaymentStatus).not.toHaveBeenCalled();
     });
   });
 });

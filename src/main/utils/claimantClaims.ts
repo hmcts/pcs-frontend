@@ -51,13 +51,13 @@ function propertyAddressOf(ccdCase: CcdCase): CcdCaseAddress | undefined {
 }
 
 function toClaimantClaim(ccdCase: CcdCase): ClaimantClaimSummary {
-  const claim = ccdCase.data.citizenPossessionClaim;
+  const { claimFee } = ccdCase.data;
   const address = propertyAddressOf(ccdCase);
   return {
     caseReference: ccdCase.id,
     state: ccdCase.state,
-    paymentStatus: claim?.submission?.paymentStatus ?? null,
-    helpWithFeesReference: claim?.submission?.helpWithFeesReference ?? null,
+    paymentStatus: claimFee?.paymentStatus ?? null,
+    helpWithFeesReference: claimFee?.helpWithFeesReference ?? null,
     propertyAddress: address && {
       addressLine1: address.AddressLine1,
       addressLine2: address.AddressLine2,

@@ -37,8 +37,8 @@ describe('claimantClaims', () => {
       id,
       state: 'CASE_ISSUED',
       data: {
+        claimFee: { paymentStatus: 'PAID' },
         citizenPossessionClaim: {
-          submission: { paymentStatus: 'PAID' },
           propertyAddress: { AddressLine1: '15 Garden Drive', PostTown: 'Luton', PostCode: 'LU1 1AB' },
         },
       },
@@ -92,7 +92,7 @@ describe('claimantClaims', () => {
       (ccdCaseService.getCaseById as jest.Mock).mockResolvedValue({
         id: CASE,
         state: 'CASE_ISSUED',
-        data: { citizenPossessionClaim: { submission: { helpWithFeesReference: 'HWF-A1B-23C' } } },
+        data: { claimFee: { helpWithFeesReference: 'HWF-A1B-23C' } },
       });
 
       expect(await getClaimantClaims('token', 'user-1')).toEqual([

@@ -98,9 +98,18 @@ export function isDeclinedPaymentStatus(status?: string): boolean {
   return status?.trim().toLowerCase() === 'declined';
 }
 
-export function getPaymentOutcome(status?: string): PaymentOutcome {
+/** A payment status's outcome; one Payments does not name is `unknown`, pending unless the journey says otherwise. */
+export function getPaymentOutcome(status?: string, unknown: PaymentOutcome = 'pending'): PaymentOutcome {
   const normalizedStatus = status?.trim().toLowerCase() ?? '';
-  return PAYMENT_OUTCOME_BY_STATUS[normalizedStatus] ?? 'pending';
+  return PAYMENT_OUTCOME_BY_STATUS[normalizedStatus] ?? unknown;
+}
+
+/**
+ * A claim fee payment's outcome. A status Payments does not name counts as failed, so the claimant can pay again,
+ * rather than as still being made.
+ */
+export function getClaimFeePaymentOutcome(status?: string): PaymentOutcome {
+  return getPaymentOutcome(status, 'failure');
 }
 
 export const paymentService = {

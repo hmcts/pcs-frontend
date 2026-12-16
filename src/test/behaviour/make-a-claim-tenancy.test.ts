@@ -4,6 +4,7 @@
 import { JSDOM } from 'jsdom';
 
 import { type TestApp, bootMakeAClaim, ccd, claimPath, givenClaim, storedClaim } from './makeAClaimHarness';
+import { groundsOf, withGrounds } from './makeAClaimHarness';
 
 const STARTED = { eligibility: { isTrespass: 'NO', whoIsClaiming: 'MYSELF', legislativeCountry: 'England' } };
 const AGREEMENT = {
@@ -11,7 +12,9 @@ const AGREEMENT = {
 };
 const ASSURED = {
   ...STARTED,
-  tenancy: { tenancyType: 'ASSURED', tenancyStartDate: '2022-09-27', tenancyAgreementAvailable: 'NO' },
+  tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+  tenancy_TenancyLicenceDate: '2022-09-27',
+  tenancy_HasCopyOfTenancyLicence: 'NO',
 };
 
 function text(html: string): string {
@@ -124,7 +127,7 @@ describe('the tenancy or licence type', () => {
     givenClaim(STARTED);
     const saved = await app.post(claimPath('tenancy-type'), { tenancyType: 'ASSURED' });
     expect(saved.location).toBe(`${claimPath('tenancy-start-date')}?nav=1`);
-    expect(storedClaim().tenancy).toEqual({ tenancyType: 'ASSURED' });
+    expect(storedClaim().tenancy_PrivateLandlordTypeOfTenancyLicence).toBe('ASSURED_TENANCY');
   });
 
   it.each([
@@ -152,7 +155,8 @@ describe('the tenancy or licence type', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...STARTED,
-      tenancy: { tenancyType: 'OTHER', otherTenancyTypeDetails: 'Company let' },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER',
+      tenancy_DetailsOfOtherTypeOfTenancyLicence: 'Company let',
     });
     const document = await page(claimPath('tenancy-type'));
     expect(checkedValue(document, 'tenancyType')).toBe('OTHER');
@@ -160,7 +164,8 @@ describe('the tenancy or licence type', () => {
       'Company let'
     );
     await app.post(claimPath('tenancy-type'), { tenancyType: 'REGULATED' });
-    expect(storedClaim().tenancy).toEqual({ tenancyType: 'REGULATED' });
+    expect(storedClaim().tenancy_PrivateLandlordTypeOfTenancyLicence).toBe('REGULATED_TENANCY');
+    expect(storedClaim().tenancy_DetailsOfOtherTypeOfTenancyLicence).toBeUndefined();
   });
 });
 
@@ -196,7 +201,7 @@ describe('when the tenancy or licence began', () => {
     givenClaim(STARTED);
     const saved = await app.post(claimPath('tenancy-start-date'), date('27', '9', '2022'));
     expect(saved.location).toBe(`${claimPath('tenancy-agreement')}?nav=1`);
-    expect(storedClaim().tenancy.tenancyStartDate).toBe('2022-09-27');
+    expect(storedClaim().tenancy_TenancyLicenceDate).toBe('2022-09-27');
     expect((await app.post(claimPath('tenancy-start-date'), today())).location).toBe(
       `${claimPath('tenancy-agreement')}?nav=1`
     );
@@ -228,7 +233,7 @@ describe('when the tenancy or licence began', () => {
 
   it('shows the saved date again', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...STARTED, tenancy: { tenancyStartDate: '2022-09-27' } });
+    givenClaim({ ...STARTED, tenancy_TenancyLicenceDate: '2022-09-27' });
     const document = await page(claimPath('tenancy-start-date'));
     expect(
       ['day', 'month', 'year'].map(
@@ -241,7 +246,11 @@ describe('when the tenancy or licence began', () => {
 describe('the tenancy or licence agreement', () => {
   it('asks whether it can be uploaded, with a reason under No, and goes back to the start date', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...STARTED, tenancy: { tenancyType: 'ASSURED', tenancyStartDate: '2022-09-27' } });
+    givenClaim({
+      ...STARTED,
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+      tenancy_TenancyLicenceDate: '2022-09-27',
+    });
     const document = await page(claimPath('tenancy-agreement'));
     expect(document.title).toMatch(/^Can you upload a copy of the tenancy or licence agreement\? – /);
     expect(heading(document)).toBe('Can you upload a copy of the tenancy or licence agreement?');
@@ -296,7 +305,7 @@ describe('the tenancy or licence agreement', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...ASSURED,
-      tenancy: { ...ASSURED.tenancy, noTenancyAgreementReason: 'Lost in a flood' },
+      tenancy_ReasonsForNoTenancyLicenceDocuments: 'Lost in a flood',
     });
     const document = await page(claimPath('tenancy-agreement'));
     expect(checkedValue(document, 'tenancyAgreementAvailable')).toBe('no');
@@ -305,24 +314,25 @@ describe('the tenancy or licence agreement', () => {
     ).toBe('Lost in a flood');
 
     await app.post(claimPath('tenancy-agreement'), { tenancyAgreementAvailable: 'yes' });
-    expect(storedClaim().tenancy.noTenancyAgreementReason).toBeUndefined();
+    expect(storedClaim().tenancy_ReasonsForNoTenancyLicenceDocuments).toBeUndefined();
 
     givenClaim({
       ...ASSURED,
-      tenancy: { ...ASSURED.tenancy, tenancyAgreementAvailable: 'YES', tenancyAgreementDocuments: [AGREEMENT] },
+      tenancy_HasCopyOfTenancyLicence: 'YES',
+      tenancy_TenancyLicenceDocuments: [AGREEMENT],
     });
     await app.post(claimPath('tenancy-agreement'), {
       tenancyAgreementAvailable: 'no',
       'tenancyAgreementAvailable.noTenancyAgreementReason': 'Lost in a flood',
     });
-    expect(storedClaim().tenancy.tenancyAgreementDocuments).toBeUndefined();
+    expect(storedClaim().tenancy_TenancyLicenceDocuments).toBeUndefined();
   });
 });
 
 describe('uploading the tenancy or licence agreement', () => {
   const WITH_UPLOAD = {
     ...ASSURED,
-    tenancy: { ...ASSURED.tenancy, tenancyAgreementAvailable: 'YES' },
+    tenancy_HasCopyOfTenancyLicence: 'YES',
   };
 
   it('shows the upload page, going back to the agreement question', async () => {
@@ -369,7 +379,7 @@ describe('uploading the tenancy or licence agreement', () => {
       content: Buffer.from('content'),
     });
     expect(uploaded.status).toBe(200);
-    expect(storedClaim().tenancy.tenancyAgreementDocuments).toEqual([
+    expect(storedClaim().tenancy_TenancyLicenceDocuments).toEqual([
       expect.objectContaining({ value: expect.objectContaining({ document_filename: 'statement.pdf' }) }),
     ]);
     const listed = await page(claimPath('upload-tenancy-agreement'));
@@ -381,7 +391,7 @@ describe('uploading the tenancy or licence agreement', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...WITH_UPLOAD,
-      tenancy: { ...WITH_UPLOAD.tenancy, tenancyAgreementDocuments: [AGREEMENT] },
+      tenancy_TenancyLicenceDocuments: [AGREEMENT],
     });
     expect((await app.post(claimPath('upload-tenancy-agreement'), {})).location).toBe(
       `${claimPath('rent-arrears-claim')}?nav=1`
@@ -390,8 +400,8 @@ describe('uploading the tenancy or licence agreement', () => {
 });
 
 describe('the grounds for possession on an assured tenancy', () => {
-  const OWED_RENT = { ...ASSURED, grounds: { hasRentArrearsGrounds: 'YES' } };
-  const NOT_OWED_RENT = { ...ASSURED, grounds: { hasRentArrearsGrounds: 'NO' } };
+  const OWED_RENT = withGrounds({ ...ASSURED }, { hasRentArrearsGrounds: 'YES' });
+  const NOT_OWED_RENT = withGrounds({ ...ASSURED }, { hasRentArrearsGrounds: 'NO' });
   const labelsIn = (document: Document, group: string) =>
     [...document.querySelectorAll(`input[name="${group}"] + label`)].map(label => label.textContent?.trim());
 
@@ -419,7 +429,8 @@ describe('the grounds for possession on an assured tenancy', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...NOT_OWED_RENT,
-      tenancy: { ...ASSURED.tenancy, tenancyAgreementAvailable: 'YES', tenancyAgreementDocuments: [AGREEMENT] },
+      tenancy_HasCopyOfTenancyLicence: 'YES',
+      tenancy_TenancyLicenceDocuments: [AGREEMENT],
     });
     expect(backLink(await page(claimPath('rent-arrears-claim')))).toBe(claimPath('upload-tenancy-agreement'));
   });
@@ -444,7 +455,7 @@ describe('the grounds for possession on an assured tenancy', () => {
     );
     const saved = await app.post(claimPath('rent-arrears-grounds'), { rentArrearsGrounds: ['GROUND_8', 'GROUND_11'] });
     expect(saved.location).toBe(`${claimPath('other-grounds-claim')}?nav=1`);
-    expect(storedClaim().grounds.rentArrearsGrounds).toEqual(['GROUND_8', 'GROUND_11']);
+    expect(groundsOf(storedClaim()).rentArrearsGrounds).toEqual(['GROUND_8', 'GROUND_11']);
     const again = await page(claimPath('rent-arrears-grounds'));
     expect(
       [...again.querySelectorAll('input[name="rentArrearsGrounds"]:checked')].map(input => input.getAttribute('value'))
@@ -453,7 +464,7 @@ describe('the grounds for possession on an assured tenancy', () => {
 
   it('asks whether there are other grounds, and goes to the grounds on Yes and to check your answers on No', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...OWED_RENT, grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'] } });
+    givenClaim(withGrounds({ ...OWED_RENT }, { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'] }));
     const document = await page(claimPath('other-grounds-claim'));
     expect(document.title).toMatch(/^Do you have any other grounds for possession\? – /);
     expect(heading(document)).toBe('Do you have any other grounds for possession?');
@@ -481,10 +492,12 @@ describe('the grounds for possession on an assured tenancy', () => {
     expect((await app.post(claimPath('rent-arrears-claim'), { hasRentArrearsGrounds: 'no' })).location).toContain(
       'other-grounds'
     );
-    givenClaim({
-      ...ASSURED,
-      grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'NO' },
-    });
+    givenClaim(
+      withGrounds(
+        { ...ASSURED },
+        { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'NO' }
+      )
+    );
     expect(
       (await app.post(claimPath('rent-arrears-grounds'), { rentArrearsGrounds: ['GROUND_8'] })).location
     ).toContain('other-grounds-claim');
@@ -542,10 +555,12 @@ describe('the grounds for possession on an assured tenancy', () => {
 
   it('goes back from the grounds to whether there are other grounds when rent is owed', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...ASSURED,
-      grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'YES' },
-    });
+    givenClaim(
+      withGrounds(
+        { ...ASSURED },
+        { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'YES' }
+      )
+    );
     expect(backLink(await page(claimPath('other-grounds')))).toBe(claimPath('other-grounds-claim'));
   });
 
@@ -586,32 +601,36 @@ describe('the grounds for possession on an assured tenancy', () => {
 
   it('keeps the rent arrears grounds apart when rent is owed, so only other grounds are asked a reason', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...ASSURED,
-      grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'YES' },
-    });
+    givenClaim(
+      withGrounds(
+        { ...ASSURED },
+        { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'YES' }
+      )
+    );
     const saved = await app.post(claimPath('other-grounds'), {
       mandatoryGrounds: ['GROUND_8'],
       discretionaryGrounds: ['GROUND_10'],
     });
     expect(saved.location).toBe(`${claimPath('tenancy-cya')}?nav=1`);
-    expect(storedClaim().grounds).toMatchObject({
+    expect(groundsOf(storedClaim())).toMatchObject({
       rentArrearsGrounds: ['GROUND_8', 'GROUND_10'],
       hasOtherGrounds: 'YES',
     });
-    expect(storedClaim().grounds.otherGrounds ?? []).toEqual([]);
+    expect(groundsOf(storedClaim()).otherGrounds ?? []).toEqual([]);
   });
 
   it('shows the saved grounds and details again, with Others only in the group it was ticked in', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...ASSURED,
-      grounds: {
-        hasRentArrearsGrounds: 'NO',
-        otherGrounds: ['GROUND_6', 'GROUND_12', 'OTHER'],
-        otherGroundsDetails: 'Subletting',
-      },
-    });
+    givenClaim(
+      withGrounds(
+        { ...ASSURED },
+        {
+          hasRentArrearsGrounds: 'NO',
+          otherGrounds: ['GROUND_6', 'GROUND_12', 'OTHER'],
+          otherGroundsDetails: 'Subletting',
+        }
+      )
+    );
     const document = await page(claimPath('other-grounds'));
     expect(
       [...document.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.getAttribute('value'))
@@ -633,36 +652,42 @@ describe('the grounds for possession on an assured tenancy', () => {
 
   it('deletes what an unticked ground, Others and a No answer made unreachable', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...ASSURED,
-      grounds: {
-        hasRentArrearsGrounds: 'NO',
-        otherGrounds: ['GROUND_6', 'GROUND_12', 'OTHER'],
-        otherGroundsDetails: 'Subletting',
-        groundReasons: [
-          { id: 'a', value: { ground: 'GROUND_6', reason: 'Works' } },
-          { id: 'b', value: { ground: 'GROUND_12', reason: 'Pets' } },
-        ],
-      },
-    });
+    givenClaim(
+      withGrounds(
+        { ...ASSURED },
+        {
+          hasRentArrearsGrounds: 'NO',
+          otherGrounds: ['GROUND_6', 'GROUND_12', 'OTHER'],
+          otherGroundsDetails: 'Subletting',
+          groundReasons: [
+            { id: 'a', value: { ground: 'GROUND_6', reason: 'Works' } },
+            { id: 'b', value: { ground: 'GROUND_12', reason: 'Pets' } },
+          ],
+        }
+      )
+    );
     await app.post(claimPath('other-grounds'), { mandatoryGrounds: ['GROUND_6'] });
-    expect(storedClaim().grounds.groundReasons).toEqual([{ id: 'a', value: { ground: 'GROUND_6', reason: 'Works' } }]);
-    expect(storedClaim().grounds.otherGrounds).toEqual(['GROUND_6']);
-    expect(storedClaim().grounds.otherGroundsDetails).toBeUndefined();
+    expect(groundsOf(storedClaim()).groundReasons).toEqual([
+      { id: 'GROUND_6', value: { ground: 'GROUND_6', reason: 'Works' } },
+    ]);
+    expect(groundsOf(storedClaim()).otherGrounds).toEqual(['GROUND_6']);
+    expect(groundsOf(storedClaim()).otherGroundsDetails).toBeUndefined();
 
-    givenClaim({
-      ...ASSURED,
-      grounds: {
-        hasRentArrearsGrounds: 'YES',
-        rentArrearsGrounds: ['GROUND_8'],
-        hasOtherGrounds: 'YES',
-        otherGrounds: ['GROUND_6', 'OTHER'],
-        otherGroundsDetails: 'Subletting',
-        groundReasons: [{ id: 'a', value: { ground: 'GROUND_6', reason: 'Works' } }],
-      },
-    });
+    givenClaim(
+      withGrounds(
+        { ...ASSURED },
+        {
+          hasRentArrearsGrounds: 'YES',
+          rentArrearsGrounds: ['GROUND_8'],
+          hasOtherGrounds: 'YES',
+          otherGrounds: ['GROUND_6', 'OTHER'],
+          otherGroundsDetails: 'Subletting',
+          groundReasons: [{ id: 'a', value: { ground: 'GROUND_6', reason: 'Works' } }],
+        }
+      )
+    );
     await app.post(claimPath('other-grounds-claim'), { hasOtherGrounds: 'no' });
-    expect(storedClaim().grounds).toEqual({
+    expect(groundsOf(storedClaim())).toEqual({
       hasRentArrearsGrounds: 'YES',
       rentArrearsGrounds: ['GROUND_8'],
       hasOtherGrounds: 'NO',
@@ -671,32 +696,30 @@ describe('the grounds for possession on an assured tenancy', () => {
 
   it('deletes the rent arrears grounds, the other grounds question and the rent arrears answers on No', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...ASSURED,
-      grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'NO' },
-      rentArrears: { rentAmount: '100000' },
-    });
+    givenClaim(
+      withGrounds(
+        { ...ASSURED, rentDetails_CurrentRent: '100000' },
+        { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'NO' }
+      )
+    );
     const owed = async () => text((await app.get(claimPath('task-list'))).text).includes('Proof of rent arrears');
     expect(await owed()).toBe(true);
     await app.post(claimPath('rent-arrears-claim'), { hasRentArrearsGrounds: 'no' });
-    expect(storedClaim().grounds).toEqual({ hasRentArrearsGrounds: 'NO' });
-    expect(storedClaim().rentArrears).toBeUndefined();
+    expect(groundsOf(storedClaim())).toEqual({ hasRentArrearsGrounds: 'NO' });
+    expect(storedClaim().rentDetails_CurrentRent).toBeUndefined();
     expect(await owed()).toBe(false);
   });
 
-  it('shows Proof of rent arrears on the task list for a rent arrears ground chosen on the grounds page', async () => {
+  it('does not show Proof of rent arrears for a rent arrears ground chosen on the grounds page when rent is not owed', async () => {
     app = await bootMakeAClaim();
     givenClaim(NOT_OWED_RENT);
     await app.post(claimPath('other-grounds'), { mandatoryGrounds: ['GROUND_8'] });
-    expect(text((await app.get(claimPath('task-list'))).text)).toContain('Proof of rent arrears');
+    expect(text((await app.get(claimPath('task-list'))).text)).not.toContain('Proof of rent arrears');
   });
 });
 
 describe('the details of Others on the grounds page', () => {
-  const NOT_OWED = {
-    ...ASSURED,
-    grounds: { hasRentArrearsGrounds: 'NO' },
-  };
+  const NOT_OWED = withGrounds({ ...ASSURED }, { hasRentArrearsGrounds: 'NO' });
   const BOTH = {
     mandatoryGrounds: ['OTHER'],
     'mandatoryGrounds.otherGroundsDetails': 'a'.repeat(300),
@@ -728,7 +751,7 @@ describe('the details of Others on the grounds page', () => {
       'discretionaryGrounds.otherGroundsDetails': '',
     });
     expect(saved.status).toBe(303);
-    expect(storedClaim().grounds.otherGroundsDetails).toBe('Subletting');
+    expect(groundsOf(storedClaim()).otherGroundsDetails).toBe('Subletting');
     expect(await boxes()).toEqual(['Subletting', '']);
   });
 
@@ -740,7 +763,7 @@ describe('the details of Others on the grounds page', () => {
       'mandatoryGrounds.otherGroundsDetails': 'Subletting',
       'discretionaryGrounds.otherGroundsDetails': 'Nuisance',
     });
-    expect(storedClaim().grounds.otherGroundsDetails).toBe('Subletting\nNuisance');
+    expect(groundsOf(storedClaim()).otherGroundsDetails).toBe('Subletting\nNuisance');
     const [first, second] = await boxes();
     expect(first).toBe('Subletting\nNuisance');
     expect(second).toBe('');
@@ -750,7 +773,7 @@ describe('the details of Others on the grounds page', () => {
       discretionaryGrounds: ['OTHER'],
       'discretionaryGrounds.otherGroundsDetails': second ?? '',
     });
-    expect(storedClaim().grounds.otherGroundsDetails).toBe('Subletting\nNuisance');
+    expect(groundsOf(storedClaim()).otherGroundsDetails).toBe('Subletting\nNuisance');
   });
 
   it('still needs details when Others is ticked and neither box is filled', async () => {
@@ -766,12 +789,10 @@ describe('the details of Others on the grounds page', () => {
 });
 
 describe('changing an answer from the tenancy check your answers page', () => {
-  const COMPLETE = {
-    ...STARTED,
-    tenancy: ASSURED.tenancy,
-    grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'NO' },
-    confirmedSections: ['tenancy-cya'],
-  };
+  const COMPLETE = withGrounds(
+    { ...STARTED, welshCompliance: ASSURED.welshCompliance, confirmedSections: ['tenancy-cya'] },
+    { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'NO' }
+  );
 
   it('asks the grounds page when other grounds change from No to Yes', async () => {
     app = await bootMakeAClaim();
@@ -784,7 +805,10 @@ describe('changing an answer from the tenancy check your answers page', () => {
 
   it('asks the agreement reason page again when No was saved for later without its reason', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...COMPLETE, tenancy: { ...ASSURED.tenancy, noTenancyAgreementReason: undefined } });
+    givenClaim({
+      ...COMPLETE,
+      tenancy_ReasonsForNoTenancyLicenceDocuments: undefined,
+    });
     const changed = await app.post(`${claimPath('tenancy-start-date')}?returnTo=tenancy-cya`, {
       'tenancyStartDate-day': '1',
       'tenancyStartDate-month': '2',
@@ -797,39 +821,44 @@ describe('changing an answer from the tenancy check your answers page', () => {
 describe('changes that leave answers behind', () => {
   it('answers No to owed rent, and drops the rent arrears answers, when every rent arrears ground is unticked', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...ASSURED,
-      grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'YES' },
-      rentArrears: { rentAmount: '100000' },
-    });
+    givenClaim(
+      withGrounds(
+        { ...ASSURED, rentDetails_CurrentRent: '100000' },
+        { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'YES' }
+      )
+    );
     await app.post(claimPath('other-grounds'), { discretionaryGrounds: ['GROUND_12'] });
-    expect(storedClaim().grounds).toMatchObject({ hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_12'] });
-    expect(storedClaim().grounds.rentArrearsGrounds).toBeUndefined();
-    expect(storedClaim().grounds.hasOtherGrounds).toBeUndefined();
-    expect(storedClaim().rentArrears).toBeUndefined();
+    expect(groundsOf(storedClaim())).toMatchObject({ hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_12'] });
+    expect(groundsOf(storedClaim()).rentArrearsGrounds).toBeUndefined();
+    expect(groundsOf(storedClaim()).hasOtherGrounds).toBeUndefined();
+    expect(storedClaim().rentDetails_CurrentRent).toBeUndefined();
   });
 
   it('drops the rent arrears answers when an excluded tenancy changes to an assured one', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...STARTED,
-      tenancy: { tenancyType: 'EXCLUDED' },
-      grounds: { hasExcludedGrounds: 'YES', excludedGrounds: ['RENT_ARREARS'] },
-      rentArrears: { rentAmount: '100000' },
-    });
+    givenClaim(
+      withGrounds(
+        {
+          ...STARTED,
+          tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY',
+          rentDetails_CurrentRent: '100000',
+        },
+        { hasExcludedGrounds: 'YES', excludedGrounds: ['RENT_ARREARS'] }
+      )
+    );
     await app.post(claimPath('tenancy-type'), { tenancyType: 'ASSURED' });
-    expect(storedClaim().rentArrears).toBeUndefined();
-    expect(storedClaim().grounds ?? {}).toEqual({});
+    expect(storedClaim().rentDetails_CurrentRent).toBeUndefined();
+    expect(groundsOf(storedClaim()) ?? {}).toEqual({});
   });
 
   it.each([
-    ['REGULATED', 'regulated-grounds'],
-    ['EXCLUDED', 'excluded-grounds'],
+    ['REGULATED_TENANCY', 'regulated-grounds'],
+    ['EXCLUDED_TENANCY', 'excluded-grounds'],
     ['OTHER', 'other-tenancy-grounds'],
-    ['ASSURED', 'other-grounds'],
+    ['ASSURED_TENANCY', 'other-grounds'],
   ])('sends a reason page with no ground to answer on a %s tenancy to %s', async (tenancyType, grounds) => {
     app = await bootMakeAClaim();
-    givenClaim({ ...STARTED, tenancy: { tenancyType }, grounds: {} });
+    givenClaim(withGrounds({ ...STARTED, tenancy_PrivateLandlordTypeOfTenancyLicence: tenancyType }, {}));
     expect((await app.get(claimPath('ground-reason'))).location).toBe(claimPath(grounds));
   });
 });
@@ -837,17 +866,18 @@ describe('changes that leave answers behind', () => {
 describe('the grounds rows of the check your answers page', () => {
   it('list the grounds in the order their page lists them, whatever order they were saved in', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...STARTED,
-      tenancy: { tenancyType: 'ASSURED' },
-      grounds: {
-        hasRentArrearsGrounds: 'YES',
-        rentArrearsGrounds: ['GROUND_11', 'GROUND_8'],
-        hasOtherGrounds: 'YES',
-        otherGrounds: ['OTHER', 'GROUND_12', 'GROUND_6'],
-        otherGroundsDetails: 'Subletting',
-      },
-    });
+    givenClaim(
+      withGrounds(
+        { ...STARTED, tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY' },
+        {
+          hasRentArrearsGrounds: 'YES',
+          rentArrearsGrounds: ['GROUND_11', 'GROUND_8'],
+          hasOtherGrounds: 'YES',
+          otherGrounds: ['OTHER', 'GROUND_12', 'GROUND_6'],
+          otherGroundsDetails: 'Subletting',
+        }
+      )
+    );
     const rows = await rowsOf(claimPath('tenancy-cya'));
     const value = (key: string) => rows.find(row => row.key === key)?.value;
     expect(value('What are your grounds for possession?')).toBe(
@@ -858,11 +888,12 @@ describe('the grounds rows of the check your answers page', () => {
         ?.split(' | ')
         .map(g => g.slice(-10))
     ).toEqual(['(Ground 8)', 'Ground 11)']);
-    givenClaim({
-      ...STARTED,
-      tenancy: { tenancyType: 'EXCLUDED' },
-      grounds: { hasExcludedGrounds: 'YES', excludedGrounds: ['OTHER', 'ANTI_SOCIAL', 'RENT_ARREARS'] },
-    });
+    givenClaim(
+      withGrounds(
+        { ...STARTED, tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY' },
+        { hasExcludedGrounds: 'YES', excludedGrounds: ['OTHER', 'ANTI_SOCIAL', 'RENT_ARREARS'] }
+      )
+    );
     expect(
       (await rowsOf(claimPath('tenancy-cya'))).find(row => row.key === 'What are your grounds for possession?')?.value
     ).toBe('Rent arrears | Antisocial behaviour | Other');
@@ -870,14 +901,14 @@ describe('the grounds rows of the check your answers page', () => {
 });
 
 describe('the reason for each ground', () => {
-  const GROUNDS = {
-    ...ASSURED,
-    grounds: {
+  const GROUNDS = withGrounds(
+    { ...ASSURED },
+    {
       hasRentArrearsGrounds: 'NO',
       otherGrounds: ['GROUND_12', 'GROUND_6', 'OTHER'],
       otherGroundsDetails: 'Subletting',
-    },
-  };
+    }
+  );
 
   it('asks one page for each ground but Others, in the grounds page order, each at its own address', async () => {
     app = await bootMakeAClaim();
@@ -899,7 +930,7 @@ describe('the reason for each ground', () => {
 
   it('shows ground 7B as "ground 7B (no right to rent)"', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...ASSURED, grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_7B'] } });
+    givenClaim(withGrounds({ ...ASSURED }, { hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_7B'] }));
     expect(heading(await page(claimPath('ground-reason')))).toBe(
       'Why are you making a claim for possession under ground 7B (no right to rent)?'
     );
@@ -914,10 +945,12 @@ describe('the reason for each ground', () => {
     expect((await app.get(`${claimPath('ground-reason')}?ground=OTHER`)).location).toBe(
       `${claimPath('ground-reason')}?ground=GROUND_6`
     );
-    givenClaim({
-      ...ASSURED,
-      grounds: { hasRentArrearsGrounds: 'NO', otherGrounds: ['OTHER'], otherGroundsDetails: 'Subletting' },
-    });
+    givenClaim(
+      withGrounds(
+        { ...ASSURED },
+        { hasRentArrearsGrounds: 'NO', otherGrounds: ['OTHER'], otherGroundsDetails: 'Subletting' }
+      )
+    );
     expect((await app.get(claimPath('ground-reason'))).location).toBe(claimPath('other-grounds'));
   });
 
@@ -944,7 +977,7 @@ describe('the reason for each ground', () => {
     expect(six.location).toBe(`${claimPath('ground-reason')}?ground=GROUND_12`);
     const twelve = await app.post(`${claimPath('ground-reason')}?ground=GROUND_12`, { groundReason: 'Pets' });
     expect(twelve.location).toBe(`${claimPath('tenancy-cya')}?nav=1`);
-    expect(storedClaim().grounds.groundReasons).toEqual([
+    expect(groundsOf(storedClaim()).groundReasons).toEqual([
       expect.objectContaining({ value: { ground: 'GROUND_6', reason: 'Planning permission' } }),
       expect.objectContaining({ value: { ground: 'GROUND_12', reason: 'Pets' } }),
     ]);
@@ -957,34 +990,34 @@ describe('the reason for each ground', () => {
 });
 
 describe('the tenancy and grounds check your answers page', () => {
-  const COMPLETE = {
-    ...STARTED,
-    tenancy: {
-      tenancyType: 'OTHER',
-      otherTenancyTypeDetails: 'Company let',
-      tenancyStartDate: '2022-09-27',
-      tenancyAgreementAvailable: 'YES',
-      tenancyAgreementDocuments: [AGREEMENT, { value: { document_filename: 'schedule.pdf' } }],
+  const COMPLETE = withGrounds(
+    {
+      ...STARTED,
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER',
+      tenancy_DetailsOfOtherTypeOfTenancyLicence: 'Company let',
+      tenancy_TenancyLicenceDate: '2022-09-27',
+      tenancy_HasCopyOfTenancyLicence: 'YES',
+      tenancy_TenancyLicenceDocuments: [AGREEMENT, { value: { document_filename: 'schedule.pdf' } }],
     },
-    grounds: { otherTenancyGrounds: ['BREACH_OF_THE_TENANCY'] },
-  };
-  const ASSURED_COMPLETE = {
-    ...STARTED,
-    tenancy: {
-      tenancyType: 'ASSURED',
-      tenancyStartDate: '2022-09-27',
-      tenancyAgreementAvailable: 'NO',
-      noTenancyAgreementReason: 'Lost in a flood',
+    { otherTenancyGrounds: ['BREACH_OF_THE_TENANCY'] }
+  );
+  const ASSURED_COMPLETE = withGrounds(
+    {
+      ...STARTED,
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+      tenancy_TenancyLicenceDate: '2022-09-27',
+      tenancy_HasCopyOfTenancyLicence: 'NO',
+      tenancy_ReasonsForNoTenancyLicenceDocuments: 'Lost in a flood',
     },
-    grounds: {
+    {
       hasRentArrearsGrounds: 'YES',
       rentArrearsGrounds: ['GROUND_8'],
       hasOtherGrounds: 'YES',
       otherGrounds: ['GROUND_6', 'OTHER'],
       otherGroundsDetails: 'Subletting',
       groundReasons: [{ id: 'a', value: { ground: 'GROUND_6', reason: 'Planning permission' } }],
-    },
-  };
+    }
+  );
 
   it('shows one card with the answers and their Change links, and Save and continue', async () => {
     app = await bootMakeAClaim();
@@ -1059,7 +1092,7 @@ describe('the tenancy and grounds check your answers page', () => {
 
   it('shows Not answered for a question not answered', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...STARTED, tenancy: { tenancyType: 'ASSURED' } });
+    givenClaim({ ...STARTED, tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY' });
     const rows = await rowsOf(claimPath('tenancy-cya'));
     expect(rows.find(row => row.key === 'When did the tenancy or licence begin?')?.value).toBe('Not answered');
   });
@@ -1101,15 +1134,16 @@ describe('the tenancy and grounds check your answers page', () => {
 
   it('asks the reason for a ground added from the summary, not one already given', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...STARTED,
-      tenancy: ASSURED_COMPLETE.tenancy,
-      grounds: {
-        hasRentArrearsGrounds: 'NO',
-        otherGrounds: ['GROUND_6'],
-        groundReasons: [{ id: 'a', value: { ground: 'GROUND_6', reason: 'Planning permission' } }],
-      },
-    });
+    givenClaim(
+      withGrounds(
+        { ...STARTED, welshCompliance: ASSURED_COMPLETE.welshCompliance },
+        {
+          hasRentArrearsGrounds: 'NO',
+          otherGrounds: ['GROUND_6'],
+          groundReasons: [{ id: 'a', value: { ground: 'GROUND_6', reason: 'Planning permission' } }],
+        }
+      )
+    );
     const added = await app.post(`${claimPath('other-grounds')}?returnTo=tenancy-cya`, {
       mandatoryGrounds: ['GROUND_6'],
       discretionaryGrounds: ['GROUND_12'],

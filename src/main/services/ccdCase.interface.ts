@@ -3,6 +3,8 @@ import type { RespondToClaimSectionEnum } from '../steps/respond-to-claim/sectio
 import type { CitizenPossessionClaim } from './citizenPossessionClaim.interface';
 import type { CcdFlags } from './cuiRa/cuiRa.interface';
 
+import { WarrantReturn } from '@utils/warrantReturn';
+
 export type YesNoValue = 'YES' | 'NO' | null;
 export type YesNoNotSureValue = 'YES' | 'NO' | 'NOT_SURE' | null;
 export enum YesNoEnum {
@@ -210,6 +212,13 @@ export interface CcdUploadedDocument {
   sizeInBytes?: number;
 }
 
+export interface CcdDynamicStringListType {
+  value: {
+    code: string;
+    label: string;
+  };
+}
+
 export interface CcdCollectionItem<T> {
   id?: string;
   value: T;
@@ -297,6 +306,7 @@ export type CaseData = CcdCaseData;
 
 /** Case data payload from CCD (START callback case_data or CcdCase.data). */
 export interface CcdCaseData {
+  caseNameHmctsInternal?: string;
   dateIssued?: string;
   claimIssueDate?: string;
   dateSubmitted?: string;
@@ -326,6 +336,10 @@ export interface CcdCaseData {
   notice_EmailSentDateTime?: string;
   notice_OtherElectronicDateTime?: string;
   notice_OtherDateTime?: string;
+  notice_HandedOverDate?: string;
+  notice_EmailSentDate?: string;
+  notice_OtherElectronicDate?: string;
+  notice_OtherDate?: string;
   notice_ServiceMethod?: string;
   notice_PersonName?: string;
   notice_EmailAddress?: string;
@@ -339,6 +353,15 @@ export interface CcdCaseData {
   licenceStartDate?: string;
   possessionClaimResponse?: PossessionClaimResponse;
   citizenPossessionClaim?: CitizenPossessionClaim;
+  /** Read only, and only on a case read: the main claim's fee, set by pcs-api once the claim is submitted. */
+  claimFee?: {
+    serviceRequestReference?: string;
+    /** Pence. */
+    feeAmount?: string;
+    paymentStatus?: 'PAID' | 'NOT_PAID' | 'PARTIALLY_PAID';
+    /** Set when Help with Fees covers the claim fee, so no fee is to be paid. */
+    helpWithFeesReference?: string;
+  };
   // Narrowed by pcs-api to the defendant parties the logged-in user owns (requestSupport START).
   partySupport?: CcdPartySupportEntry[];
   submitDraftAnswers?: string;
@@ -364,6 +387,8 @@ export interface CcdCaseData {
   detailsTab_NoticeDetails?: {
     noticeDocuments?: CcdCollectionItem<Document>[];
   };
+  warrantReturn?: WarrantReturn;
+  claimantType?: CcdDynamicStringListType;
 }
 
 export interface CcdCaseDocument {

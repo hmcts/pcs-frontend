@@ -8,7 +8,7 @@ import { caseReferenceOf, createMakeAClaimStep } from './formStep';
 import { getStepUrl } from '@modules/steps/flow';
 import type { BuiltFormContent, FormBuilderConfig } from '@modules/steps/formBuilder/formFieldConfig.interface';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
-import type { CitizenAdditionalClaimant } from '@services/citizenPossessionClaim.interface';
+import type { AdditionalClaimantDetails } from '@services/citizenPossessionClaim.interface';
 
 /** The step asked after the last additional claimant question, which asks whether there is another. */
 const ASK_AGAIN = 'multiple-claimants';
@@ -16,12 +16,12 @@ const ASK_AGAIN = 'multiple-claimants';
 type Config = Omit<FormBuilderConfig, 'journeyFolder' | 'flowConfig' | 'basePath' | 'stepDir'> & {
   stepDir: string;
   /** The step asked next about this claimant. */
-  next: (claimant: CitizenAdditionalClaimant | undefined) => string;
+  next: (claimant: AdditionalClaimantDetails | undefined) => string;
   /** The step asked just before, which Back returns to. */
-  previous: (claimant: CitizenAdditionalClaimant | undefined) => string;
+  previous: (claimant: AdditionalClaimantDetails | undefined) => string;
 };
 
-const claimantOf = (req: Request): CitizenAdditionalClaimant | undefined =>
+const claimantOf = (req: Request): AdditionalClaimantDetails | undefined =>
   readClaim(req).additionalClaimants?.[itemIndexFromQuery(req)]?.value;
 
 /** The index of the claimant the page just saved, which is the last one when the request named one that did not exist. */

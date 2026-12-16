@@ -16,7 +16,7 @@ const answered =
     currentStepData[field] === value;
 
 /** Whether the claimant said before the claim exists that they need help paying the claim fee. */
-export const needsHelpWithFees = (req: Request): boolean =>
+export const startAnswersNeedHelpWithFees = (req: Request): boolean =>
   getFormData(req, 'do-you-need-help-paying-the-fee').helpWithFeesNeeded === 'yes';
 
 /**
@@ -111,7 +111,9 @@ export const startFlowConfig: JourneyFlowConfig = {
     'you-need-to-apply-for-help-with-your-claim-fee': { previousStep: 'have-you-already-applied-for-help-with-fees' },
     'check-your-answers': {
       previousStep: (req: Request) =>
-        needsHelpWithFees(req) ? 'have-you-already-applied-for-help-with-fees' : 'do-you-need-help-paying-the-fee',
+        startAnswersNeedHelpWithFees(req)
+          ? 'have-you-already-applied-for-help-with-fees'
+          : 'do-you-need-help-paying-the-fee',
     },
   },
 };

@@ -17,4 +17,7 @@
       attributes: { name: 'choice', value: 'skip' }
     }) }}
   </div>
+  {% if cancelUrl %}
+    <p class="govuk-body"><a href="{{ cancelUrl }}" class="govuk-link">{{ cancel }}</a></p>
+  {% endif %}
 {% endblock %}

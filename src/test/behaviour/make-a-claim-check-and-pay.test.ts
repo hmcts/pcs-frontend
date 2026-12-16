@@ -12,76 +12,69 @@ import {
   givenClaim,
   storedClaim,
 } from './makeAClaimHarness';
+import { payReturnPath, withGrounds } from './makeAClaimHarness';
 
 const ALL_SECTION_CYAS = ['claimant-cya', 'defendant-cya', 'tenancy-cya', 'notice-cya', 'arrears-cya', 'situation-cya'];
 
 /** Every question answered but the proof of rent arrears, and every section summary continued from. */
-const ANSWERED_CLAIM = {
-  confirmedSections: ALL_SECTION_CYAS,
-  eligibility: { isTrespass: 'NO', whoIsClaiming: 'MYSELF' },
-  claimant: {
-    individualOrOrganisation: 'INDIVIDUAL',
-    firstName: 'Billy',
-    lastName: 'Wright',
-    address: { AddressLine1: '12 High Street', PostTown: 'London', PostCode: 'NW1 1AA' },
-    emailAddress: 'pl-0001@example.test',
-    contactByPhone: 'YES',
-    phoneNumber: '07700900982',
-    contactByText: 'NO',
-    multipleClaimants: 'NO',
-  },
-  defendants: [
-    {
-      value: {
-        nameKnown: 'YES',
-        firstName: 'Brian',
-        lastName: 'Springford',
-        addressKnown: 'YES',
-        addressSameAsProperty: 'YES',
-      },
+const ANSWERED_CLAIM = withGrounds(
+  {
+    confirmedSections: ALL_SECTION_CYAS,
+    eligibility: { isTrespass: 'NO', whoIsClaiming: 'MYSELF' },
+    claimant: {
+      clientClaimantType: 'INDIVIDUAL',
+      firstName: 'Billy',
+      lastName: 'Wright',
+      address: { AddressLine1: '12 High Street', PostTown: 'London', PostCode: 'NW1 1AA' },
+      emailAddress: 'pl-0001@example.test',
+      contactByPhone: 'YES',
+      phoneNumber: '07700900982',
+      contactByText: 'NO',
     },
-  ],
-  helpWithFees: { needHwf: 'NO' },
-  additionalDefendants: 'NO',
-  defendantsConfirmed: 'YES',
-  tenancy: {
-    tenancyType: 'ASSURED',
-    tenancyStartDate: '2018-01-15',
-    tenancyAgreementAvailable: 'NO',
-    noTenancyAgreementReason: 'Lost in a flood',
-  },
-  grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'NO' },
-  notice: {
-    noticeServed: 'YES',
-    noticeType: 'NOTICE_SEEKING_POSSESSION',
-    noticeMethods: ['PERSONALLY_HANDED'],
-    handedToName: 'Brad Dolan',
-    handedDate: '2026-06-09',
-    noticeAvailable: 'NO',
-    noticeUnavailableReason: 'Lost',
-  },
-  rentArrears: {
-    rentAmount: '100000',
-    rentFrequency: 'MONTHLY',
-    arrearsAtNoticeDate: '300000',
-    currentArrears: '300000',
-    currentArrearsDate: '2026-11-06',
-    moneyJudgmentWanted: 'NO',
-    recoverySteps: 'Sent two letters',
-  },
-  circumstances: {
-    defendantCircumstances: '',
-    claimantCircumstances: '',
+    hasAdditionalClaimants: 'NO',
+    defendants: [
+      {
+        value: {
+          nameKnown: 'YES',
+          firstName: 'Brian',
+          lastName: 'Springford',
+          addressKnown: 'YES',
+          addressSameAsPossession: 'YES',
+        },
+      },
+    ],
+    helpWithFees: { needHwf: 'NO' },
+    additionalDefendants: 'NO',
+    defendantsConfirmed: 'YES',
+    tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+    tenancy_TenancyLicenceDate: '2018-01-15',
+    tenancy_HasCopyOfTenancyLicence: 'NO',
+    tenancy_ReasonsForNoTenancyLicenceDocuments: 'Lost in a flood',
+    noticeServed: 'Yes',
+    notice_NoticeType: 'NOTICE_SEEKING_POSSESSION',
+    notice_ServiceMethods: ['PERSONALLY_HANDED'],
+    notice_PersonName: 'Brad Dolan',
+    notice_HandedOverDate: '2026-06-09',
+    notice_PrivateLandlordAbleToUploadDocument: 'NO',
+    notice_UnableToUploadReason: 'Lost',
+    rentDetails_CurrentRent: '100000',
+    rentDetails_Frequency: 'MONTHLY',
+    rentArrears_ArrearsAtNoticeDate: '300000',
+    rentArrears_Total: '300000',
+    rentArrears_TotalDate: '2026-11-06',
+    arrearsJudgmentWanted: 'NO',
+    rentArrears_RecoveryAttemptDetails: 'Sent two letters',
+    defendantCircumstancesInfo: '',
+    claimantCircumstances: { claimantCircumstancesDetails: '' },
     defendantCircumstancesAnswered: 'YES',
     claimantCircumstancesAnswered: 'YES',
-  },
-  otherInformation: {
     otherDocuments: [],
-    hasOtherReasons: 'NO',
-    generalApplicationIntent: 'NO',
+    applicationWithClaim: 'NO',
     languageUsed: 'ENGLISH',
+    additionalReasonsForPossession: { hasReasons: 'NO' },
   },
-};
+  { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'NO' }
+);
 
 const STATEMENT_DOCUMENTS = [{ value: { document: { document_filename: 'statement.pdf' } } }];
 
@@ -106,11 +99,8 @@ const WALES_LANDLORD_ANSWERS = {
 
 const COMPLETE_CLAIM = {
   ...ANSWERED_CLAIM,
-  rentArrears: {
-    ...ANSWERED_CLAIM.rentArrears,
-    proofType: 'UPLOAD_STATEMENT',
-    rentStatementDocuments: STATEMENT_DOCUMENTS,
-  },
+  rentArrears_ProofType: 'UPLOAD_STATEMENT',
+  rentArrears_StatementDocuments: STATEMENT_DOCUMENTS,
 };
 
 function text(html: string): string {
@@ -141,7 +131,7 @@ describe('submitting the claim', () => {
     expect(ccd.draftSaves.at(-1)).toMatchObject({
       event_data: {
         citizenPossessionClaim: {
-          submission: { statementOfTruthAgreed: 'YES', statementOfTruthFullName: 'Billy Wright' },
+          statementOfTruth: { agreementClaimant: ['BELIEVE_TRUE'], fullNameParty: 'Billy Wright' },
           claimant: { firstName: 'Billy' },
         },
       },
@@ -166,11 +156,11 @@ describe('submitting the claim', () => {
       expect.objectContaining({
         reference: '2026-1777027600017',
         amount: 404,
-        returnUrl: 'https://pcs.test/payment/return',
+        returnUrl: expect.stringMatching(/^https:\/\/pcs\.test\/payment\/return\/claim-fee\/[0-9a-f-]{36}$/),
       }),
     ]);
 
-    const back = await app.get('/payment/return/internal-1/confirmation');
+    const back = await app.get(payReturnPath());
     expect(back.location).toBe(`/case/${CASE_REFERENCE}/claim-submitted?status=success`);
     const confirmation = text((await app.get(back.location as string)).text);
     expect(confirmation).toContain('Your payment was successful');
@@ -215,7 +205,7 @@ describe('submitting the claim', () => {
 
     ccd.cardPaymentStatus = 'Initiated';
     await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
-    await app.get('/payment/return/internal-1/confirmation');
+    await app.get(payReturnPath());
     expect(await titleOf('')).toBe('Your payment is being processed');
     ccd.cardPaymentStatus = 'Success';
     expect(await titleOf('?status=pending')).toBe('Your payment was successful');
@@ -261,11 +251,8 @@ describe('submitting the claim', () => {
 
   describe('the equality card on the final check your answers page', () => {
     const FLAGS = { 'release-1.3-enabled': true, 'cui-pcq-enabled': true };
-    const equalityCard = async (otherInformation?: Record<string, unknown>) => {
-      givenClaim({
-        ...COMPLETE_CLAIM,
-        otherInformation: { ...COMPLETE_CLAIM.otherInformation, ...otherInformation },
-      });
+    const equalityCard = async (equality?: Record<string, unknown>) => {
+      givenClaim({ ...COMPLETE_CLAIM, ...equality });
       const document = new JSDOM((await app.get(claimPath('check-your-answers'))).text).window.document;
       const card = [...document.querySelectorAll('.govuk-summary-card')].find(
         element =>
@@ -299,13 +286,13 @@ describe('submitting the claim', () => {
       expect(card?.change).toBeUndefined();
     });
 
-    it('shows a recorded Skip without Change when PCQ is up, without a health check', async () => {
+    it('offers a claimant who skipped the questions again, after one health check', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
       ccd.pcqHealthChecks = 0;
       const card = await equalityCard({ equalityQuestionsChoice: 'SKIP' });
       expect(card?.text).toContain('Not provided');
-      expect(card?.change).toBeUndefined();
-      expect(ccd.pcqHealthChecks).toBe(0);
+      expect(card?.change).toBe(`${claimPath('equality-and-diversity')}?returnTo=check-your-answers`);
+      expect(ccd.pcqHealthChecks).toBe(1);
     });
 
     it('offers a claimant who left PCQ part way the questions again, after one health check', async () => {
@@ -333,43 +320,51 @@ describe('submitting the claim', () => {
 
   it('shows the additional claimants and the Wales tenancy answers on the final check your answers page', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...COMPLETE_CLAIM,
-      eligibility: { ...COMPLETE_CLAIM.eligibility, legislativeCountry: 'Wales' },
-      claimant: { ...COMPLETE_CLAIM.claimant, multipleClaimants: 'YES' },
-      additionalClaimants: [
+    givenClaim(
+      withGrounds(
         {
-          id: 'one',
-          value: {
-            individualOrOrganisation: 'INDIVIDUAL',
-            firstName: 'Jo',
-            lastName: 'Smith',
-            address: { AddressLine1: '1 Low Road', PostTown: 'Leeds', PostCode: 'LS1 1AA' },
-            emailAddress: 'jo@example.test',
-            contactByPhone: 'NO',
-            contactByText: 'NO',
+          ...COMPLETE_CLAIM,
+          eligibility: { ...COMPLETE_CLAIM.eligibility, legislativeCountry: 'Wales' },
+          claimant: { ...COMPLETE_CLAIM.claimant },
+          hasAdditionalClaimants: 'YES',
+          additionalClaimants: [
+            {
+              id: 'one',
+              value: {
+                claimantType: 'INDIVIDUAL',
+                firstName: 'Jo',
+                lastName: 'Smith',
+                address: { AddressLine1: '1 Low Road', PostTown: 'Leeds', PostCode: 'LS1 1AA' },
+                emailAddress: 'jo@example.test',
+                contactByPhone: 'NO',
+                contactByText: 'NO',
+              },
+            },
+          ],
+          additionalClaimantsConfirmed: 'YES',
+          occupationLicenceDetailsWales: {
+            occupationLicenceTypeWales: 'STANDARD_CONTRACT',
+            licenceStartDate: '2022-09-27',
+            hasCopyOfLicence: 'NO',
+            reasonsForNoLicenceDocuments: 'Lost',
           },
+          walesDocs_HasEnergyPerformanceCertificate: 'NO',
+          walesDocs_NoEpcReason: 'Not issued',
+          walesDocs_HasGasSafetyReport: 'NO',
+          walesDocs_NoGasReportReason: 'No gas supply',
+          walesDocs_HasElectricalInstallationConditionReport: 'NO',
+          walesDocs_NoEicrReason: 'Not inspected',
+          welshCompliance: { ...WALES_LANDLORD_ANSWERS },
+          noticeServed: undefined,
+          walesNoticeServed: 'Yes',
+          notice_NoticeType: undefined,
+          walesTypeOfNoticeServed: 'Form RHW20',
+          documentsYouveUploaded: ['NOTICE_SERVED'],
+          confirmedSections: [...ALL_SECTION_CYAS, 'wales-documents-cya'],
         },
-      ],
-      additionalClaimantsConfirmed: 'YES',
-      tenancy: {
-        occupationContractType: 'STANDARD_CONTRACT',
-        tenancyStartDate: '2022-09-27',
-        tenancyAgreementAvailable: 'NO',
-        noTenancyAgreementReason: 'Lost',
-        hasEnergyPerformanceCertificate: 'NO',
-        noEnergyPerformanceCertificateReason: 'Not issued',
-        hasGasSafetyReport: 'NO',
-        noGasSafetyReportReason: 'No gas supply',
-        hasElectricalInstallationConditionReport: 'NO',
-        noElectricalInstallationConditionReason: 'Not inspected',
-        ...WALES_LANDLORD_ANSWERS,
-      },
-      notice: { ...COMPLETE_CLAIM.notice, noticeType: undefined, walesNoticeType: 'Form RHW20' },
-      otherInformation: { ...COMPLETE_CLAIM.otherInformation, uploadedDocumentChecklist: ['NOTICE_SERVED'] },
-      grounds: { hasRentArrearsGrounds: 'YES', walesDiscretionaryGrounds: ['RENT_ARREARS_S157'] },
-      confirmedSections: [...ALL_SECTION_CYAS, 'wales-documents-cya'],
-    });
+        { hasRentArrearsGrounds: 'YES', walesDiscretionaryGrounds: ['RENT_ARREARS_S157'] }
+      )
+    );
     const document = new JSDOM((await app.get(claimPath('check-your-answers'))).text).window.document;
     expect(
       [...document.querySelectorAll('.govuk-summary-card__title')].map(title => title.textContent?.trim())
@@ -455,14 +450,11 @@ describe('the final check your answers page, submit and pay', () => {
       app = await bootMakeAClaim();
       givenClaim({
         ...COMPLETE_CLAIM,
-        tenancy: {
-          ...COMPLETE_CLAIM.tenancy,
-          tenancyAgreementAvailable: 'YES',
-          noTenancyAgreementReason: undefined,
-          tenancyAgreementDocuments: [
-            { id: 'd1', value: { document_filename: 'agreement.pdf', document_url: 'u', document_binary_url: 'b' } },
-          ],
-        },
+        tenancy_HasCopyOfTenancyLicence: 'YES',
+        tenancy_ReasonsForNoTenancyLicenceDocuments: undefined,
+        tenancy_TenancyLicenceDocuments: [
+          { id: 'd1', value: { document_filename: 'agreement.pdf', document_url: 'u', document_binary_url: 'b' } },
+        ],
       });
       const tenancy = await rowsOf(claimPath('tenancy-cya'));
       expect(tenancy.get('Can you upload a copy of the tenancy or licence agreement?')).toBe('Yes | agreement.pdf');
@@ -477,15 +469,12 @@ describe('the final check your answers page, submit and pay', () => {
       app = await bootMakeAClaim();
       givenClaim({
         ...ANSWERED_CLAIM,
-        notice: {
-          ...ANSWERED_CLAIM.notice,
-          noticeMethods: ['FIRST_CLASS_POST'],
-          postedDate: '2026-05-12',
-          noticeAvailable: 'YES',
-          noticeDocuments: [
-            { id: 'n1', value: { document_filename: 'notice.pdf', document_url: 'u', document_binary_url: 'b' } },
-          ],
-        },
+        notice_ServiceMethods: ['FIRST_CLASS_POST'],
+        notice_PostedDate: '2026-05-12',
+        notice_PrivateLandlordAbleToUploadDocument: 'YES',
+        notice_Documents: [
+          { id: 'n1', value: { document_filename: 'notice.pdf', document_url: 'u', document_binary_url: 'b' } },
+        ],
       });
       const rows = await rowsOf(claimPath('notice-cya'));
       expect(rows.get('When was the document posted?')).toBe('12 May 2026');
@@ -498,7 +487,7 @@ describe('the final check your answers page, submit and pay', () => {
         ...COMPLETE_CLAIM,
         defendants: [
           ...COMPLETE_CLAIM.defendants,
-          { value: { nameKnown: 'YES', firstName: 'Jo', lastName: 'Bloggs', addressSameAsProperty: 'YES' } },
+          { value: { nameKnown: 'YES', firstName: 'Jo', lastName: 'Bloggs', addressSameAsPossession: 'YES' } },
         ],
       });
       const document = new JSDOM((await app.get(claimPath('defendant-cya'))).text).window.document;
@@ -513,10 +502,10 @@ describe('the final check your answers page, submit and pay', () => {
   it('shows each answer pcs-api refused at submit, linked to the page that asks it', async () => {
     app = await bootMakeAClaim();
     givenClaim(SUBMITTABLE);
-    ccd.refuseSubmit = ['REQUIRED:claimant.address', 'REQUIRED:grounds.groundReasons.GROUND_14'];
+    ccd.refuseSubmit = ['REQUIRED:claimant.address', 'REQUIRED:plAssuredReasons_Ground14'];
     const refused = await app.post(claimPath('check-your-answers'), SIGNED);
     expect(refused.location).toBe(
-      `${claimPath('check-your-answers')}?submitError=${encodeURIComponent('REQUIRED:claimant.address,REQUIRED:grounds.groundReasons.GROUND_14')}`
+      `${claimPath('check-your-answers')}?submitError=${encodeURIComponent('REQUIRED:claimant.address,REQUIRED:plAssuredReasons_Ground14')}`
     );
     const page = new JSDOM((await app.get(refused.location as string)).text).window.document;
     const links = [...page.querySelectorAll('.govuk-error-summary a')].map(link => [
@@ -535,13 +524,35 @@ describe('the final check your answers page, submit and pay', () => {
     ]);
   });
 
+  it('shows a date pcs-api refused as not in the past with the message of the page that asks it', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(SUBMITTABLE);
+    ccd.refuseSubmit = ['NOT_IN_PAST:notice_PostedDate', 'NOT_IN_PAST:tenancy_TenancyLicenceDate'];
+    const refused = await app.post(claimPath('check-your-answers'), SIGNED);
+    const page = new JSDOM((await app.get(refused.location as string)).text).window.document;
+    const links = [...page.querySelectorAll('.govuk-error-summary a')].map(link => [
+      link.textContent?.trim(),
+      link.getAttribute('href'),
+    ]);
+    expect(links).toEqual([
+      [
+        'The date the notice was posted must be today or in the past',
+        `${claimPath('notice-method')}?returnTo=check-your-answers`,
+      ],
+      [
+        'The date the tenancy or licence began must be today or in the past',
+        `${claimPath('tenancy-start-date')}?returnTo=check-your-answers`,
+      ],
+    ]);
+  });
+
   it('keeps the statement of truth on Save for later', async () => {
     app = await bootMakeAClaim();
     givenClaim(SUBMITTABLE);
     await app.post(claimPath('check-your-answers'), { ...SIGNED, action: 'saveForLater' });
-    expect(storedClaim().submission).toMatchObject({
-      statementOfTruthAgreed: 'YES',
-      statementOfTruthFullName: 'Billy Wright',
+    expect(storedClaim().statementOfTruth).toMatchObject({
+      agreementClaimant: ['BELIEVE_TRUE'],
+      fullNameParty: 'Billy Wright',
     });
     expect(ccd.submissions).toEqual([]);
   });
@@ -575,14 +586,14 @@ describe('the final check your answers page, submit and pay', () => {
   });
 
   describe('back from GOV.UK Pay', () => {
-    const FEE = { submission: { serviceRequestReference: 'SR-1', feeAmount: '40400' } };
+    const FEE = { serviceRequestReference: 'SR-1', feeAmount: '40400' };
     const SUBMITTED = 'PENDING_CASE_ISSUED';
 
     it('shows the claim submitted once the card payment went through, and never offers the fee again', async () => {
       app = await bootMakeAClaim();
-      givenClaim(FEE, SUBMITTED);
+      givenClaim({}, SUBMITTED, FEE);
       await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
-      const back = await app.get('/payment/return/internal-1/confirmation');
+      const back = await app.get(payReturnPath());
       expect(back.location).toBe(`/case/${CASE_REFERENCE}/claim-submitted?status=success`);
       const page = text((await app.get(back.location as string)).text);
       expect(page).toContain('Your payment was successful');
@@ -596,7 +607,7 @@ describe('the final check your answers page, submit and pay', () => {
       'does not show %s to a user who did not make the claim',
       async path => {
         app = await bootMakeAClaim();
-        givenClaim(FEE, 'CASE_ISSUED');
+        givenClaim({}, 'CASE_ISSUED', FEE);
         ccd.storedCaseIsTheirs = false;
 
         expect((await app.get(path)).status).toBe(404);
@@ -605,7 +616,7 @@ describe('the final check your answers page, submit and pay', () => {
 
     it('starts no payment for a user who did not make the claim', async () => {
       app = await bootMakeAClaim();
-      givenClaim(FEE, 'CASE_ISSUED');
+      givenClaim({}, 'CASE_ISSUED', FEE);
       ccd.storedCaseIsTheirs = false;
 
       expect((await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {})).status).toBe(404);
@@ -624,10 +635,10 @@ describe('the final check your answers page, submit and pay', () => {
 
     it('says the payment is being processed while GOV.UK Pay has not finished it', async () => {
       app = await bootMakeAClaim();
-      givenClaim(FEE, SUBMITTED);
+      givenClaim({}, SUBMITTED, FEE);
       ccd.cardPaymentStatus = 'Initiated';
       await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
-      const back = await app.get('/payment/return/internal-1/confirmation');
+      const back = await app.get(payReturnPath());
       expect(back.location).toBe(`/case/${CASE_REFERENCE}/claim-submitted?status=pending`);
       expect(text((await app.get(back.location as string)).text)).toContain('Your payment is being processed');
       expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).location).toBe(
@@ -639,41 +650,119 @@ describe('the final check your answers page, submit and pay', () => {
       expect(ccd.cardPayments).toHaveLength(1);
     });
 
-    it('keeps an earlier payment when another is started, so its return is still recorded', async () => {
+    describe('with a payment started and not come back from', () => {
+      const OPEN_FOR_MS = 90 * 60 * 1000;
+      const startedAt = Date.parse('2026-12-16T10:00:00Z');
+      let now: jest.SpyInstance<number, []>;
+      beforeEach(() => {
+        now = jest.spyOn(Date, 'now').mockReturnValue(startedAt);
+      });
+      afterEach(() => now.mockRestore());
+
+      it('treats it as being processed, and starts no other, for as long as GOV.UK Pay keeps it open', async () => {
+        app = await bootMakeAClaim();
+        givenClaim({}, SUBMITTED, FEE);
+        await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
+        expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).location).toBe(
+          `/case/${CASE_REFERENCE}/claim-submitted`
+        );
+        expect(text((await app.get(`/case/${CASE_REFERENCE}/claim-submitted`)).text)).toContain(
+          'Your payment is being processed'
+        );
+        expect((await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {})).location).toBe(
+          `/case/${CASE_REFERENCE}/claim-submitted`
+        );
+        expect(ccd.cardPayments).toHaveLength(1);
+
+        now.mockReturnValue(startedAt + OPEN_FOR_MS);
+        expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).status).toBe(200);
+        expect((await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {})).location).toBe(
+          'https://card.payments.test/pay/1'
+        );
+        expect(ccd.cardPayments).toHaveLength(2);
+      });
+
+      it.each([
+        ['the earlier one first', [0, 1]],
+        ['the later one first', [1, 0]],
+      ])('matches each of two payments in flight to its own return, %s', async (_order, returns) => {
+        app = await bootMakeAClaim();
+        givenClaim({}, SUBMITTED, FEE);
+        await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
+        now.mockReturnValue(startedAt + OPEN_FOR_MS);
+        await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
+        expect(ccd.cardPayments).toHaveLength(2);
+        // The earlier payment, RC-1111, was cancelled; the later one, RC-1112, went through.
+        ccd.cardPaymentStatuses = { 'internal-earlier': 'Cancelled' };
+        const internalReferences = ['internal-earlier', 'internal-1'];
+        for (const index of returns) {
+          await app.get(payReturnPath(internalReferences[index], index));
+        }
+        const submitted = text((await app.get(`/case/${CASE_REFERENCE}/claim-submitted`)).text);
+        expect(submitted).toContain('Your payment was successful');
+        expect(submitted).toContain('Your payment reference number is RC-1112');
+        expect(submitted).not.toContain('RC-1111');
+        expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).location).toBe(
+          `/case/${CASE_REFERENCE}/claim-submitted`
+        );
+      });
+    });
+
+    it('treats a payment whose status cannot be read as being processed, and starts no other', async () => {
       app = await bootMakeAClaim();
-      givenClaim(FEE, SUBMITTED);
+      givenClaim({}, SUBMITTED, FEE);
       await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
-      await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
-      expect(ccd.cardPayments).toHaveLength(2);
-      const back = await app.get('/payment/return/internal-1/confirmation');
-      expect(back.location).toBe(`/case/${CASE_REFERENCE}/claim-submitted?status=success`);
-      expect(text((await app.get(back.location as string)).text)).toContain('Your payment was successful');
+      ccd.cardPaymentStatusFails = true;
+      await app.get(payReturnPath());
       expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).location).toBe(
         `/case/${CASE_REFERENCE}/claim-submitted`
       );
+      expect(text((await app.get(`/case/${CASE_REFERENCE}/claim-submitted`)).text)).toContain(
+        'Your payment is being processed'
+      );
+      expect((await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {})).location).toBe(
+        `/case/${CASE_REFERENCE}/claim-submitted`
+      );
+      expect(ccd.cardPayments).toHaveLength(1);
+    });
+
+    it('shows the payment reference as text, not markup', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({}, SUBMITTED, FEE);
+      ccd.cardPaymentReference = '<b>RC-1</b>';
+      await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
+      await app.get(payReturnPath());
+      const page = new JSDOM((await app.get(`/case/${CASE_REFERENCE}/claim-submitted`)).text).window.document;
+      const reference = [...page.querySelectorAll('p.govuk-body')].find(p =>
+        p.textContent?.includes('payment reference')
+      );
+      expect(reference?.querySelector('strong')?.textContent).toBe('<b>RC-1</b>');
+      expect(reference?.querySelector('b')).toBeNull();
     });
 
     it.each(['Failed', 'Error', 'Cancelled'])(
       'offers the payment again after a payment that came back %s',
       async status => {
         app = await bootMakeAClaim();
-        givenClaim(FEE, SUBMITTED);
+        givenClaim({}, SUBMITTED, FEE);
         ccd.cardPaymentStatus = status;
         await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
-        await app.get('/payment/return/internal-1/confirmation');
+        await app.get(payReturnPath());
         expect((await app.get(`/case/${CASE_REFERENCE}/claim-submitted`)).location).toBe(
-          `/case/${CASE_REFERENCE}/pay-claim-fee`
+          `/case/${CASE_REFERENCE}/pay-claim-fee?payment=failed`
         );
-        expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).status).toBe(200);
+        const pay = await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee?payment=failed`);
+        expect(pay.status).toBe(200);
+        expect(text(pay.text)).toContain('Your payment was not successful. You have not been charged. Try again.');
       }
     );
 
     it('offers the payment again after a declined card', async () => {
       app = await bootMakeAClaim();
-      givenClaim(FEE, SUBMITTED);
+      givenClaim({}, SUBMITTED, FEE);
       ccd.cardPaymentStatus = 'Failed';
       await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
-      const back = await app.get('/payment/return/internal-1/confirmation');
+      const back = await app.get(payReturnPath());
       expect(back.location).toBe(`/case/${CASE_REFERENCE}/pay-claim-fee?payment=failed`);
       const page = text((await app.get(back.location as string)).text);
       expect(page).toContain('Your payment was not successful');
@@ -704,12 +793,23 @@ describe('the final check your answers page, submit and pay', () => {
     expect(response.status).toBe(500);
   });
 
+  it('owes nothing on a claim with a Help with Fees reference, even when the case also shows a fee', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({}, 'CASE_ISSUED', {
+      serviceRequestReference: 'SR-1',
+      feeAmount: '40400',
+      helpWithFeesReference: 'HWF-A1B-23C',
+    });
+    expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).location).toBe(
+      `/case/${CASE_REFERENCE}/claim-submitted`
+    );
+    expect((await app.get(`/case/${CASE_REFERENCE}/claim-submitted`)).status).toBe(200);
+    expect(ccd.cardPayments).toEqual([]);
+  });
+
   it('never starts a second payment for a claim already paid', async () => {
     app = await bootMakeAClaim();
-    givenClaim(
-      { submission: { serviceRequestReference: 'SR-1', feeAmount: '40400', paymentStatus: 'PAID' } },
-      'CASE_ISSUED'
-    );
+    givenClaim({}, 'CASE_ISSUED', { serviceRequestReference: 'SR-1', feeAmount: '40400', paymentStatus: 'PAID' });
     expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).location).toBe(
       `/case/${CASE_REFERENCE}/claim-submitted`
     );
@@ -735,10 +835,10 @@ describe('build observation fixes', () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...COMPLETE_CLAIM,
-      submission: {
-        statementOfTruthAgreed: 'YES',
-        statementOfTruthFullName: 'Billy Wright',
-        statementOfTruthPosition: 'Director',
+      statementOfTruth: {
+        agreementClaimant: ['BELIEVE_TRUE'],
+        fullNameParty: 'Billy Wright',
+        positionParty: 'Director',
       },
     });
     const document = await page(claimPath('check-your-answers'));
@@ -753,10 +853,10 @@ describe('build observation fixes', () => {
 
   it('explains a declined card apart from other failed payments', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ submission: { serviceRequestReference: 'SR-1', feeAmount: '40400' } }, 'PENDING_CASE_ISSUED');
+    givenClaim({}, 'PENDING_CASE_ISSUED', { serviceRequestReference: 'SR-1', feeAmount: '40400' });
     ccd.cardPaymentStatus = 'Declined';
     await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
-    const back = await app.get('/payment/return/internal-1/confirmation');
+    const back = await app.get(payReturnPath());
     expect(back.location).toBe(`/case/${CASE_REFERENCE}/pay-claim-fee?payment=declined`);
     const declined = await page(back.location as string);
     expect(declined.body.textContent).toContain(
@@ -781,7 +881,7 @@ describe('build observation fixes', () => {
 
   it('shows no payment problem for a payment query it does not know', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ submission: { serviceRequestReference: 'SR-1', feeAmount: '40400' } }, 'PENDING_CASE_ISSUED');
+    givenClaim({}, 'PENDING_CASE_ISSUED', { serviceRequestReference: 'SR-1', feeAmount: '40400' });
     const shown = await page(`/case/${CASE_REFERENCE}/pay-claim-fee?payment=constructor`);
     expect(shown.title).not.toMatch(/^Error: /);
     expect(shown.querySelector('.govuk-error-summary')).toBeNull();
