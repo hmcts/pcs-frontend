@@ -6,6 +6,7 @@ import { answeredClaim, readClaim, saveClaimDraft } from './claimDraft';
 import { claimMappings } from './claimMapping';
 import { MAKE_A_CLAIM_JOURNEY, MAKE_A_CLAIM_ROUTE, flowConfig, taskListPath } from './flow.config';
 import { languageToggleFor } from './languageToggle';
+import { forgetStatementStartWhenUnused } from './rentStatementWarning';
 import {
   type ReturnToStep,
   cardsReturningTo,
@@ -29,7 +30,7 @@ export const caseReferenceOf = (req: Request): string => req.res?.locals.validat
 
 export const QUESTION_TEMPLATE = 'make-a-claim/templates/question.njk';
 
-type MakeAClaimStepConfig = Omit<FormBuilderConfig, 'journeyFolder' | 'flowConfig' | 'basePath' | 'stepDir'> & {
+export type MakeAClaimStepConfig = Omit<FormBuilderConfig, 'journeyFolder' | 'flowConfig' | 'basePath' | 'stepDir'> & {
   stepDir?: string;
   /** A page with nothing to answer: one Continue button and no Save for later. */
   interstitial?: boolean;
@@ -125,7 +126,7 @@ function pageTextForErrors(req: Request, formContent: BuiltFormContent): Record<
 }
 
 /** Pages with nothing to answer that a change must still show when it leads to them. */
-const SHOWN_AFTER_CHANGE = new Set(['notice-warning']);
+const SHOWN_AFTER_CHANGE = new Set(['notice-warning', 'you-need-to-apply-for-help-with-your-claim-fee']);
 
 /**
  * Whether a page counts as answered for a return from a change: pages with nothing to answer always do, except a
@@ -233,11 +234,16 @@ async function saveAnswers(req: Request, stepName: string, apply: (claim: Citize
   // The rent statement start date lives in the session, set as the answers are applied; a refused save undoes it.
   const remembered = req.session?.rentStatementPeriods;
   const claim = answeredClaim(req, apply);
-  await saveFromPage(req, claim, confirmationsAfterSave(readClaim(req), claim, stepName), () => {
+  const saved = readClaim(req);
+  const done = await saveFromPage(req, claim, confirmationsAfterSave(saved, claim, stepName), () => {
     if (req.session) {
       req.session.rentStatementPeriods = remembered;
     }
   });
+  // Only once the save went through: a failed one leaves the statement, and so its start date, as it was.
+  if (done) {
+    forgetStatementStartWhenUnused(req, saved, readClaim(req));
+  }
 }
 
 /**

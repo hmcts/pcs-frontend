@@ -6,9 +6,9 @@ import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 export const step: StepDefinition = createUploadStep(
   'upload-written-terms',
   __dirname,
-  claim => claim.tenancy?.writtenTermsDocuments,
+  claim => claim.welshCompliance?.writtenTermsDocuments,
   (claim, documents) => {
-    claim.tenancy = { ...claim.tenancy, writtenTermsDocuments: documents };
+    claim.welshCompliance = { ...claim.welshCompliance, writtenTermsDocuments: documents };
   },
   true
 );

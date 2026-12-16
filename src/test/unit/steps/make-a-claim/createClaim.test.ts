@@ -3,12 +3,14 @@ import type { Request } from 'express';
 import { CallbackRejectedError, HTTPError } from '../../../../main/HttpError';
 import { ccdCaseService } from '../../../../main/services/ccdCaseService';
 import {
+  NEED_HELP_WITH_FEES_URL,
   PROPERTY_COUNTRY_URL,
   PROPERTY_INELIGIBLE_URL,
   PROPERTY_NO_COURT_URL,
   createClaimFromStartAnswers,
   refusedClaimRedirect,
 } from '../../../../main/steps/make-a-claim/start/createClaim';
+import { HAVE_YOU_APPLIED_URL } from '../../../../main/steps/make-a-claim/start/flow.config';
 
 jest.mock('../../../../main/services/ccdCaseService', () => ({ ccdCaseService: { createPossessionClaim: jest.fn() } }));
 
@@ -31,6 +33,7 @@ const ELIGIBLE = {
     'property-postcode': 'lu1 1ab',
   },
   'who-is-claiming': { whoIsClaiming: 'MYSELF' },
+  'do-you-need-help-paying-the-fee': { helpWithFeesNeeded: 'no' },
 };
 
 const ELIGIBILITY = { claimantType: 'PRIVATE_LANDLORD', isTrespass: 'NO', whoIsClaiming: 'MYSELF' };
@@ -73,8 +76,63 @@ describe('createClaimFromStartAnswers', () => {
       citizenPossessionClaim: {
         propertyAddress: { AddressLine1: '15 Garden Drive', PostTown: 'Luton', PostCode: 'LU1 1AB' },
         eligibility: ELIGIBILITY,
+        helpWithFees: { needHwf: 'NO' },
       },
     });
+  });
+
+  it('creates the claim with the Help with Fees reference, in the format Help with Fees issues it', async () => {
+    create.mockResolvedValue({ id: 1777027600017761, data: {} });
+
+    await createClaimFromStartAnswers(
+      request({
+        ...ELIGIBLE,
+        'do-you-need-help-paying-the-fee': { helpWithFeesNeeded: 'yes' },
+        'have-you-already-applied-for-help-with-fees': {
+          alreadyAppliedForHwf: 'yes',
+          'alreadyAppliedForHwf.hwfReference': ' hwf a1b23c ',
+        },
+      })
+    );
+
+    expect(create.mock.calls[0][1].citizenPossessionClaim.helpWithFees).toEqual({
+      needHwf: 'YES',
+      appliedForHwf: 'YES',
+      hwfReference: 'HWF-A1B-23C',
+    });
+  });
+
+  it.each([
+    ['not answered whether they need help', {}, NEED_HELP_WITH_FEES_URL],
+    [
+      'needing help without saying whether they have applied',
+      { 'do-you-need-help-paying-the-fee': { helpWithFeesNeeded: 'yes' } },
+      HAVE_YOU_APPLIED_URL,
+    ],
+    [
+      'needing help and not having applied',
+      {
+        'do-you-need-help-paying-the-fee': { helpWithFeesNeeded: 'yes' },
+        'have-you-already-applied-for-help-with-fees': { alreadyAppliedForHwf: 'no' },
+      },
+      HAVE_YOU_APPLIED_URL,
+    ],
+    [
+      'giving a reference not in the Help with Fees format',
+      {
+        'do-you-need-help-paying-the-fee': { helpWithFeesNeeded: 'yes' },
+        'have-you-already-applied-for-help-with-fees': {
+          alreadyAppliedForHwf: 'yes',
+          'alreadyAppliedForHwf.hwfReference': '12345',
+        },
+      },
+      HAVE_YOU_APPLIED_URL,
+    ],
+  ])('asks the Help with Fees question again of a claimant %s', async (_case, helpWithFees, url) => {
+    const { 'do-you-need-help-paying-the-fee': _need, ...eligible } = ELIGIBLE;
+
+    await expect(createClaimFromStartAnswers(request({ ...eligible, ...helpWithFees }))).resolves.toBe(url);
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('says the property is in England when the claimant has said so for a cross-border postcode', async () => {

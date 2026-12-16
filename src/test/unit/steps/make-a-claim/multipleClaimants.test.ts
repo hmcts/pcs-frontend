@@ -30,7 +30,7 @@ const backUrlOf = async (citizenPossessionClaim: CitizenPossessionClaim, query: 
 
 describe('the Back link of the other claimants question', () => {
   it('is left to the journey the first time the question is asked', async () => {
-    expect(await backUrlOf({ claimant: { multipleClaimants: 'YES' } })).toBeUndefined();
+    expect(await backUrlOf({ claimant: {}, hasAdditionalClaimants: 'YES' })).toBeUndefined();
   });
 
   it("goes to the last additional claimant's text message page once a claimant has been added", async () => {

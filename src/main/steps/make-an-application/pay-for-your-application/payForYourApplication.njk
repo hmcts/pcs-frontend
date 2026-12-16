@@ -17,8 +17,14 @@
   <p class="govuk-body">{{ youWillBeRedirected }}</p>
   <p class="govuk-body">{{ govPayIsASecureService }}</p>
 
-  <a href="{{ paymentRedirectUrl }}" role="button" draggable="false" class="govuk-button" data-module="govuk-button">
-      {{ continueToPayment }}
-  </a>
+  <form method="post" action="{{ url }}" novalidate>
+    {{ govukButton({
+      text: continueToPayment,
+      preventDoubleClick: true,
+      attributes: { type: 'submit', name: 'action', value: 'continue' }
+    }) }}
+
+    {{ csrfProtection(csrfToken) }}
+  </form>
 
 {% endblock %}
