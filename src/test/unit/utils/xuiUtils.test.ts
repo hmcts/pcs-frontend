@@ -8,6 +8,7 @@ import {
   ValidationIssue,
   errorSummary,
   formatDateTime,
+  formatShortAddress,
   manageCaseDetailsUrl,
   mapXuiValidation,
   refusedXuiEvent,
@@ -235,6 +236,38 @@ describe('xuiUtils', () => {
       ['not a date', ''],
     ])('formats dateTime %s', (dateTime, expected) => {
       expect(formatDateTime(dateTime)).toBe(expected);
+    });
+  });
+
+  describe('formatShortAddress', () => {
+    it('returns undefined when address is undefined', () => {
+      expect(formatShortAddress(undefined)).toBeUndefined();
+    });
+
+    it('joins non-empty address parts with comma and space', () => {
+      expect(
+        formatShortAddress({
+          AddressLine1: '1 High Street',
+          AddressLine2: '',
+          AddressLine3: undefined,
+          PostTown: 'London',
+          County: '',
+          PostCode: 'E1 1AA',
+        })
+      ).toBe('1 High Street, London, E1 1AA');
+    });
+
+    it('should ignore address line 2, address line 3 and country', () => {
+      expect(
+        formatShortAddress({
+          AddressLine1: '1 High Street',
+          AddressLine2: '2nd Suburb',
+          AddressLine3: '3rd District',
+          PostTown: 'London',
+          County: 'UK',
+          PostCode: 'E1 1AA',
+        })
+      ).toBe('1 High Street, London, E1 1AA');
     });
   });
 });
