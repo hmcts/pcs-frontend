@@ -4,7 +4,6 @@ import type { TFunction } from 'i18next';
 import { CLAIMANT_ACCOUNT_URL } from '../../../constants/makeAClaimRoutes';
 import { formatCcdAddress } from '../../utils/ccdAddress';
 import { propertyAddressOf } from '../claimMapping';
-import { isWalesClaim } from '../conditions';
 import { MAKE_A_CLAIM_JOURNEY, MAKE_A_CLAIM_ROUTE, flowConfig } from '../flow.config';
 import { sharedPageContent } from '../formStep';
 import { makeAClaimSectionConfirmation } from '../sectionConfirmation';
@@ -32,18 +31,6 @@ const HELP_LINKS = [
 
 const stepNavigation = createStepNavigation(() => flowConfig);
 
-/**
- * Upload documents has no check your answers page, so only its page decides its status. Until that page is built it
- * counts as a question not yet answered, which shows the task as Available.
- */
-const uploadOtherDocuments: Partial<StepDefinition> = { name: 'upload-other-documents', isAnswered: () => false };
-const PAGES_NOT_YET_BUILT: Record<string, StepDefinition> = {
-  'upload-other-documents': uploadOtherDocuments as StepDefinition,
-};
-
-/** Sections whose pages for a property in Wales are not built, so a Wales claim cannot start them yet. */
-const NOT_YET_AVAILABLE_IN_WALES: readonly string[] = ['tenancyAndGrounds'];
-
 interface TaskListItem {
   title: { text: string };
   href?: string;
@@ -51,12 +38,7 @@ interface TaskListItem {
 }
 
 async function buildGroups(req: Request, t: TFunction) {
-  const statuses = await getAllSectionStatuses(
-    flowConfig,
-    { ...PAGES_NOT_YET_BUILT, ...stepRegistry },
-    req,
-    makeAClaimSectionConfirmation
-  );
+  const statuses = await getAllSectionStatuses(flowConfig, stepRegistry, req, makeAClaimSectionConfirmation);
   const caseId = req.res?.locals.validatedCase?.id;
   return MAKE_A_CLAIM_SECTION_GROUPS.map((group, index) => ({
     id: group.id,
@@ -66,10 +48,7 @@ async function buildGroups(req: Request, t: TFunction) {
       .filter(section => section.groupId === group.id)
       .filter(section => statuses.get(section.id) !== 'NOT_APPLICABLE')
       .map((section): TaskListItem => {
-        const status: SectionStatus =
-          NOT_YET_AVAILABLE_IN_WALES.includes(section.id) && isWalesClaim(req)
-            ? 'NOT_AVAILABLE_YET'
-            : (statuses.get(section.id) ?? 'AVAILABLE');
+        const status: SectionStatus = statuses.get(section.id) ?? 'AVAILABLE';
         const firstStep = status === 'NOT_AVAILABLE_YET' ? undefined : getFirstVisibleStep(section, flowConfig, req);
         return {
           title: { text: t(section.titleKey) },

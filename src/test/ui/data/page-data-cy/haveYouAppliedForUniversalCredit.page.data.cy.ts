@@ -13,7 +13,6 @@ export const haveYouAppliedForUniversalCredit = {
   pageSlug: `have-you-applied-for-universal-credit`,
   forExampleHiddenHintText: `Er enghraifft, 27 9 2022`,
   backLink: `Yn ôl`,
-  cymraegLink: `Cymraeg`,
   errorValidationHeader: `Mae yna broblem`,
   selectIfYouHaveErrorMessage: `Dewiswch os ydych chi wedi gwneud cais am Gredyd Cynhwysol`,
   enterTheDateYouAppliedErrorMessage: `Rhowch y dyddiad wnaethoch wneud cais am Gredyd Cynhwysol`,

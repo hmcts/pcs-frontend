@@ -15,6 +15,7 @@
 
 {% block head %}
   {{ super() }}
+  {% include "tagmanager/head.njk" %}
   {% include "webpack/css.njk" %}
   {% if isLegalRepresentative %}
     <link rel="stylesheet" href="/assets/ui-component-lib/ui-component-lib.css">
@@ -23,6 +24,8 @@
 
 
 {% block bodyStart %}
+  {% include "tagmanager/body.njk" %}
+  {% include "cookies-banner.njk" %}
 {% endblock %}
 
 {% block header %}
@@ -50,6 +53,7 @@
             }
           ],
           navigationLabel: t('navigationLabel', 'Service navigation'),
+          menuButtonText: t('menuButtonText', 'Menu'),
           navigationClasses: "pcs-service-navigation-wrapper"
         }) }}
       {% endblock %}
@@ -99,7 +103,7 @@
 {% endblock %}
 
 {% block footer %}
-  {{ pcsFooter(isLegalRepresentative, footerModel) }}
+  {{ pcsFooter(isLegalRepresentative, footerModel, t('footerContentLicence')) }}
 {% endblock %}
 
 {% block bodyEnd %}

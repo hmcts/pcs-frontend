@@ -6,6 +6,7 @@ import { answeredClaim, readClaim, saveClaimDraft } from './claimDraft';
 import { claimMappings } from './claimMapping';
 import { MAKE_A_CLAIM_JOURNEY, MAKE_A_CLAIM_ROUTE, flowConfig, taskListPath } from './flow.config';
 import { languageToggleFor } from './languageToggle';
+import { forgetStatementStartWhenUnused } from './rentStatementWarning';
 import {
   type ReturnToStep,
   cardsReturningTo,
@@ -29,7 +30,7 @@ export const caseReferenceOf = (req: Request): string => req.res?.locals.validat
 
 export const QUESTION_TEMPLATE = 'make-a-claim/templates/question.njk';
 
-type MakeAClaimStepConfig = Omit<FormBuilderConfig, 'journeyFolder' | 'flowConfig' | 'basePath' | 'stepDir'> & {
+export type MakeAClaimStepConfig = Omit<FormBuilderConfig, 'journeyFolder' | 'flowConfig' | 'basePath' | 'stepDir'> & {
   stepDir?: string;
   /** A page with nothing to answer: one Continue button and no Save for later. */
   interstitial?: boolean;
@@ -40,6 +41,11 @@ type MakeAClaimStepConfig = Omit<FormBuilderConfig, 'journeyFolder' | 'flowConfi
    * new defendant's address. By default it is.
    */
   keepsOwnRedirectOnReturn?: (req: Request) => boolean;
+  /**
+   * The page sets its own Back link even when reached from a summary page, as "cannot continue" does: Back goes to
+   * the answer that stopped the claim, not to the summary.
+   */
+  ownBackUrl?: boolean;
   /**
    * After a change from a summary page, the walk to the next unanswered page carries on past the Rent arrears
    * summary, as for a change to how often rent is paid, which opens the due day, weekday or interval asked after it.
@@ -119,8 +125,17 @@ function pageTextForErrors(req: Request, formContent: BuiltFormContent): Record<
   );
 }
 
-/** Whether a page counts as answered for a return from a change: pages with nothing to answer always do. */
+/** Pages with nothing to answer that a change must still show when it leads to them. */
+const SHOWN_AFTER_CHANGE = new Set(['notice-warning', 'you-need-to-apply-for-help-with-your-claim-fee']);
+
+/**
+ * Whether a page counts as answered for a return from a change: pages with nothing to answer always do, except a
+ * warning the change leads to.
+ */
 function stepIsAnswered(req: Request, stepName: string): boolean {
+  if (SHOWN_AFTER_CHANGE.has(stepName)) {
+    return false;
+  }
   const mapping = claimMappings[stepName];
   if (mapping?.isAnswered) {
     return mapping.isAnswered(readClaim(req), req);
@@ -269,11 +284,16 @@ async function saveAnswers(req: Request, stepName: string, apply: (claim: Citize
     keepSavedAnswers(req, refused, mapping.toForm(readClaim(req), req) as Record<string, unknown>);
   }
   const claim = answeredClaim(req, refused.length > 0 && !mapping?.toForm ? () => undefined : apply);
-  await saveFromPage(req, claim, confirmationsAfterSave(readClaim(req), claim, stepName), () => {
+  const saved = readClaim(req);
+  const done = await saveFromPage(req, claim, confirmationsAfterSave(saved, claim, stepName), () => {
     if (req.session) {
       req.session.rentStatementPeriods = remembered;
     }
   });
+  // Only once the save went through: a failed one leaves the statement, and so its start date, as it was.
+  if (done) {
+    forgetStatementStartWhenUnused(req, saved, readClaim(req));
+  }
 }
 
 /**
@@ -284,7 +304,13 @@ async function saveAnswers(req: Request, stepName: string, apply: (claim: Citize
 export function createMakeAClaimStep(config: MakeAClaimStepConfig): StepDefinition {
   const mapping = claimMappings[config.stepName];
   const sectionCya = isSectionCya(config.stepName) ? config.stepName : undefined;
-  const { redirectWhen, keepsOwnRedirectOnReturn: keepsOwnRedirect, walksPastRentSummary, ...stepConfig } = config;
+  const {
+    redirectWhen,
+    keepsOwnRedirectOnReturn: keepsOwnRedirect,
+    ownBackUrl,
+    walksPastRentSummary,
+    ...stepConfig
+  } = config;
   const keepsOwnRedirectOnReturn = keepsOwnRedirect ?? (sectionCya ? () => false : undefined);
   const ownRedirectAfterPost =
     config.resolveRedirectAfterPost ??
@@ -321,7 +347,7 @@ export function createMakeAClaimStep(config: MakeAClaimStepConfig): StepDefiniti
         ...(config.extendGetContent ? await config.extendGetContent(req, formContent) : {}),
       };
       const returnTo = returnToOf(req);
-      if (returnTo && returnTo !== config.stepName) {
+      if (returnTo && returnTo !== config.stepName && !ownBackUrl) {
         content.backUrl = getStepUrl(returnTo, flowConfig, caseReferenceOf(req));
       }
       if (isReturnToStep(config.stepName) && Array.isArray(content.cards)) {

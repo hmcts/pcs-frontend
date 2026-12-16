@@ -1,0 +1,30 @@
+{
+  "pageTitle": "What are your grounds for possession?",
+  "heading": "What are your grounds for possession?",
+  "paragraphs": [
+    "You may have already given the defendants notice of your intention to begin possession proceedings. If you have, you should have written the grounds you’re making your claim under. You should select these grounds here and select any extra grounds you’d like to add to your claim, if you need to.",
+    "<a class=\"govuk-link\" href=\"https://www.gov.uk/government/publications/grounds-for-possession-guidance-for-landlords-and-letting-agents\" target=\"_blank\" rel=\"noopener noreferrer\">More information about possession grounds (opens in new tab)</a>."
+  ],
+  "discretionary": {
+    "legend": "Discretionary grounds",
+    "hint": "Select all that apply"
+  },
+  "mandatory": {
+    "legend": "Mandatory grounds",
+    "hint": "If you make a claim on mandatory grounds, the court will accept your reasons for possession if they can be proven. Select all that apply."
+  },
+  "labels": {
+    "otherGroundsDetails": "Give details of your other grounds for possession"
+  },
+  "errors": {
+    "walesDiscretionaryGrounds": "Select at least one ground for possession",
+    "otherGroundsDetails": "Give details of your other grounds for possession",
+    "walesEstateManagementGrounds": "Select at least one estate management ground"
+  },
+  "fieldNames": {
+    "otherGroundsDetails": "The details of your other grounds"
+  },
+  "estateManagement": {
+    "legend": "Estate management grounds"
+  }
+}
