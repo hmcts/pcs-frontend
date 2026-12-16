@@ -141,6 +141,8 @@ export const flowConfig: JourneyFlowConfig = {
     'rent-statement-due': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'rent-statement-remove-payment': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'delete-rent-statement': { showCondition: REACHED_BY_REDIRECT_ONLY },
+    'delete-support-requests': { showCondition: REACHED_BY_REDIRECT_ONLY },
+    'your-support-not-changed': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'additional-claimant-type': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'additional-claimant-name': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'additional-claimant-organisation-name': { showCondition: REACHED_BY_REDIRECT_ONLY },

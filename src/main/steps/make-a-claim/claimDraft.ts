@@ -18,6 +18,7 @@ import {
   NOTICE_SERVED_METHOD_FIELDS,
   type NoticeMethod,
   OTHER_GROUND,
+  type ProofType,
   WALES_RENT_ARREARS_GROUNDS,
   type WelshCompliance,
   claimsRentArrears,
@@ -53,6 +54,9 @@ export function readClaim(req: Request): CitizenPossessionClaim {
 export function draftClaim(req: Request): CitizenPossessionClaim {
   return cloneDeep(readClaim(req));
 }
+
+/** Whether a way of proving the arrears is by a created rent statement. */
+export const proofUsesCreatedStatement = (proofType: ProofType): boolean => proofType === 'TABLE';
 
 /** Keeps only the rent history of the way chosen to prove the arrears. */
 function keepOnlyProof(claim: CitizenPossessionClaim): void {

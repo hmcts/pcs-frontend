@@ -2,13 +2,13 @@ import type { Request } from 'express';
 
 import { parseDraftVersion } from '../utils/buildDraftDefendantResponse';
 
-import { readClaim } from './claimDraft';
+import { normaliseClaim, proofUsesCreatedStatement, readClaim } from './claimDraft';
 import { flowConfig } from './flow.config';
 import { returnToOf, withReturnTo } from './returnTo';
 import { draftChangedUrl } from './submitErrors';
 
 import { getStepUrl } from '@modules/steps/flow';
-import type { CitizenPossessionClaim } from '@services/citizenPossessionClaim.interface';
+import { type CitizenPossessionClaim, claimsRentArrears } from '@services/citizenPossessionClaim.interface';
 
 /** The page warning that a created rent statement will be deleted. */
 export const DELETE_STATEMENT_STEP = 'delete-rent-statement';
@@ -117,4 +117,35 @@ export function warnBeforeClearingStatement(stepName: string): (req: Request) =>
 function withQuery(url: string, params: Record<string, string | undefined>): string {
   const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined) as [string, string][]);
   return `${url}?${query.toString()}`;
+}
+
+/**
+ * The remembered start date goes once the stored claim no longer uses a created rent statement, even if the date was
+ * remembered with no rows to show for it (as Save for later allows): the claim stopped or started claiming rent arrears, is now
+ * proved another way, or its created statement was deleted. An unanswered or deleted proof type alone keeps the date,
+ * as the statement may still be being created. Call it after the save went through, with the claim as stored.
+ */
+export function forgetStatementStartWhenUnused(
+  req: Request,
+  saved: CitizenPossessionClaim,
+  updated: CitizenPossessionClaim
+): void {
+  const caseId = req.res?.locals.validatedCase?.id;
+  const remembered = req.session?.rentStatementPeriods;
+  if (!caseId || !req.session || !remembered?.[caseId]) {
+    return;
+  }
+  const before = normaliseClaim(saved);
+  const after = normaliseClaim(updated);
+  const proofType = after.rentArrears_ProofType;
+  // Stopped claiming arrears (which deletes the rent answers) or started again, so a date left over from before is
+  // never reused; or proof set to another way. A proof type merely deleted, as a change of rent frequency or payment
+  // pattern does, is none of those.
+  const arrearsClaimChanged = claimsRentArrears(before) !== claimsRentArrears(after);
+  const noLongerTable = arrearsClaimChanged || (proofType !== undefined && !proofUsesCreatedStatement(proofType));
+  const deleted = hasCreatedStatement(before) && !hasCreatedStatement(after);
+  if (noLongerTable || deleted) {
+    const { [caseId]: _forgotten, ...others } = remembered;
+    req.session.rentStatementPeriods = others;
+  }
 }
