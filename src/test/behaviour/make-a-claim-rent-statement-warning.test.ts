@@ -169,6 +169,55 @@ describe('warning before a created rent statement is deleted (HDPI-10518)', () =
     expect(storedClaim().rentStatement.rentHistoryTable).toBeUndefined();
   });
 
+  describe('the rent statement start date (HDPI-10601)', () => {
+    const START = {
+      'statementStart-day': '1',
+      'statementStart-month': '6',
+      'statementStart-year': '2026',
+    };
+    const startFields = async () => {
+      const page = await document(claimPath('statement-period'));
+      return ['day', 'month', 'year'].map(
+        part => page.querySelector<HTMLInputElement>(`input[name="statementStart-${part}"]`)?.value ?? ''
+      );
+    };
+    /** Creates a statement from the start date page, as the claimant does, so the date is the one they gave. */
+    async function createStatement() {
+      givenClaim({
+        ...ANSWERED_CLAIM,
+        rentArrears_ProofType: 'TABLE',
+        rentStatement: { ...ANSWERED_CLAIM.rentStatement, rentDueDay: 1 },
+      });
+      await app.post(claimPath('statement-period'), START);
+      expect(storedClaim().rentStatement.rentHistoryTable.length).toBeGreaterThan(0);
+      expect(await startFields()).toEqual(['1', '6', '2026']);
+    }
+
+    it('clears the start date with the statement, so creating one again starts empty', async () => {
+      app = await bootMakeAClaim();
+      await createStatement();
+      const post = await app.post(claimPath('arrears-proof'), { proofType: 'UPLOAD_STATEMENT' });
+      expect(post.location).toBe(warningPath('arrears-proof'));
+      const { action, body } = await confirmation(post.location!);
+      await app.post(action, body);
+      expect(storedClaim().rentStatement.rentHistoryTable).toBeUndefined();
+      await app.post(claimPath('arrears-proof'), { proofType: 'TABLE' });
+      expect(await startFields()).toEqual(['', '', '']);
+    });
+
+    it('keeps the start date when the claimant goes back from the warning', async () => {
+      app = await bootMakeAClaim();
+      await createStatement();
+      const post = await app.post(claimPath('arrears-proof'), { proofType: 'UPLOAD_STATEMENT' });
+      expect(post.location).toBe(warningPath('arrears-proof'));
+      const { page } = await confirmation(post.location!);
+      expect(page.querySelector('form a.govuk-link')?.getAttribute('href')).toBe(claimPath('arrears-proof'));
+      await app.get(claimPath('arrears-proof'));
+      expect(storedClaim().rentStatement.rentHistoryTable.length).toBeGreaterThan(0);
+      expect(await startFields()).toEqual(['1', '6', '2026']);
+    });
+  });
+
   it('returns to check your answers after confirming a change made from there', async () => {
     app = await bootMakeAClaim();
     givenClaim(withStatement());

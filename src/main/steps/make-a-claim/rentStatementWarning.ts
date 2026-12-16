@@ -2,7 +2,7 @@ import type { Request } from 'express';
 
 import { parseDraftVersion } from '../utils/buildDraftDefendantResponse';
 
-import { readClaim } from './claimDraft';
+import { normaliseClaim, proofUsesCreatedStatement, readClaim } from './claimDraft';
 import { flowConfig } from './flow.config';
 import { returnToOf, withReturnTo } from './returnTo';
 import { draftChangedUrl } from './submitErrors';
@@ -117,4 +117,31 @@ export function warnBeforeClearingStatement(stepName: string): (req: Request) =>
 function withQuery(url: string, params: Record<string, string | undefined>): string {
   const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined) as [string, string][]);
   return `${url}?${query.toString()}`;
+}
+
+/**
+ * The remembered start date goes once the stored claim no longer uses a created rent statement: its created
+ * statement was deleted, or the claim is proved another way, even if the date was remembered with no rows to show
+ * for it (as Save for later allows). An unanswered proof type keeps the date, as the statement may still be being
+ * created. Call it after the save went through, with the claim as stored.
+ */
+export function forgetStatementStartWhenUnused(
+  req: Request,
+  saved: CitizenPossessionClaim,
+  updated: CitizenPossessionClaim
+): void {
+  const caseId = req.res?.locals.validatedCase?.id;
+  const remembered = req.session?.rentStatementPeriods;
+  if (!caseId || !req.session || !remembered?.[caseId]) {
+    return;
+  }
+  const after = normaliseClaim(updated);
+  const proofType = after.rentArrears_ProofType;
+  const noArrearsAnswers = !Object.keys(after).some(key => key.startsWith('rentArrears_'));
+  const noLongerTable = noArrearsAnswers || (proofType !== undefined && !proofUsesCreatedStatement(proofType));
+  const deleted = hasCreatedStatement(normaliseClaim(saved)) && !hasCreatedStatement(after);
+  if (noLongerTable || deleted) {
+    const { [caseId]: _forgotten, ...others } = remembered;
+    req.session.rentStatementPeriods = others;
+  }
 }
