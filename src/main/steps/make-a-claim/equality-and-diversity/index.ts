@@ -6,9 +6,12 @@ import { equalityQuestionsOpen, startClaimantPcq } from '../handOffs';
 import { createInterstitialStep } from '../interstitialStep';
 import { returnToOf } from '../returnTo';
 
+import { Logger } from '@modules/logger';
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
+
+const logger = Logger.getLogger('makeAClaimEqualityAndDiversity');
 
 /** Whether the questions are open, asked once for a render: the guard stores it for the page content. */
 const OPEN_KEY = 'equalityQuestionsOpen';
@@ -45,9 +48,19 @@ export const step: StepDefinition = createInterstitialStep('equality-and-diversi
     if (choice === 'skip' && readClaim(req).equalityQuestionsChoice === 'CONTINUE') {
       return;
     }
-    const handOff = choice === 'continue' ? await startClaimantPcq(req) : null;
-    if (choice === 'continue' && !handOff) {
-      return;
+    let handOff: Awaited<ReturnType<typeof startClaimantPcq>> = null;
+    if (choice === 'continue') {
+      try {
+        handOff = await startClaimantPcq(req);
+      } catch (error) {
+        // The questionnaire is optional: when the hand-off cannot be built, carry on to the next page without
+        // recording a choice, rather than failing the claimant.
+        logger.error(`Failed to hand the claimant to PCQ for case ${caseReferenceOf(req)}`, error);
+        return;
+      }
+      if (!handOff) {
+        return;
+      }
     }
     // As respond to a claim does, the PCQ id is reserved before the hand-off, as PCQ files the answers under it. The
     // questions are recorded as answered only once PCQ sends the claimant back.

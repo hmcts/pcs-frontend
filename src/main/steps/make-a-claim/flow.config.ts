@@ -64,6 +64,7 @@ export const flowConfig: JourneyFlowConfig = {
     'remove-defendant',
     'remove-claimant',
     'cannot-continue',
+    'your-support-error',
     // Asked before the claim exists; here to correct the claim's answers from check your answers, or to answer them on
     // a claim started before they were asked first.
     'do-you-need-help-paying-the-fee',
@@ -150,6 +151,7 @@ export const flowConfig: JourneyFlowConfig = {
     'remove-defendant': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'remove-claimant': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'cannot-continue': { showCondition: REACHED_BY_REDIRECT_ONLY },
+    'your-support-error': { showCondition: REACHED_BY_REDIRECT_ONLY },
   },
 };
 

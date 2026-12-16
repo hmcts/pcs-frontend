@@ -117,6 +117,7 @@ import { step as writtenTermsServed } from './written-terms-served';
 import { step as youNeedToApplyForHelpWithYourClaimFee } from './you-need-to-apply-for-help-with-your-claim-fee';
 import { step as yourDetails } from './your-details';
 import { step as yourSupport } from './your-support';
+import { step as yourSupportError } from './your-support-error';
 
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 
@@ -234,6 +235,7 @@ export const stepRegistry: Record<string, StepDefinition> = {
   'other-reasons': otherReasons,
   'general-application': generalApplication,
   'your-support': yourSupport,
+  'your-support-error': yourSupportError,
   'equality-and-diversity': equalityAndDiversity,
   'language-used': languageUsed,
   'check-your-answers': checkYourAnswers,

@@ -844,7 +844,7 @@ export function otherInformationCard(req: Request): SummaryCard {
 }
 
 /** The support the claimant asked for through Your Support, one line for each request. */
-function supportCard(req: Request): SummaryCard {
+export function supportCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const requests = (readClaim(req).supportFlags?.details ?? [])
     .map(detail => detail.value)
@@ -861,7 +861,7 @@ function supportCard(req: Request): SummaryCard {
  * recorded choice the card is left out while PCQ cannot take them (the questions are skipped); the Change link is only
  * there while the questions are still open.
  */
-async function equalityCard(req: Request, ctx: CardContext): Promise<SummaryCard[]> {
+export async function equalityCard(req: Request, ctx: CardContext): Promise<SummaryCard[]> {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const claim = readClaim(req);
   const choice = claim.equalityQuestionsChoice;
@@ -882,7 +882,7 @@ async function equalityCard(req: Request, ctx: CardContext): Promise<SummaryCard
   return [{ id: 'equality', title: t('makeAClaim:summary.cards.equality'), rows }];
 }
 
-function languageUsedCard(req: Request): SummaryCard {
+export function languageUsedCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const rows = new CardBuilder(req, t)
     .add('language-used', 'languageUsed', valueOf(t, 'languageUsed', readClaim(req).languageUsed))
@@ -912,7 +912,7 @@ function propertyCard(req: Request): SummaryCard {
 
 /** Answers that cost a call to work out, asked for at most once while the cards are built. */
 interface CardContext {
-  /** Whether the equality questions are still open to the claimant; no health check once PCQ was handed off. */
+  /** Whether the equality questions are still open to the claimant; no health check once PCQ is completed (CONTINUE). */
   equalityOpen: (claim: CitizenPossessionClaim) => Promise<boolean>;
 }
 
