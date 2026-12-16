@@ -1215,6 +1215,53 @@ describe('the hand-off to the PCQ equality questions', () => {
     });
   });
 
+  describe('Back from the language used page', () => {
+    const backFromLanguageUsed = async () =>
+      new JSDOM((await app.get(claimPath('language-used'))).text).window.document
+        .querySelector('.govuk-back-link')
+        ?.getAttribute('href') ?? '';
+
+    it('returns a claimant who skipped to the equality questions, which offers them again', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim(CLAIM);
+      const skipped = await app.post(claimPath('equality-and-diversity'), { choice: 'skip' });
+      expect(skipped.location).toBe(`${claimPath('language-used')}?nav=1`);
+      const back = await backFromLanguageUsed();
+      expect(back).toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
+      const page = await app.get(back);
+      expect(page.status).toBe(200);
+      expect(buttons(page.text)).toEqual(['Continue to the questions', 'I do not want to answer these questions']);
+    });
+
+    it('does not offer the questions again to a claimant who completed them', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim({ ...CLAIM, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
+      const back = await backFromLanguageUsed();
+      expect(back).not.toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
+      expect(back).toMatch(new RegExp(`^${claimPath('your-support')}`));
+      expect((await app.get(claimPath('equality-and-diversity'))).location).toBe(claimPath('language-used'));
+    });
+
+    it('records the answers once when a claimant who skipped goes back and answers them', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim(CLAIM);
+      await app.post(claimPath('equality-and-diversity'), { choice: 'skip' });
+      const back = await backFromLanguageUsed();
+      const answered = await app.post(back, { choice: 'continue' });
+      const pcqId = new URL(answered.location ?? '').searchParams.get('pcqId');
+      expect(pcqId).toBeTruthy();
+      expect((await app.get(`${claimPath('language-used')}?pcqReturn=1`)).location).toBe(claimPath('language-used'));
+      expect(equalityAnswers()).toEqual({ equalityQuestionsChoice: 'CONTINUE', pcqId });
+
+      await app.get(`${claimPath('language-used')}?pcqReturn=1`);
+      expect((await app.get(claimPath('equality-and-diversity'))).location).toBe(claimPath('language-used'));
+      expect((await app.post(claimPath('equality-and-diversity'), { choice: 'continue' })).location).toBe(
+        `${claimPath('language-used')}?nav=1`
+      );
+      expect(equalityAnswers()).toEqual({ equalityQuestionsChoice: 'CONTINUE', pcqId });
+    });
+  });
+
   it('does not record the questions as answered when the claimant leaves PCQ without finishing', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
     givenClaim(CLAIM);
