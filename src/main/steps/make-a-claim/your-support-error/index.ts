@@ -20,8 +20,11 @@ export const step: StepDefinition = createMakeAClaimStep({
   extendGetContent: async req => {
     const content = getStepTranslations(req) as Record<string, unknown>;
     const caseReference = caseReferenceOf(req);
-    // Your Support is optional, so the claimant can always carry on to the page after it
-    const carryOnUrl = await pageAfterSupport(req, readClaim(req), caseReference);
+    // Your Support is optional, so the claimant can always carry on: if the next page cannot be worked out, it is
+    // the language used page
+    const carryOnUrl = await pageAfterSupport(req, readClaim(req), caseReference).catch(() =>
+      getStepUrl('language-used', flowConfig, caseReference)
+    );
     // A function replacer, so the URL is taken literally and not read for $-patterns
     const carryOn = String(content.carryOn ?? '').replace('{{href}}', () => carryOnUrl);
     return {

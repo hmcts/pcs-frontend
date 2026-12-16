@@ -88,8 +88,8 @@ interface PcqHandOff {
 
 /**
  * The URL that sends the claimant to PCQ, with the id to record against the claim before they go, or null when the
- * questions are not offered. The questionnaire is optional, so the page that calls this carries the claimant on to the
- * next page when building the link throws.
+ * questions are not offered. The questionnaire is optional, so a caller must carry the claimant on to the next page when
+ * building the link throws, as the equality and diversity page does.
  */
 export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null> {
   const caseReference = req.res?.locals.validatedCase?.id;
