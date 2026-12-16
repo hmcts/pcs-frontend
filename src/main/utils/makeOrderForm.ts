@@ -547,6 +547,11 @@ export function orderFormModel(start: OrderStart, submission?: OrderFormSubmissi
     : hearing
       ? DEFAULT_ORDER_TYPE
       : WITHOUT_HEARING_ORDER_TYPE;
+  const withoutHearingNotice = !applications.length
+    ? 'own-initiative'
+    : applications.every(({ enforcementSuspension }) => enforcementSuspension)
+      ? 'none'
+      : 'without-notice';
   return {
     draft,
     draftOrderType: submission?.orderType ?? order.orderType ?? defaultOrderType,
@@ -572,14 +577,10 @@ export function orderFormModel(start: OrderStart, submission?: OrderFormSubmissi
     upcomingHearings: upcomingHearings(start, listedAtHearings(draft)),
     orderContext: orderContext(start, draft),
     // As the judges agreed: neither at a hearing or on applications to suspend enforcement, which are ordinarily on
-    // notice; without notice on other applications; otherwise the court's own initiative.
-    orderNoticeDefault: hearing
-      ? 'none'
-      : !applications.length
-        ? 'own-initiative'
-        : applications.every(({ enforcementSuspension }) => enforcementSuspension)
-          ? 'none'
-          : 'without-notice',
+    // notice; without notice on other applications; otherwise the court's own initiative. The page moves an answer
+    // the judge hasn't given themselves to the one for when they say the order is made (see make-order.ts).
+    orderNoticeDefault: hearing ? 'none' : withoutHearingNotice,
+    orderNoticeDefaultWithoutHearing: withoutHearingNotice,
     // A date to apply by is a working day, as are the page's quick dates for it.
     applyByDefault: daysFromToday(APPLY_BY_DAYS, DateTime.now(), start.bankHolidays),
     // A draft with no wording has nothing to add to the order.
