@@ -729,7 +729,10 @@ describe('saveClaimDraft', () => {
     });
     await expect(
       saveClaimDraft(request(), { draftVersion: 4, claimant: { firstName: 'This tab' } })
-    ).rejects.toMatchObject({ reasons: ['DRAFT_CHANGED'] });
+    ).rejects.toMatchObject({
+      reasons: ['DRAFT_CHANGED'],
+      storedClaim: { draftVersion: 5, claimant: { firstName: 'Other tab' } },
+    });
   });
 
   it('passes on any other failure without reading the claim again', async () => {

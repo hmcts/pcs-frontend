@@ -377,7 +377,10 @@ export function draftChangedUrl(caseId: string, stepName?: string, claim?: Citiz
   const section = stepName ? flowConfig.sections?.find(candidate => candidate.steps.includes(stepName)) : undefined;
   const sectionCya =
     (stepName ? REMOVE_PAGE_SUMMARIES[stepName] : undefined) ??
-    (section && (!claim || SECTION_APPLIES[section.id]?.(claim) !== false)
+    (section &&
+    (!claim ||
+      (SECTION_APPLIES as Partial<Record<string, (claim: CitizenPossessionClaim) => boolean>>)[section.id]?.(claim) !==
+        false)
       ? SECTION_CYAS[section.id as keyof typeof SECTION_CYAS]
       : undefined);
   return `${getStepUrl(sectionCya ?? 'check-your-answers', flowConfig, caseId)}?submitError=${DRAFT_CHANGED}`;

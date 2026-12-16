@@ -46,6 +46,23 @@ describe('where a refused save sends the claimant (HDPI-10428)', () => {
       '/case/1/make-a-claim/defendant-cya?submitError=DRAFT_CHANGED'
     );
   });
+
+  it('is the final check your answers page when the claim another tab saved leaves the section out', async () => {
+    const stored = { claimDueToRentArrears: 'No' };
+    jest
+      .mocked(saveClaimDraft)
+      .mockRejectedValueOnce(Object.assign(new CallbackRejectedError(['DRAFT_CHANGED'], 422), { storedClaim: stored }));
+    const redirect = jest.fn();
+    const req = {
+      originalUrl: '/case/1/make-a-claim/rent-amount',
+      res: {
+        locals: { validatedCase: { id: '1', data: { citizenPossessionClaim: { claimDueToRentArrears: 'Yes' } } } },
+        redirect,
+      },
+    } as unknown as Request;
+    await saveFromPage(req, {}, []);
+    expect(redirect.mock.calls[0][1]).toBe('/case/1/make-a-claim/check-your-answers?submitError=DRAFT_CHANGED');
+  });
 });
 
 describe('Save for later with an answer the page would refuse (HDPI-10429)', () => {

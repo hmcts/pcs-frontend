@@ -1,5 +1,6 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 
+import type { CallbackRejectedError } from '../../HttpError';
 import { parseDraftVersion } from '../utils/buildDraftDefendantResponse';
 
 import { answeredClaim, readClaim, saveClaimDraft } from './claimDraft';
@@ -201,7 +202,12 @@ export async function saveFromPage(
     onRefused?.();
     req.res?.redirect(
       303,
-      draftChangedUrl(caseReferenceOf(req), stepNameOfUrl(req.originalUrl ?? req.path ?? ''), readClaim(req))
+      draftChangedUrl(
+        caseReferenceOf(req),
+        stepNameOfUrl(req.originalUrl ?? req.path ?? ''),
+        // The claim as the other tab left it, when the refusal found it, else as this request loaded it
+        ((error as CallbackRejectedError).storedClaim as CitizenPossessionClaim | undefined) ?? readClaim(req)
+      )
     );
     return false;
   }

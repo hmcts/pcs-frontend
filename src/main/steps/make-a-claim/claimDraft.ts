@@ -613,6 +613,7 @@ export async function saveClaimDraft(
       dropsAnswers(answersOf(claim), answersOf(normalised)) ||
       !isEqual(answersOf(stored), answersOf(normalised))
     ) {
+      error.storedClaim = stored;
       throw error;
     }
     saved = stored;

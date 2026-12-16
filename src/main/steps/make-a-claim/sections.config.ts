@@ -16,10 +16,10 @@ export const MAKE_A_CLAIM_SECTION_GROUPS = [
 ] as const;
 
 /** Whether a section applies to the claim as saved, for the sections that do not always. */
-export const SECTION_APPLIES: Partial<Record<string, (claim: CitizenPossessionClaim) => boolean>> = {
-  rentArrears: claim => claimsRentArrears(claim),
-  walesDocuments: claim => isWalesClaimData(claim),
-};
+export const SECTION_APPLIES = {
+  rentArrears: (claim: CitizenPossessionClaim) => claimsRentArrears(claim),
+  walesDocuments: (claim: CitizenPossessionClaim) => isWalesClaimData(claim),
+} as const satisfies Partial<Record<keyof typeof SECTION_CYAS, (claim: CitizenPossessionClaim) => boolean>>;
 
 export const makeAClaimSections: readonly SectionConfig[] = [
   {
@@ -129,7 +129,7 @@ export const makeAClaimSections: readonly SectionConfig[] = [
       'delete-rent-statement',
       'arrears-cya',
     ],
-    isApplicable: async (req: Request) => SECTION_APPLIES.rentArrears!(readClaim(req)),
+    isApplicable: async (req: Request) => SECTION_APPLIES.rentArrears(readClaim(req)),
   },
   {
     id: 'circumstances',
@@ -163,7 +163,7 @@ export const makeAClaimSections: readonly SectionConfig[] = [
       'eicr-method',
       'wales-documents-cya',
     ],
-    isApplicable: async (req: Request) => SECTION_APPLIES.walesDocuments!(readClaim(req)),
+    isApplicable: async (req: Request) => SECTION_APPLIES.walesDocuments(readClaim(req)),
   },
   {
     id: 'uploadDocuments',
