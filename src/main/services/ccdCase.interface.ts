@@ -323,6 +323,10 @@ export interface CcdCaseData {
   notice_EmailSentDateTime?: string;
   notice_OtherElectronicDateTime?: string;
   notice_OtherDateTime?: string;
+  notice_HandedOverDate?: string;
+  notice_EmailSentDate?: string;
+  notice_OtherElectronicDate?: string;
+  notice_OtherDate?: string;
   notice_ServiceMethod?: string;
   notice_PersonName?: string;
   notice_EmailAddress?: string;
