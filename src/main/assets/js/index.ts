@@ -13,6 +13,8 @@ import { initPostcodeSelection } from './postcode-select';
 import { initRedirectOnBack } from './redirect-on-back';
 import { initSessionTimeout } from './session-timeout';
 
+import { initWarrantReturn } from '@utils/warrantReturn';
+
 initClientErrorReporting();
 
 // The order editor is large, so only the make order and review pages load it.
@@ -34,6 +36,7 @@ initMultiFileUpload();
 initRedirectOnBack();
 initCounterClaimPaymentChoice();
 initOrderPanel();
+initWarrantReturn();
 
 if (document.querySelector('.cookie-banner, .cookie-preferences-form')) {
   trackCookiePreferences(cookieManager);
