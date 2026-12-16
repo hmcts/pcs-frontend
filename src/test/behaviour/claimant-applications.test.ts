@@ -52,29 +52,16 @@ describe('claimant dashboard: I want to...', () => {
     expect(linkNamed(page, UPLOAD_LINK)).toBeDefined();
   });
 
-  it('offers them as soon as the claim is submitted, while it awaits its fee', async () => {
+  it('does not offer them while the claim awaits its fee, only the payment', async () => {
     app = await bootMakeAClaim();
     givenClaim(SUBMISSION, 'PENDING_CASE_ISSUED');
 
     const page = await pageOf(DASHBOARD);
 
-    expect(page.querySelector('aside h2')?.textContent).toBe('I want to...');
-    expect(linkNamed(page, GENERAL_APPLICATION_LINK)?.getAttribute('href')).toBe(MAKE_AN_APPLICATION);
-    expect(linkNamed(page, UPLOAD_LINK)?.getAttribute('href')).toBe(UPLOAD_DOCUMENTS);
+    expect(page.querySelector('aside h2')?.textContent).toBe('Help and support');
+    expect(linkNamed(page, GENERAL_APPLICATION_LINK)).toBeUndefined();
+    expect(linkNamed(page, UPLOAD_LINK)).toBeUndefined();
     expect(linkNamed(page, 'Pay the claim fee')).toBeDefined();
-  });
-
-  it('opens both journeys while the claim awaits its fee, each with a way back to the claimant dashboard', async () => {
-    app = await bootMakeAClaim();
-    givenClaim(SUBMISSION, 'PENDING_CASE_ISSUED');
-
-    const application = await pageOf(MAKE_AN_APPLICATION);
-    const upload = await pageOf(UPLOAD_DOCUMENTS);
-
-    expect(application.querySelector('h1')?.textContent).toBe('Choose an application');
-    expect(linkNamed(application, 'Cancel')?.getAttribute('href')).toBe(DASHBOARD);
-    expect(upload.querySelector('h1')?.textContent).toBe('Upload additional documents');
-    expect(upload.querySelector('.govuk-back-link')?.getAttribute('href')).toBe(DASHBOARD);
   });
 
   it('shows the links in Welsh', async () => {
