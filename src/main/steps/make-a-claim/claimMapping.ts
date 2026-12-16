@@ -683,6 +683,11 @@ export const claimMappings: Record<string, StepMapping> = {
     fromForm: (claim, body) =>
       setNested(claim, 'helpWithFees', helpWithFees => {
         helpWithFees.needHwf = toYesNo(body.helpWithFeesNeeded);
+        // No help needed: whether they applied, and the reference, no longer apply, as the start journey drops them.
+        if (helpWithFees.needHwf === 'NO') {
+          delete helpWithFees.appliedForHwf;
+          delete helpWithFees.hwfReference;
+        }
       }),
     isAnswered: claim => claim.helpWithFees?.needHwf !== undefined,
   },

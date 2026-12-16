@@ -35,25 +35,11 @@ async function handlePaymentReturnConfirmation(req: Request, res: Response): Pro
     return res.status(401).render('error', { error: 'Authentication required' });
   }
 
-  // Only for a claim fee payment this session started for the case, which is the payment it is waiting on, and only
-  // its first return: an application fee on the same case also carries its case reference.
-  const caseReference = paymentSession.caseReference;
-  const claimFeePayment = caseReference
-    ? req.session.claimFeePayments?.[caseReference]?.find(
-        payment => payment.paymentReference === paymentSession.paymentReference
-      )
-    : undefined;
-  if (claimFeePayment && !claimFeePayment.internalReference) {
-    claimFeePayment.internalReference = internalPaymentReference;
-  }
-
   const defaultReturnPath = getDefaultReturnPath(paymentSession.caseReference);
 
   try {
     const statusResponse = await paymentService.getCardPaymentStatus(accessToken, internalPaymentReference);
-    const outcome = claimFeePayment
-      ? getClaimFeePaymentOutcome(statusResponse.status)
-      : getPaymentOutcome(statusResponse.status);
+    const outcome = getPaymentOutcome(statusResponse.status);
 
     const successRedirectUrl = paymentSession.successRedirectUrl || defaultReturnPath;
     const failureRedirectUrl = paymentSession.failureRedirectUrl || defaultReturnPath;

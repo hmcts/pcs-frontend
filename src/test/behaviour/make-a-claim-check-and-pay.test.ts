@@ -975,6 +975,30 @@ describe('Help with Fees for the claim fee', () => {
     );
   });
 
+  it.each([
+    ['on the way through the claim', ''],
+    ['from check your answers', '?returnTo=check-your-answers'],
+  ])(
+    'owes the fee after a change to not needing help %s, dropping the application and the reference',
+    async (_from, returnTo) => {
+      app = await bootMakeAClaim();
+      givenClaim(WITH_REFERENCE);
+
+      await app.post(`${claimPath('do-you-need-help-paying-the-fee')}${returnTo}`, { helpWithFeesNeeded: 'no' });
+      expect(storedClaim().helpWithFees).toEqual({ needHwf: 'NO' });
+
+      const submitted = await app.post(claimPath('check-your-answers'), SIGNED);
+      expect(submitted.location).toBe(`/case/${CASE_REFERENCE}/pay-claim-fee`);
+      expect(ccd.draftSaves.at(-1)).toMatchObject({
+        event_data: { citizenPossessionClaim: { helpWithFees: { needHwf: 'NO' } } },
+      });
+      expect(ccd.draftSaves.at(-1)?.event_data).not.toHaveProperty('citizenPossessionClaim.helpWithFees.hwfReference');
+      const pay = await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`);
+      expect(pay.status).toBe(200);
+      expect(text(pay.text)).toContain('£404.00');
+    }
+  );
+
   it('takes no fee when a reference was given: the claim is submitted, not sent to pay', async () => {
     app = await bootMakeAClaim();
     givenClaim(WITH_REFERENCE);
