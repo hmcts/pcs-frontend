@@ -59,6 +59,8 @@ interface CustomSessionData extends SessionData {
   >;
   // The private landlord claims pcs-api asked to be paid for when they were submitted, keyed by case reference.
   claimFeesRequired?: Record<string, boolean>;
+  // The last card payment started for an application fee on each case, keyed by case reference.
+  applicationFeePayments?: Record<string, string>;
   // The groups of the other grounds page "Others" was last ticked in, keyed by case reference.
   otherGroundsGroups?: Record<string, string[]>;
   destroy(callback: (err?: Error) => void): void;

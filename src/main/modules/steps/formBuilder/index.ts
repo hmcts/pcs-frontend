@@ -17,7 +17,7 @@ import { validateConfigInDevelopment } from './schema';
 import type { BuiltFormContent, FormBuilderConfig } from '@modules/steps/formBuilder/formFieldConfig.interface';
 import type { JourneyFlowConfig } from '@modules/steps/stepFlow.interface';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
-import { getDashboardUrl } from '@routes/dashboard';
+import { caseDashboardUrl } from '@utils/caseDashboardUrl';
 import { type UploadValidationOptions, bytesToMb, formatSizeForDisplay } from '@utils/documentUploadValidation';
 import { RELEASE_1_4_ENABLED } from '@utils/featureFlags';
 import { getLaunchDarklyFlag } from '@utils/getLaunchDarklyFlag';
@@ -175,7 +175,7 @@ export function createFormStep(config: FormBuilderConfig): StepDefinition {
         const dashboardUrl =
           typeof resultProps.dashboardUrl === 'string'
             ? resultProps.dashboardUrl
-            : getDashboardUrl(req.res?.locals.validatedCase?.id);
+            : caseDashboardUrl(req, req.res?.locals.validatedCase?.id);
         return {
           ...result,
           ccdId: req.res?.locals.validatedCase?.id,

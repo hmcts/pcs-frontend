@@ -57,6 +57,10 @@ export const ccd = {
   /** The service tokens the claim issue fee was asked with. */
   claimIssueFeeRequests: [] as (string | undefined)[],
   searches: [] as Record<string, unknown>[],
+  /** Whether CCD's case search fails rather than answering. */
+  searchFails: false,
+  /** The claims made against the signed-in citizen, as pcs-api lists them. */
+  claimsAgainst: [] as Record<string, unknown>[],
   /** The bodies CCD was sent when asked which case roles the citizen holds. */
   roleSearches: [] as Record<string, unknown>[],
   /** Whether CCD fails reporting the citizen's case roles. */
@@ -108,6 +112,9 @@ function ccdStub(): Express {
       ? res.status(ccd.claimIssueFee).json({ message: 'Unavailable' })
       : res.json(ccd.claimIssueFee);
   });
+  stub.get('/cases/citizen-claims', (_req: Request, res: Response) => {
+    res.json(ccd.claimsAgainst);
+  });
   stub.post('/case-users/search', (req: Request, res: Response) => {
     ccd.roleSearches.push(req.body);
     if (ccd.caseRolesFail) {
@@ -128,7 +135,13 @@ function ccdStub(): Express {
   });
   stub.post('/searchCases', (req: Request, res: Response) => {
     ccd.searches.push({ ctid: req.query.ctid, ...req.body });
-    res.json({ total: 0, cases: [] });
+    if (ccd.searchFails) {
+      return res.status(500).json({ message: 'Search unavailable' });
+    }
+    const state = req.body?.query?.bool?.filter?.[0]?.match?.state;
+    const inQuery = !state || ccd.stored?.state === state;
+    const cases = ccd.stored && inQuery ? [{ id: Number(CASE_REFERENCE), state: ccd.stored.state }] : [];
+    res.json({ total: cases.length, cases });
   });
   stub.post('/case-types/:caseType/cases', (req: Request, res: Response) => {
     ccd.createRequests.push(req.body);
@@ -360,6 +373,8 @@ export async function bootMakeAClaim(
   ccd.claimIssueFee = { amount: '404.00', code: 'FEE0412', version: 4 };
   ccd.claimIssueFeeRequests = [];
   ccd.searches = [];
+  ccd.searchFails = false;
+  ccd.claimsAgainst = [];
   ccd.storedCaseIsTheirs = true;
   ccd.caseRolesFail = false;
   ccd.roleSearches = [];
@@ -389,8 +404,11 @@ export async function bootMakeAClaim(
     { default: makeAClaimRoutes },
     { default: documentProxyRoutes },
     { default: paymentReturnRoutes },
+    { default: claimListRoutes },
+    { default: claimantDashboardRoutes },
     { default: viewDocumentsRoutes },
     { default: reasonableAdjustmentsCallbackRoutes },
+    { default: cancelUploadAdditionalDocumentsRoutes },
     middleware,
   ] = await Promise.all([
     import('../../main/modules/nunjucks'),
@@ -401,8 +419,11 @@ export async function bootMakeAClaim(
     import('../../main/routes/makeAClaim'),
     import('../../main/routes/documentProxy'),
     import('../../main/routes/paymentReturn'),
+    import('../../main/routes/claimList'),
+    import('../../main/routes/claimantDashboard'),
     import('../../main/routes/viewDocuments'),
     import('../../main/routes/makeAClaimReasonableAdjustmentsCallback'),
+    import('../../main/routes/cancelUploadAdditionalDocuments'),
     import('../../main/middleware'),
   ]);
   httpService.setToken('s2s-token', Date.now() + 60 * 60 * 1000);
@@ -467,8 +488,11 @@ export async function bootMakeAClaim(
   makeAClaimRoutes(app);
   documentProxyRoutes(app);
   paymentReturnRoutes(app);
+  claimListRoutes(app);
+  claimantDashboardRoutes(app);
   viewDocumentsRoutes(app);
   reasonableAdjustmentsCallbackRoutes(app);
+  cancelUploadAdditionalDocumentsRoutes(app);
   setupErrorHandlers(app, 'test');
   const server = await listen(app);
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

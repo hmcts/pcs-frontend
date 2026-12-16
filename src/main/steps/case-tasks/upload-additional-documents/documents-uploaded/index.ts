@@ -5,8 +5,8 @@ import { flowConfig } from '../flow.config';
 
 import { createGetController, createStepNavigation } from '@modules/steps';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
-import { getDashboardUrl } from '@routes/dashboard';
 import { getFlowConfigForJourney } from '@steps';
+import { caseDashboardUrl } from '@utils/caseDashboardUrl';
 
 const journeyName = 'uploadAdditionalDocuments';
 const stepName = 'documents-uploaded';
@@ -20,7 +20,7 @@ export const step: StepDefinition = {
   stepDir: __dirname,
   getController: () =>
     createGetController(templatePath, stepName, stepNavigation, (req: Request) => ({
-      dashboardUrl: getDashboardUrl(req.res?.locals.validatedCase?.id),
+      dashboardUrl: caseDashboardUrl(req, req.res?.locals.validatedCase?.id),
       backUrl: null,
       redirectOnBack: true,
     })),
