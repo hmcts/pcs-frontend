@@ -74,7 +74,7 @@ if (document.querySelector('.cookie-banner, .cookie-preferences-form')) {
         categoryName: 'essential',
         optional: false,
         matchBy: 'exact',
-        cookies: ['pcs_session', 'lang'],
+        cookies: ['pcs_session', '__Host-pcs_session', 'lang'],
       },
       {
         categoryName: 'apm',
