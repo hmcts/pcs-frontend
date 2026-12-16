@@ -1,0 +1,14 @@
+{
+  "pageTitle": "cyHave you served a copy of the energy performance certificate?",
+  "question": "cyHave you served a copy of the energy performance certificate?",
+  "labels": {
+    "noEnergyPerformanceServedReason": "cyExplain why you have not served a copy of the energy performance certificate."
+  },
+  "errors": {
+    "energyPerformanceServed": "cySelect whether you have served a copy of the energy performance certificate",
+    "noEnergyPerformanceServedReason": "cyExplain why you have not served a copy of the energy performance certificate"
+  },
+  "fieldNames": {
+    "noEnergyPerformanceServedReason": "cyYour reason for not serving the energy performance certificate"
+  }
+}

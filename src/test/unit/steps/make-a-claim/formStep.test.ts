@@ -1,8 +1,12 @@
 import type { NextFunction, Request, Response } from 'express';
 
-import { createMakeAClaimStep } from '../../../../main/steps/make-a-claim/formStep';
+import { CallbackRejectedError } from '../../../../main/HttpError';
+import { saveClaimDraft } from '../../../../main/steps/make-a-claim/claimDraft';
+import { createMakeAClaimStep, saveFromPage } from '../../../../main/steps/make-a-claim/formStep';
 
+import { getNextStep } from '@modules/steps/flow';
 import type { FormBuilderConfig } from '@modules/steps/formBuilder/formFieldConfig.interface';
+import type { CitizenPossessionClaim } from '@services/citizenPossessionClaim.interface';
 
 const post = jest.fn();
 let built: FormBuilderConfig | undefined;
@@ -16,6 +20,28 @@ jest.mock('@modules/steps', () => ({
   getTranslationFunction: () => (key: string) => key,
   getStepTranslations: () => ({}),
 }));
+jest.mock('@modules/steps/flow', () => ({
+  ...jest.requireActual('@modules/steps/flow'),
+  getNextStep: jest.fn(),
+}));
+jest.mock('../../../../main/steps/make-a-claim/claimDraft', () => ({
+  ...jest.requireActual('../../../../main/steps/make-a-claim/claimDraft'),
+  saveClaimDraft: jest.fn(),
+}));
+
+describe('a save refused because another tab saved first', () => {
+  it('undoes what the page changed in the session before redirecting, because ending the response saves the session', async () => {
+    jest.mocked(saveClaimDraft).mockRejectedValueOnce(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
+    const order: string[] = [];
+    const req = {
+      res: { locals: { validatedCase: { id: '1' } }, redirect: jest.fn(() => order.push('redirect')) },
+    } as unknown as Request;
+    const saved = await saveFromPage(req, {}, [], () => order.push('undo'));
+    expect(saved).toBe(false);
+    expect(order).toEqual(['undo', 'redirect']);
+  });
+});
+
 describe('a page that redirects requests it cannot be shown for', () => {
   const step = (redirect?: string) =>
     createMakeAClaimStep({ stepName: 'remove-defendant', fields: [], redirectWhen: () => redirect });
@@ -63,12 +89,95 @@ describe('the Back link of a page opened from a summary page', () => {
     expect(
       await backUrlOf({ index: '1', returnTo: 'defendant-cya' }, '/case/1/make-a-claim/defendant-name?index=1')
     ).toBe('/case/1/make-a-claim/defendant-cya');
+    expect(await backUrlOf({ returnTo: 'check-your-answers' }, '/own')).toBe('/case/1/make-a-claim/check-your-answers');
   });
 
   it('keeps the page’s own Back link without a returnTo it recognises, and on the summary page itself', async () => {
     expect(await backUrlOf({}, '/own')).toBe('/own');
     expect(await backUrlOf({ returnTo: 'https://example.com' }, '/own')).toBe('/own');
-    expect(await backUrlOf({ returnTo: 'check-your-answers' })).toBeUndefined();
+    expect(await backUrlOf({ returnTo: 'task-list' }, '/own')).toBe('/own');
     expect(await backUrlOf({ returnTo: 'claimant-cya' }, '/own', 'claimant-cya')).toBe('/own');
+  });
+});
+
+describe('the walk after a change from a summary page (HDPI-10524)', () => {
+  const afterChange = async (walksPastRentSummary: boolean, next: Record<string, string>) => {
+    jest.mocked(getNextStep).mockImplementation(async (_req, step) => next[step as string] ?? null);
+    createMakeAClaimStep({ stepName: 'rent-frequency', fields: [], walksPastRentSummary });
+    const req = {
+      query: { returnTo: 'rent-summary' },
+      session: { user: {} },
+      res: { locals: { validatedCase: { id: '1', data: { citizenPossessionClaim: {} } } } },
+    } as unknown as Request;
+    return built!.resolveRedirectAfterPost!(req);
+  };
+  const flow = {
+    'rent-frequency': 'rent-summary',
+    'rent-summary': 'rent-due-weekday',
+    'rent-due-weekday': 'arrears-cya',
+  };
+
+  it('stops at the Rent arrears summary unless the page walks past it', async () => {
+    expect(await afterChange(false, flow)).toBe('/case/1/make-a-claim/rent-summary');
+  });
+
+  it('carries on past the summary to the next question still to answer, keeping returnTo', async () => {
+    expect(await afterChange(true, flow)).toBe('/case/1/make-a-claim/rent-due-weekday?returnTo=rent-summary');
+  });
+
+  it('returns to the summary when nothing after it is left to answer', async () => {
+    expect(await afterChange(true, { 'rent-frequency': 'rent-summary', 'rent-summary': 'arrears-cya' })).toBe(
+      '/case/1/make-a-claim/rent-summary'
+    );
+  });
+});
+
+describe('the remembered rent statement start date when a save deleting the statement does not go through', () => {
+  const saveUploadingOver = async (failure?: Error) => {
+    createMakeAClaimStep({ stepName: 'arrears-proof', fields: [] });
+    // What pcs-api would hold were the save to go through, which the request is left holding either way, so that
+    // forgetting the date after a save that did not go through would show.
+    const stored = { rentArrears_ProofType: 'UPLOAD_STATEMENT' } as CitizenPossessionClaim;
+    const locals = { validatedCase: { id: '1', data: { citizenPossessionClaim: {} as CitizenPossessionClaim } } };
+    if (failure) {
+      jest.mocked(saveClaimDraft).mockRejectedValueOnce(failure);
+    } else {
+      jest.mocked(saveClaimDraft).mockImplementationOnce(async () => {
+        locals.validatedCase.data.citizenPossessionClaim = stored;
+      });
+    }
+    const session = { rentStatementPeriods: { '1': { statementStart: '2026-06-01' } } };
+    locals.validatedCase.data.citizenPossessionClaim = {
+      rentArrears_ProofType: 'TABLE',
+      rentStatement: { rentHistoryTable: [{ value: { periodStart: '2026-06-01' } }] },
+    } as CitizenPossessionClaim;
+    const req = {
+      body: { proofType: 'UPLOAD_STATEMENT' },
+      session,
+      res: { locals, redirect: jest.fn() },
+    } as unknown as Request;
+    if (failure) {
+      locals.validatedCase.data.citizenPossessionClaim = stored;
+    }
+    try {
+      await built!.beforeRedirect!(req);
+    } catch {
+      // the failure is the point of the test
+    }
+    return session.rentStatementPeriods;
+  };
+
+  it('is kept when the save fails for any other reason', async () => {
+    expect(await saveUploadingOver(new Error('pcs-api timed out'))).toEqual({ '1': { statementStart: '2026-06-01' } });
+  });
+
+  it('is kept when the save is refused because another tab saved first', async () => {
+    expect(await saveUploadingOver(new CallbackRejectedError(['DRAFT_CHANGED'], 422))).toEqual({
+      '1': { statementStart: '2026-06-01' },
+    });
+  });
+
+  it('is forgotten once the save goes through', async () => {
+    expect(await saveUploadingOver()).toEqual({});
   });
 });

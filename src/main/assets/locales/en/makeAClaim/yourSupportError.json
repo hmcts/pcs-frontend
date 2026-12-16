@@ -1,0 +1,7 @@
+{
+  "pageTitle": "Sorry, there is a problem with the service",
+  "heading": "Sorry, there is a problem with the service",
+  "paragraphs": ["There was a problem with the support questions. Try again."],
+  "carryOn": "You can also <a class=\"govuk-link\" href=\"{{href}}\">carry on with your claim without asking for support</a>.",
+  "tryAgainButton": "Try again"
+}

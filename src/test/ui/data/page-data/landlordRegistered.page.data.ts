@@ -9,7 +9,6 @@ export const landlordRegistered = {
   imNotSureRadioOption: `I’m not sure`,
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,
   selectIfYouAgreeWithLandlordsClaimRegisteredErrorMessage: `Select if you agree with the landlord’s claim to be registered`,
   feedbackLink: `feedback (opens in new tab)`,

@@ -1,0 +1,17 @@
+{
+  "pageTitle": "Do you need help paying the claim fee?",
+  "heading": "Do you need help paying the claim fee?",
+  "paragraphs": [
+    "You’ll see the claim fee before you pay.",
+    "You may be able to get help paying the fee if you (one or more of the following):"
+  ],
+  "bullets": ["are on certain benefits", "have little or no savings", "have low income"],
+  "question": "Do you need help paying the claim fee?",
+  "errors": {
+    "needHelpPayingFee": "Confirm whether you need help paying the fee"
+  },
+  "options": {
+    "yes": "I need help paying the fee",
+    "no": "I do not need help paying the fee"
+  }
+}

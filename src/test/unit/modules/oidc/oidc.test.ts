@@ -6,6 +6,7 @@ import {
   buildAuthorizationUrl,
   buildEndSessionUrl,
   calculatePKCECodeChallenge,
+  customFetch,
   discovery,
   fetchUserInfo,
   randomNonce,
@@ -25,6 +26,8 @@ jest.mock('../../../../main/utils/getLaunchDarklyFlag', () => ({
   getLaunchDarklyFlag: (...args: unknown[]) => mockGetLaunchDarklyFlag(...args),
 }));
 jest.mock('openid-client', () => ({
+  customFetch: Symbol('customFetch'),
+  allowInsecureRequests: jest.fn(),
   discovery: jest.fn(),
   randomPKCECodeVerifier: jest.fn(),
   randomNonce: jest.fn(),
@@ -170,7 +173,49 @@ describe('OIDCModule', () => {
     it('should successfully setup the OIDC client', async () => {
       await oidcModule['setupClient']();
 
-      expect(discovery).toHaveBeenCalledWith(expect.any(URL), 'test-client-id', 'test-secret', undefined, undefined);
+      expect(discovery).toHaveBeenCalledWith(
+        expect.any(URL),
+        'test-client-id',
+        'test-secret',
+        undefined,
+        expect.objectContaining({ [customFetch]: expect.any(Function) })
+      );
+    });
+
+    describe('reading the discovery document', () => {
+      const discoveryFetch = async () => {
+        await oidcModule['setupClient']();
+        return (discovery as jest.Mock).mock.calls[0][4][customFetch] as (
+          url: string,
+          options: object
+        ) => Promise<globalThis.Response>;
+      };
+
+      afterEach(() => jest.restoreAllMocks());
+
+      it('names the configured issuer when IDAM discovery names another', async () => {
+        jest.spyOn(global, 'fetch').mockResolvedValue(
+          new globalThis.Response(
+            JSON.stringify({
+              issuer: 'https://hmcts-access.aat.platform.hmcts.net/o',
+              token_endpoint: 'http://t/token',
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          )
+        );
+
+        const response = await (await discoveryFetch())('http://test-issuer/.well-known/openid-configuration', {});
+
+        expect(await response.json()).toEqual({ issuer: 'http://test-issuer/', token_endpoint: 'http://t/token' });
+        expect(response.headers.get('content-type')).toBe('application/json');
+      });
+
+      it('passes every other response through unchanged', async () => {
+        const tokenResponse = new globalThis.Response('{"access_token":"a"}', { status: 200 });
+        jest.spyOn(global, 'fetch').mockResolvedValue(tokenResponse);
+
+        expect(await (await discoveryFetch())('http://test-issuer/token', {})).toBe(tokenResponse);
+      });
     });
 
     it('should not allow insecure discovery for non-http issuers', () => {
@@ -370,6 +415,30 @@ describe('OIDCModule', () => {
         expect(mockRequest.session).not.toHaveProperty('codeVerifier');
         expect(mockRequest.session).not.toHaveProperty('nonce');
         expect(mockResponse.redirect).toHaveBeenCalledWith('/claims');
+      });
+
+      it('leaves out the unsigned iss parameter IDAM adds to the callback', async () => {
+        (authorizationCodeGrant as jest.Mock).mockResolvedValue({
+          access_token: 'test-token',
+          id_token: 'test-id-token',
+          claims: jest.fn().mockReturnValue({ sub: 'test-sub' }),
+        });
+        (fetchUserInfo as jest.Mock).mockResolvedValue({ email: 'test@example.com' });
+        mockRequest.originalUrl = '/oauth2/callback?code=test_code&iss=https%3A%2F%2Fhmcts-access.aat&client_id=c';
+        mockRequest.session = createMockSession({
+          codeVerifier: 'test-verifier',
+          save: jest.fn().mockImplementation(function (callback) {
+            callback(null);
+          }),
+        });
+
+        oidcModule.enableFor(mockApp);
+        const callbackHandler = (mockApp.get as jest.Mock).mock.calls[1][1];
+        await callbackHandler(mockRequest, mockResponse, mockNext);
+
+        const callbackUrl = (authorizationCodeGrant as jest.Mock).mock.calls[0][1] as URL;
+        expect(callbackUrl.searchParams.has('iss')).toBe(false);
+        expect(callbackUrl.searchParams.get('code')).toBe('test_code');
       });
 
       it('should redirect to returnTo URL when present', async () => {

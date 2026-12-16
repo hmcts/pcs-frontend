@@ -17,6 +17,7 @@ import {
   isExcludedClaim,
   isOtherTenancyClaim,
   isRegulatedClaim,
+  isWalesClaimData,
 } from '@services/citizenPossessionClaim.interface';
 
 export const reasonUrl = (req: Request, ground: string): string =>
@@ -30,7 +31,10 @@ function groundsStepOf(claim: CitizenPossessionClaim): string {
   if (isExcludedClaim(claim)) {
     return 'excluded-grounds';
   }
-  return isOtherTenancyClaim(claim) ? 'other-tenancy-grounds' : 'other-grounds';
+  if (isOtherTenancyClaim(claim)) {
+    return 'other-tenancy-grounds';
+  }
+  return isWalesClaimData(claim) ? 'wales-grounds' : 'other-grounds';
 }
 
 /** A ground that needs no reason, or was not chosen, has no reason page: go to the first that does, if any. */
@@ -50,13 +54,13 @@ function redirectForUnknownGround(req: Request): string | undefined {
 const LISTED_GROUND_LABEL = /^(.+) \(Ground ([^)]+)\)$/;
 
 /**
- * A listed ground as "ground 7B (no right to rent)", and a ground of an "Other" tenancy or contract as
+ * A listed ground as "ground 7B (no right to rent)", and a ground of an excluded or "Other" tenancy or contract as
  * "antisocial behaviour". A Wales ground keeps its full label.
  */
 function groundHeadingName(req: Request, ground: string): string {
   const claim = readClaim(req);
   const label = getTranslationFunction(req, ['makeAClaim', 'common'])(reasonGroundLabelKey(claim, ground));
-  if (isOtherTenancyClaim(claim)) {
+  if (isOtherTenancyClaim(claim) || isExcludedClaim(claim)) {
     return `${label.charAt(0).toLowerCase()}${label.slice(1)}`;
   }
   const listed = LISTED_GROUND_LABEL.exec(label);

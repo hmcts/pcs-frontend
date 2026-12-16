@@ -13,4 +13,5 @@ export * from './staffXuiRedirect';
 export * from './makeOrderFeature';
 export * from './formBody';
 export * from './citizenOnlyStepsAccess';
+export * from './analyticsConsent';
 export * from './makeAClaimFeature';

@@ -6,7 +6,7 @@
   can fill the date in one movement rather than selecting an option and then moving
   to a shared field. Typing in a row selects that row's radio (initOptionRows in
   make-order.ts), and only the selected option's date is read into the order, so only
-  its fields are marked required. Hidden legends keep every control named for assistive
+  it is marked required. Hidden legends keep every control named for assistive
   technology.
 #}
 {% from "govuk/components/error-message/macro.njk" import govukErrorMessage %}
@@ -30,15 +30,15 @@
   hearing comes back, or when a hearing the judge lists is.
 #}
 {% macro listing(prefix, legend, labels) %}
-  {# Only a specific date has a time; the other options are listed by the court. #}
+  {# Only a specific date can have a time; the other options are listed by the court. #}
   {% set specificTimeHtml %}
     {{ compact.text(prefix + "-specific-time", {
-      label: "Time of hearing",
+      label: "Time of hearing (optional)",
       hint: "For example, 10:30am or 14:30",
       classes: "govuk-input--width-5",
       formGroupClasses: "pcs-option-row__time",
       spellcheck: false,
-      optional: not draftChecked(prefix + "-when", "specific")
+      optional: true
     }) }}
   {% endset %}
 
@@ -62,8 +62,9 @@
 
   {# Days, hours and minutes, as HMC and List Assist take a hearing's duration. #}
   <div id="{{ prefix }}-time-estimate-group" class="govuk-form-group pcs-section-break">
-    <fieldset class="govuk-fieldset" role="group">
+    <fieldset class="govuk-fieldset" role="group" aria-describedby="{{ prefix }}-time-estimate-hint">
       <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Time estimate</legend>
+      <div id="{{ prefix }}-time-estimate-hint" class="govuk-hint">Not needed for the next available possession list</div>
       {% call compact.row() %}
         {% for part in ["days", "hours", "minutes"] %}
           {{ compact.text(prefix + "-time-estimate-" + part, {
@@ -79,13 +80,15 @@
   </div>
 
   <div id="{{ prefix }}-format-group" class="pcs-section-break">
-    {{ compact.checkboxes(prefix + "-format", {
-      legend: "Hearing format (optional)",
+    {{ compact.radios(prefix + "-format", {
+      legend: "Hearing format",
+      classes: "govuk-radios--small",
       default: "in-person",
       items: [
         { value: "in-person", text: "In person" },
         { value: "video", text: "Video hearing" },
-        { value: "telephone", text: "Telephone" }
+        { value: "telephone", text: "Telephone" },
+        { value: "none", text: "Not specified" }
       ]
     }) }}
   </div>
@@ -94,7 +97,7 @@
   {% for direction in [
     { value: "defence", text: "The Defendant must submit a defence" },
     { value: "counterclaim", text: "The Defendant must submit a defence and any counterclaim" },
-    { value: "claimant-reply", text: "The Claimant must submit a defence to the counterclaim and any reply" }
+    { value: "claimant-reply", text: "The Claimant must submit a defence to the counterclaim and any reply to the defence" }
   ] %}
     {% set directionItems = directionItems.concat([{
       value: direction.value,

@@ -1,0 +1,22 @@
+{
+  "pageTitle": "cyHow often should the defendant pay rent?",
+  "heading": "cyHow often should the defendant pay rent?",
+  "intervalLegend": "cyRent is due every",
+  "labels": {
+    "rentIntervalCount": "cyNumber",
+    "rentIntervalUnit": "cyInterval"
+  },
+  "options": {
+    "CHOOSE": "cyChoose interval",
+    "DAYS": "cyDays",
+    "WEEKS": "cyWeeks",
+    "MONTHS": "cyMonths",
+    "YEARS": "cyYears"
+  },
+  "errors": {
+    "rentIntervalCount": "cyEnter how often rent is due",
+    "rentIntervalCountInvalid": "cyEnter how often rent is due as a whole number from 1 to 999",
+    "rentIntervalUnit": "cySelect whether rent is due every number of days, weeks, months or years",
+    "tooManyPeriods": "cyThe rent statement would then cover more than {{limit}} rent periods. Change the start date to a later one first"
+  }
+}
