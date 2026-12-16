@@ -8,7 +8,7 @@ import { returnToOf, withReturnTo } from './returnTo';
 import { draftChangedUrl } from './submitErrors';
 
 import { getStepUrl } from '@modules/steps/flow';
-import { type CitizenPossessionClaim, RENT_FIELDS } from '@services/citizenPossessionClaim.interface';
+import { type CitizenPossessionClaim, claimsRentArrears } from '@services/citizenPossessionClaim.interface';
 
 /** The page warning that a created rent statement will be deleted. */
 export const DELETE_STATEMENT_STEP = 'delete-rent-statement';
@@ -119,13 +119,10 @@ function withQuery(url: string, params: Record<string, string | undefined>): str
   return `${url}?${query.toString()}`;
 }
 
-/** The arrears answers, as RENT_FIELDS has them without the rent itself, which a claim for other grounds may keep. */
-const ARREARS_FIELDS = RENT_FIELDS.filter(field => !field.startsWith('rentDetails_'));
-
 /**
  * The remembered start date goes once the stored claim no longer uses a created rent statement: its created
  * statement was deleted, or the claim is proved another way, even if the date was remembered with no rows to show
- * for it (as Save for later allows). An unanswered proof type keeps the date, as the statement may still be being
+ * for it (as Save for later allows), or the claim no longer claims rent arrears. An unanswered or deleted proof type keeps the date, as the statement may still be being
  * created. Call it after the save went through, with the claim as stored.
  */
 export function forgetStatementStartWhenUnused(
@@ -141,10 +138,9 @@ export function forgetStatementStartWhenUnused(
   const before = normaliseClaim(saved);
   const after = normaliseClaim(updated);
   const proofType = after.rentArrears_ProofType;
-  // The arrears answers were all deleted by this save (the claim stopped claiming arrears), not merely not given yet.
-  const hasArrearsAnswers = (claim: CitizenPossessionClaim) => ARREARS_FIELDS.some(field => claim[field] !== undefined);
-  const arrearsDeleted = hasArrearsAnswers(before) && !hasArrearsAnswers(after);
-  const noLongerTable = arrearsDeleted || (proofType !== undefined && !proofUsesCreatedStatement(proofType));
+  // Stopped claiming arrears (which deletes the rent answers), or proved another way. A proof type merely deleted, as
+  // a change of rent frequency or payment pattern does, keeps the date, as the statement is created again.
+  const noLongerTable = !claimsRentArrears(after) || (proofType !== undefined && !proofUsesCreatedStatement(proofType));
   const deleted = hasCreatedStatement(before) && !hasCreatedStatement(after);
   if (noLongerTable || deleted) {
     const { [caseId]: _forgotten, ...others } = remembered;

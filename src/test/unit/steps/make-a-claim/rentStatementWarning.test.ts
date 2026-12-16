@@ -118,18 +118,21 @@ describe('the rent statement deletion warning', () => {
         session: { rentStatementPeriods },
       }) as unknown as Request;
     const remembered = { '1234': { statementStart: '2026-06-01' }, '5678': { statementStart: '2026-01-01' } };
-    const deleted: CitizenPossessionClaim = { rentArrears_ProofType: 'UPLOAD_STATEMENT' };
-    const tableNoRows: CitizenPossessionClaim = { rentArrears_ProofType: 'TABLE' };
+    /** The claim is for rent arrears, which is what keeps a statement's start date relevant. */
+    const arrears = { claimDueToRentArrears: 'Yes' } as const;
+    const deleted: CitizenPossessionClaim = { ...arrears, rentArrears_ProofType: 'UPLOAD_STATEMENT' };
+    const tableNoRows: CitizenPossessionClaim = { ...arrears, rentArrears_ProofType: 'TABLE' };
+    const createdArrears: CitizenPossessionClaim = { ...created, ...arrears };
 
     it('is forgotten for the claim whose created statement the save deletes, and for no other', () => {
       const req = withSession(remembered);
-      forgetStatementStartWhenUnused(req, created, deleted);
+      forgetStatementStartWhenUnused(req, createdArrears, deleted);
       expect(req.session.rentStatementPeriods).toEqual({ '5678': { statementStart: '2026-01-01' } });
     });
 
     it('is kept when the statement is kept, as when the claimant goes back and nothing is saved', () => {
       const req = withSession(remembered);
-      forgetStatementStartWhenUnused(req, created, created);
+      forgetStatementStartWhenUnused(req, createdArrears, createdArrears);
       expect(req.session.rentStatementPeriods).toEqual(remembered);
     });
 
@@ -145,41 +148,26 @@ describe('the rent statement deletion warning', () => {
       expect(req.session.rentStatementPeriods).toEqual({ '5678': { statementStart: '2026-01-01' } });
     });
 
-    it('is forgotten when the claim no longer has any rent arrears answers', () => {
+    it('is forgotten when the grounds stop including rent arrears, which deletes the rent answers', () => {
       const req = withSession(remembered);
-      forgetStatementStartWhenUnused(req, created, {});
+      const saved: CitizenPossessionClaim = { ...createdArrears, rentDetails_CurrentRent: '100000' };
+      forgetStatementStartWhenUnused(req, saved, { ...saved, claimDueToRentArrears: 'No' });
       expect(req.session.rentStatementPeriods).toEqual({ '5678': { statementStart: '2026-01-01' } });
     });
 
-    it('is kept when the proof type is deleted but other rent answers remain, as a rent frequency change does', () => {
+    it('is kept when only the proof type is deleted while arrears are still claimed, as a rent frequency change does', () => {
       const req = withSession(remembered);
       forgetStatementStartWhenUnused(
         req,
-        { rentArrears_Total: '300000', rentArrears_ProofType: 'TABLE', rentDetails_CurrentRent: '100000' },
-        { rentArrears_Total: '300000', rentDetails_CurrentRent: '100000' }
+        { ...arrears, rentArrears_ProofType: 'TABLE', rentDetails_CurrentRent: '100000' },
+        { ...arrears, rentDetails_CurrentRent: '100000' }
       );
-      expect(req.session.rentStatementPeriods).toEqual(remembered);
-    });
-
-    it('is forgotten when every arrears answer is deleted, even if the rent itself is kept', () => {
-      const req = withSession(remembered);
-      forgetStatementStartWhenUnused(
-        req,
-        { rentArrears_Total: '300000', rentArrears_ProofType: 'TABLE', rentDetails_CurrentRent: '100000' },
-        { rentDetails_CurrentRent: '100000' }
-      );
-      expect(req.session.rentStatementPeriods).toEqual({ '5678': { statementStart: '2026-01-01' } });
-    });
-
-    it('is kept when there were no arrears answers before or after the save', () => {
-      const req = withSession(remembered);
-      forgetStatementStartWhenUnused(req, { rentDetails_CurrentRent: '1' }, { rentDetails_CurrentRent: '1' });
       expect(req.session.rentStatementPeriods).toEqual(remembered);
     });
 
     it('does nothing when no date is remembered', () => {
       const req = withSession(undefined);
-      forgetStatementStartWhenUnused(req, created, deleted);
+      forgetStatementStartWhenUnused(req, createdArrears, deleted);
       expect(req.session.rentStatementPeriods).toBeUndefined();
     });
   });
