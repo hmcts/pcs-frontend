@@ -12,6 +12,7 @@ import {
   timeEstimateOf,
   timeEstimateTyped,
 } from './makeOrderFormat';
+import { isQueryOutcome } from './orderQuery';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -561,6 +562,18 @@ function validateStaffMessage(formData: Record<string, unknown>): MakeOrderValid
     return [{ id: 'staff-message-text', message: 'Enter a message for court staff' }];
   }
   return validateText(formData, 'staff-message-text', 'Staff message');
+}
+
+/** An order a caseworker returned goes back with how the judge dealt with the query and their answer to it. */
+export function validateQueryAnswer(formData: Record<string, unknown>): MakeOrderValidationIssue[] {
+  return [
+    ...(isQueryOutcome(formData['query-outcome'])
+      ? []
+      : [{ id: 'query-outcome', message: 'Select how you have dealt with the query' }]),
+    ...(value(formData, 'query-answer')
+      ? validateText(formData, 'query-answer', 'Your answer')
+      : [{ id: 'query-answer', message: 'Enter your answer to the caseworker' }]),
+  ];
 }
 
 /** The checks particular to one kind of order. A switch, so an order type from the request only reaches these. */

@@ -43,6 +43,7 @@ import {
   validateOrderDetails,
 } from '@utils/orderDetails';
 import { applicationDecisions, disposes } from '@utils/orderOutcome';
+import { queryAnswer } from '@utils/orderQuery';
 import {
   MAX_QUERY_LENGTH,
   MAX_REVIEW_DATES,
@@ -381,6 +382,10 @@ const VIEWS = {
     freeForm: review.order.orderType === 'FREE_FORM',
     edits: judgeEdits(review.order.docweaveSnapshot),
     staffMessage: staffMessage(review.order.formData),
+    // Sent back after the caseworker's query: the query, and how the Judge answered it.
+    queryAnswer: review.order.queryFromCaseworker
+      ? { query: review.order.queryFromCaseworker, ...queryAnswer(review.order.formData) }
+      : undefined,
     orderDocumentJson:
       review.answers.orderDocumentJson ??
       (review.order.docweaveSnapshot ? JSON.stringify(review.order.docweaveSnapshot) : ''),

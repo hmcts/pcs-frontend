@@ -371,6 +371,39 @@ describe('confirm order review', () => {
       expect(document.querySelector('[data-order-panel]')).toBeNull();
     });
 
+    it("shows the caseworker their query and the judge's answer on an order sent back after it", async () => {
+      const order = await judgesOrder();
+      app = await bootApp({
+        caseworker: true,
+        order: {
+          ...(await awaitingReview({
+            ...order,
+            formData: {
+              ...order.formData,
+              'query-outcome': 'STAFF_TO_CHANGE',
+              'query-answer': 'Please name the first defendant in paragraph 2.',
+            },
+          })),
+          queryFromCaseworker: 'Which defendant does paragraph 2 mean?',
+        },
+      });
+
+      await openReview(app);
+
+      const shown = document.querySelector('#query-answer')?.textContent;
+      expect(shown).toContain('Which defendant does paragraph 2 mean?');
+      expect(shown).toContain('Court staff can make the change');
+      expect(shown).toContain('Please name the first defendant in paragraph 2.');
+    });
+
+    it('shows no query on an order a caseworker has not returned', async () => {
+      app = await caseworkerReviewing();
+
+      await openReview(app);
+
+      expect(document.querySelector('#query-answer')).toBeNull();
+    });
+
     it('warns of what the judge added and changed, and shows their wording for the caseworker to edit', async () => {
       app = await caseworkerReviewing(
         await judgesOrder({

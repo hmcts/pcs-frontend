@@ -43,6 +43,18 @@
         }) }}
       {% endif %}
 
+      {% if queryAnswer %}
+        <section class="govuk-inset-text" id="query-answer" aria-labelledby="query-answer-heading">
+          <h2 class="govuk-heading-s govuk-!-margin-bottom-2" id="query-answer-heading">Your query</h2>
+          <p class="govuk-body pcs-preserve-lines">{{ queryAnswer.query }}</p>
+          {% if queryAnswer.outcome %}
+            <h2 class="govuk-heading-s govuk-!-margin-bottom-2">The Judge's answer</h2>
+            <p class="govuk-body govuk-!-font-weight-bold govuk-!-margin-bottom-1">{{ queryAnswer.outcome }}</p>
+            <p class="govuk-body pcs-preserve-lines govuk-!-margin-bottom-0">{{ queryAnswer.answer }}</p>
+          {% endif %}
+        </section>
+      {% endif %}
+
       {% if staffMessage %}
         <section class="govuk-inset-text" id="judge-message" aria-labelledby="judge-message-heading">
           <h2 class="govuk-heading-s govuk-!-margin-bottom-2" id="judge-message-heading">Message from the Judge</h2>

@@ -27,6 +27,7 @@ import {
   validateFreeformWording,
   validateHearingRecord,
   validateMakeOrder,
+  validateQueryAnswer,
 } from '@utils/makeOrderValidation';
 import {
   type FormData,
@@ -39,6 +40,7 @@ import {
   refusalPage,
 } from '@utils/orderCase';
 import { applicationDecisions } from '@utils/orderOutcome';
+import { queryOutcomeItems } from '@utils/orderQuery';
 import { refusedXuiEvent, xuiHeaderModel } from '@utils/xuiUtils';
 
 const MAKE_ORDER_EVENT_ID = 'ext:makeOrder';
@@ -111,6 +113,7 @@ function pageModel(
     // The task the judge came from, if a caseworker's query brought them here, which pcs-api closes on resubmission.
     taskId: typeof req.query.taskId === 'string' ? req.query.taskId : '',
     ...orderFormModel(envelope, submission),
+    queryOutcomes: queryOutcomeItems,
     ...madeAtModel(envelope),
     ...caseHeader(caseContext),
     validationErrors: Object.fromEntries(issues.map(issue => [issue.id, { text: issue.message }])),
@@ -242,6 +245,9 @@ export default function makeOrderRoutes(app: Application): void {
           : []),
         ...(action === 'SUBMIT_FOR_REVIEW'
           ? validateFreeformWording(answers, applicationsToDecide(started.envelope), postedSnapshot(orderDocument))
+          : []),
+        ...(action === 'SUBMIT_FOR_REVIEW' && started.envelope.order.queryFromCaseworker
+          ? validateQueryAnswer(answers)
           : []),
       ];
       if (validationIssues.length) {
