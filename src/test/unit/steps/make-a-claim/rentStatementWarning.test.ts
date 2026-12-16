@@ -155,9 +155,25 @@ describe('the rent statement deletion warning', () => {
       const req = withSession(remembered);
       forgetStatementStartWhenUnused(
         req,
-        { rentArrears_ProofType: 'TABLE', rentDetails_CurrentRent: '100000' },
+        { rentArrears_Total: '300000', rentArrears_ProofType: 'TABLE', rentDetails_CurrentRent: '100000' },
+        { rentArrears_Total: '300000', rentDetails_CurrentRent: '100000' }
+      );
+      expect(req.session.rentStatementPeriods).toEqual(remembered);
+    });
+
+    it('is forgotten when every arrears answer is deleted, even if the rent itself is kept', () => {
+      const req = withSession(remembered);
+      forgetStatementStartWhenUnused(
+        req,
+        { rentArrears_Total: '300000', rentArrears_ProofType: 'TABLE', rentDetails_CurrentRent: '100000' },
         { rentDetails_CurrentRent: '100000' }
       );
+      expect(req.session.rentStatementPeriods).toEqual({ '5678': { statementStart: '2026-01-01' } });
+    });
+
+    it('is kept when there were no arrears answers before or after the save', () => {
+      const req = withSession(remembered);
+      forgetStatementStartWhenUnused(req, { rentDetails_CurrentRent: '1' }, { rentDetails_CurrentRent: '1' });
       expect(req.session.rentStatementPeriods).toEqual(remembered);
     });
 

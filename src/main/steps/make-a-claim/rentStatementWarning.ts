@@ -119,6 +119,9 @@ function withQuery(url: string, params: Record<string, string | undefined>): str
   return `${url}?${query.toString()}`;
 }
 
+/** The arrears answers, as RENT_FIELDS has them without the rent itself, which a claim for other grounds may keep. */
+const ARREARS_FIELDS = RENT_FIELDS.filter(field => !field.startsWith('rentDetails_'));
+
 /**
  * The remembered start date goes once the stored claim no longer uses a created rent statement: its created
  * statement was deleted, or the claim is proved another way, even if the date was remembered with no rows to show
@@ -135,13 +138,14 @@ export function forgetStatementStartWhenUnused(
   if (!caseId || !req.session || !remembered?.[caseId]) {
     return;
   }
+  const before = normaliseClaim(saved);
   const after = normaliseClaim(updated);
   const proofType = after.rentArrears_ProofType;
-  // The rent answers were all deleted by this save (the claim stopped claiming arrears), not merely not given yet.
-  const rentAnswersDeleted =
-    RENT_FIELDS.some(f => saved[f] !== undefined) && RENT_FIELDS.every(f => after[f] === undefined);
-  const noLongerTable = rentAnswersDeleted || (proofType !== undefined && !proofUsesCreatedStatement(proofType));
-  const deleted = hasCreatedStatement(normaliseClaim(saved)) && !hasCreatedStatement(after);
+  // The arrears answers were all deleted by this save (the claim stopped claiming arrears), not merely not given yet.
+  const hasArrearsAnswers = (claim: CitizenPossessionClaim) => ARREARS_FIELDS.some(field => claim[field] !== undefined);
+  const arrearsDeleted = hasArrearsAnswers(before) && !hasArrearsAnswers(after);
+  const noLongerTable = arrearsDeleted || (proofType !== undefined && !proofUsesCreatedStatement(proofType));
+  const deleted = hasCreatedStatement(before) && !hasCreatedStatement(after);
   if (noLongerTable || deleted) {
     const { [caseId]: _forgotten, ...others } = remembered;
     req.session.rentStatementPeriods = others;
