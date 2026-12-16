@@ -524,6 +524,28 @@ describe('the final check your answers page, submit and pay', () => {
     ]);
   });
 
+  it('shows a date pcs-api refused as not in the past with the message of the page that asks it', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(SUBMITTABLE);
+    ccd.refuseSubmit = ['NOT_IN_PAST:notice_PostedDate', 'NOT_IN_PAST:tenancy_TenancyLicenceDate'];
+    const refused = await app.post(claimPath('check-your-answers'), SIGNED);
+    const page = new JSDOM((await app.get(refused.location as string)).text).window.document;
+    const links = [...page.querySelectorAll('.govuk-error-summary a')].map(link => [
+      link.textContent?.trim(),
+      link.getAttribute('href'),
+    ]);
+    expect(links).toEqual([
+      [
+        'The date the notice was posted must be today or in the past',
+        `${claimPath('notice-method')}?returnTo=check-your-answers`,
+      ],
+      [
+        'The date the tenancy or licence began must be today or in the past',
+        `${claimPath('tenancy-start-date')}?returnTo=check-your-answers`,
+      ],
+    ]);
+  });
+
   it('keeps the statement of truth on Save for later', async () => {
     app = await bootMakeAClaim();
     givenClaim(SUBMITTABLE);

@@ -13,6 +13,11 @@ import {
 jest.mock('@modules/steps', () => ({
   getTranslationFunction: () => (key: string, options?: { page?: string }) =>
     options?.page ? `${key}(${options.page})` : key,
+  getStepTranslations: (_req: unknown, step: string) =>
+    step.endsWith('start-date')
+      ? { errors: { date: { futureDate: `${step} must be today or in the past` } } }
+      : { dateErrors: { postedDate: { futureDate: `${step} posted must be today or in the past` } } },
+  loadStepNamespaces: jest.fn(),
 }));
 
 const CASE = '1777027600017761';
@@ -147,6 +152,16 @@ describe('submitErrorItems', () => {
     expect(submitErrorItems(claimFor(claim), [code])[0].href).toBe(withReturnTo(page, 'check-your-answers'));
   });
 
+  it('links a Wales contract start date that is not in the past to its page, with the page’s own message', () => {
+    const wales = claimFor({ eligibility: { legislativeCountry: 'Wales' } });
+    expect(submitErrorItems(wales, ['NOT_IN_PAST:occupationLicenceDetailsWales.licenceStartDate'])).toEqual([
+      {
+        text: 'occupation-contract-start-date must be today or in the past',
+        href: withReturnTo(claimPage('occupation-contract-start-date'), 'check-your-answers'),
+      },
+    ]);
+  });
+
   it.each([
     ['REQUIRED:occupationLicenceDetailsWales.occupationLicenceTypeWales', 'occupation-contract-type'],
     ['REQUIRED:occupationLicenceDetailsWales.otherLicenceTypeDetails', 'occupation-contract-type'],
@@ -272,6 +287,28 @@ describe('submitErrorItems', () => {
     const [tooLong] = items('TOO_LONG:claimant.address');
     expect(missing.text).toBe('makeAClaim:submitErrors.required(makeAClaim:submitErrors.pages.claimant-address)');
     expect(tooLong.text).toBe('makeAClaim:submitErrors.tooLong(makeAClaim:submitErrors.pages.claimant-address)');
+  });
+
+  it.each([
+    ['NOT_IN_PAST:notice_PostedDate', claimPage('notice-method'), 'notice-method posted must be today or in the past'],
+    [
+      'NOT_IN_PAST:welshCompliance.writtenTermsService.postedDate',
+      claimPage('written-terms-method'),
+      'written-terms-method posted must be today or in the past',
+    ],
+    [
+      'NOT_IN_PAST:tenancy_TenancyLicenceDate',
+      claimPage('tenancy-start-date'),
+      'tenancy-start-date must be today or in the past',
+    ],
+  ])('links %s to %s with the page’s own date message', (code, href, text) => {
+    expect(items(code)).toEqual([{ text, href: withReturnTo(href, 'check-your-answers') }]);
+  });
+
+  it('says a date that is not in the past is not in the correct format when its page has no message for it', () => {
+    expect(items('NOT_IN_PAST:notice_DeliveredDate')[0].text).toBe(
+      'makeAClaim:submitErrors.invalidFormat(makeAClaim:submitErrors.pages.notice-method)'
+    );
   });
 
   it('says a postcode is not in the correct format, and an upload is missing', () => {

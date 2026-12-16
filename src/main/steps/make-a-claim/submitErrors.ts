@@ -4,11 +4,11 @@ import { CallbackRejectedError } from '../../HttpError';
 import { MAKE_A_CLAIM_START_ROUTE, PROPERTY_INELIGIBLE_URL } from '../../constants/makeAClaimRoutes';
 
 import { isOtherTenancy, isRegulatedTenancy, isWalesClaim } from './conditions';
-import { flowConfig, taskListPath } from './flow.config';
+import { MAKE_A_CLAIM_JOURNEY, flowConfig, taskListPath } from './flow.config';
 import { withReturnTo } from './returnTo';
 import { WALES_BLOCKS, type WalesBlock } from './walesBlocks';
 
-import { getTranslationFunction } from '@modules/steps';
+import { getStepTranslations, getTranslationFunction, loadStepNamespaces } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
 import { groundOfReasonField } from '@services/citizenPossessionClaim.interface';
 
@@ -37,6 +37,8 @@ const STEP_FOR_PATH: [pattern: RegExp, step: string][] = [
   [/^tenancy_(PrivateLandlordTypeOfTenancyLicence|DetailsOfOtherTypeOfTenancyLicence)$/, 'tenancy-type'],
   [/^occupationLicenceDetailsWales\.(occupationLicenceTypeWales|otherLicenceTypeDetails)$/, 'occupation-contract-type'],
   [/^tenancy_ReasonsForNoTenancyLicenceDocuments$/, 'tenancy-agreement'],
+  [/^tenancy_TenancyLicenceDate$/, 'tenancy-start-date'],
+  [/^occupationLicenceDetailsWales\.licenceStartDate$/, 'occupation-contract-start-date'],
   [/^occupationLicenceDetailsWales\.reasonsForNoLicenceDocuments$/, 'occupation-contract-agreement'],
   [/^walesDocs_(HasEnergyPerformanceCertificate|NoEpcReason)$/, 'epc-available'],
   [/^walesDocs_EnergyPerformance(\[\d+\])?$/, 'upload-epc'],
@@ -149,10 +151,11 @@ const SUBMIT_ERROR_KEYS: Record<string, string> = {
   REQUIRED: 'required',
   TOO_LONG: 'tooLong',
   INVALID_FORMAT: 'invalidFormat',
+  NOT_IN_PAST: 'invalidFormat',
 };
 
 const ANSWER_REFUSAL =
-  /^(REQUIRED|TOO_LONG|INVALID_FORMAT):([A-Za-z][A-Za-z0-9_]*(?:\[\d+\])?(?:\.[A-Za-z0-9_]+(?:\[\d+\])?)*)$/;
+  /^(REQUIRED|TOO_LONG|INVALID_FORMAT|NOT_IN_PAST):([A-Za-z][A-Za-z0-9_]*(?:\[\d+\])?(?:\.[A-Za-z0-9_]+(?:\[\d+\])?)*)$/;
 
 export const DRAFT_CHANGED = 'DRAFT_CHANGED';
 
@@ -249,6 +252,52 @@ function queryForPath(path: string): string {
   return defendant > 0 ? `?index=${defendant}` : '';
 }
 
+/** The notice's served dates by the names the notice method page gives their messages. */
+const NOTICE_DATE_FIELDS: Record<string, string> = {
+  notice_PostedDate: 'postedDate',
+  notice_DeliveredDate: 'deliveredDate',
+  notice_HandedOverDate: 'handedDate',
+  notice_EmailSentDate: 'emailedDate',
+  notice_OtherElectronicDate: 'otherElectronicDate',
+  notice_OtherDate: 'otherMethodDate',
+};
+
+/** Where the page that asks a date keeps its message for a date that is not in the past. */
+function pastDateMessageKey(path: string): string | undefined {
+  const served = NOTICE_DATE_FIELDS[path] ?? /^welshCompliance\.[A-Za-z]+Service\.([A-Za-z]+)$/.exec(path)?.[1];
+  if (served) {
+    return `dateErrors.${served}.futureDate`;
+  }
+  return /^(tenancy_TenancyLicenceDate|occupationLicenceDetailsWales\.licenceStartDate)$/.test(path)
+    ? 'errors.date.futureDate'
+    : undefined;
+}
+
+/** A date refused at submit as not in the past, in the words of the page that asks it. */
+function pastDateMessage(req: Request, step: string, path: string): string | undefined {
+  const key = pastDateMessageKey(path);
+  const message = key
+    ?.split('.')
+    .reduce<unknown>(
+      (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
+      getStepTranslations(req, step, MAKE_A_CLAIM_JOURNEY)
+    );
+  return typeof message === 'string' ? message : undefined;
+}
+
+/** Loads the translations of the pages whose date messages the error summary uses. */
+export async function loadSubmitErrorTranslations(req: Request, codes: string[]): Promise<void> {
+  const caseId = req.res?.locals.validatedCase?.id ?? '';
+  const steps = codes.flatMap(code => {
+    const answer = ANSWER_REFUSAL.exec(code);
+    const target = answer?.[1] === 'NOT_IN_PAST' ? stepForPath(answer[2], caseId, stepsInPlaceOf(req)) : undefined;
+    return target ? [target.step] : [];
+  });
+  if (steps.length > 0) {
+    await loadStepNamespaces(req, steps, MAKE_A_CLAIM_JOURNEY);
+  }
+}
+
 /** The error summary for the problems the check your answers page was sent back with, one line each. */
 export function submitErrorItems(req: Request, codes: string[]): ErrorSummaryItem[] {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
@@ -259,8 +308,9 @@ export function submitErrorItems(req: Request, codes: string[]): ErrorSummaryIte
       const target = stepForPath(answer[2], caseId, stepsInPlaceOf(req));
       if (target) {
         const page = t(`makeAClaim:submitErrors.pages.${target.step}`);
+        const pastDate = answer[1] === 'NOT_IN_PAST' ? pastDateMessage(req, target.step, answer[2]) : undefined;
         return {
-          text: t(`makeAClaim:submitErrors.${SUBMIT_ERROR_KEYS[answer[1]]}`, { page }),
+          text: pastDate ?? t(`makeAClaim:submitErrors.${SUBMIT_ERROR_KEYS[answer[1]]}`, { page }),
           href: target.href,
         };
       }
