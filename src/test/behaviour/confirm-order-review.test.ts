@@ -34,7 +34,12 @@ const REVIEW = `${BASE}/review`;
 const RECORD = `${BASE}/record`;
 const CHECK_YOUR_ANSWERS = `${BASE}/check-your-answers`;
 
-type Order = { orderType: string; formData: Record<string, unknown>; docweaveSnapshot: unknown };
+type Order = {
+  orderType: string;
+  formData: Record<string, unknown>;
+  docweaveSnapshot: unknown;
+  queryFromCaseworker?: string;
+};
 
 function parse(html: string): Document {
   return new DOMParser().parseFromString(html, 'text/html');
@@ -369,6 +374,30 @@ describe('confirm order review', () => {
       expect(document.querySelector('#order-editor')?.textContent).toContain('IT IS ORDERED THAT');
       expect(document.querySelector('#judge-edits')).toBeNull();
       expect(document.querySelector('[data-order-panel]')).toBeNull();
+    });
+
+    it("shows the caseworker's query with the judge's answer to it, which takes the place of a staff message", async () => {
+      const order = await judgesOrder({ staffMessage: 'Serve this by post.' });
+      app = await caseworkerReviewing({
+        ...order,
+        formData: {
+          ...order.formData,
+          'query-answer': 'no-change',
+          'query-reply': 'Paragraph 2 means both defendants.',
+        },
+        queryFromCaseworker: 'Which defendant does paragraph 2 mean?',
+      });
+
+      await openReview(app);
+
+      expect(document.querySelector('#caseworker-query')?.textContent).toContain(
+        'Which defendant does paragraph 2 mean?'
+      );
+      expect(document.querySelector('#caseworker-query')?.nextElementSibling?.id).toBe('judge-message');
+      const answer = document.querySelector('#judge-message')?.textContent;
+      expect(answer).toContain('Answer to your query: no change needed.');
+      expect(answer).toContain('Paragraph 2 means both defendants.');
+      expect(answer).not.toContain('Serve this by post.');
     });
 
     it('warns of what the judge added and changed, and shows their wording for the caseworker to edit', async () => {

@@ -381,6 +381,8 @@ const VIEWS = {
     freeForm: review.order.orderType === 'FREE_FORM',
     edits: judgeEdits(review.order.docweaveSnapshot),
     staffMessage: staffMessage(review.order.formData),
+    // The query the order was last returned with, which the judge's message answers.
+    caseworkerQuery: review.order.queryFromCaseworker ?? undefined,
     orderDocumentJson:
       review.answers.orderDocumentJson ??
       (review.order.docweaveSnapshot ? JSON.stringify(review.order.docweaveSnapshot) : ''),

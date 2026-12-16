@@ -596,3 +596,17 @@ export function orderFormModel(start: OrderStart, submission?: OrderFormSubmissi
     caseBundle: caseContext.caseBundle ? caseBundleModel(caseContext.caseBundle, caseContext.caseReference) : undefined,
   };
 }
+
+/**
+ * How the judge answers the query a caseworker returned their order with, and how court staff read that answer.
+ * The judge picks one whenever they send a returned order back for review.
+ */
+export const QUERY_ANSWERS = [
+  { value: 'amended', text: "I've amended the order", forStaff: "Answer to your query: I've amended the order." },
+  { value: 'no-change', text: 'No change needed', forStaff: 'Answer to your query: no change needed.' },
+] as const;
+
+export const QUERY_ANSWER_ISSUE = {
+  id: 'query-answer',
+  message: "Select whether you've amended the order or no change is needed",
+} as const;

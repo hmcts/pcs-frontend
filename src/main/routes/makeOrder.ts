@@ -8,6 +8,8 @@ import { makeOrderFeatureMiddleware, oidcMiddleware } from '../middleware';
 import { ccdCaseService } from '@services/ccdCaseService';
 import {
   type OrderFormSubmission,
+  QUERY_ANSWERS,
+  QUERY_ANSWER_ISSUE,
   applicationsToDecide,
   attendanceParties,
   caseFactsFromForm,
@@ -111,6 +113,7 @@ function pageModel(
     // The task the judge came from, if a caseworker's query brought them here, which pcs-api closes on resubmission.
     taskId: typeof req.query.taskId === 'string' ? req.query.taskId : '',
     ...orderFormModel(envelope, submission),
+    queryAnswerItems: QUERY_ANSWERS.map(({ value, text }) => ({ value, text })),
     ...madeAtModel(envelope),
     ...caseHeader(caseContext),
     validationErrors: Object.fromEntries(issues.map(issue => [issue.id, { text: issue.message }])),
@@ -242,6 +245,12 @@ export default function makeOrderRoutes(app: Application): void {
           : []),
         ...(action === 'SUBMIT_FOR_REVIEW'
           ? validateFreeformWording(answers, applicationsToDecide(started.envelope), postedSnapshot(orderDocument))
+          : []),
+        // A returned order goes back with the judge's answer to the caseworker's query.
+        ...(action === 'SUBMIT_FOR_REVIEW' &&
+        started.envelope.order.queryFromCaseworker &&
+        !QUERY_ANSWERS.some(({ value }) => value === answers['query-answer'])
+          ? [QUERY_ANSWER_ISSUE]
           : []),
       ];
       if (validationIssues.length) {
