@@ -49,8 +49,12 @@ interface CustomSessionData extends SessionData {
   // The date each private landlord claim's rent statement starts, which the claim has no field for, keyed by case reference.
   rentStatementPeriods?: Record<string, { statementStart: string }>;
   // Every card payment started for each private landlord claim's fee, oldest first, keyed by case reference, each with
-  // the GOV.UK Pay internal reference it came back with, which is what its status is looked up by.
-  claimFeePayments?: Record<string, { paymentReference: string; internalReference?: string }[]>;
+  // the key its return URL names it by, when it was started, and the GOV.UK Pay internal reference it came back with,
+  // which is what its status is looked up by.
+  claimFeePayments?: Record<
+    string,
+    { paymentReference: string; returnKey?: string; startedAt?: number; internalReference?: string }[]
+  >;
   // The private landlord claims pcs-api asked to be paid for when they were submitted, keyed by case reference.
   claimFeesRequired?: Record<string, boolean>;
   // The groups of the other grounds page "Others" was last ticked in, keyed by case reference.

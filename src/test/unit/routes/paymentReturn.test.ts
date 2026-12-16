@@ -456,4 +456,66 @@ describe('paymentReturn routes', () => {
       expect(res.redirect).toHaveBeenCalledWith(303, '/case/1234567890123456');
     });
   });
+
+  describe('GET /payment/return/claim-fee', () => {
+    const CASE = '1234567890123456';
+    const handler = () => mockRouterGet.mock.calls[1][2] as (req: Request, res: Response) => Promise<void>;
+    const requestFor = (returnKey: string, internalReference: string, latest = 'RC-LATER') =>
+      ({
+        session: {
+          user: { accessToken: 'token-123' },
+          claimFeePayments: {
+            [CASE]: [
+              { paymentReference: 'RC-EARLIER', returnKey: 'key-earlier' },
+              { paymentReference: 'RC-LATER', returnKey: 'key-later' },
+            ],
+          },
+          payment: { paymentReference: latest, caseReference: CASE },
+          save: jest.fn(callback => callback?.(undefined)),
+        },
+        params: { returnKey, internalReference },
+      }) as unknown as Request;
+
+    it('registers the claim fee return with oidc middleware', () => {
+      expect(mockRouterGet).toHaveBeenCalledWith(
+        '/payment/return/claim-fee/:returnKey/:internalReference/confirmation{/:confirmationToken}',
+        mockOidcMiddleware,
+        expect.any(Function)
+      );
+    });
+
+    it.each([
+      ['key-earlier', 'internal-earlier', 0],
+      ['key-later', 'internal-later', 1],
+    ])(
+      'keeps the internal reference against the payment %s names, whichever returns first',
+      async (key, internal, index) => {
+        mockGetCardPaymentStatus.mockResolvedValue({ status: 'Success' });
+        const req = requestFor(key, internal);
+        const res = { redirect: jest.fn() } as unknown as Response;
+        await handler()(req, res);
+        const payments = req.session.claimFeePayments?.[CASE] ?? [];
+        expect(payments[index].internalReference).toBe(internal);
+        expect(payments[1 - index].internalReference).toBeUndefined();
+        expect(mockGetCardPaymentStatus).toHaveBeenCalledWith('token-123', internal);
+        expect(res.redirect).toHaveBeenCalledWith(303, `/case/${CASE}/claim-submitted?status=success`);
+      }
+    );
+
+    it('sends a declined card to the pay page to say so, and leaves the latest payment in the session alone', async () => {
+      mockGetCardPaymentStatus.mockResolvedValue({ status: 'Declined' });
+      const req = requestFor('key-earlier', 'internal-earlier');
+      const res = { redirect: jest.fn() } as unknown as Response;
+      await handler()(req, res);
+      expect(res.redirect).toHaveBeenCalledWith(303, `/case/${CASE}/pay-claim-fee?payment=declined`);
+      expect(req.session.payment?.paymentReference).toBe('RC-LATER');
+    });
+
+    it('goes home for a payment this session did not start', async () => {
+      const res = { redirect: jest.fn() } as unknown as Response;
+      await handler()(requestFor('key-unknown', 'internal'), res);
+      expect(res.redirect).toHaveBeenCalledWith(303, '/');
+      expect(mockGetCardPaymentStatus).not.toHaveBeenCalled();
+    });
+  });
 });

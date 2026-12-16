@@ -1,14 +1,19 @@
+import { randomUUID } from 'crypto';
+
 import config from 'config';
 import type { Application, NextFunction, Request, RequestHandler, Response } from 'express';
+import { escape } from 'lodash';
 
 import { CallbackRejectedError, HTTPError } from '../HttpError';
 import {
   CLAIMANT_ACCOUNT_URL,
   CLAIMANT_DASHBOARD_ROUTE,
+  CLAIM_FEE_PAYMENT_RETURN_SEGMENT,
   CLAIM_SUBMITTED_ROUTE,
   MAKE_A_CLAIM_ROUTE,
   PAY_CLAIM_FEE_ROUTE,
   PAY_CLAIM_FEE_START_ROUTE,
+  claimFeePaymentRedirects,
   makeAClaimPath,
 } from '../constants/makeAClaimRoutes';
 import { oidcMiddleware } from '../middleware';
@@ -90,16 +95,26 @@ interface CardPaymentOutcome {
   paidReference?: string;
 }
 
+/** How long GOV.UK Pay keeps a card payment open for the claimant to finish after it is started. */
+const OPEN_CARD_PAYMENT_MS = 90 * 60 * 1000;
+
 /**
- * How the card payments the claimant came back from GOV.UK Pay with went: success as soon as one did, else pending if
- * any is still being made, else failed. pcs-api learns of a payment from Payments a little later, so until then the
- * claim's own payment status would still offer to take the fee again. A payment they did not come back from is not
- * known here; Payments itself refuses a second card payment once one has succeeded.
+ * How the card payments started for the claim fee went: success as soon as one did, else pending if any is still being
+ * made, else failed. pcs-api learns of a payment from Payments a little later, so until then the claim's own payment
+ * status would still offer to take the fee again. A payment whose status cannot be read counts as pending, and so does
+ * one the claimant has not come back from while GOV.UK Pay keeps it open, as Back or a second tab could otherwise start
+ * another; Payments itself refuses a second card payment once one has succeeded.
  */
 async function cardPaymentOutcome(req: Request, caseReference: string): Promise<CardPaymentOutcome> {
-  const returned = (req.session.claimFeePayments?.[caseReference] ?? []).filter(payment => payment.internalReference);
+  const payments = req.session.claimFeePayments?.[caseReference] ?? [];
   const outcomes: PaymentOutcome[] = [];
-  for (const { paymentReference, internalReference } of [...returned].reverse()) {
+  for (const { paymentReference, internalReference, startedAt } of [...payments].reverse()) {
+    if (!internalReference) {
+      if (startedAt !== undefined && Date.now() - startedAt < OPEN_CARD_PAYMENT_MS) {
+        outcomes.push('pending');
+      }
+      continue;
+    }
     try {
       const { status } = await paymentService.getCardPaymentStatus(
         req.session.user?.accessToken as string,
@@ -112,6 +127,7 @@ async function cardPaymentOutcome(req: Request, caseReference: string): Promise<
       outcomes.push(outcome);
     } catch (error) {
       logger.warn('Could not read the claim fee card payment status', error);
+      outcomes.push('pending');
     }
   }
   return { outcome: (['pending', 'failure'] as const).find(outcome => outcomes.includes(outcome)) };
@@ -249,19 +265,19 @@ function registerSubmittedClaimRoutes(app: Application): void {
       if (!fee) {
         return res.redirect(303, makeAClaimPath(CLAIM_SUBMITTED_ROUTE, caseReference));
       }
+      const returnKey = randomUUID();
       const payment = await paymentService.startCardPaymentRequest({
         accessToken: req.session.user?.accessToken as string,
         serviceRequestReference: fee.serviceRequestReference,
         amount: Number(penceToPounds(fee.feeAmountInPence)),
         requestLanguage: req.language,
-        returnUrl: config.get<string>('payment.returnUrl'),
+        returnUrl: `${config.get<string>('payment.returnUrl')}/${CLAIM_FEE_PAYMENT_RETURN_SEGMENT}/${returnKey}`,
       });
-      const submitted = makeAClaimPath(CLAIM_SUBMITTED_ROUTE, caseReference);
       req.session.claimFeePayments = {
         ...req.session.claimFeePayments,
         [caseReference]: [
           ...(req.session.claimFeePayments?.[caseReference] ?? []),
-          { paymentReference: payment.paymentReference },
+          { paymentReference: payment.paymentReference, returnKey, startedAt: Date.now() },
         ],
       };
       await persistPaymentSessionState(req, {
@@ -269,10 +285,7 @@ function registerSubmittedClaimRoutes(app: Application): void {
         serviceRequestReference: fee.serviceRequestReference,
         feeAmountInPence: fee.feeAmountInPence,
         paymentReference: payment.paymentReference,
-        successRedirectUrl: `${submitted}?status=success`,
-        pendingRedirectUrl: `${submitted}?status=pending`,
-        failureRedirectUrl: `${makeAClaimPath(PAY_CLAIM_FEE_ROUTE, caseReference)}?payment=failed`,
-        declinedRedirectUrl: `${makeAClaimPath(PAY_CLAIM_FEE_ROUTE, caseReference)}?payment=declined`,
+        ...claimFeePaymentRedirects(caseReference),
       });
       return res.redirect(303, payment.nextUrl);
     } catch (error) {
@@ -326,7 +339,7 @@ function registerSubmittedClaimRoutes(app: Application): void {
         pageTitle: panelTitle,
         panelTitle,
         paymentReferenceText: paidReference
-          ? t('makeAClaim:claimSubmitted.paymentReference', { paymentReference: paidReference })
+          ? t('makeAClaim:claimSubmitted.paymentReference', { paymentReference: escape(paidReference) })
           : undefined,
         totalAmount: fee ? formatPence(fee.feeAmountInPence) : undefined,
         overviewUrl: CLAIMANT_ACCOUNT_URL,

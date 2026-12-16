@@ -42,6 +42,12 @@ export const ccd = {
   /** Whether another tab saves the claim just before the next draft save arrives. */
   changeDraftBeforeNextSave: false,
   cardPaymentStatus: 'Success',
+  /** The status of each card payment other than the first, by GOV.UK Pay's internal reference. */
+  cardPaymentStatuses: {} as Record<string, string>,
+  /** The payment reference Payments gives the next card payment, in place of its own. */
+  cardPaymentReference: undefined as string | undefined,
+  /** Whether Payments fails to say how a card payment went. */
+  cardPaymentStatusFails: false,
   /** pcs-api's answer to the property eligibility check, or an HTTP error code it fails with. */
   propertyEligibility: { status: 'ELIGIBLE', legislativeCountry: 'England' } as
     Record<string, string | string[]> | number,
@@ -266,15 +272,23 @@ function ccdStub(): Express {
   });
   // Payments finds a card payment by GOV.UK Pay's internal reference, the one in the return URL, not by its RC reference.
   stub.get('/payment/card-payment/:reference/status', (req: Request, res: Response) => {
-    if (req.params.reference !== CARD_PAYMENT_INTERNAL_REFERENCE) {
+    if (ccd.cardPaymentStatusFails) {
+      res.status(503).json({ message: 'Unavailable' });
+      return;
+    }
+    const status =
+      req.params.reference === CARD_PAYMENT_INTERNAL_REFERENCE
+        ? ccd.cardPaymentStatus
+        : ccd.cardPaymentStatuses[req.params.reference];
+    if (!status) {
       res.status(404).json({ message: 'The internal Reference is not found' });
       return;
     }
-    res.json({ status: ccd.cardPaymentStatus });
+    res.json({ status });
   });
   stub.post('/payment/service-request/:reference/card-payment', (req: Request, res: Response) => {
     ccd.cardPayments.push({ reference: req.params.reference, ...req.body });
-    const paymentReference = `RC-${1110 + ccd.cardPayments.length}`;
+    const paymentReference = ccd.cardPaymentReference ?? `RC-${1110 + ccd.cardPayments.length}`;
     res.json({ paymentReference, status: 'Initiated', nextUrl: 'https://card.payments.test/pay/1' });
   });
   return stub;
@@ -284,6 +298,19 @@ function listen(app: Express): Promise<http.Server> {
   return new Promise(resolve => {
     const server = app.listen(0, '127.0.0.1', () => resolve(server));
   });
+}
+
+/**
+ * Where GOV.UK Pay sends the claimant back to from the card payment started `index` payments ago (the latest by
+ * default): the return URL given to Payments, which Payments adds GOV.UK Pay's internal reference and
+ * `/confirmation` to.
+ */
+export function payReturnPath(
+  internalReference = CARD_PAYMENT_INTERNAL_REFERENCE,
+  index = ccd.cardPayments.length - 1
+): string {
+  const { pathname } = new URL(String(ccd.cardPayments[index]?.returnUrl));
+  return `${pathname}/${internalReference}/confirmation`;
 }
 
 export interface HttpResponse {
@@ -317,6 +344,9 @@ export async function bootMakeAClaim(
   ccd.eventStartFails = undefined;
   ccd.changeDraftBeforeNextSave = false;
   ccd.cardPaymentStatus = 'Success';
+  ccd.cardPaymentStatuses = {};
+  ccd.cardPaymentStatusFails = false;
+  ccd.cardPaymentReference = undefined;
   ccd.propertyEligibility = { status: 'ELIGIBLE', legislativeCountry: 'England' };
   ccd.eligibilityChecks = [];
   ccd.claimIssueFee = { amount: '404.00', code: 'FEE0412', version: 4 };
@@ -412,7 +442,8 @@ export async function bootMakeAClaim(
     save: (callback?: () => void) => callback?.(),
     ...(options.signedIn === false
       ? {}
-      : { user: { ...user, accessToken: jwt({ ...user, exp: Math.floor(Date.now() / 1000) + 3600 }) } }),
+      : // Signed in for longer than GOV.UK Pay keeps a card payment open, which some tests wait out.
+        { user: { ...user, accessToken: jwt({ ...user, exp: Math.floor(Date.now() / 1000) + 4 * 3600 }) } }),
   };
   app.use((req: Request, res: Response, next) => {
     Object.assign(req, { session });

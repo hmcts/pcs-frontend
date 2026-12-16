@@ -12,7 +12,7 @@ import {
   givenClaim,
   storedClaim,
 } from './makeAClaimHarness';
-import { withGrounds } from './makeAClaimHarness';
+import { payReturnPath, withGrounds } from './makeAClaimHarness';
 
 const ALL_SECTION_CYAS = ['claimant-cya', 'defendant-cya', 'tenancy-cya', 'notice-cya', 'arrears-cya', 'situation-cya'];
 
@@ -156,11 +156,11 @@ describe('submitting the claim', () => {
       expect.objectContaining({
         reference: '2026-1777027600017',
         amount: 404,
-        returnUrl: 'https://pcs.test/payment/return',
+        returnUrl: expect.stringMatching(/^https:\/\/pcs\.test\/payment\/return\/claim-fee\/[0-9a-f-]{36}$/),
       }),
     ]);
 
-    const back = await app.get('/payment/return/internal-1/confirmation');
+    const back = await app.get(payReturnPath());
     expect(back.location).toBe(`/case/${CASE_REFERENCE}/claim-submitted?status=success`);
     const confirmation = text((await app.get(back.location as string)).text);
     expect(confirmation).toContain('Your payment was successful');
@@ -205,7 +205,7 @@ describe('submitting the claim', () => {
 
     ccd.cardPaymentStatus = 'Initiated';
     await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
-    await app.get('/payment/return/internal-1/confirmation');
+    await app.get(payReturnPath());
     expect(await titleOf('')).toBe('Your payment is being processed');
     ccd.cardPaymentStatus = 'Success';
     expect(await titleOf('?status=pending')).toBe('Your payment was successful');
@@ -593,7 +593,7 @@ describe('the final check your answers page, submit and pay', () => {
       app = await bootMakeAClaim();
       givenClaim({}, SUBMITTED, FEE);
       await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
-      const back = await app.get('/payment/return/internal-1/confirmation');
+      const back = await app.get(payReturnPath());
       expect(back.location).toBe(`/case/${CASE_REFERENCE}/claim-submitted?status=success`);
       const page = text((await app.get(back.location as string)).text);
       expect(page).toContain('Your payment was successful');
@@ -638,7 +638,7 @@ describe('the final check your answers page, submit and pay', () => {
       givenClaim({}, SUBMITTED, FEE);
       ccd.cardPaymentStatus = 'Initiated';
       await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
-      const back = await app.get('/payment/return/internal-1/confirmation');
+      const back = await app.get(payReturnPath());
       expect(back.location).toBe(`/case/${CASE_REFERENCE}/claim-submitted?status=pending`);
       expect(text((await app.get(back.location as string)).text)).toContain('Your payment is being processed');
       expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).location).toBe(
@@ -650,22 +650,94 @@ describe('the final check your answers page, submit and pay', () => {
       expect(ccd.cardPayments).toHaveLength(1);
     });
 
-    it('keeps an earlier payment when another is started, so its return is still recorded', async () => {
+    describe('with a payment started and not come back from', () => {
+      const OPEN_FOR_MS = 90 * 60 * 1000;
+      const startedAt = Date.parse('2026-12-16T10:00:00Z');
+      let now: jest.SpyInstance<number, []>;
+      beforeEach(() => {
+        now = jest.spyOn(Date, 'now').mockReturnValue(startedAt);
+      });
+      afterEach(() => now.mockRestore());
+
+      it('treats it as being processed, and starts no other, for as long as GOV.UK Pay keeps it open', async () => {
+        app = await bootMakeAClaim();
+        givenClaim({}, SUBMITTED, FEE);
+        await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
+        expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).location).toBe(
+          `/case/${CASE_REFERENCE}/claim-submitted`
+        );
+        expect(text((await app.get(`/case/${CASE_REFERENCE}/claim-submitted`)).text)).toContain(
+          'Your payment is being processed'
+        );
+        expect((await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {})).location).toBe(
+          `/case/${CASE_REFERENCE}/claim-submitted`
+        );
+        expect(ccd.cardPayments).toHaveLength(1);
+
+        now.mockReturnValue(startedAt + OPEN_FOR_MS);
+        expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).status).toBe(200);
+        expect((await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {})).location).toBe(
+          'https://card.payments.test/pay/1'
+        );
+        expect(ccd.cardPayments).toHaveLength(2);
+      });
+
+      it.each([
+        ['the earlier one first', [0, 1]],
+        ['the later one first', [1, 0]],
+      ])('matches each of two payments in flight to its own return, %s', async (_order, returns) => {
+        app = await bootMakeAClaim();
+        givenClaim({}, SUBMITTED, FEE);
+        await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
+        now.mockReturnValue(startedAt + OPEN_FOR_MS);
+        await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
+        expect(ccd.cardPayments).toHaveLength(2);
+        // The earlier payment, RC-1111, was cancelled; the later one, RC-1112, went through.
+        ccd.cardPaymentStatuses = { 'internal-earlier': 'Cancelled' };
+        const internalReferences = ['internal-earlier', 'internal-1'];
+        for (const index of returns) {
+          await app.get(payReturnPath(internalReferences[index], index));
+        }
+        const submitted = text((await app.get(`/case/${CASE_REFERENCE}/claim-submitted`)).text);
+        expect(submitted).toContain('Your payment was successful');
+        expect(submitted).toContain('Your payment reference number is RC-1112');
+        expect(submitted).not.toContain('RC-1111');
+        expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).location).toBe(
+          `/case/${CASE_REFERENCE}/claim-submitted`
+        );
+      });
+    });
+
+    it('treats a payment whose status cannot be read as being processed, and starts no other', async () => {
       app = await bootMakeAClaim();
       givenClaim({}, SUBMITTED, FEE);
       await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
-      await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
-      expect(ccd.cardPayments).toHaveLength(2);
-      const back = await app.get('/payment/return/internal-1/confirmation');
-      expect(back.location).toBe(`/case/${CASE_REFERENCE}/claim-submitted?status=success`);
-      const submitted = text((await app.get(back.location as string)).text);
-      expect(submitted).toContain('Your payment was successful');
-      // The reference of the payment that came back and went through, not of every one started.
-      expect(submitted).toContain('Your payment reference number is RC-1112');
-      expect(submitted).not.toContain('RC-1111');
+      ccd.cardPaymentStatusFails = true;
+      await app.get(payReturnPath());
       expect((await app.get(`/case/${CASE_REFERENCE}/pay-claim-fee`)).location).toBe(
         `/case/${CASE_REFERENCE}/claim-submitted`
       );
+      expect(text((await app.get(`/case/${CASE_REFERENCE}/claim-submitted`)).text)).toContain(
+        'Your payment is being processed'
+      );
+      expect((await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {})).location).toBe(
+        `/case/${CASE_REFERENCE}/claim-submitted`
+      );
+      expect(ccd.cardPayments).toHaveLength(1);
+    });
+
+    it('shows the payment reference as text, not markup', async () => {
+      app = await bootMakeAClaim();
+      givenClaim({}, SUBMITTED, FEE);
+      ccd.cardPaymentReference = '<b>RC-1</b>';
+      await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
+      await app.get(payReturnPath());
+      const page = new JSDOM((await app.get(`/case/${CASE_REFERENCE}/claim-submitted`)).text).window.document;
+      const reference = [...page.querySelectorAll('p.govuk-body')].find(p =>
+        p.textContent?.includes('payment reference')
+      );
+      expect(reference?.querySelector('strong')?.textContent).toBe('<b>RC-1</b>');
+      expect(reference?.querySelector('b')).toBeNull();
     });
 
     it.each(['Failed', 'Error', 'Cancelled'])(
@@ -675,7 +747,7 @@ describe('the final check your answers page, submit and pay', () => {
         givenClaim({}, SUBMITTED, FEE);
         ccd.cardPaymentStatus = status;
         await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
-        await app.get('/payment/return/internal-1/confirmation');
+        await app.get(payReturnPath());
         expect((await app.get(`/case/${CASE_REFERENCE}/claim-submitted`)).location).toBe(
           `/case/${CASE_REFERENCE}/pay-claim-fee?payment=failed`
         );
@@ -690,7 +762,7 @@ describe('the final check your answers page, submit and pay', () => {
       givenClaim({}, SUBMITTED, FEE);
       ccd.cardPaymentStatus = 'Failed';
       await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
-      const back = await app.get('/payment/return/internal-1/confirmation');
+      const back = await app.get(payReturnPath());
       expect(back.location).toBe(`/case/${CASE_REFERENCE}/pay-claim-fee?payment=failed`);
       const page = text((await app.get(back.location as string)).text);
       expect(page).toContain('Your payment was not successful');
@@ -784,7 +856,7 @@ describe('build observation fixes', () => {
     givenClaim({}, 'PENDING_CASE_ISSUED', { serviceRequestReference: 'SR-1', feeAmount: '40400' });
     ccd.cardPaymentStatus = 'Declined';
     await app.post(`/case/${CASE_REFERENCE}/pay-claim-fee/start`, {});
-    const back = await app.get('/payment/return/internal-1/confirmation');
+    const back = await app.get(payReturnPath());
     expect(back.location).toBe(`/case/${CASE_REFERENCE}/pay-claim-fee?payment=declined`);
     const declined = await page(back.location as string);
     expect(declined.body.textContent).toContain(
