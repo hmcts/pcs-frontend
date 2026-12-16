@@ -5,9 +5,9 @@ import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 export const step: StepDefinition = createUploadStep(
   'upload-hmo-licence',
   __dirname,
-  claim => claim.tenancy?.hmoLicenceDocuments,
+  claim => claim.welshCompliance?.hmoLicenceDocuments,
   (claim, documents) => {
-    claim.tenancy = { ...claim.tenancy, hmoLicenceDocuments: documents };
+    claim.welshCompliance = { ...claim.welshCompliance, hmoLicenceDocuments: documents };
   },
   true
 );

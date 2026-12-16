@@ -58,15 +58,15 @@ describe('confirmingCya', () => {
 describe('confirmationsAfterSave', () => {
   const saved: CitizenPossessionClaim = {
     confirmedSections: ['claimant-cya', 'tenancy-cya', 'notice-cya'],
-    claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'Billy' },
-    tenancy: { tenancyType: 'ASSURED' },
+    claimant: { clientClaimantType: 'INDIVIDUAL', firstName: 'Billy' },
+    tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
   };
 
   it('withdraws the confirmation of the summary showing a changed answer', () => {
     expect(
       confirmationsAfterSave(
         saved,
-        { ...saved, claimant: { individualOrOrganisation: 'ORGANISATION' } },
+        { ...saved, claimant: { clientClaimantType: 'ORGANISATION' } },
         'individual-or-organisation'
       )
     ).toEqual(['tenancy-cya', 'notice-cya']);

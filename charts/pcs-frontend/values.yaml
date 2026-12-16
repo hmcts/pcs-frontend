@@ -48,3 +48,4 @@ nodejs:
     # override.
     CUI_RA_URL: 'https://cui-ra.{{ .Values.global.environment }}.platform.hmcts.net'
     LAUNCHDARKLY_ENV: '{{ .Values.global.environment }}'
+    ENABLE_TRACKING: 'true'

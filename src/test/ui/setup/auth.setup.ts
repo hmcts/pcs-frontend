@@ -8,6 +8,7 @@ import { clearEmvLocksIfLocal, getAccessToken, getS2SToken } from '../config/glo
 const SETUP_ENV_PATH = path.join(__dirname, '../.auth/setup-env.json');
 
 const KEYS_TO_SNAPSHOT = [
+  'S2S_LEASE_URL',
   'S2S_URL',
   'SERVICE_AUTH_TOKEN',
   'IDAM_WEB_URL',

@@ -76,6 +76,14 @@ describe('securityHeaders', () => {
     );
   });
 
+  it('allows a card payment form to redirect to the GOV.UK Pay payment page', () => {
+    useConfig({ ...validConfig, 'payment.govPayUrl': 'https://card.payments.service.gov.uk' });
+
+    securityHeaders(false);
+
+    expect(helmetDirectives().formAction).toContain('https://card.payments.service.gov.uk');
+  });
+
   it('sets the nonce before the helmet headers', () => {
     useConfig(validConfig);
 

@@ -11,8 +11,6 @@ export const step: StepDefinition = createAdditionalClaimantStep({
   fields: addressFields(ADDITIONAL_CLAIMANT_ADDRESS),
   extendGetContent: (req, formContent) => addressContent(req, ADDITIONAL_CLAIMANT_ADDRESS, formContent),
   previous: claimant =>
-    claimant?.individualOrOrganisation === 'ORGANISATION'
-      ? 'additional-claimant-organisation-name'
-      : 'additional-claimant-name',
+    claimant?.claimantType === 'ORGANISATION' ? 'additional-claimant-organisation-name' : 'additional-claimant-name',
   next: () => 'additional-claimant-email',
 });
