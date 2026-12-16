@@ -8,7 +8,7 @@ import { returnToOf, withReturnTo } from './returnTo';
 import { draftChangedUrl } from './submitErrors';
 
 import { getStepUrl } from '@modules/steps/flow';
-import type { CitizenPossessionClaim } from '@services/citizenPossessionClaim.interface';
+import { type CitizenPossessionClaim, claimsRentArrears } from '@services/citizenPossessionClaim.interface';
 
 /** The page warning that a created rent statement will be deleted. */
 export const DELETE_STATEMENT_STEP = 'delete-rent-statement';
@@ -30,13 +30,13 @@ const STATEMENT_DELETING_ANSWERS: Record<string, StatementDeletingAnswer> = {
     field: 'rentPaymentPattern',
     value: 'INFORMAL',
     // Only rent at some other frequency is asked, and only an informal arrangement is proved by upload alone.
-    clears: claim => claim.rentArrears?.rentFrequency === 'OTHER',
+    clears: claim => claim.rentDetails_Frequency === 'OTHER',
   },
 };
 
 /** A created statement with at least one period; an empty one is dropped without a warning. */
 export const hasCreatedStatement = (claim: CitizenPossessionClaim): boolean =>
-  (claim.rentArrears?.rentHistoryTable?.length ?? 0) > 0;
+  (claim.rentStatement?.rentHistoryTable?.length ?? 0) > 0;
 
 /** The page named by `?from=` that the warning is for, if it is one that can clear a statement. */
 export function warnedStepOf(req: Request): string | undefined {
@@ -68,7 +68,7 @@ const shownVersionOf = (req: Request): number | undefined => {
 /** Where to send a request made from a page that is out of date with the saved claim, as a refused save would. */
 export function staleDraftRedirect(req: Request): string | undefined {
   const shown = shownVersionOf(req);
-  return shown !== undefined && shown !== readClaim(req).draftVersion
+  return shown !== undefined && shown !== parseDraftVersion(readClaim(req).draftVersion)
     ? draftChangedUrl(req.res?.locals.validatedCase?.id ?? '')
     : undefined;
 }
@@ -120,10 +120,10 @@ function withQuery(url: string, params: Record<string, string | undefined>): str
 }
 
 /**
- * The remembered start date goes once the stored claim no longer uses a created rent statement: its created
- * statement was deleted, or the claim is proved another way, even if the date was remembered with no rows to show
- * for it (as Save for later allows). An unanswered proof type keeps the date, as the statement may still be being
- * created. Call it after the save went through, with the claim as stored.
+ * The remembered start date goes once the stored claim no longer uses a created rent statement, even if the date was
+ * remembered with no rows to show for it (as Save for later allows): the claim stopped or started claiming rent arrears, is now
+ * proved another way, or its created statement was deleted. An unanswered or deleted proof type alone keeps the date,
+ * as the statement may still be being created. Call it after the save went through, with the claim as stored.
  */
 export function forgetStatementStartWhenUnused(
   req: Request,
@@ -135,10 +135,15 @@ export function forgetStatementStartWhenUnused(
   if (!caseId || !req.session || !remembered?.[caseId]) {
     return;
   }
+  const before = normaliseClaim(saved);
   const after = normaliseClaim(updated);
-  const proofType = after.rentArrears?.proofType;
-  const noLongerTable = !after.rentArrears || (proofType !== undefined && !proofUsesCreatedStatement(proofType));
-  const deleted = hasCreatedStatement(normaliseClaim(saved)) && !hasCreatedStatement(after);
+  const proofType = after.rentArrears_ProofType;
+  // Stopped claiming arrears (which deletes the rent answers) or started again, so a date left over from before is
+  // never reused; or proof set to another way. A proof type merely deleted, as a change of rent frequency or payment
+  // pattern does, is none of those.
+  const arrearsClaimChanged = claimsRentArrears(before) !== claimsRentArrears(after);
+  const noLongerTable = arrearsClaimChanged || (proofType !== undefined && !proofUsesCreatedStatement(proofType));
+  const deleted = hasCreatedStatement(before) && !hasCreatedStatement(after);
   if (noLongerTable || deleted) {
     const { [caseId]: _forgotten, ...others } = remembered;
     req.session.rentStatementPeriods = others;

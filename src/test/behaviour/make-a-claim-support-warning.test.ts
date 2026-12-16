@@ -32,9 +32,10 @@ const flag = (id: string, status: string) => ({
   },
 });
 const SUPPORT_FLAGS = { partyName: 'Billy Wright', roleOnCase: 'Claimant', details: [flag('flag-1', 'Requested')] };
-const withSupport = (otherInformation: Record<string, unknown> = {}) => ({
+const withSupport = (answers: Record<string, unknown> = {}) => ({
   ...CLAIM,
-  otherInformation: { supportFlags: SUPPORT_FLAGS, ...otherInformation },
+  supportFlags: SUPPORT_FLAGS,
+  ...answers,
 });
 
 /** Another tab saves the claim, moving the draft version on and keeping everything else. */
@@ -183,7 +184,7 @@ describe('the warning before earlier support requests are cleared (HDPI-10597 AC
     const { action, body } = await confirmation(warning);
     const response = await app.post(action, body);
     expect(response.location).toBe(claimPath('language-used'));
-    expect(storedClaim().otherInformation?.supportFlags).toEqual({ ...SUPPORT_FLAGS, details: [] });
+    expect(storedClaim().supportFlags).toEqual({ ...SUPPORT_FLAGS, details: [] });
     expect(JSON.stringify(ccd.draftSaves.at(-1))).not.toContain('Phone hearing');
   });
 
@@ -193,15 +194,18 @@ describe('the warning before earlier support requests are cleared (HDPI-10597 AC
     const { action, body } = await confirmation(warning);
     const response = await app.post(action, body);
     expect(response.location).toBe(claimPath('equality-and-diversity'));
-    expect(storedClaim().otherInformation?.supportFlags).toEqual({ ...SUPPORT_FLAGS, details: [] });
+    expect(storedClaim().supportFlags).toEqual({ ...SUPPORT_FLAGS, details: [] });
   });
 
   it('keeps the rest of the claim when clearing the requests (AC03)', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
-    givenClaim(withSupport({ languageUsed: 'WELSH', hasOtherReasons: 'NO' }));
+    givenClaim(withSupport({ languageUsed: 'WELSH', additionalReasonsForPossession: { hasReasons: 'NO' } }));
     const { action, body } = await confirmation(warning);
     await app.post(action, body);
-    expect(storedClaim().otherInformation).toMatchObject({ languageUsed: 'WELSH', hasOtherReasons: 'NO' });
+    expect(storedClaim()).toMatchObject({
+      languageUsed: 'WELSH',
+      additionalReasonsForPossession: { hasReasons: 'NO' },
+    });
     expect(storedClaim().claimant).toEqual(CLAIM.claimant);
   });
 
@@ -211,18 +215,18 @@ describe('the warning before earlier support requests are cleared (HDPI-10597 AC
     await app.post(claimPath('your-support'), { choice: 'skip' });
     const back = await document(claimPath('your-support'));
     expect(back.querySelector('h1')?.textContent?.trim()).toBe('Tell us if you need support');
-    expect(storedClaim().otherInformation.supportFlags).toEqual(SUPPORT_FLAGS);
+    expect(storedClaim().supportFlags).toEqual(SUPPORT_FLAGS);
   });
 
   it('goes straight on with no warning when there are no requests (AC05)', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
     givenClaim(CLAIM);
     expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(claimPath('language-used'));
-    givenClaim({ ...CLAIM, otherInformation: { supportFlags: { ...SUPPORT_FLAGS, details: [] } } });
+    givenClaim({ ...CLAIM, supportFlags: { ...SUPPORT_FLAGS, details: [] } });
     expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(claimPath('language-used'));
     givenClaim({
       ...CLAIM,
-      otherInformation: { supportFlags: { ...SUPPORT_FLAGS, details: [flag('flag-2', 'Inactive')] } },
+      supportFlags: { ...SUPPORT_FLAGS, details: [flag('flag-2', 'Inactive')] },
     });
     expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(claimPath('language-used'));
   });
@@ -232,7 +236,7 @@ describe('the warning before earlier support requests are cleared (HDPI-10597 AC
     givenClaim(withSupport());
     const response = await app.post(claimPath('your-support'), { choice: 'continue' });
     expect(response.location).toBe('https://cui-ra.test/start');
-    expect(storedClaim().otherInformation.supportFlags).toEqual(SUPPORT_FLAGS);
+    expect(storedClaim().supportFlags).toEqual(SUPPORT_FLAGS);
   });
 
   it('sends the warning page back to Your Support when there is nothing to clear', async () => {
@@ -274,6 +278,6 @@ describe('the warning before earlier support requests are cleared (HDPI-10597 AC
     savedElsewhere();
     expect((await app.get(post.location!)).location).toContain('submitError=DRAFT_CHANGED');
     expect((await app.post(action, body)).location).toContain('submitError=DRAFT_CHANGED');
-    expect(storedClaim().otherInformation.supportFlags).toEqual(SUPPORT_FLAGS);
+    expect(storedClaim().supportFlags).toEqual(SUPPORT_FLAGS);
   });
 });

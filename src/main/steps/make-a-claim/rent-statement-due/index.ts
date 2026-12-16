@@ -15,6 +15,7 @@ import { returnToOf } from '../returnTo';
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
+import { rentTermsOf } from '@services/citizenPossessionClaim.interface';
 
 const rentStatementUrl = (req: Request) => getStepUrl('rent-statement', flowConfig, req.res?.locals.validatedCase?.id);
 
@@ -22,7 +23,7 @@ const rentStatementUrl = (req: Request) => getStepUrl('rent-statement', flowConf
 function periodOf(req: Request): { start?: string; end?: string } {
   const claim = readClaim(req);
   const start = rentStatementPeriodOf(req, claim);
-  return { start, end: start ? rentPeriodEnd(start, claim.rentArrears ?? {}) : undefined };
+  return { start, end: start ? rentPeriodEnd(start, rentTermsOf(claim)) : undefined };
 }
 
 export const step: StepDefinition = createMakeAClaimStep({

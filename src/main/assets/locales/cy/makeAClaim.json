@@ -113,6 +113,39 @@
     "JOINT_CONTRACT_HOLDERS": "cyJoint contract-holders (ground H)",
     "OTHER_ESTATE_MANAGEMENT_REASONS": "cyOther estate management reasons (ground I)"
   },
+  "taskList": {
+    "groups": {
+      "yourClaim": "cyYour claim",
+      "provideEvidence": "cyProvide evidence",
+      "reviewAndSubmit": "cyReview and submit"
+    },
+    "sections": {
+      "aboutYou": "cyAbout you and your contact preferences",
+      "defendants": "cyAbout the defendants",
+      "tenancyAndGrounds": "cyAbout the tenancy and your grounds for possession",
+      "notice": "cyAbout the notice you served",
+      "rentArrears": "cyProof of rent arrears",
+      "circumstances": "cyCircumstances",
+      "walesDocuments": "cyDeposit, licence and mandatory documents",
+      "uploadDocuments": "cyUpload documents",
+      "checkAndSubmit": "cyCheck your answers and submit"
+    },
+    "status": {
+      "AVAILABLE": "cyAvailable",
+      "IN_PROGRESS": "cyIn progress",
+      "DONE": "cyDone",
+      "NOT_AVAILABLE_YET": "cyNot available yet"
+    },
+    "helpAndSupport": {
+      "heading": "cyHelp and support",
+      "fees": "cyHelp with fees",
+      "mediation": "cyFind out about mediation",
+      "hearing": "cyWhat to expect at a hearing",
+      "representYourself": "cyRepresent myself at a hearing",
+      "findLegalAdvice": "cyFind legal advice",
+      "findCourt": "cyFind information about my court"
+    }
+  },
   "values": {
     "individualOrOrganisation": {
       "INDIVIDUAL": "cyAn individual",
@@ -122,19 +155,6 @@
       "ASSURED": "cyAssured or assured periodic tenancy",
       "EXCLUDED": "cyExcluded tenancy or licence",
       "REGULATED": "cyRegulated tenancy",
-      "OTHER": "cyOther"
-    },
-    "noticeType": {
-      "NOTICE_SEEKING_POSSESSION": "cyNotice seeking possession",
-      "NOTICE_TO_QUIT": "cyNotice to quit",
-      "OTHER": "cyOther"
-    },
-    "noticeMethod": {
-      "FIRST_CLASS_POST": "cyBy first class post or a different service which provides for delivery on the next business day",
-      "PERMITTED_PLACE": "cyBy delivering to or leaving it at a permitted place",
-      "PERSONALLY_HANDED": "cyBy personally handing it to or leaving it with someone",
-      "EMAIL": "cyBy email",
-      "OTHER_ELECTRONIC": "cyBy other electronic method",
       "OTHER": "cyOther"
     },
     "rentFrequency": {
@@ -183,6 +203,19 @@
       "MONTHS": "cymonth",
       "YEARS": "cyyear"
     },
+    "noticeType": {
+      "NOTICE_SEEKING_POSSESSION": "cyNotice seeking possession",
+      "NOTICE_TO_QUIT": "cyNotice to quit",
+      "OTHER": "cyOther"
+    },
+    "noticeMethod": {
+      "FIRST_CLASS_POST": "cyBy first class post or a different service which provides for delivery on the next business day",
+      "PERMITTED_PLACE": "cyBy delivering to or leaving it at a permitted place",
+      "PERSONALLY_HANDED": "cyBy personally handing it to or leaving it with someone",
+      "EMAIL": "cyBy email",
+      "OTHER_ELECTRONIC": "cyBy other electronic method",
+      "OTHER": "cyOther"
+    },
     "uploadedDocument": {
       "OCCUPATION_LICENCE": "cyOccupation contract or licence",
       "WRITTEN_TERMS_OF_OCCUPATION_CONTRACT": "cyWritten terms of the occupation contract",
@@ -197,69 +230,19 @@
       "NO": "Nid wyf angen help i dalu’r ffi"
     }
   },
-  "taskList": {
-    "groups": {
-      "yourClaim": "cyYour claim",
-      "provideEvidence": "cyProvide evidence",
-      "reviewAndSubmit": "cyReview and submit"
-    },
-    "sections": {
-      "aboutYou": "cyAbout you and your contact preferences",
-      "defendants": "cyAbout the defendants",
-      "tenancyAndGrounds": "cyAbout the tenancy and your grounds for possession",
-      "notice": "cyAbout the notice you served",
-      "rentArrears": "cyProof of rent arrears",
-      "circumstances": "cyCircumstances",
-      "walesDocuments": "cyDeposit, licence and mandatory documents",
-      "uploadDocuments": "cyUpload documents",
-      "checkAndSubmit": "cyCheck your answers and submit"
-    },
-    "status": {
-      "AVAILABLE": "cyAvailable",
-      "IN_PROGRESS": "cyIn progress",
-      "DONE": "cyDone",
-      "NOT_AVAILABLE_YET": "cyNot available yet"
-    },
-    "helpAndSupport": {
-      "heading": "cyHelp and support",
-      "fees": "cyHelp with fees",
-      "mediation": "cyFind out about mediation",
-      "hearing": "cyWhat to expect at a hearing",
-      "representYourself": "cyRepresent myself at a hearing",
-      "findLegalAdvice": "cyFind legal advice",
-      "findCourt": "cyFind information about my court"
-    }
-  },
   "summary": {
     "change": "cyChange",
     "remove": "cyRemove",
     "removeDefendantHidden": "cyDefendant {{number}} name {{name}}",
-    "changeStatement": "cyChange the rent statement",
     "notAnswered": "cyNot answered",
     "personsUnknown": "cyPersons unknown",
     "theDefendant": "cythe defendant",
     "addressNotAnswered": "cyNot answered",
     "propertyCannotChange": "cyYou cannot change the property once the claim has been started. If it is wrong, start a new claim.",
     "problem": "cyThere is a problem",
-    "cards": {
-      "property": "cyThe property",
-      "helpWithFees": "cyHelp with fees",
-      "aboutYou": "cyAbout you and your contact preferences",
-      "defendants": "cyAbout the defendants",
-      "tenancy": "cyAbout the tenancy and your grounds for possession",
-      "notice": "cyAbout the notice you served",
-      "circumstances": "cyCircumstances",
-      "uploadDocuments": "cyUpload documents",
-      "languageUsed": "cyLanguage used",
-      "otherInformation": "cyOther information",
-      "additionalClaimant": "cyAdditional claimant {{number}}",
-      "yourSupport": "cyYour support",
-      "equality": "cyEquality and diversity questions",
-      "rentSummary": "cyRent arrears summary",
-      "rentStatement": "cyRent statement",
-      "proofOfRentArrears": "cyProof of rent arrears",
-      "walesDocuments": "cyDeposit, licence and mandatory documents"
-    },
+    "notProvided": "cyNot provided",
+    "provided": "cyProvided",
+    "noSupportRequested": "cyNo support requested",
     "labels": {
       "individualOrOrganisation": "cyAre you claiming as an individual or a registered company?",
       "claimantName": "cyWhat is your name?",
@@ -274,6 +257,13 @@
       "nextDefendantName": "cyDo you know the next defendant’s name?",
       "defendantAddress": "cyIs {{name}}’s address for service {{address}}?",
       "additionalDefendants": "cyDo you need to add another defendant?",
+      "additionalClaimantType": "cyIs the next claimant an individual or a registered company?",
+      "additionalClaimantName": "cyWhat is their name?",
+      "additionalClaimantOrganisationName": "cyWhat is their company or organisation’s name?",
+      "additionalClaimantAddress": "cyWhat is their postal address?",
+      "additionalClaimantEmail": "cyWhat is their email address?",
+      "additionalClaimantPhone": "cyDo they want to be contacted by telephone?",
+      "additionalClaimantTextMessage": "cyAre they happy to be contacted by text message?",
       "tenancyType": "cyWhat type of tenancy or licence is in place, or was in place?",
       "tenancyStartDate": "cyWhen did the tenancy or licence begin?",
       "tenancyAgreementAvailable": "cyCan you upload a copy of the tenancy or licence agreement?",
@@ -288,6 +278,52 @@
       "otherGrounds": "cyWhat are your grounds for possession?",
       "groundReason": "cyWhy are you making a claim for possession under {{ground}}?",
       "propertyAddress": "cyAddress of the property",
+      "hasExcludedGrounds": "cyDo you have grounds for possession?",
+      "excludedGrounds": "cyWhat are your grounds for possession?",
+      "excludedReason": "cyWhy are you making a possession claim?",
+      "supportRequests": "cyReasonable adjustment requests",
+      "equalityQuestions": "cyEquality and diversity questions",
+      "walesGrounds": "cyWhat are your grounds for possession?",
+      "regulatedGrounds": "cyWhat are your grounds for possession?",
+      "hasEnergyPerformanceCertificate": "cyCan you upload a copy of the energy performance certificate?",
+      "energyPerformanceDocuments": "cyUpload energy performance certificate",
+      "hasGasSafetyReport": "cyCan you upload a copy of the current gas safety report?",
+      "gasSafetyReportDocuments": "cyUpload gas safety report",
+      "hasElectricalInstallationConditionReport": "cyCan you upload a copy of the Electrical Installation Condition Report (EICR)?",
+      "electricalInstallationDocuments": "cyUpload Electrical Installation Condition Report (EICR)",
+      "otherTenancyGrounds": "cyWhat are your grounds for possession?",
+      "writtenTermsServed": "cyServed written terms of the occupation contract",
+      "writtenTermsMethods": "cyHow you served the written terms",
+      "writtenTermsAvailable": "cyCopy of the written terms",
+      "writtenTermsDocuments": "cyWritten terms of the occupation contract",
+      "rentSmartWalesLicensed": "cyRegistered and licensed with Rent Smart Wales",
+      "licensedAgentAppointed": "cyLicensed agent appointed",
+      "depositReceived": "cyDeposit received",
+      "depositProtected": "cyDeposit protected in an authorised scheme",
+      "houseInMultipleOccupation": "cyHouse in Multiple Occupation (HMO)",
+      "hmoLicenceAvailable": "cyCopy of your HMO licence",
+      "hmoLicenceDocuments": "cyHMO licence",
+      "energyPerformanceServed": "cyServed the energy performance certificate",
+      "energyPerformanceMethods": "cyHow you served the energy performance certificate",
+      "gasSafetyReportServed": "cyServed the gas safety report",
+      "gasSafetyReportMethods": "cyHow you served the gas safety report",
+      "electricalInstallationServed": "cyServed the EICR",
+      "electricalInstallationMethods": "cyHow you served the EICR",
+      "rentAmount": "cyHow much is the current rent?",
+      "rentFrequency": "cyHow often should rent be paid?",
+      "rentDueDay": "cyWhich date of the month is rent due?",
+      "arrearsAtNoticeDate": "cyWhat were the rent arrears at the time notice was served?",
+      "currentArrears": "cyHow much are the rent arrears on today’s date?",
+      "proofType": "cyUpload or create a rent statement",
+      "rentStatementDocuments": "cyUpload files",
+      "moneyJudgmentWanted": "cyDo you want the court to make a money judgment for the outstanding rent arrears?",
+      "recoverySteps": "cyWhat steps have you already taken to recover any arrears?",
+      "defendantCircumstances": "cyProvide information about the defendants’ circumstances (optional)",
+      "claimantCircumstances": "cyProvide information about your circumstances (optional)",
+      "rentPaymentPattern": "cyHow do they pay their rent?",
+      "rentDueWeekday": "cyWhich day of the week is rent due?",
+      "rentInterval": "cyHow often should the defendant pay rent?",
+      "statementStart": "cyWhat date should your rent statement start?",
       "noticeServed": "cyHave you served notice?",
       "noticeType": "cyWhich type of notice did you serve?",
       "noticeMethods": "cyHow did you serve notice?",
@@ -315,17 +351,7 @@
         "otherMethodDetails": "cyHow did you serve the document?",
         "otherMethodDate": "cyWhen was the document served?"
       },
-      "rentAmount": "cyHow much is the current rent?",
-      "rentFrequency": "cyHow often should rent be paid?",
-      "rentDueDay": "cyWhich date of the month is rent due?",
-      "arrearsAtNoticeDate": "cyWhat were the rent arrears at the time notice was served?",
-      "currentArrears": "cyHow much are the rent arrears on today’s date?",
-      "proofType": "cyUpload or create a rent statement",
-      "rentStatementDocuments": "cyUpload files",
-      "moneyJudgmentWanted": "cyDo you want the court to make a money judgment for the outstanding rent arrears?",
-      "recoverySteps": "cyWhat steps have you already taken to recover any arrears?",
-      "defendantCircumstances": "cyProvide information about the defendants’ circumstances (optional)",
-      "claimantCircumstances": "cyProvide information about your circumstances (optional)",
+      "walesNoticeType": "cyType of notice served",
       "otherDocuments": "cyUpload files (optional)",
       "hasOtherReasons": "cyIs there any other information you want to provide about your reasons for possession?",
       "generalApplicationIntent": "cyDo you need to make a general application before the court schedules a hearing?",
@@ -333,54 +359,27 @@
       "appliedForHwf": "cyHave you already applied for help with fees?",
       "hwfReference": "cyHelp with Fees reference number",
       "languageUsed": "cyWhich language did you use to complete this claim?",
-      "additionalClaimantType": "cyIs the next claimant an individual or a registered company?",
-      "additionalClaimantName": "cyWhat is their name?",
-      "additionalClaimantOrganisationName": "cyWhat is their company or organisation’s name?",
-      "additionalClaimantAddress": "cyWhat is their postal address?",
-      "additionalClaimantEmail": "cyWhat is their email address?",
-      "additionalClaimantPhone": "cyDo they want to be contacted by telephone?",
-      "additionalClaimantTextMessage": "cyAre they happy to be contacted by text message?",
-      "hasExcludedGrounds": "cyDo you have grounds for possession?",
-      "excludedGrounds": "cyWhat are your grounds for possession?",
-      "excludedReason": "cyWhy are you making a possession claim?",
-      "supportRequests": "cyReasonable adjustment requests",
-      "equalityQuestions": "cyEquality and diversity questions",
-      "walesGrounds": "cyWhat are your grounds for possession?",
-      "regulatedGrounds": "cyWhat are your grounds for possession?",
-      "hasEnergyPerformanceCertificate": "cyCan you upload a copy of the energy performance certificate?",
-      "energyPerformanceDocuments": "cyUpload energy performance certificate",
-      "hasGasSafetyReport": "cyCan you upload a copy of the current gas safety report?",
-      "gasSafetyReportDocuments": "cyUpload gas safety report",
-      "hasElectricalInstallationConditionReport": "cyCan you upload a copy of the Electrical Installation Condition Report (EICR)?",
-      "electricalInstallationDocuments": "cyUpload Electrical Installation Condition Report (EICR)",
-      "rentPaymentPattern": "cyHow do they pay their rent?",
-      "rentDueWeekday": "cyWhich day of the week is rent due?",
-      "rentInterval": "cyHow often should the defendant pay rent?",
-      "statementStart": "cyWhat date should your rent statement start?",
-      "otherTenancyGrounds": "cyWhat are your grounds for possession?",
-      "writtenTermsServed": "cyServed written terms of the occupation contract",
-      "writtenTermsMethods": "cyHow you served the written terms",
-      "writtenTermsAvailable": "cyCopy of the written terms",
-      "writtenTermsDocuments": "cyWritten terms of the occupation contract",
-      "rentSmartWalesLicensed": "cyRegistered and licensed with Rent Smart Wales",
-      "licensedAgentAppointed": "cyLicensed agent appointed",
-      "depositReceived": "cyDeposit received",
-      "depositProtected": "cyDeposit protected in an authorised scheme",
-      "houseInMultipleOccupation": "cyHouse in Multiple Occupation (HMO)",
-      "hmoLicenceAvailable": "cyCopy of your HMO licence",
-      "hmoLicenceDocuments": "cyHMO licence",
-      "energyPerformanceServed": "cyServed the energy performance certificate",
-      "energyPerformanceMethods": "cyHow you served the energy performance certificate",
-      "gasSafetyReportServed": "cyServed the gas safety report",
-      "gasSafetyReportMethods": "cyHow you served the gas safety report",
-      "electricalInstallationServed": "cyServed the EICR",
-      "electricalInstallationMethods": "cyHow you served the EICR",
-      "walesNoticeType": "cyType of notice served",
       "uploadedDocumentChecklist": "cyDocuments you have uploaded"
     },
-    "notProvided": "cyNot provided",
-    "provided": "cyProvided",
-    "noSupportRequested": "cyNo support requested",
+    "cards": {
+      "property": "cyThe property",
+      "helpWithFees": "cyHelp with fees",
+      "aboutYou": "cyAbout you and your contact preferences",
+      "defendants": "cyAbout the defendants",
+      "additionalClaimant": "cyAdditional claimant {{number}}",
+      "yourSupport": "cyYour support",
+      "equality": "cyEquality and diversity questions",
+      "tenancy": "cyAbout the tenancy and your grounds for possession",
+      "rentSummary": "cyRent arrears summary",
+      "rentStatement": "cyRent statement",
+      "proofOfRentArrears": "cyProof of rent arrears",
+      "walesDocuments": "cyDeposit, licence and mandatory documents",
+      "notice": "cyAbout the notice you served",
+      "circumstances": "cyCircumstances",
+      "uploadDocuments": "cyUpload documents",
+      "languageUsed": "cyLanguage used",
+      "otherInformation": "cyOther information"
+    },
     "values": {
       "excludedGround": {
         "RENT_ARREARS": "cyRent arrears",
@@ -395,7 +394,15 @@
         "ABSOLUTE_GROUNDS": "cyAbsolute grounds",
         "OTHER": "cyOther grounds"
       }
-    }
+    },
+    "changeStatement": "cyChange the rent statement"
+  },
+  "startCheckYourAnswers": {
+    "pageTitle": "cyCheck your answers before you start your claim",
+    "heading": "cyCheck your answers before you start your claim",
+    "propertyAddress": "cyProperty address",
+    "warning": "cyYou cannot change these answers after you continue.",
+    "warningFallback": "cyWarning"
   },
   "rentTable": {
     "period": "cyPeriod {{number}}",
@@ -527,12 +534,5 @@
     "claimFeeName": "cyClaim fee",
     "totalAmountLabel": "cyTotal amount",
     "closeButton": "cyClose and return to case overview"
-  },
-  "startCheckYourAnswers": {
-    "pageTitle": "cyCheck your answers before you start your claim",
-    "heading": "cyCheck your answers before you start your claim",
-    "propertyAddress": "cyProperty address",
-    "warning": "cyYou cannot change these answers after you continue.",
-    "warningFallback": "cyWarning"
   }
 }

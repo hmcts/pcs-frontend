@@ -18,20 +18,17 @@ const requestFor = (claim: CitizenPossessionClaim): Request =>
 
 describe('cyaShowing', () => {
   it.each([
+    ['individual-or-organisation', 'claimant-cya'],
     ['claimant-name', 'claimant-cya'],
-    ['multiple-claimants', 'claimant-cya'],
     ['defendant-address', 'defendant-cya'],
-    ['remove-defendant', 'defendant-cya'],
     ['tenancy-type', 'tenancy-cya'],
-    ['ground-reason', 'tenancy-cya'],
-    ['notice-details', 'notice-cya'],
     ['upload-notice', 'notice-cya'],
     ['rent-amount', 'arrears-cya'],
-    ['rent-due-day', 'arrears-cya'],
-    ['statement-period', 'arrears-cya'],
-    ['rent-statement-payment', 'arrears-cya'],
     ['claimant-circumstances', 'situation-cya'],
     ['claimant-cya', 'claimant-cya'],
+    ['remove-defendant', 'defendant-cya'],
+    ['additional-claimant-phone', 'claimant-cya'],
+    ['remove-claimant', 'claimant-cya'],
   ])('puts %s on %s', (stepName, cya) => {
     expect(cyaShowing(stepName)).toBe(cya);
   });
@@ -61,27 +58,30 @@ describe('confirmingCya', () => {
 describe('confirmationsAfterSave', () => {
   const saved: CitizenPossessionClaim = {
     confirmedSections: ['claimant-cya', 'tenancy-cya', 'notice-cya'],
-    claimant: { firstName: 'Billy' },
-    tenancy: { tenancyType: 'ASSURED' },
+    claimant: { clientClaimantType: 'INDIVIDUAL', firstName: 'Billy' },
+    tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
   };
 
   it('withdraws the confirmation of the summary showing a changed answer', () => {
-    expect(confirmationsAfterSave(saved, { ...saved, tenancy: { tenancyType: 'EXCLUDED' } }, 'tenancy-type')).toEqual([
-      'claimant-cya',
-      'notice-cya',
-    ]);
+    expect(
+      confirmationsAfterSave(
+        saved,
+        { ...saved, claimant: { clientClaimantType: 'ORGANISATION' } },
+        'individual-or-organisation'
+      )
+    ).toEqual(['tenancy-cya', 'notice-cya']);
   });
 
   it('keeps every confirmation when nothing changed', () => {
-    expect(confirmationsAfterSave(saved, { ...saved, draftVersion: 3 }, 'tenancy-type')).toEqual(
+    expect(confirmationsAfterSave(saved, { ...saved, draftVersion: 3 }, 'claimant-name')).toEqual(
       saved.confirmedSections
     );
   });
 
   it('keeps every confirmation for a page no summary shows', () => {
-    expect(
-      confirmationsAfterSave(saved, { ...saved, otherInformation: { languageUsed: 'WELSH' } }, 'language-used')
-    ).toEqual(saved.confirmedSections);
+    expect(confirmationsAfterSave(saved, { ...saved, claimant: { firstName: 'Bill' } }, 'language-used')).toEqual(
+      saved.confirmedSections
+    );
   });
 
   it('starts from what was saved, never from the updated claim', () => {

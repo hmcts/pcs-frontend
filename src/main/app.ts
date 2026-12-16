@@ -13,10 +13,10 @@ import {
   analyticsConsentMiddleware,
   caseReferenceParamMiddleware,
   formBodyMiddleware,
-  judgeXuiRedirectMiddleware,
   legalRepresentativeAccessMiddleware,
   makeAClaimPathsFeatureMiddleware,
   pageTrackingUrlMiddleware,
+  staffXuiRedirectMiddleware,
 } from './middleware';
 import * as modules from './modules';
 import { setupErrorHandlers } from './modules/error-handler';
@@ -62,7 +62,7 @@ app.use((req, res, next) => {
 
 app.use(pageTrackingUrlMiddleware);
 app.use(legalRepresentativeAccessMiddleware);
-app.use(judgeXuiRedirectMiddleware);
+app.use(staffXuiRedirectMiddleware);
 app.use(makeAClaimPathsFeatureMiddleware);
 
 // param middleware for caseReference

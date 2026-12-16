@@ -693,7 +693,10 @@ describe('documentProxyRoutes', () => {
 
     it('returns 422 with the empty-or-damaged message when the document store rejects a make a claim upload', async () => {
       mockUploadDocument.mockRejectedValue(
-        new AxiosError('rejected', '422', undefined, undefined, { status: 422 } as never)
+        new AxiosError('rejected', '422', undefined, undefined, {
+          status: 422,
+          data: { error: 'Your upload contains a disallowed file type' },
+        } as never)
       );
 
       const req = restricted(
@@ -754,6 +757,118 @@ describe('documentProxyRoutes', () => {
       expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadFailed' } });
     });
 
+    it('returns the empty-or-damaged message when dm-store says the file is below the minimum size', async () => {
+      mockUploadDocument.mockRejectedValue(
+        new AxiosError('rejected', '422', undefined, undefined, {
+          status: 422,
+          data: { error: 'Your upload file size is less than allowed limit.' },
+        } as never)
+      );
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(422);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.fileEmptyOrDamaged' } });
+    });
+
+    it.each([
+      [
+        'a reason in another case',
+        { status: 422, data: { error: 'YOUR UPLOAD FILE SIZE IS LESS THAN ALLOWED LIMIT.' } },
+      ],
+      ['a reason only in message', { status: 422, data: { message: 'Your upload contains a disallowed file type' } }],
+      ['a plain text 422 body', { status: 422, data: 'Your upload file size is less than allowed limit.' }],
+    ])('returns the empty-or-damaged message for %s', async (_what, response) => {
+      mockUploadDocument.mockRejectedValue(new AxiosError('rejected', '422', undefined, undefined, response as never));
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(422);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.fileEmptyOrDamaged' } });
+    });
+
+    it('keeps the generic message for an oversize reason that is only in message', async () => {
+      mockUploadDocument.mockRejectedValue(
+        new AxiosError('rejected', '422', undefined, undefined, {
+          status: 422,
+          data: { message: 'Your upload file size is more than allowed limit.' },
+        } as never)
+      );
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(502);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadFailed' } });
+    });
+
+    it.each([
+      ['a password protected PDF', 'Your upload file is password protected.'],
+      ['a file over the size limit', 'Your upload file size is more than allowed limit.'],
+      ['an unknown reason', 'Something else'],
+    ])('keeps the generic try-again message for a 422 about %s, plain or wrapped by CDAM', async (_what, reason) => {
+      for (const response of [
+        { status: 422, data: { error: reason } },
+        { status: 500, data: { error: `422 UNPROCESSABLE_ENTITY: "${reason}"` } },
+      ]) {
+        mockUploadDocument.mockRejectedValue(
+          new AxiosError('rejected', '422', undefined, undefined, response as never)
+        );
+        const req = restricted(
+          makeReqWithDocs({
+            file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+          })
+        );
+        const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+        await handler(req, res);
+
+        expect(res.status).toHaveBeenCalledWith(502);
+        expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadFailed' } });
+      }
+    });
+
+    it("keeps the generic try-again message for CDAM's 500 wrapping a document store failure other than 422", async () => {
+      mockUploadDocument.mockRejectedValue(
+        new AxiosError('boom', '500', undefined, undefined, {
+          status: 500,
+          data: {
+            error: '503 SERVICE_UNAVAILABLE: "Document store unavailable"',
+            exception: 'uk.gov.hmcts.reform.ccd.documentam.controller.advice.HttpClientExceptionWrapper',
+          },
+        } as never)
+      );
+
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(502);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadFailed' } });
+    });
+
     it('keeps the translated generic message for an empty file on other journeys, until the new one is in Welsh', async () => {
       const req = makeReqWithDocs({
         file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from(''), size: 0 },
@@ -769,7 +884,10 @@ describe('documentProxyRoutes', () => {
 
     it('keeps the translated generic message when the document store rejects a file on other journeys', async () => {
       mockUploadDocument.mockRejectedValue(
-        new AxiosError('rejected', '422', undefined, undefined, { status: 422 } as never)
+        new AxiosError('rejected', '422', undefined, undefined, {
+          status: 422,
+          data: { error: 'Your upload contains a disallowed file type' },
+        } as never)
       );
 
       const req = makeReqWithDocs({

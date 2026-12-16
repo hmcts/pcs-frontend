@@ -25,6 +25,6 @@ export async function submittedClaimRedirect(accessToken: string, caseReference:
   if (!submitted?.state || submitted.state === AWAITING_SUBMISSION) {
     return undefined;
   }
-  const coveredByHelpWithFees = Boolean(submitted.data?.citizenPossessionClaim?.submission?.helpWithFeesReference);
+  const coveredByHelpWithFees = Boolean(submitted.data?.claimFee?.helpWithFeesReference);
   return makeAClaimPath(coveredByHelpWithFees ? CLAIM_SUBMITTED_ROUTE : PAY_CLAIM_FEE_ROUTE, caseReference);
 }

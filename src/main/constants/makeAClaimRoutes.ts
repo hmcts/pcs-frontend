@@ -32,3 +32,26 @@ export const MAKE_A_CLAIM_ROUTES = [
 export function makeAClaimPath(route: string, caseReference: string): string {
   return route.replace(':caseReference', caseReference);
 }
+
+/**
+ * The path a claim fee card payment comes back from GOV.UK Pay to, under the payment return URL, naming the payment
+ * by a key of its own. Payments adds the payment's internal reference and `/confirmation` after it.
+ */
+export const CLAIM_FEE_PAYMENT_RETURN_SEGMENT = 'claim-fee';
+
+/** Where a claimant goes back to after paying the claim fee, for each way the payment went. */
+export function claimFeePaymentRedirects(caseReference: string): {
+  successRedirectUrl: string;
+  pendingRedirectUrl: string;
+  failureRedirectUrl: string;
+  declinedRedirectUrl: string;
+} {
+  const submitted = makeAClaimPath(CLAIM_SUBMITTED_ROUTE, caseReference);
+  const pay = makeAClaimPath(PAY_CLAIM_FEE_ROUTE, caseReference);
+  return {
+    successRedirectUrl: `${submitted}?status=success`,
+    pendingRedirectUrl: `${submitted}?status=pending`,
+    failureRedirectUrl: `${pay}?payment=failed`,
+    declinedRedirectUrl: `${pay}?payment=declined`,
+  };
+}

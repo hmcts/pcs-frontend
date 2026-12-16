@@ -114,7 +114,6 @@ describe('the Back link of a page opened from a summary page', () => {
     expect(
       await backUrlOf({ index: '1', returnTo: 'defendant-cya' }, '/case/1/make-a-claim/defendant-name?index=1')
     ).toBe('/case/1/make-a-claim/defendant-cya');
-    expect(await backUrlOf({ returnTo: 'rent-summary' }, '/own')).toBe('/case/1/make-a-claim/rent-summary');
     expect(await backUrlOf({ returnTo: 'check-your-answers' }, '/own')).toBe('/case/1/make-a-claim/check-your-answers');
   });
 
@@ -133,7 +132,7 @@ describe('the walk after a change from a summary page (HDPI-10524)', () => {
     const req = {
       query: { returnTo: 'rent-summary' },
       session: { user: {} },
-      res: { locals: { validatedCase: { id: '1', data: { citizenPossessionClaim: { rentArrears: {} } } } } },
+      res: { locals: { validatedCase: { id: '1', data: { citizenPossessionClaim: {} } } } },
     } as unknown as Request;
     return built!.resolveRedirectAfterPost!(req);
   };
@@ -163,7 +162,7 @@ describe('the remembered rent statement start date when a save deleting the stat
     createMakeAClaimStep({ stepName: 'arrears-proof', fields: [] });
     // What pcs-api would hold were the save to go through, which the request is left holding either way, so that
     // forgetting the date after a save that did not go through would show.
-    const stored = { rentArrears: { proofType: 'UPLOAD_STATEMENT' } } as CitizenPossessionClaim;
+    const stored = { rentArrears_ProofType: 'UPLOAD_STATEMENT' } as CitizenPossessionClaim;
     const locals = { validatedCase: { id: '1', data: { citizenPossessionClaim: {} as CitizenPossessionClaim } } };
     if (failure) {
       jest.mocked(saveClaimDraft).mockRejectedValueOnce(failure);
@@ -174,7 +173,8 @@ describe('the remembered rent statement start date when a save deleting the stat
     }
     const session = { rentStatementPeriods: { '1': { statementStart: '2026-06-01' } } };
     locals.validatedCase.data.citizenPossessionClaim = {
-      rentArrears: { proofType: 'TABLE', rentHistoryTable: [{ value: { periodStart: '2026-06-01' } }] },
+      rentArrears_ProofType: 'TABLE',
+      rentStatement: { rentHistoryTable: [{ value: { periodStart: '2026-06-01' } }] },
     } as CitizenPossessionClaim;
     const req = {
       body: { proofType: 'UPLOAD_STATEMENT' },

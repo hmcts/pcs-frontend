@@ -83,6 +83,9 @@ export async function startPcq(req: Request): Promise<string | null> {
     ccdCaseId: ccdCase.id,
   };
 
+  // Built before anything is saved, so missing PCQ configuration fails before a PcqId is reserved.
+  const redirectUrl = pcqUrlFor(params);
+
   // The step controller writes this page's form data to the session immediately before calling us,
   // so flush it explicitly rather than letting the implicit end-of-response save race the citizen's
   // return leg from PCQ.
@@ -115,7 +118,6 @@ export async function startPcq(req: Request): Promise<string | null> {
     return null;
   }
 
-  const redirectUrl = pcqUrlFor(params);
   logger.info('Redirecting to PCQ');
 
   return redirectUrl;

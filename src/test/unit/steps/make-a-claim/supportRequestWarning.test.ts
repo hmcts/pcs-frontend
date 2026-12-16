@@ -29,10 +29,8 @@ const flag = (status: string): CcdFlagDetailInCollection => ({
   },
 });
 const withFlags = (...statuses: string[]): CitizenPossessionClaim => ({
-  otherInformation: {
-    languageUsed: 'WELSH',
-    supportFlags: { partyName: 'Billy', roleOnCase: 'Claimant', details: statuses.map(flag) },
-  },
+  languageUsed: 'WELSH',
+  supportFlags: { partyName: 'Billy', roleOnCase: 'Claimant', details: statuses.map(flag) },
 });
 
 function request(
@@ -61,7 +59,7 @@ describe('the support requests deletion warning', () => {
     expect(hasSupportRequests(withFlags('Inactive', 'Active'))).toBe(true);
     expect(hasSupportRequests(withFlags('Inactive'))).toBe(false);
     expect(hasSupportRequests(withFlags())).toBe(false);
-    expect(hasSupportRequests({ otherInformation: {} })).toBe(false);
+    expect(hasSupportRequests({ supportFlags: {} as CitizenPossessionClaim['supportFlags'] })).toBe(false);
     expect(hasSupportRequests({})).toBe(false);
   });
 
@@ -112,13 +110,13 @@ describe('the support requests deletion warning', () => {
     const claim = withFlags('Requested', 'Inactive');
     expect(supportCard(request(claim)).rows[0].value.html).toBe('Phone hearing');
     clearSupportRequests(claim);
-    expect(claim.otherInformation?.languageUsed).toBe('WELSH');
-    expect(claim.otherInformation?.supportFlags).toMatchObject({ partyName: 'Billy', roleOnCase: 'Claimant' });
-    expect(claim.otherInformation?.supportFlags?.details.map(d => d.value.status)).toEqual(['Inactive']);
+    expect(claim.languageUsed).toBe('WELSH');
+    expect(claim.supportFlags).toMatchObject({ partyName: 'Billy', roleOnCase: 'Claimant' });
+    expect(claim.supportFlags?.details.map(d => d.value.status)).toEqual(['Inactive']);
     expect(supportCard(request(claim)).rows[0].value.html).toBe('makeAClaim:summary.noSupportRequested');
     const onlyWanted = withFlags('Requested');
     clearSupportRequests(onlyWanted);
-    expect(onlyWanted.otherInformation?.supportFlags?.details).toEqual([]);
+    expect(onlyWanted.supportFlags?.details).toEqual([]);
     expect(supportCard(request(onlyWanted)).rows[0].value.html).toBe('makeAClaim:summary.noSupportRequested');
     expect(() => clearSupportRequests({})).not.toThrow();
   });

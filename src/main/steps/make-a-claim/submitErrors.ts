@@ -4,25 +4,26 @@ import { CallbackRejectedError } from '../../HttpError';
 import { MAKE_A_CLAIM_START_ROUTE, PROPERTY_INELIGIBLE_URL } from '../../constants/makeAClaimRoutes';
 
 import { isOtherTenancy, isRegulatedTenancy, isWalesClaim } from './conditions';
-import { flowConfig, taskListPath } from './flow.config';
+import { MAKE_A_CLAIM_JOURNEY, flowConfig, taskListPath } from './flow.config';
 import { withReturnTo } from './returnTo';
 import { SECTION_CYAS } from './sections.config';
 import { WALES_BLOCKS, type WalesBlock } from './walesBlocks';
 
-import { getTranslationFunction } from '@modules/steps';
+import { getStepTranslations, getTranslationFunction, loadStepNamespaces } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
+import { groundOfReasonField } from '@services/citizenPossessionClaim.interface';
 
 /** pcs-api refusals that are an answer the claimant must change, by the page that asks it. */
 const STEP_FOR_PATH: [pattern: RegExp, step: string][] = [
-  [/^claimant(\.individualOrOrganisation)?$/, 'individual-or-organisation'],
+  [/^claimant(\.clientClaimantType)?$/, 'individual-or-organisation'],
   [/^claimant\.(firstName|lastName|name)$/, 'claimant-name'],
   [/^claimant\.organisationName$/, 'organisation-name'],
   [/^claimant\.address(\.[A-Za-z0-9]+)?$/, 'claimant-address'],
   [/^claimant\.emailAddress$/, 'claimant-email'],
   [/^claimant\.phoneNumber$/, 'claimant-phone'],
   [/^claimant\.textMessageNumber$/, 'claimant-text-message'],
-  [/^additionalClaimants$/, 'multiple-claimants'],
-  [/^additionalClaimants\[\d+\](\.individualOrOrganisation)?$/, 'additional-claimant-type'],
+  [/^(additionalClaimants|hasAdditionalClaimants)$/, 'multiple-claimants'],
+  [/^additionalClaimants\[\d+\](\.claimantType)?$/, 'additional-claimant-type'],
   [/^additionalClaimants\[\d+\]\.(firstName|lastName|name)$/, 'additional-claimant-name'],
   [/^additionalClaimants\[\d+\]\.organisationName$/, 'additional-claimant-organisation-name'],
   [/^additionalClaimants\[\d+\]\.address(\.[A-Za-z0-9]+)?$/, 'additional-claimant-address'],
@@ -30,80 +31,93 @@ const STEP_FOR_PATH: [pattern: RegExp, step: string][] = [
   [/^additionalClaimants\[\d+\]\.(contactByPhone|phoneNumber)$/, 'additional-claimant-phone'],
   [/^additionalClaimants\[\d+\]\.(contactByText|textMessageNumber)$/, 'additional-claimant-text-message'],
   [/^defendants(\[\d+\](\.(nameKnown|firstName|lastName))?)?$/, 'defendant-name'],
-  [/^defendants\[\d+\]\.(addressKnown|addressSameAsProperty|address(\.[A-Za-z0-9]+)?)$/, 'defendant-address'],
-  [/^tenancy\.(tenancyType|otherTenancyTypeDetails)$/, 'tenancy-type'],
-  [/^tenancy\.(occupationContractType|otherOccupationContractDetails)$/, 'occupation-contract-type'],
-  [/^tenancy\.noTenancyAgreementReason$/, 'tenancy-agreement'],
-  [/^tenancy\.(hasEnergyPerformanceCertificate|noEnergyPerformanceCertificateReason)$/, 'epc-available'],
-  [/^tenancy\.energyPerformanceDocuments(\[\d+\])?$/, 'upload-epc'],
-  [/^tenancy\.(hasGasSafetyReport|noGasSafetyReportReason)$/, 'gas-safety-available'],
-  [/^tenancy\.gasSafetyReportDocuments(\[\d+\])?$/, 'upload-gas-safety'],
-  [/^tenancy\.(hasElectricalInstallationConditionReport|noElectricalInstallationConditionReason)$/, 'eicr-available'],
-  [/^tenancy\.electricalInstallationDocuments(\[\d+\])?$/, 'upload-eicr'],
-  [/^tenancy\.tenancyAgreementDocuments(\[\d+\])?$/, 'upload-tenancy-agreement'],
-  [/^tenancy\.(energyPerformanceServed|energyPerformanceNotServedReason)$/, 'epc-served'],
-  [/^tenancy\.energyPerformanceService(\.[A-Za-z]+)?$/, 'epc-method'],
-  [/^tenancy\.(gasSafetyReportServed|gasSafetyReportNotServedReason)$/, 'gas-safety-served'],
-  [/^tenancy\.gasSafetyReportService(\.[A-Za-z]+)?$/, 'gas-safety-method'],
-  [/^tenancy\.(electricalInstallationServed|electricalInstallationNotServedReason)$/, 'eicr-served'],
-  [/^tenancy\.electricalInstallationService(\.[A-Za-z]+)?$/, 'eicr-method'],
-  [/^tenancy\.writtenTermsServed$/, 'written-terms-served'],
-  [/^tenancy\.writtenTermsService(\.[A-Za-z]+)?$/, 'written-terms-method'],
-  [/^tenancy\.(writtenTermsAvailable|noWrittenTermsReason)$/, 'written-terms-available'],
-  [/^tenancy\.writtenTermsDocuments(\[\d+\])?$/, 'upload-written-terms'],
-  [/^tenancy\.(rentSmartWalesLicensed|landlordRegistrationNumber)$/, 'rent-smart-wales'],
-  [/^tenancy\.(licensedAgentAppointed|licensedAgentName|licensedAgentRegistrationNumber)$/, 'licensed-agent'],
-  [/^tenancy\.depositReceived$/, 'deposit-received'],
-  [/^tenancy\.(depositProtected|depositSchemeNumber|depositNotProtectedReason)$/, 'deposit-protected'],
-  [/^tenancy\.houseInMultipleOccupation$/, 'hmo'],
-  [/^tenancy\.(hmoLicenceAvailable|noHmoLicenceReason)$/, 'hmo-licence-available'],
-  [/^tenancy\.hmoLicenceDocuments(\[\d+\])?$/, 'upload-hmo-licence'],
-  [/^grounds$/, 'rent-arrears-claim'],
-  [/^grounds\.rentArrearsGrounds$/, 'rent-arrears-grounds'],
-  [/^grounds\.otherGrounds$/, 'other-grounds'],
-  [/^grounds\.otherGroundsDetails$/, 'other-grounds'],
-  [/^grounds\.hasExcludedGrounds$/, 'excluded-grounds-claim'],
-  [/^grounds\.(excludedGrounds|excludedOtherGroundDetails)$/, 'excluded-grounds'],
-  [/^grounds\.excludedReason$/, 'excluded-reason'],
   [
-    /^grounds\.(groundReasons|walesGroundReasons|regulatedGroundReasons|otherTenancyGroundReasons)(\.[A-Z0-9_]+|\.reason)?$/,
-    'ground-reason',
+    /^defendants\[\d+\]\.(addressKnown|addressSameAsPossession|correspondenceAddress(\.[A-Za-z0-9]+)?)$/,
+    'defendant-address',
   ],
-  [/^grounds\.(walesDiscretionaryGrounds|walesMandatoryGrounds|walesEstateManagementGrounds)$/, 'wales-grounds'],
-  [/^grounds\.otherTenancyGrounds$/, 'other-tenancy-grounds'],
-  [/^grounds\.regulatedGrounds$/, 'regulated-grounds'],
-  [/^grounds\.hasRentArrearsGrounds$/, 'rent-arrears-claim'],
-  [/^rentArrears\.currentArrears$/, 'current-arrears'],
-  [/^rentArrears\.rentAmount$/, 'rent-amount'],
-  [/^rentArrears\.arrearsAtNoticeDate$/, 'arrears-at-notice'],
-  [/^rentArrears\.rentStatementDocuments(\[\d+\])?$/, 'upload-rent-statement'],
-  [/^rentArrears\.rentHistoryTable\[\d+\]\.(datePaid|amountPaid)$/, 'rent-statement-payment'],
-  [/^rentArrears\.rentHistoryTable(\[\d+\](\.[A-Za-z]+)?)?$/, 'rent-statement'],
-  [/^rentArrears\.rentFrequency$/, 'rent-frequency'],
-  [/^rentArrears\.rentPaymentPattern$/, 'rent-payment-pattern'],
-  [/^rentArrears\.rentDueDay$/, 'rent-due-day'],
-  [/^rentArrears\.rentDueWeekday$/, 'rent-due-weekday'],
-  [/^rentArrears\.rentIntervalCount$/, 'rent-interval'],
-  [/^rentArrears\.rentIntervalUnit$/, 'rent-interval'],
-  [/^rentArrears\.recoverySteps$/, 'recovery-steps'],
-  [/^notice\.(noticeServed|noNoticeReason)$/, 'notice-served'],
-  [/^notice\.(noticeType|noticeTypeOther)$/, 'notice-type'],
-  [/^notice\.walesNoticeType$/, 'wales-notice-type'],
-  [/^notice\.noticeUnavailableReason$/, 'notice-available'],
-  [/^notice\.noticeDocuments(\[\d+\])?$/, 'upload-notice'],
+  [/^tenancy_(PrivateLandlordTypeOfTenancyLicence|DetailsOfOtherTypeOfTenancyLicence)$/, 'tenancy-type'],
+  [/^occupationLicenceDetailsWales\.(occupationLicenceTypeWales|otherLicenceTypeDetails)$/, 'occupation-contract-type'],
+  [/^tenancy_ReasonsForNoTenancyLicenceDocuments$/, 'tenancy-agreement'],
+  [/^tenancy_TenancyLicenceDate$/, 'tenancy-start-date'],
+  [/^occupationLicenceDetailsWales\.licenceStartDate$/, 'occupation-contract-start-date'],
+  [/^occupationLicenceDetailsWales\.reasonsForNoLicenceDocuments$/, 'occupation-contract-agreement'],
+  [/^walesDocs_(HasEnergyPerformanceCertificate|NoEpcReason)$/, 'epc-available'],
+  [/^walesDocs_EnergyPerformance(\[\d+\])?$/, 'upload-epc'],
+  [/^walesDocs_(HasGasSafetyReport|NoGasReportReason)$/, 'gas-safety-available'],
+  [/^walesDocs_GasSafetyReport(\[\d+\])?$/, 'upload-gas-safety'],
+  [/^walesDocs_(HasElectricalInstallationConditionReport|NoEicrReason)$/, 'eicr-available'],
+  [/^walesDocs_ElectricalInstallation(\[\d+\])?$/, 'upload-eicr'],
+  [/^tenancy_TenancyLicenceDocuments(\[\d+\])?$/, 'upload-tenancy-agreement'],
+  [/^occupationLicenceDetailsWales\.licenceDocuments(\[\d+\])?$/, 'upload-occupation-contract'],
+  [/^welshCompliance\.(energyPerformanceServed|noEnergyPerformanceServedReason)$/, 'epc-served'],
+  [/^welshCompliance\.energyPerformanceService(\.[A-Za-z]+)?$/, 'epc-method'],
+  [/^welshCompliance\.(gasSafetyReportServed|noGasSafetyReportServedReason)$/, 'gas-safety-served'],
+  [/^welshCompliance\.gasSafetyReportService(\.[A-Za-z]+)?$/, 'gas-safety-method'],
+  [/^welshCompliance\.(electricalInstallationServed|noElectricalInstallationServedReason)$/, 'eicr-served'],
+  [/^welshCompliance\.electricalInstallationService(\.[A-Za-z]+)?$/, 'eicr-method'],
+  [/^welshCompliance\.writtenTermsServed$/, 'written-terms-served'],
+  [/^welshCompliance\.writtenTermsService(\.[A-Za-z]+)?$/, 'written-terms-method'],
+  [/^welshCompliance\.(writtenTermsAvailable|noWrittenTermsReason)$/, 'written-terms-available'],
+  [/^welshCompliance\.writtenTermsDocuments(\[\d+\])?$/, 'upload-written-terms'],
+  [/^welshCompliance\.(rentSmartWalesLicensed|landlordRegistrationNumber)$/, 'rent-smart-wales'],
+  [/^welshCompliance\.(licensedAgentAppointed|licensedAgentName|licensedAgentRegistrationNumber)$/, 'licensed-agent'],
+  [/^welshCompliance\.depositReceived$/, 'deposit-received'],
+  [/^welshCompliance\.(depositProtected|depositSchemeNumber|depositNotProtectedReason)$/, 'deposit-protected'],
+  [/^welshCompliance\.houseInMultipleOccupation$/, 'hmo'],
+  [/^welshCompliance\.(hmoLicenceAvailable|noHmoLicenceReason)$/, 'hmo-licence-available'],
+  [/^welshCompliance\.hmoLicenceDocuments(\[\d+\])?$/, 'upload-hmo-licence'],
+  [/^grounds$/, 'rent-arrears-claim'],
+  [/^claimDueToRentArrears$/, 'rent-arrears-claim'],
+  [/^rentArrears_RentArrearsGrounds$/, 'rent-arrears-grounds'],
+  [/^hasOtherAdditionalGrounds$/, 'other-grounds-claim'],
   [
-    /^notice\.(noticeMethods|postedDate|deliveredDate|handedToName|handedDate|emailedTo|emailedDate|otherElectronicDetails|otherElectronicDate|otherMethodDetails|otherMethodDate)$/,
+    /^plGrounds_(Additional|NoArrears)(MandatoryGrounds|DiscretionaryGrounds|OtherGround|OtherGroundDescription)$/,
+    'other-grounds',
+  ],
+  [/^plGrounds_Regulated(MandatoryGrounds|DiscretionaryGrounds|OtherGroundDescription)$/, 'regulated-grounds'],
+  [/^plGrounds_RegulatedOwedRent$/, 'rent-arrears-claim'],
+  [/^introGrounds_HasIntroductoryDemotedOtherGroundsForPossession$/, 'excluded-grounds-claim'],
+  [/^introGrounds_(IntroductoryDemotedOrOtherGrounds|OtherGroundDescription)$/, 'excluded-grounds'],
+  [/^noGrounds$/, 'excluded-reason'],
+  [/^(possessionGroundsWales|secureGroundsWales)_[A-Za-z]+$/, 'wales-grounds'],
+  [/^rentArrears_Total$/, 'current-arrears'],
+  [/^rentDetails_CurrentRent$/, 'rent-amount'],
+  [/^rentArrears_ArrearsAtNoticeDate$/, 'arrears-at-notice'],
+  [/^rentArrears_StatementDocuments(\[\d+\])?$/, 'upload-rent-statement'],
+  [/^rentStatement\.rentHistoryTable\[\d+\]\.(datePaid|amountPaid)$/, 'rent-statement-payment'],
+  [/^rentStatement\.rentHistoryTable(\[\d+\](\.[A-Za-z]+)?)?$/, 'rent-statement'],
+  [/^rentDetails_Frequency$/, 'rent-frequency'],
+  [/^rentStatement\.rentPaymentPattern$/, 'rent-payment-pattern'],
+  [/^rentStatement\.rentDueDay$/, 'rent-due-day'],
+  [/^rentStatement\.rentDueWeekday$/, 'rent-due-weekday'],
+  [/^rentStatement\.rentIntervalCount$/, 'rent-interval'],
+  [/^rentStatement\.rentIntervalUnit$/, 'rent-interval'],
+  [/^rentArrears_RecoveryAttemptDetails$/, 'recovery-steps'],
+  [/^(noticeServed|noticeNotServedReason|walesNoticeServed|walesNoticeStatement)$/, 'notice-served'],
+  [/^notice_(NoticeType|OtherNoticeTypeDetails)$/, 'notice-type'],
+  [/^walesTypeOfNoticeServed$/, 'wales-notice-type'],
+  [/^notice_(PrivateLandlordAbleToUploadDocument|UnableToUploadReason)$/, 'notice-available'],
+  [/^notice_Documents(\[\d+\])?$/, 'upload-notice'],
+  [
+    /^notice_(ServiceMethods|PostedDate|DeliveredDate|PersonName|HandedOverDate|EmailAddress|EmailSentDate|OtherElectronicExplanation|OtherElectronicDate|OtherExplanation|OtherDate)$/,
     'notice-method',
   ],
-  [/^circumstances\.defendantCircumstances$/, 'defendant-circumstances'],
-  [/^circumstances\.claimantCircumstances$/, 'claimant-circumstances'],
+  [/^defendantCircumstancesInfo$/, 'defendant-circumstances'],
+  [/^claimantCircumstances(\.claimantCircumstancesDetails)?$/, 'claimant-circumstances'],
   [/^helpWithFees\.needHwf$/, 'do-you-need-help-paying-the-fee'],
   [/^helpWithFees\.(appliedForHwf|hwfReference)$/, 'have-you-already-applied-for-help-with-fees'],
-  [/^otherInformation\.languageUsed$/, 'language-used'],
-  [/^otherInformation\.otherReasonsDetail$/, 'other-reasons'],
-  [/^otherInformation\.otherDocuments(\[\d+\])?$/, 'upload-other-documents'],
-  [/^submission\./, 'check-your-answers'],
+  [/^languageUsed$/, 'language-used'],
+  [/^additionalReasonsForPossession(\.(hasReasons|reasons))?$/, 'other-reasons'],
+  [/^otherDocuments(\[\d+\])?$/, 'upload-other-documents'],
+  [/^statementOfTruth\./, 'check-your-answers'],
 ];
+
+/** The check your answers page's field for each part of the statement of truth pcs-api refuses. */
+const STATEMENT_OF_TRUTH_FIELDS: Record<string, string> = {
+  agreementClaimant: 'statementOfTruth',
+  fullNameParty: 'statementOfTruthFullName',
+  positionParty: 'statementOfTruthPosition',
+};
 
 /** The pages that ask a property in Wales the tenancy answers the England pages ask. */
 const WALES_STEPS: Record<string, string> = {
@@ -115,6 +129,7 @@ const WALES_STEPS: Record<string, string> = {
 
 /** The page that asks an "Other" tenancy or occupation contract the grounds the assured tenancy pages ask. */
 const OTHER_TENANCY_STEPS: Record<string, string> = {
+  'excluded-grounds': 'other-tenancy-grounds',
   'rent-arrears-claim': 'other-tenancy-grounds',
   'other-grounds': 'other-tenancy-grounds',
 };
@@ -137,9 +152,11 @@ const SUBMIT_ERROR_KEYS: Record<string, string> = {
   REQUIRED: 'required',
   TOO_LONG: 'tooLong',
   INVALID_FORMAT: 'invalidFormat',
+  NOT_IN_PAST: 'invalidFormat',
 };
 
-const ANSWER_REFUSAL = /^(REQUIRED|TOO_LONG|INVALID_FORMAT):([A-Za-z]+(?:\[\d+\])?(?:\.[A-Za-z0-9_]+(?:\[\d+\])?)*)$/;
+const ANSWER_REFUSAL =
+  /^(REQUIRED|TOO_LONG|INVALID_FORMAT|NOT_IN_PAST):([A-Za-z][A-Za-z0-9_]*(?:\[\d+\])?(?:\.[A-Za-z0-9_]+(?:\[\d+\])?)*)$/;
 
 export const DRAFT_CHANGED = 'DRAFT_CHANGED';
 
@@ -203,14 +220,16 @@ function stepForPath(
   caseId: string,
   inPlaceOf: Record<string, string>
 ): { step: string; href: string } | undefined {
-  const englandStep = STEP_FOR_PATH.find(([pattern]) => pattern.test(path))?.[1];
+  const englandStep = groundOfReasonField(path)
+    ? 'ground-reason'
+    : STEP_FOR_PATH.find(([pattern]) => pattern.test(path))?.[1];
   if (!englandStep) {
     return undefined;
   }
   // Whether rent is owed is asked on its own page on a regulated tenancy, after Ground 1.
-  const step = /^grounds\.hasRentArrearsGrounds$/.test(path) ? englandStep : inPlaceOf[englandStep] || englandStep;
+  const step = /^plGrounds_RegulatedOwedRent$/.test(path) ? englandStep : inPlaceOf[englandStep] || englandStep;
   if (step === 'check-your-answers') {
-    return { step, href: path.endsWith('Agreed') ? '#statementOfTruth' : `#${path.split('.').pop()}` };
+    return { step, href: `#${STATEMENT_OF_TRUTH_FIELDS[path.split('.').pop() ?? ''] ?? 'statementOfTruth'}` };
   }
   return { step, href: answerUrl(step, caseId, queryForPath(path)) };
 }
@@ -223,11 +242,8 @@ function answerUrl(step: string, caseId: string, query = ''): string {
 /** Which defendant or additional claimant, rent statement row or ground a refused path is about, as the page that asks it expects. */
 function queryForPath(path: string): string {
   const defendant = Number(/^(?:defendants|additionalClaimants)\[(\d+)\]/.exec(path)?.[1] ?? 0);
-  const row = /^rentArrears\.rentHistoryTable\[(\d+)\]\.(datePaid|amountPaid)$/.exec(path)?.[1];
-  const ground =
-    /^grounds\.(?:groundReasons|walesGroundReasons|regulatedGroundReasons|otherTenancyGroundReasons)\.([A-Z0-9_]+)$/.exec(
-      path
-    )?.[1];
+  const row = /^rentStatement\.rentHistoryTable\[(\d+)\]\.(datePaid|amountPaid)$/.exec(path)?.[1];
+  const ground = groundOfReasonField(path);
   if (ground) {
     return `?ground=${ground}`;
   }
@@ -235,6 +251,52 @@ function queryForPath(path: string): string {
     return `?row=${row}`;
   }
   return defendant > 0 ? `?index=${defendant}` : '';
+}
+
+/** The notice's served dates by the names the notice method page gives their messages. */
+const NOTICE_DATE_FIELDS: Record<string, string> = {
+  notice_PostedDate: 'postedDate',
+  notice_DeliveredDate: 'deliveredDate',
+  notice_HandedOverDate: 'handedDate',
+  notice_EmailSentDate: 'emailedDate',
+  notice_OtherElectronicDate: 'otherElectronicDate',
+  notice_OtherDate: 'otherMethodDate',
+};
+
+/** Where the page that asks a date keeps its message for a date that is not in the past. */
+function pastDateMessageKey(path: string): string | undefined {
+  const served = NOTICE_DATE_FIELDS[path] ?? /^welshCompliance\.[A-Za-z]+Service\.([A-Za-z]+)$/.exec(path)?.[1];
+  if (served) {
+    return `dateErrors.${served}.futureDate`;
+  }
+  return /^(tenancy_TenancyLicenceDate|occupationLicenceDetailsWales\.licenceStartDate)$/.test(path)
+    ? 'errors.date.futureDate'
+    : undefined;
+}
+
+/** A date refused at submit as not in the past, in the words of the page that asks it. */
+function pastDateMessage(req: Request, step: string, path: string): string | undefined {
+  const key = pastDateMessageKey(path);
+  const message = key
+    ?.split('.')
+    .reduce<unknown>(
+      (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
+      getStepTranslations(req, step, MAKE_A_CLAIM_JOURNEY)
+    );
+  return typeof message === 'string' ? message : undefined;
+}
+
+/** Loads the translations of the pages whose date messages the error summary uses. */
+export async function loadSubmitErrorTranslations(req: Request, codes: string[]): Promise<void> {
+  const caseId = req.res?.locals.validatedCase?.id ?? '';
+  const steps = codes.flatMap(code => {
+    const answer = ANSWER_REFUSAL.exec(code);
+    const target = answer?.[1] === 'NOT_IN_PAST' ? stepForPath(answer[2], caseId, stepsInPlaceOf(req)) : undefined;
+    return target ? [target.step] : [];
+  });
+  if (steps.length > 0) {
+    await loadStepNamespaces(req, steps, MAKE_A_CLAIM_JOURNEY);
+  }
 }
 
 /** The error summary for the problems the check your answers page was sent back with, one line each. */
@@ -247,8 +309,9 @@ export function submitErrorItems(req: Request, codes: string[]): ErrorSummaryIte
       const target = stepForPath(answer[2], caseId, stepsInPlaceOf(req));
       if (target) {
         const page = t(`makeAClaim:submitErrors.pages.${target.step}`);
+        const pastDate = answer[1] === 'NOT_IN_PAST' ? pastDateMessage(req, target.step, answer[2]) : undefined;
         return {
-          text: t(`makeAClaim:submitErrors.${SUBMIT_ERROR_KEYS[answer[1]]}`, { page }),
+          text: pastDate ?? t(`makeAClaim:submitErrors.${SUBMIT_ERROR_KEYS[answer[1]]}`, { page }),
           href: target.href,
         };
       }

@@ -87,7 +87,15 @@ export const step: StepDefinition = createFormStep({
   // Showing the page only shows the fee. The card payment is created when the user presses
   // "Continue to payment", as for the claim fee, so reloading the page or coming Back to it
   // doesn't create another payment.
-  extendGetContent: async (req: Request) => ({ feeAmount: requirePaymentSession(req).feeAmount }),
+  // The POST handler reads this before beforeRedirect, so once the fee is paid it gives nothing rather than
+  // refusing, and beforeRedirect sends the user on to "Application submitted".
+  extendGetContent: async (req: Request) => {
+    const caseReference = req.res?.locals.validatedCase?.id;
+    if (caseReference && applicationFeePaymentFinished(req, caseReference)) {
+      return {};
+    }
+    return { feeAmount: requirePaymentSession(req).feeAmount };
+  },
   // Create the card payment and send the browser to the payment page with a redirect, as the claim
   // fee and the counterclaim fee do, rather than putting the payment page's address in the page.
   beforeRedirect: async (req: Request) => {

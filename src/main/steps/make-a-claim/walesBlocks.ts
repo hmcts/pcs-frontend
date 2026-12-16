@@ -4,7 +4,12 @@ import { readClaim } from './claimDraft';
 import { flowConfig } from './flow.config';
 
 import { getStepUrl } from '@modules/steps/flow';
-import { type CitizenPossessionClaim, type YesNo, isWalesClaimData } from '@services/citizenPossessionClaim.interface';
+import {
+  type CitizenPossessionClaim,
+  type YesNo,
+  groundsOf,
+  isWalesClaimData,
+} from '@services/citizenPossessionClaim.interface';
 
 /**
  * The three points at which a claim for a property in Wales cannot go ahead, named as pcs-api's
@@ -19,22 +24,21 @@ export const WALES_BLOCKS = [
 
 export type WalesBlock = (typeof WALES_BLOCKS)[number];
 
-type Tenancy = NonNullable<CitizenPossessionClaim['tenancy']>;
-
 /**
  * The answers whose No stops a claim with the section 173/178 ground, as the designer's spreadsheet marks them: the upload
  * and the served question for each document. CONTENT TBC: whether only "Have you served a copy?" should block is open
  * with the designer. To block on the served questions only, drop the three upload answers here and in pcs-api's
  * BLOCKING_DOCUMENT_ANSWERS.
  */
-const BLOCKING_DOCUMENT_ANSWERS: readonly (readonly [keyof Tenancy, string])[] = [
-  ['hasEnergyPerformanceCertificate', 'epc-available'],
-  ['energyPerformanceServed', 'epc-served'],
-  ['hasGasSafetyReport', 'gas-safety-available'],
-  ['gasSafetyReportServed', 'gas-safety-served'],
-  ['hasElectricalInstallationConditionReport', 'eicr-available'],
-  ['electricalInstallationServed', 'eicr-served'],
-];
+const BLOCKING_DOCUMENT_ANSWERS: readonly (readonly [(claim: CitizenPossessionClaim) => YesNo | undefined, string])[] =
+  [
+    [claim => claim.walesDocs_HasEnergyPerformanceCertificate, 'epc-available'],
+    [claim => claim.welshCompliance?.energyPerformanceServed, 'epc-served'],
+    [claim => claim.walesDocs_HasGasSafetyReport, 'gas-safety-available'],
+    [claim => claim.welshCompliance?.gasSafetyReportServed, 'gas-safety-served'],
+    [claim => claim.walesDocs_HasElectricalInstallationConditionReport, 'eicr-available'],
+    [claim => claim.welshCompliance?.electricalInstallationServed, 'eicr-served'],
+  ];
 
 /**
  * The ground that switches the documents block on: "Landlord’s notice given in relation to periodic standard contract
@@ -43,25 +47,25 @@ const BLOCKING_DOCUMENT_ANSWERS: readonly (readonly [keyof Tenancy, string])[] =
 const SECTION_178 = 'LANDLORD_NOTICE_PERIODIC_S178';
 
 export function claimsSection178(claim: CitizenPossessionClaim): boolean {
-  return Boolean(claim.grounds?.walesMandatoryGrounds?.includes(SECTION_178));
+  return Boolean(groundsOf(claim).walesMandatoryGrounds?.includes(SECTION_178));
 }
 
 const no = (answer: unknown) => answer === 'NO';
 
 /** The pages whose answers stop the claim with each block it has, in the order the claimant meets them. */
 function walesBlockCauses(claim: CitizenPossessionClaim): Map<WalesBlock, string[]> {
-  const tenancy = claim.tenancy;
+  const compliance = claim.welshCompliance ?? {};
   const causes = new Map<WalesBlock, string[]>();
-  if (!isWalesClaimData(claim) || !tenancy) {
+  if (!isWalesClaimData(claim)) {
     return causes;
   }
-  if (no(tenancy.writtenTermsServed)) {
+  if (no(compliance.writtenTermsServed)) {
     causes.set('WRITTEN_TERMS_NOT_SERVED', ['written-terms-served']);
   }
-  if (no(tenancy.rentSmartWalesLicensed) && no(tenancy.licensedAgentAppointed)) {
+  if (no(compliance.rentSmartWalesLicensed) && no(compliance.licensedAgentAppointed)) {
     causes.set('NOT_LICENSED_BY_RENT_SMART_WALES', ['licensed-agent', 'rent-smart-wales']);
   }
-  const missing = BLOCKING_DOCUMENT_ANSWERS.filter(([answer]) => no(tenancy[answer] as YesNo | undefined));
+  const missing = BLOCKING_DOCUMENT_ANSWERS.filter(([answer]) => no(answer(claim)));
   if (claimsSection178(claim) && missing.length > 0) {
     causes.set('MANDATORY_DOCUMENT_MISSING', [...missing.map(([, step]) => step), 'wales-grounds']);
   }
@@ -86,7 +90,7 @@ function causeOf(claim: CitizenPossessionClaim, block: WalesBlock, savedStep?: s
 
 function isDocumentPageAnsweredYes(claim: CitizenPossessionClaim, step: string): boolean {
   const answer = BLOCKING_DOCUMENT_ANSWERS.find(([, page]) => page === step)?.[0];
-  return answer !== undefined && !no(claim.tenancy?.[answer]);
+  return answer !== undefined && !no(answer(claim));
 }
 
 /**

@@ -19,16 +19,7 @@ const HINT =
   'You can upload the following file types: DOCX (Word), XLSX (Excel), PPTX (PowerPoint), PDF, RTF, TXT, CSV, JPG/JPEG, PNG, BMP, TIF/TIFF. Each file must be smaller than 20MB.';
 const REFUSED = new Set(['.doc', '.dot', '.xls', '.xlt', '.xla', '.xlsb', '.ppt', '.pot', '.pps', '.ppa']);
 const ACCEPTED_EXTENSIONS = [...ALLOWED_EXTENSIONS].filter(extension => !REFUSED.has(extension)).join(',');
-const UPLOAD_STEPS = [
-  'upload-tenancy-agreement',
-  'upload-occupation-contract',
-  'upload-notice',
-  'upload-rent-statement',
-  'upload-epc',
-  'upload-gas-safety',
-  'upload-eicr',
-  'upload-other-documents',
-];
+const UPLOAD_STEPS = ['upload-tenancy-agreement', 'upload-other-documents'];
 
 const small = (name: string, type: string) => ({ name, type, content: Buffer.from('content') });
 
@@ -36,20 +27,14 @@ let app: TestApp;
 afterEach(() => app?.close());
 
 const ELIGIBILITY = { isTrespass: 'NO', whoIsClaiming: 'MYSELF' };
-const WALES = { ...ELIGIBILITY, legislativeCountry: 'Wales' };
 
 /** Answers under which each upload page is asked: a page the claim doesn't ask for sends the claimant back. */
 const ASKED: Record<string, Record<string, unknown>> = {
-  'upload-tenancy-agreement': { tenancy: { tenancyAgreementAvailable: 'YES' } },
-  'upload-occupation-contract': { eligibility: WALES, tenancy: { tenancyAgreementAvailable: 'YES' } },
-  'upload-notice': { notice: { noticeServed: 'YES', noticeAvailable: 'YES' } },
-  'upload-rent-statement': { rentArrears: { rentFrequency: 'OTHER' } },
-  'upload-epc': { eligibility: WALES, tenancy: { hasEnergyPerformanceCertificate: 'YES' } },
-  'upload-gas-safety': { eligibility: WALES, tenancy: { hasGasSafetyReport: 'YES' } },
-  'upload-eicr': { eligibility: WALES, tenancy: { hasElectricalInstallationConditionReport: 'YES' } },
+  'upload-tenancy-agreement': { tenancy_HasCopyOfTenancyLicence: 'YES' },
+  'upload-notice': { noticeServed: 'Yes', notice_PrivateLandlordAbleToUploadDocument: 'YES' },
 };
 
-async function bootWithClaim(step = 'upload-rent-statement'): Promise<void> {
+async function bootWithClaim(step = 'upload-tenancy-agreement'): Promise<void> {
   app = await bootMakeAClaim();
   givenClaim({ eligibility: ELIGIBILITY, ...ASKED[step] });
 }
@@ -88,9 +73,19 @@ describe('every make a claim upload page', () => {
   });
 });
 
-describe('uploading a rent statement', () => {
+describe('Save for later on an upload page', () => {
+  it('tells pcs-api the save was a Save for later, so it emails the claimant', async () => {
+    await bootWithClaim();
+    const saved = await app.post(claimPath('upload-tenancy-agreement'), { action: 'saveForLater' });
+    expect(saved.status).toBe(303);
+    const sent = ccd.draftSaves[ccd.draftSaves.length - 1] as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(sent.event_data.citizenPossessionClaim.saveForLater).toBe('YES');
+  });
+});
+
+describe('uploading a tenancy agreement', () => {
   const upload = (file: { name: string; type: string; content: Buffer }) =>
-    app.upload(`${claimPath('upload-rent-statement')}/upload`, file);
+    app.upload(`${claimPath('upload-tenancy-agreement')}/upload`, file);
 
   it.each([
     ['statement.xlsm', 'application/vnd.ms-excel'],
@@ -185,7 +180,9 @@ describe('uploading a rent statement', () => {
 describe('an upload page the claim no longer asks for', () => {
   const NO_COPY = {
     eligibility: ELIGIBILITY,
-    notice: { noticeServed: 'YES', noticeAvailable: 'NO', noticeUnavailableReason: 'Lost' },
+    noticeServed: 'Yes',
+    notice_PrivateLandlordAbleToUploadDocument: 'NO',
+    notice_UnableToUploadReason: 'Lost',
   };
 
   it('sends the claimant back to the question when opened by its address', async () => {
@@ -209,8 +206,7 @@ describe('an upload page the claim no longer asks for', () => {
   });
 
   it('still takes an upload the claim asks for', async () => {
-    app = await bootMakeAClaim();
-    givenClaim(ASKED['upload-notice']);
+    await bootWithClaim('upload-notice');
     const response = await app.upload(`${claimPath('upload-notice')}/upload`, small('notice.pdf', 'application/pdf'));
     expect(response.status).toBe(200);
     expect(ccd.draftSaves).toHaveLength(1);

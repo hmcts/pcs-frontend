@@ -15,6 +15,7 @@ import { stepRegistry } from '../stepRegistry';
 import {
   draftChangedUrl,
   isDraftChanged,
+  loadSubmitErrorTranslations,
   submitErrorCodes,
   submitErrorItems,
   submitRefusalOutcome,
@@ -119,7 +120,9 @@ export const step: StepDefinition = createMakeAClaimStep({
   ],
   extendGetContent: async (req, formContent) => {
     const t = getTranslationFunction(req);
-    const submitErrors = submitErrorItems(req, submitErrorCodes(req.query?.submitError));
+    const codes = submitErrorCodes(req.query?.submitError);
+    await loadSubmitErrorTranslations(req, codes);
+    const submitErrors = submitErrorItems(req, codes);
     return {
       ...(isRendering(formContent) ? { cards: await allCards(req) } : {}),
       saveAndContinue: t('submitButton'),
@@ -144,16 +147,22 @@ export const step: StepDefinition = createMakeAClaimStep({
       }
     }
     try {
-      const fee = await submitClaim(req, claim);
+      const { paymentRequired, fee } = await submitClaim(req, claim);
+      if (!paymentRequired) {
+        return req.res?.redirect(303, makeAClaimPath(CLAIM_SUBMITTED_ROUTE, caseId));
+      }
+      // Kept so the pay page cannot take a claim pcs-api asked to be paid for as having nothing to pay.
+      req.session.claimFeesRequired = { ...req.session.claimFeesRequired, [caseId]: true };
       if (fee) {
         await persistPaymentSessionState(req, {
           caseReference: caseId,
           serviceRequestReference: fee.serviceRequestReference,
           feeAmountInPence: fee.feeAmount,
         });
-        return req.res?.redirect(303, makeAClaimPath(PAY_CLAIM_FEE_ROUTE, caseId));
+      } else {
+        logger.warn(`pcs-api asked for the claim fee of case ${caseId} without saying what it is`);
       }
-      return req.res?.redirect(303, makeAClaimPath(CLAIM_SUBMITTED_ROUTE, caseId));
+      return req.res?.redirect(303, makeAClaimPath(PAY_CLAIM_FEE_ROUTE, caseId));
     } catch (error) {
       logger.error(`Failed to submit private landlord claim for case ${caseId}`, {
         error: error instanceof Error ? error.message : String(error),

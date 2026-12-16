@@ -12,29 +12,18 @@ import {
   givenClaim,
   storedClaim,
 } from './makeAClaimHarness';
+import { groundsOf, withGrounds } from './makeAClaimHarness';
 
 const ELIGIBILITY = { isTrespass: 'NO', whoIsClaiming: 'MYSELF', legislativeCountry: 'England' };
 
 const CLAIMANT = {
-  individualOrOrganisation: 'INDIVIDUAL',
+  clientClaimantType: 'INDIVIDUAL',
   firstName: 'Billy',
   lastName: 'Wright',
   address: { AddressLine1: '12 High Street', PostTown: 'London', PostCode: 'NW1 1AA' },
   emailAddress: 'pl-0001@example.test',
   contactByPhone: 'NO',
   contactByText: 'NO',
-};
-
-const ANSWERED_CLAIMANT = {
-  value: {
-    individualOrOrganisation: 'INDIVIDUAL',
-    firstName: 'Jo',
-    lastName: 'Smith',
-    address: { AddressLine1: '1 Low Road', PostTown: 'Leeds', PostCode: 'LS1 1AA' },
-    emailAddress: 'jo@example.test',
-    contactByPhone: 'NO',
-    contactByText: 'NO',
-  },
 };
 
 const SUPPORT_FLAGS = {
@@ -67,264 +56,21 @@ function buttons(html: string): string[] {
 let app: TestApp;
 afterEach(() => app?.close());
 
-describe('additional claimants', () => {
-  it('asks about the next claimant when the claimant says yes', async () => {
-    app = await bootMakeAClaim();
-    givenClaim({ eligibility: ELIGIBILITY, claimant: CLAIMANT });
-    const answered = await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'yes' });
-    expect(answered.location).toBe(`${claimPath('additional-claimant-type')}?index=0`);
-    expect(storedClaim().claimant.multipleClaimants).toBe('YES');
-  });
-
-  it('asks for an individual, then their name, address, email, telephone and text message', async () => {
-    app = await bootMakeAClaim();
-    givenClaim({ eligibility: ELIGIBILITY, claimant: { ...CLAIMANT, multipleClaimants: 'YES' } });
-    const steps = claimPath;
-    const index = '?index=0';
-
-    const type = await app.get(`${steps('additional-claimant-type')}${index}`);
-    expect(text(type.text)).toContain('Is the next claimant an individual or a registered company?');
-    expect(text(type.text)).toContain('If they are registered on Companies House as a landlord, they are a company.');
-    expect(text(type.text)).toContain('A registered company');
-
-    expect(
-      (await app.post(`${steps('additional-claimant-type')}${index}`, { individualOrOrganisation: 'INDIVIDUAL' }))
-        .location
-    ).toBe(`${steps('additional-claimant-name')}${index}`);
-    expect(
-      (await app.post(`${steps('additional-claimant-name')}${index}`, { firstName: 'Jo', lastName: 'Smith' })).location
-    ).toBe(`${steps('additional-claimant-address')}${index}`);
-    expect(
-      (
-        await app.post(`${steps('additional-claimant-address')}${index}`, {
-          'additionalClaimant-addressLine1': '1 Low Road',
-          'additionalClaimant-town': 'Leeds',
-          'additionalClaimant-postcode': 'ls1 1aa',
-        })
-      ).location
-    ).toBe(`${steps('additional-claimant-email')}${index}`);
-    expect(
-      (await app.post(`${steps('additional-claimant-email')}${index}`, { emailAddress: 'jo@example.test' })).location
-    ).toBe(`${steps('additional-claimant-phone')}${index}`);
-    expect(
-      (
-        await app.post(`${steps('additional-claimant-phone')}${index}`, {
-          contactByPhone: 'yes',
-          'contactByPhone.phoneNumber': '07700 900 982',
-        })
-      ).location
-    ).toBe(`${steps('additional-claimant-text-message')}${index}`);
-    expect(
-      (
-        await app.post(`${steps('additional-claimant-text-message')}${index}`, {
-          contactByText: 'yes',
-          'contactByText.textMessageNumber': '07700 900 111',
-        })
-      ).location
-    ).toBe(steps('multiple-claimants'));
-
-    expect(storedClaim().additionalClaimants).toHaveLength(1);
-    expect(storedClaim().additionalClaimants[0].id).toBeDefined();
-    expect(storedClaim().additionalClaimants[0].value).toEqual({
-      individualOrOrganisation: 'INDIVIDUAL',
-      firstName: 'Jo',
-      lastName: 'Smith',
-      address: { AddressLine1: '1 Low Road', PostTown: 'Leeds', PostCode: 'LS1 1AA' },
-      emailAddress: 'jo@example.test',
-      contactByPhone: 'YES',
-      phoneNumber: '07700 900 982',
-      contactByText: 'YES',
-      textMessageNumber: '07700 900 111',
-    });
-  });
-
-  it('asks a company for its name and drops the name of an individual it replaces', async () => {
-    app = await bootMakeAClaim();
-    givenClaim({
-      eligibility: ELIGIBILITY,
-      claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
-      additionalClaimants: [{ id: 'one', ...ANSWERED_CLAIMANT }],
-    });
-    const changed = await app.post(`${claimPath('additional-claimant-type')}?index=0`, {
-      individualOrOrganisation: 'ORGANISATION',
-    });
-    expect(changed.location).toBe(`${claimPath('additional-claimant-organisation-name')}?index=0`);
-    await app.post(`${claimPath('additional-claimant-organisation-name')}?index=0`, {
-      organisationName: 'Acme Lettings Ltd',
-    });
-    expect(storedClaim().additionalClaimants[0].value).toMatchObject({
-      individualOrOrganisation: 'ORGANISATION',
-      organisationName: 'Acme Lettings Ltd',
-    });
-    expect(storedClaim().additionalClaimants[0].value.firstName).toBeUndefined();
-  });
-
-  it('returns a change from check your answers to it once the claimant is fully answered', async () => {
-    app = await bootMakeAClaim();
-    givenClaim({
-      eligibility: ELIGIBILITY,
-      claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
-      additionalClaimants: [{ id: 'one', ...ANSWERED_CLAIMANT }],
-    });
-    const changed = await app.post(`${claimPath('additional-claimant-name')}?index=0&returnTo=claimant-cya`, {
-      firstName: 'Joanne',
-      lastName: 'Smith',
-    });
-    expect(changed.location).toBe(claimPath('claimant-cya'));
-  });
-
-  it('asks for a new claimant once the earlier ones are answered, and finishes an unanswered one first', async () => {
-    app = await bootMakeAClaim();
-    givenClaim({
-      eligibility: ELIGIBILITY,
-      claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
-      additionalClaimants: [{ id: 'one', ...ANSWERED_CLAIMANT }],
-    });
-    expect((await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'yes' })).location).toBe(
-      `${claimPath('additional-claimant-type')}?index=1`
-    );
-
-    givenClaim({
-      eligibility: ELIGIBILITY,
-      claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
-      additionalClaimants: [{ id: 'one', value: { individualOrOrganisation: 'INDIVIDUAL' } }],
-    });
-    expect((await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'yes' })).location).toBe(
-      `${claimPath('additional-claimant-type')}?index=0`
-    );
-  });
-
-  it('keeps the claimants added when the claimant says there are no more', async () => {
-    app = await bootMakeAClaim();
-    givenClaim({
-      eligibility: ELIGIBILITY,
-      claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
-      additionalClaimants: [
-        { id: 'one', ...ANSWERED_CLAIMANT },
-        { id: 'two', value: { individualOrOrganisation: 'ORGANISATION' } },
-      ],
-    });
-    const answered = await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'no' });
-    expect(answered.location).toBe(`${claimPath('claimant-cya')}?nav=1`);
-    expect(storedClaim().claimant.multipleClaimants).toBe('YES');
-    expect(storedClaim().additionalClaimants.map((claimant: { id: string }) => claimant.id)).toEqual(['one']);
-  });
-
-  it('drops the additional claimants when no one else is claiming', async () => {
-    app = await bootMakeAClaim();
-    givenClaim({
-      eligibility: ELIGIBILITY,
-      claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
-      additionalClaimants: [{ id: 'one', value: { individualOrOrganisation: 'INDIVIDUAL' } }],
-    });
-    await app.post(claimPath('multiple-claimants'), { multipleClaimants: 'no' });
-    expect(storedClaim().claimant.multipleClaimants).toBe('NO');
-    expect(storedClaim().additionalClaimants).toBeUndefined();
-  });
-
-  describe('removing an additional claimant', () => {
-    const twoClaimants = {
-      eligibility: ELIGIBILITY,
-      claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
-      additionalClaimants: [
-        { id: 'one', ...ANSWERED_CLAIMANT },
-        { id: 'two', value: { ...ANSWERED_CLAIMANT.value, firstName: 'Al', lastName: 'Jones' } },
-      ],
-    };
-    const removeLinks = async (page: string) =>
-      [...new JSDOM((await app.get(claimPath(page))).text).window.document.querySelectorAll('a')]
-        .filter(link => link.textContent?.startsWith('Remove'))
-        .map(link => link.getAttribute('href'));
-
-    it('has a Remove link on each additional claimant’s card on the summaries', async () => {
-      app = await bootMakeAClaim();
-      givenClaim(twoClaimants);
-      expect(await removeLinks('claimant-cya')).toEqual([
-        `${claimPath('remove-claimant')}?id=one&returnTo=claimant-cya`,
-        `${claimPath('remove-claimant')}?id=two&returnTo=claimant-cya`,
-      ]);
-    });
-
-    it('asks before removing, then returns to the summary', async () => {
-      app = await bootMakeAClaim();
-      givenClaim(twoClaimants);
-      expect(text((await app.get(`${claimPath('remove-claimant')}?id=two`)).text)).toContain(
-        'Are you sure you want to remove Al Jones from the claim?'
-      );
-      expect((await app.post(`${claimPath('remove-claimant')}?id=two`, {})).status).toBe(400);
-      expect(storedClaim().additionalClaimants).toHaveLength(2);
-      expect(
-        (await app.post(`${claimPath('remove-claimant')}?id=two&returnTo=claimant-cya`, { confirmRemove: 'no' }))
-          .location
-      ).toBe(claimPath('claimant-cya'));
-      expect(storedClaim().additionalClaimants).toHaveLength(2);
-      expect(
-        (await app.post(`${claimPath('remove-claimant')}?id=two&returnTo=claimant-cya`, { confirmRemove: 'yes' }))
-          .location
-      ).toBe(claimPath('claimant-cya'));
-      expect(storedClaim().additionalClaimants.map((claimant: { id: string }) => claimant.id)).toEqual(['one']);
-      expect(storedClaim().claimant.multipleClaimants).toBe('YES');
-    });
-
-    it('answers no to multiple claimants when the last is removed', async () => {
-      app = await bootMakeAClaim();
-      givenClaim({ ...twoClaimants, additionalClaimants: [twoClaimants.additionalClaimants[0]] });
-      await app.post(`${claimPath('remove-claimant')}?id=one`, { confirmRemove: 'yes' });
-      expect(storedClaim().claimant.multipleClaimants).toBe('NO');
-      expect(storedClaim().additionalClaimants).toBeUndefined();
-      expect(text((await app.get(claimPath('claimant-cya'))).text)).not.toContain('Additional claimant');
-    });
-
-    it('sends a stale link back to the summary', async () => {
-      app = await bootMakeAClaim();
-      givenClaim(twoClaimants);
-      expect((await app.get(`${claimPath('remove-claimant')}?id=gone`)).location).toBe(claimPath('claimant-cya'));
-    });
-  });
-
-  it('says what to answer when a page is left empty', async () => {
-    app = await bootMakeAClaim();
-    givenClaim({ eligibility: ELIGIBILITY, claimant: { ...CLAIMANT, multipleClaimants: 'YES' } });
-    expect(text((await app.post(`${claimPath('additional-claimant-type')}?index=0`, {})).text)).toContain(
-      'Select whether the next claimant is an individual or a registered company'
-    );
-    expect(text((await app.post(`${claimPath('additional-claimant-name')}?index=0`, {})).text)).toContain(
-      'Enter their first name'
-    );
-    expect(text((await app.post(`${claimPath('additional-claimant-phone')}?index=0`, {})).text)).toContain(
-      'Select whether they want to be contacted by telephone'
-    );
-    expect(
-      text((await app.post(`${claimPath('additional-claimant-email')}?index=0`, { emailAddress: 'x' })).text)
-    ).toContain('Enter an email address in the correct format, like name@example.com');
-    expect(storedClaim().additionalClaimants).toBeUndefined();
-  });
-
-  it('shows a card for each additional claimant on the about you summary', async () => {
-    app = await bootMakeAClaim();
-    givenClaim({
-      eligibility: ELIGIBILITY,
-      claimant: { ...CLAIMANT, multipleClaimants: 'YES' },
-      additionalClaimants: [{ id: 'one', ...ANSWERED_CLAIMANT }],
-    });
-    const summary = text((await app.get(claimPath('claimant-cya'))).text);
-    expect(summary).toContain('Additional claimant 1');
-    expect(summary).toContain('What is their name? Jo Smith');
-    expect(summary).toContain('What is their postal address?');
-    expect(summary).toContain('Do they want to be contacted by telephone? No');
-    expect(summary).not.toContain('You cannot use this service yet');
-  });
-});
-
 describe('grounds for possession on an excluded tenancy', () => {
   const EXCLUDED = {
     eligibility: ELIGIBILITY,
-    tenancy: { tenancyType: 'EXCLUDED', tenancyStartDate: '2018-01-15', tenancyAgreementAvailable: 'NO' },
+    tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY',
+    tenancy_TenancyLicenceDate: '2018-01-15',
+    tenancy_HasCopyOfTenancyLicence: 'NO',
   };
 
   it('asks about grounds after the agreement pages instead of whether rent is owed', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...EXCLUDED, tenancy: { tenancyType: 'EXCLUDED', tenancyStartDate: '2018-01-15' } });
+    givenClaim({
+      ...EXCLUDED,
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'EXCLUDED_TENANCY',
+      tenancy_TenancyLicenceDate: '2018-01-15',
+    });
     const answered = await app.post(claimPath('tenancy-agreement'), {
       tenancyAgreementAvailable: 'no',
       'tenancyAgreementAvailable.noTenancyAgreementReason': 'Lost in a flood',
@@ -334,7 +80,11 @@ describe('grounds for possession on an excluded tenancy', () => {
 
   it('still asks an assured tenancy whether rent is owed', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...EXCLUDED, tenancy: { tenancyType: 'ASSURED', tenancyStartDate: '2018-01-15' } });
+    givenClaim({
+      ...EXCLUDED,
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+      tenancy_TenancyLicenceDate: '2018-01-15',
+    });
     const answered = await app.post(claimPath('tenancy-agreement'), {
       tenancyAgreementAvailable: 'no',
       'tenancyAgreementAvailable.noTenancyAgreementReason': 'Lost in a flood',
@@ -368,7 +118,7 @@ describe('grounds for possession on an excluded tenancy', () => {
 
   it('lists the five grounds and needs details for Other', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...EXCLUDED, grounds: { hasExcludedGrounds: 'YES' } });
+    givenClaim(withGrounds({ ...EXCLUDED }, { hasExcludedGrounds: 'YES' }));
     const page = text((await app.get(claimPath('excluded-grounds'))).text);
     for (const ground of [
       'Rent arrears',
@@ -392,34 +142,60 @@ describe('grounds for possession on an excluded tenancy', () => {
       excludedGrounds: ['ABSOLUTE_GROUNDS', 'OTHER'],
       'excludedGrounds.excludedOtherGroundDetails': 'Unlicensed occupier',
     });
-    expect(saved.location).toBe(`${claimPath('excluded-reason')}?nav=1`);
-    expect(storedClaim().grounds).toMatchObject({
+    expect(saved.location).toBe(`${claimPath('ground-reason')}?nav=1`);
+    expect(groundsOf(storedClaim())).toMatchObject({
       hasExcludedGrounds: 'YES',
       excludedGrounds: ['ABSOLUTE_GROUNDS', 'OTHER'],
       excludedOtherGroundDetails: 'Unlicensed occupier',
     });
   });
 
+  it('asks a reason for each ground chosen but rent arrears', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(
+      withGrounds(
+        { ...EXCLUDED },
+        { hasExcludedGrounds: 'YES', excludedGrounds: ['RENT_ARREARS', 'ANTI_SOCIAL', 'OTHER'] }
+      )
+    );
+    const first = new JSDOM((await app.get(`${claimPath('ground-reason')}?ground=ANTI_SOCIAL`)).text).window.document;
+    expect(first.querySelector('h1')?.textContent?.trim()).toBe(
+      'Why are you making a claim for possession under antisocial behaviour?'
+    );
+    expect(
+      (await app.post(`${claimPath('ground-reason')}?ground=ANTI_SOCIAL`, { groundReason: 'Noise' })).location
+    ).toBe(`${claimPath('ground-reason')}?ground=OTHER`);
+    expect((await app.post(`${claimPath('ground-reason')}?ground=OTHER`, { groundReason: 'Lodger' })).location).toMatch(
+      new RegExp(`^${claimPath('tenancy-cya')}`)
+    );
+    expect(groundsOf(storedClaim()).excludedGroundReasons?.map(item => item.value)).toEqual([
+      { ground: 'ANTI_SOCIAL', reason: 'Noise' },
+      { ground: 'OTHER', reason: 'Lodger' },
+    ]);
+  });
+
   it('deletes the grounds chosen when the answer changes to no, and the details when Other is unticked', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...EXCLUDED,
-      grounds: {
-        hasExcludedGrounds: 'YES',
-        excludedGrounds: ['ABSOLUTE_GROUNDS', 'OTHER'],
-        excludedOtherGroundDetails: 'Unlicensed occupier',
-      },
-    });
+    givenClaim(
+      withGrounds(
+        { ...EXCLUDED },
+        {
+          hasExcludedGrounds: 'YES',
+          excludedGrounds: ['ABSOLUTE_GROUNDS', 'OTHER'],
+          excludedOtherGroundDetails: 'Unlicensed occupier',
+        }
+      )
+    );
     await app.post(claimPath('excluded-grounds'), { excludedGrounds: ['ABSOLUTE_GROUNDS'] });
-    expect(storedClaim().grounds.excludedOtherGroundDetails).toBeUndefined();
+    expect(groundsOf(storedClaim()).excludedOtherGroundDetails).toBeUndefined();
 
     await app.post(claimPath('excluded-grounds-claim'), { hasExcludedGrounds: 'no' });
-    expect(storedClaim().grounds).toEqual({ hasExcludedGrounds: 'NO' });
+    expect(groundsOf(storedClaim())).toEqual({ hasExcludedGrounds: 'NO' });
   });
 
   it('asks why the claim is made and goes on to the tenancy summary', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...EXCLUDED, grounds: { hasExcludedGrounds: 'NO' } });
+    givenClaim(withGrounds({ ...EXCLUDED }, { hasExcludedGrounds: 'NO' }));
     expect(text((await app.get(claimPath('excluded-reason'))).text)).toContain(
       'Why are you making a possession claim?'
     );
@@ -428,45 +204,55 @@ describe('grounds for possession on an excluded tenancy', () => {
     );
     const saved = await app.post(claimPath('excluded-reason'), { excludedReason: 'The occupier is a lodger' });
     expect(saved.location).toBe(`${claimPath('tenancy-cya')}?nav=1`);
-    expect(storedClaim().grounds.excludedReason).toBe('The occupier is a lodger');
+    expect(groundsOf(storedClaim()).excludedReason).toBe('The occupier is a lodger');
   });
 
   it('shows the grounds answers on the tenancy summary, and not the assured grounds rows', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...EXCLUDED,
-      grounds: {
-        hasExcludedGrounds: 'YES',
-        excludedGrounds: ['ANTI_SOCIAL', 'OTHER'],
-        excludedOtherGroundDetails: 'Unlicensed occupier',
-        excludedReason: 'The occupier is a lodger',
-      },
-    });
+    givenClaim(
+      withGrounds(
+        { ...EXCLUDED },
+        {
+          hasExcludedGrounds: 'YES',
+          excludedGrounds: ['ANTI_SOCIAL', 'OTHER'],
+          excludedOtherGroundDetails: 'Unlicensed occupier',
+          excludedGroundReasons: [
+            { id: 'ANTI_SOCIAL', value: { ground: 'ANTI_SOCIAL', reason: 'Noise' } },
+            { id: 'OTHER', value: { ground: 'OTHER', reason: 'The occupier is a lodger' } },
+          ],
+        }
+      )
+    );
     const summary = text((await app.get(claimPath('tenancy-cya'))).text);
     expect(summary).toContain('Do you have grounds for possession? Yes');
     expect(summary).toContain('What are your grounds for possession? Antisocial behaviourOtherUnlicensed occupier');
-    expect(summary).toContain('Why are you making a possession claim? The occupier is a lodger');
+    expect(summary).toContain('Why are you making a claim for possession under Antisocial behaviour? Noise');
+    expect(summary).toContain(
+      'Why are you making a claim for possession under Other grounds? The occupier is a lodger'
+    );
+    expect(summary).not.toContain('Why are you making a possession claim?');
     expect(summary).not.toContain('Are you claiming possession because you’re owed rent?');
   });
 
   it('forgets the assured tenancy grounds once the tenancy is excluded', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...EXCLUDED,
-      grounds: { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'NO' },
-      rentArrears: { rentAmount: '100000' },
-    });
+    givenClaim(
+      withGrounds(
+        { ...EXCLUDED, rentDetails_CurrentRent: '100000' },
+        { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'NO' }
+      )
+    );
     await app.post(claimPath('excluded-grounds-claim'), { hasExcludedGrounds: 'yes' });
-    expect(storedClaim().grounds).toEqual({ hasExcludedGrounds: 'YES' });
-    expect(storedClaim().rentArrears).toBeUndefined();
+    expect(groundsOf(storedClaim())).toEqual({ hasExcludedGrounds: 'YES' });
+    expect(storedClaim().rentDetails_CurrentRent).toBeUndefined();
   });
 
   it('asks for proof of rent arrears only when Rent arrears is a ground', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...EXCLUDED, grounds: { hasExcludedGrounds: 'YES', excludedGrounds: ['ABSOLUTE_GROUNDS'] } });
+    givenClaim(withGrounds({ ...EXCLUDED }, { hasExcludedGrounds: 'YES', excludedGrounds: ['ABSOLUTE_GROUNDS'] }));
     expect(text((await app.get(claimPath('task-list'))).text)).not.toContain('Proof of rent arrears');
 
-    givenClaim({ ...EXCLUDED, grounds: { hasExcludedGrounds: 'YES', excludedGrounds: ['RENT_ARREARS'] } });
+    givenClaim(withGrounds({ ...EXCLUDED }, { hasExcludedGrounds: 'YES', excludedGrounds: ['RENT_ARREARS'] }));
     expect(text((await app.get(claimPath('task-list'))).text)).toContain('Proof of rent arrears');
   });
 });
@@ -474,7 +260,9 @@ describe('grounds for possession on an excluded tenancy', () => {
 describe('grounds for possession on a regulated tenancy', () => {
   const REGULATED = {
     eligibility: ELIGIBILITY,
-    tenancy: { tenancyType: 'REGULATED', tenancyStartDate: '2018-01-15', tenancyAgreementAvailable: 'NO' },
+    tenancy_PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
+    tenancy_TenancyLicenceDate: '2018-01-15',
+    tenancy_HasCopyOfTenancyLicence: 'NO',
   };
   const AGREEMENT = {
     value: { document_url: 'http://dm/1', document_binary_url: 'http://dm/1/binary', document_filename: 'tenancy.pdf' },
@@ -486,7 +274,11 @@ describe('grounds for possession on a regulated tenancy', () => {
 
   it('goes from the agreement pages straight to the regulated grounds, whether or not it can upload (AC21)', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...REGULATED, tenancy: { tenancyType: 'REGULATED', tenancyStartDate: '2018-01-15' } });
+    givenClaim({
+      ...REGULATED,
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
+      tenancy_TenancyLicenceDate: '2018-01-15',
+    });
     const cannot = await app.post(claimPath('tenancy-agreement'), {
       tenancyAgreementAvailable: 'no',
       'tenancyAgreementAvailable.noTenancyAgreementReason': 'Lost in a flood',
@@ -495,7 +287,9 @@ describe('grounds for possession on a regulated tenancy', () => {
 
     givenClaim({
       ...REGULATED,
-      tenancy: { tenancyType: 'REGULATED', tenancyAgreementAvailable: 'YES', tenancyAgreementDocuments: [AGREEMENT] },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
+      tenancy_HasCopyOfTenancyLicence: 'YES',
+      tenancy_TenancyLicenceDocuments: [AGREEMENT],
     });
     const can = await app.post(claimPath('upload-tenancy-agreement'), {});
     expect(can.location).toMatch(new RegExp(`^${claimPath('regulated-grounds')}`));
@@ -584,7 +378,7 @@ describe('grounds for possession on a regulated tenancy', () => {
 
   it('asks whether rent is owed after Ground 1, then for the reason for Ground 1 (AC28, AC29)', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...REGULATED, grounds: { regulatedGrounds: ['REGULATED_GROUND_1'] } });
+    givenClaim(withGrounds({ ...REGULATED }, { regulatedGrounds: ['REGULATED_GROUND_1'] }));
     const owedRent = await page(claimPath('rent-arrears-claim'));
     expect(owedRent.querySelector('h1')?.textContent?.trim()).toBe(
       'Are you claiming possession because you’re owed rent?'
@@ -633,7 +427,7 @@ describe('grounds for possession on a regulated tenancy', () => {
     expect((await app.get(`${claimPath('ground-reason')}?ground=OTHER`)).location).toBe(
       `${claimPath('ground-reason')}?ground=REGULATED_GROUND_13`
     );
-    expect(storedClaim().grounds).toEqual({
+    expect(groundsOf(storedClaim())).toEqual({
       regulatedGrounds: ['REGULATED_GROUND_13', 'REGULATED_GROUND_9'],
       otherGrounds: ['OTHER'],
       otherGroundsDetails: 'Subletting',
@@ -646,19 +440,21 @@ describe('grounds for possession on a regulated tenancy', () => {
 
   it('shows the grounds, owed rent and reason rows on the summary, and no rent arrears grounds row (AC31)', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...REGULATED,
-      grounds: {
-        regulatedGrounds: ['REGULATED_GROUND_1', 'REGULATED_GROUND_13'],
-        hasRentArrearsGrounds: 'YES',
-        otherGrounds: ['OTHER'],
-        otherGroundsDetails: 'Subletting',
-        regulatedGroundReasons: [
-          { id: 'a', value: { ground: 'REGULATED_GROUND_13', reason: 'Holiday home' } },
-          { id: 'b', value: { ground: 'REGULATED_GROUND_1', reason: 'Rent unpaid' } },
-        ],
-      },
-    });
+    givenClaim(
+      withGrounds(
+        { ...REGULATED },
+        {
+          regulatedGrounds: ['REGULATED_GROUND_1', 'REGULATED_GROUND_13'],
+          hasRentArrearsGrounds: 'YES',
+          otherGrounds: ['OTHER'],
+          otherGroundsDetails: 'Subletting',
+          regulatedGroundReasons: [
+            { id: 'a', value: { ground: 'REGULATED_GROUND_13', reason: 'Holiday home' } },
+            { id: 'b', value: { ground: 'REGULATED_GROUND_1', reason: 'Rent unpaid' } },
+          ],
+        }
+      )
+    );
     const summary = await page(claimPath('tenancy-cya'));
     const rows = [...summary.querySelectorAll('.govuk-summary-list__row')].map(row => ({
       key: row.querySelector('.govuk-summary-list__key')?.textContent?.trim(),
@@ -691,13 +487,15 @@ describe('grounds for possession on a regulated tenancy', () => {
       `${claimPath('ground-reason')}?ground=REGULATED_GROUND_1`
     );
 
-    givenClaim({
-      ...REGULATED,
-      grounds: {
-        regulatedGrounds: ['REGULATED_GROUND_13'],
-        regulatedGroundReasons: [{ id: 'a', value: { ground: 'REGULATED_GROUND_13', reason: 'Holiday home' } }],
-      },
-    });
+    givenClaim(
+      withGrounds(
+        { ...REGULATED },
+        {
+          regulatedGrounds: ['REGULATED_GROUND_13'],
+          regulatedGroundReasons: [{ id: 'a', value: { ground: 'REGULATED_GROUND_13', reason: 'Holiday home' } }],
+        }
+      )
+    );
     expect(text((await app.get(claimPath('tenancy-cya'))).text)).not.toContain(
       'Are you claiming possession because you’re owed rent?'
     );
@@ -705,64 +503,69 @@ describe('grounds for possession on a regulated tenancy', () => {
 
   it('deletes the owed rent answer and the rent arrears answers when Ground 1 is unticked (AC32)', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...REGULATED,
-      grounds: {
-        regulatedGrounds: ['REGULATED_GROUND_1', 'REGULATED_GROUND_13'],
-        hasRentArrearsGrounds: 'YES',
-        regulatedGroundReasons: [
-          { id: 'a', value: { ground: 'REGULATED_GROUND_13', reason: 'Holiday home' } },
-          { id: 'b', value: { ground: 'REGULATED_GROUND_1', reason: 'Rent unpaid' } },
-        ],
-      },
-      rentArrears: { rentAmount: '100000', rentFrequency: 'MONTHLY' },
-    });
+    givenClaim(
+      withGrounds(
+        { ...REGULATED, rentDetails_CurrentRent: '100000', rentDetails_Frequency: 'MONTHLY' },
+        {
+          regulatedGrounds: ['REGULATED_GROUND_1', 'REGULATED_GROUND_13'],
+          hasRentArrearsGrounds: 'YES',
+          regulatedGroundReasons: [
+            { id: 'a', value: { ground: 'REGULATED_GROUND_13', reason: 'Holiday home' } },
+            { id: 'b', value: { ground: 'REGULATED_GROUND_1', reason: 'Rent unpaid' } },
+          ],
+        }
+      )
+    );
     expect(text((await app.get(claimPath('task-list'))).text)).toContain('Proof of rent arrears');
 
     await app.post(claimPath('regulated-grounds'), { mandatoryGrounds: ['REGULATED_GROUND_13'] });
-    expect(storedClaim().grounds).toEqual({
+    expect(groundsOf(storedClaim())).toEqual({
       regulatedGrounds: ['REGULATED_GROUND_13'],
-      otherGrounds: [],
       regulatedGroundReasons: [
         expect.objectContaining({ value: { ground: 'REGULATED_GROUND_13', reason: 'Holiday home' } }),
       ],
     });
-    expect(storedClaim().rentArrears).toBeUndefined();
+    expect(storedClaim().rentDetails_CurrentRent).toBeUndefined();
     expect(text((await app.get(claimPath('task-list'))).text)).not.toContain('Proof of rent arrears');
   });
 
   it('deletes the grounds of the other tenancy type on changing to or from a regulated tenancy (AC33)', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...REGULATED,
-      tenancy: { tenancyType: 'ASSURED' },
-      grounds: {
-        hasRentArrearsGrounds: 'YES',
-        rentArrearsGrounds: ['GROUND_8'],
-        hasOtherGrounds: 'YES',
-        otherGrounds: ['GROUND_6'],
-        groundReasons: [{ id: 'a', value: { ground: 'GROUND_6', reason: 'Works' } }],
-      },
-      rentArrears: { rentAmount: '100000' },
-    });
+    givenClaim(
+      withGrounds(
+        {
+          ...REGULATED,
+          tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+          rentDetails_CurrentRent: '100000',
+        },
+        {
+          hasRentArrearsGrounds: 'YES',
+          rentArrearsGrounds: ['GROUND_8'],
+          hasOtherGrounds: 'YES',
+          otherGrounds: ['GROUND_6'],
+          groundReasons: [{ id: 'a', value: { ground: 'GROUND_6', reason: 'Works' } }],
+        }
+      )
+    );
     await app.post(claimPath('tenancy-type'), { tenancyType: 'REGULATED' });
-    expect(storedClaim().grounds ?? {}).toEqual({});
-    expect(storedClaim().rentArrears).toBeUndefined();
+    expect(groundsOf(storedClaim()) ?? {}).toEqual({});
+    expect(storedClaim().rentDetails_CurrentRent).toBeUndefined();
     const grounds = text((await app.get(claimPath('regulated-grounds'))).text);
     expect(grounds).toContain('Holiday let (Ground 13)');
 
-    givenClaim({
-      ...REGULATED,
-      grounds: {
-        regulatedGrounds: ['REGULATED_GROUND_1'],
-        hasRentArrearsGrounds: 'YES',
-        regulatedGroundReasons: [{ id: 'b', value: { ground: 'REGULATED_GROUND_1', reason: 'Rent unpaid' } }],
-      },
-      rentArrears: { rentAmount: '100000' },
-    });
+    givenClaim(
+      withGrounds(
+        { ...REGULATED, rentDetails_CurrentRent: '100000' },
+        {
+          regulatedGrounds: ['REGULATED_GROUND_1'],
+          hasRentArrearsGrounds: 'YES',
+          regulatedGroundReasons: [{ id: 'b', value: { ground: 'REGULATED_GROUND_1', reason: 'Rent unpaid' } }],
+        }
+      )
+    );
     await app.post(claimPath('tenancy-type'), { tenancyType: 'ASSURED' });
-    expect(storedClaim().grounds ?? {}).toEqual({});
-    expect(storedClaim().rentArrears).toBeUndefined();
+    expect(groundsOf(storedClaim()) ?? {}).toEqual({});
+    expect(storedClaim().rentDetails_CurrentRent).toBeUndefined();
     expect(
       (
         await app.post(claimPath('tenancy-agreement'), {
@@ -775,14 +578,16 @@ describe('grounds for possession on a regulated tenancy', () => {
 
   it('shows the saved grounds and details again (AC34)', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...REGULATED,
-      grounds: {
-        regulatedGrounds: ['REGULATED_GROUND_13'],
-        otherGrounds: ['OTHER'],
-        otherGroundsDetails: 'Subletting',
-      },
-    });
+    givenClaim(
+      withGrounds(
+        { ...REGULATED },
+        {
+          regulatedGrounds: ['REGULATED_GROUND_13'],
+          otherGrounds: ['OTHER'],
+          otherGroundsDetails: 'Subletting',
+        }
+      )
+    );
     const grounds = await page(claimPath('regulated-grounds'));
     const ticked = [...grounds.querySelectorAll('input[type="checkbox"]:checked')].map(input =>
       input.getAttribute('value')
@@ -795,27 +600,14 @@ describe('grounds for possession on a regulated tenancy', () => {
   });
 });
 
-describe('grounds for possession on an Other tenancy or occupation contract', () => {
+describe('grounds for possession on an Other tenancy', () => {
   const OTHER = {
     eligibility: ELIGIBILITY,
-    tenancy: {
-      tenancyType: 'OTHER',
-      otherTenancyTypeDetails: 'Company let',
-      tenancyStartDate: '2018-01-15',
-      tenancyAgreementAvailable: 'NO',
-    },
+    tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER',
+    tenancy_DetailsOfOtherTypeOfTenancyLicence: 'Company let',
+    tenancy_TenancyLicenceDate: '2018-01-15',
+    tenancy_HasCopyOfTenancyLicence: 'NO',
   };
-  const WALES_OTHER = {
-    eligibility: { ...ELIGIBILITY, legislativeCountry: 'Wales' },
-    tenancy: {
-      occupationContractType: 'OTHER',
-      otherOccupationContractDetails: 'Licence to occupy',
-      tenancyStartDate: '2018-01-15',
-      tenancyAgreementAvailable: 'NO',
-      hasElectricalInstallationConditionReport: 'NO',
-    },
-  };
-
   const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
   const labelsIn = (document: Document) =>
     [...document.querySelectorAll('.govuk-checkboxes__label')].map(label => label.textContent?.trim());
@@ -830,7 +622,10 @@ describe('grounds for possession on an Other tenancy or occupation contract', ()
 
   it('goes from the agreement pages straight to the short list of grounds (AC35)', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...OTHER, tenancy: { ...OTHER.tenancy, tenancyAgreementAvailable: undefined } });
+    givenClaim({
+      ...OTHER,
+      tenancy_HasCopyOfTenancyLicence: undefined,
+    });
     const answered = await app.post(claimPath('tenancy-agreement'), {
       tenancyAgreementAvailable: 'no',
       'tenancyAgreementAvailable.noTenancyAgreementReason': 'Lost in a flood',
@@ -838,12 +633,9 @@ describe('grounds for possession on an Other tenancy or occupation contract', ()
     expect(answered.location).toMatch(new RegExp(`^${claimPath('other-tenancy-grounds')}`));
   });
 
-  it.each([
-    ['England', OTHER],
-    ['Wales', WALES_OTHER],
-  ])('shows the five grounds and no assured or Welsh grounds in %s (AC36, AC37, AC26)', async (_country, claim) => {
+  it('shows the five grounds and no assured grounds (AC36, AC37)', async () => {
     app = await bootMakeAClaim();
-    givenClaim(claim);
+    givenClaim(OTHER);
     const grounds = await page(claimPath('other-tenancy-grounds'));
     expect(grounds.title).toMatch(/^What are your grounds for possession\?/);
     expect(grounds.querySelector('h1')?.textContent?.trim()).toBe('What are your grounds for possession?');
@@ -864,22 +656,12 @@ describe('grounds for possession on an Other tenancy or occupation contract', ()
     );
   });
 
-  it('goes to the Welsh short list after Rent Smart Wales on an Other contract', async () => {
-    app = await bootMakeAClaim();
-    givenClaim(WALES_OTHER);
-    const answered = await app.post(claimPath('rent-smart-wales'), {
-      rentSmartWalesLicensed: 'yes',
-      'rentSmartWalesLicensed.landlordRegistrationNumber': 'RN1',
-    });
-    expect(answered.location).toMatch(new RegExp(`^${claimPath('other-tenancy-grounds')}`));
-  });
-
   it.each([
     [['RENT_ARREARS'], 'tenancy-cya'],
     [['ANTI_SOCIAL'], 'ground-reason'],
     [['RENT_ARREARS', 'ABSOLUTE_GROUNDS'], 'ground-reason'],
     [['OTHER'], 'ground-reason'],
-  ])('goes from the grounds page with %j to %s (AC38, AC27)', async (ticked, next) => {
+  ])('goes from the grounds page with %j to %s (AC38)', async (ticked, next) => {
     app = await bootMakeAClaim();
     givenClaim(OTHER);
     expect((await app.post(claimPath('other-tenancy-grounds'), { otherTenancyGrounds: ticked })).location).toBe(
@@ -893,22 +675,24 @@ describe('grounds for possession on an Other tenancy or occupation contract', ()
     ['BREACH_OF_THE_TENANCY', false],
     ['ABSOLUTE_GROUNDS', false],
     ['OTHER', false],
-  ])('shows Proof of rent arrears for %s only with Rent arrears (AC39, AC28): %s', async (ground, shown) => {
+  ])('shows Proof of rent arrears for %s only with Rent arrears (AC39): %s', async (ground, shown) => {
     app = await bootMakeAClaim();
-    givenClaim(WALES_OTHER);
+    givenClaim(OTHER);
     await app.post(claimPath('other-tenancy-grounds'), { otherTenancyGrounds: [ground] });
     const tasks = text((await app.get(claimPath('task-list'))).text);
     expect(tasks.includes('Proof of rent arrears')).toBe(shown);
   });
 
-  it('asks a reason for each chosen ground but rent arrears, one page each, in the grounds page order (AC40, AC41, AC29)', async () => {
+  it('asks a reason for each chosen ground but rent arrears, one page each, in the grounds page order (AC40, AC41)', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...OTHER,
-      grounds: {
-        otherTenancyGrounds: ['OTHER', 'RENT_ARREARS', 'ABSOLUTE_GROUNDS', 'BREACH_OF_THE_TENANCY', 'ANTI_SOCIAL'],
-      },
-    });
+    givenClaim(
+      withGrounds(
+        { ...OTHER },
+        {
+          otherTenancyGrounds: ['OTHER', 'RENT_ARREARS', 'ABSOLUTE_GROUNDS', 'BREACH_OF_THE_TENANCY', 'ANTI_SOCIAL'],
+        }
+      )
+    );
     const first = await page(claimPath('ground-reason'));
     expect(first.title).toMatch(/^Why are you making a claim on this ground\?/);
     expect(first.querySelector('h1')?.textContent?.trim()).toBe(
@@ -942,7 +726,7 @@ describe('grounds for possession on an Other tenancy or occupation contract', ()
 
   it('needs a reason on each page, of no more than 500 characters and no emoji', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...OTHER, grounds: { otherTenancyGrounds: ['ANTI_SOCIAL', 'OTHER'] } });
+    givenClaim(withGrounds({ ...OTHER }, { otherTenancyGrounds: ['ANTI_SOCIAL', 'OTHER'] }));
     const reasonPage = `${claimPath('ground-reason')}?ground=ANTI_SOCIAL`;
     expect(text((await app.post(reasonPage, {})).text)).toContain('Explain why you are making a claim on this ground');
     expect(text((await app.post(reasonPage, { groundReason: 'x'.repeat(501) })).text)).toContain(
@@ -951,9 +735,9 @@ describe('grounds for possession on an Other tenancy or occupation contract', ()
     expect(ccd.draftSaves).toHaveLength(0);
   });
 
-  it('saves a reason for each ground, then goes to check your answers, which shows them (AC42, AC43, AC30)', async () => {
+  it('saves a reason for each ground, then goes to check your answers, which shows them (AC42, AC43)', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...OTHER, grounds: { otherTenancyGrounds: ['RENT_ARREARS', 'BREACH_OF_THE_TENANCY', 'OTHER'] } });
+    givenClaim(withGrounds({ ...OTHER }, { otherTenancyGrounds: ['RENT_ARREARS', 'BREACH_OF_THE_TENANCY', 'OTHER'] }));
     expect(
       (await app.post(`${claimPath('ground-reason')}?ground=BREACH_OF_THE_TENANCY`, { groundReason: 'Pets kept' }))
         .location
@@ -961,7 +745,7 @@ describe('grounds for possession on an Other tenancy or occupation contract', ()
     expect(
       (await app.post(`${claimPath('ground-reason')}?ground=OTHER`, { groundReason: 'Unlicensed occupier' })).location
     ).toMatch(new RegExp(`^${claimPath('tenancy-cya')}`));
-    expect(storedClaim().grounds).toEqual({
+    expect(groundsOf(storedClaim())).toEqual({
       otherTenancyGrounds: ['RENT_ARREARS', 'BREACH_OF_THE_TENANCY', 'OTHER'],
       otherTenancyGroundReasons: [
         expect.objectContaining({ value: { ground: 'BREACH_OF_THE_TENANCY', reason: 'Pets kept' } }),
@@ -992,18 +776,20 @@ describe('grounds for possession on an Other tenancy or occupation contract', ()
     expect(keys).not.toContain('Do you have any other grounds for possession?');
   });
 
-  it('shows the saved grounds and reasons again (AC45, AC35)', async () => {
+  it('shows the saved grounds and reasons again (AC45)', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...WALES_OTHER,
-      grounds: {
-        otherTenancyGrounds: ['BREACH_OF_THE_TENANCY', 'OTHER'],
-        otherTenancyGroundReasons: [
-          { id: 'a', value: { ground: 'BREACH_OF_THE_TENANCY', reason: 'Pets kept against the agreement' } },
-          { id: 'b', value: { ground: 'OTHER', reason: 'Unlicensed occupier' } },
-        ],
-      },
-    });
+    givenClaim(
+      withGrounds(
+        { ...OTHER },
+        {
+          otherTenancyGrounds: ['BREACH_OF_THE_TENANCY', 'OTHER'],
+          otherTenancyGroundReasons: [
+            { id: 'a', value: { ground: 'BREACH_OF_THE_TENANCY', reason: 'Pets kept against the agreement' } },
+            { id: 'b', value: { ground: 'OTHER', reason: 'Unlicensed occupier' } },
+          ],
+        }
+      )
+    );
     const grounds = await page(claimPath('other-tenancy-grounds'));
     expect(
       [...grounds.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.getAttribute('value'))
@@ -1018,26 +804,27 @@ describe('grounds for possession on an Other tenancy or occupation contract', ()
     );
   });
 
-  it('deletes the reason of an unticked ground, and the rent arrears answers with Rent arrears (AC46, AC47, AC32, AC33)', async () => {
+  it('deletes the reason of an unticked ground, and the rent arrears answers with Rent arrears (AC46, AC47)', async () => {
     app = await bootMakeAClaim();
-    givenClaim({
-      ...OTHER,
-      grounds: {
-        otherTenancyGrounds: ['RENT_ARREARS', 'ANTI_SOCIAL', 'ABSOLUTE_GROUNDS'],
-        otherTenancyGroundReasons: [
-          { id: 'a', value: { ground: 'ANTI_SOCIAL', reason: 'Noise' } },
-          { id: 'b', value: { ground: 'ABSOLUTE_GROUNDS', reason: 'Offence' } },
-        ],
-      },
-      rentArrears: { rentAmount: '100000', rentFrequency: 'MONTHLY' },
-    });
+    givenClaim(
+      withGrounds(
+        { ...OTHER, rentDetails_CurrentRent: '100000', rentDetails_Frequency: 'MONTHLY' },
+        {
+          otherTenancyGrounds: ['RENT_ARREARS', 'ANTI_SOCIAL', 'ABSOLUTE_GROUNDS'],
+          otherTenancyGroundReasons: [
+            { id: 'a', value: { ground: 'ANTI_SOCIAL', reason: 'Noise' } },
+            { id: 'b', value: { ground: 'ABSOLUTE_GROUNDS', reason: 'Offence' } },
+          ],
+        }
+      )
+    );
     expect(text((await app.get(claimPath('task-list'))).text)).toContain('Proof of rent arrears');
     await app.post(claimPath('other-tenancy-grounds'), { otherTenancyGrounds: ['ANTI_SOCIAL'] });
-    expect(storedClaim().grounds).toEqual({
+    expect(groundsOf(storedClaim())).toEqual({
       otherTenancyGrounds: ['ANTI_SOCIAL'],
-      otherTenancyGroundReasons: [{ id: 'a', value: { ground: 'ANTI_SOCIAL', reason: 'Noise' } }],
+      otherTenancyGroundReasons: [{ id: 'ANTI_SOCIAL', value: { ground: 'ANTI_SOCIAL', reason: 'Noise' } }],
     });
-    expect(storedClaim().rentArrears).toBeUndefined();
+    expect(storedClaim().rentDetails_CurrentRent).toBeUndefined();
     expect(text((await app.get(claimPath('task-list'))).text)).not.toContain('Proof of rent arrears');
   });
 
@@ -1063,205 +850,31 @@ describe('grounds for possession on an Other tenancy or occupation contract', ()
     ],
   ])('deletes the grounds and rent arrears on changing between %s and Other (AC48)', async (type, grounds) => {
     app = await bootMakeAClaim();
-    givenClaim({ ...OTHER, tenancy: { tenancyType: type }, grounds, rentArrears: { rentAmount: '100000' } });
+    givenClaim(
+      withGrounds(
+        { ...OTHER, tenancy_PrivateLandlordTypeOfTenancyLicence: type, rentDetails_CurrentRent: '100000' },
+        grounds
+      )
+    );
     await app.post(claimPath('tenancy-type'), {
       tenancyType: 'OTHER',
       'tenancyType.otherTenancyTypeDetails': 'Company let',
     });
-    expect(storedClaim().grounds ?? {}).toEqual({});
-    expect(storedClaim().rentArrears).toBeUndefined();
+    expect(groundsOf(storedClaim()) ?? {}).toEqual({});
+    expect(storedClaim().rentDetails_CurrentRent).toBeUndefined();
 
-    givenClaim({
-      ...OTHER,
-      grounds: {
-        otherTenancyGrounds: ['RENT_ARREARS', 'OTHER'],
-        otherTenancyGroundReasons: [{ id: 'c', value: { ground: 'OTHER', reason: 'Subletting' } }],
-      },
-      rentArrears: { rentAmount: '100000' },
-    });
-    await app.post(claimPath('tenancy-type'), { tenancyType: type });
-    expect(storedClaim().grounds ?? {}).toEqual({});
-    expect(storedClaim().rentArrears).toBeUndefined();
-  });
-});
-
-describe('grounds for possession on a secure or standard contract in Wales', () => {
-  const WALES = {
-    eligibility: { ...ELIGIBILITY, legislativeCountry: 'Wales' },
-    tenancy: { occupationContractType: 'STANDARD_CONTRACT', tenancyStartDate: '2018-01-15' },
-  };
-  const SECURE = { ...WALES, tenancy: { ...WALES.tenancy, occupationContractType: 'SECURE_CONTRACT' } };
-  const page = async (path: string) => new JSDOM((await app.get(path)).text).window.document;
-  const labelsIn = (fieldset: Element | null | undefined) =>
-    [
-      ...(fieldset?.querySelectorAll(
-        ':scope > .govuk-checkboxes > .govuk-checkboxes__item > .govuk-checkboxes__label'
-      ) ?? []),
-    ].map(label => label.textContent?.trim());
-
-  it('offers only four mandatory grounds on a secure contract (AC04, AC22)', async () => {
-    app = await bootMakeAClaim();
-    givenClaim(SECURE);
-    const grounds = await page(claimPath('wales-grounds'));
-    const mandatory = [...grounds.querySelectorAll('fieldset')].find(
-      fieldset => fieldset.querySelector('legend')?.textContent?.trim() === 'Mandatory grounds'
-    );
-    expect(labelsIn(mandatory)).toEqual([
-      'Failure to give up possession on date specified in contract-holder’s notice (section 170)',
-      'Landlord’s notice in connection with end of fixed term given (section 186)',
-      'Failure to give up possession on date specified in contract-holder’s break clause notice (section 191)',
-      'Notice given under a landlord’s break clause (section 199)',
-    ]);
-    const body = text(grounds.body.innerHTML);
-    expect(body).not.toContain('(section 173/178)');
-    expect(body).not.toContain('(section 181)');
-    expect(body).not.toContain('(section 187)');
-    expect(body).not.toContain('paragraph 25B(2) of Schedule 12');
-  });
-
-  it.each([
-    ['a standard contract', WALES],
-    ['a secure contract', SECURE],
-  ])('reveals the estate management grounds under section 160 on %s, and needs one (AC23)', async (_type, claim) => {
-    app = await bootMakeAClaim();
-    givenClaim(claim);
-    const grounds = await page(claimPath('wales-grounds'));
-    const estate = [...grounds.querySelectorAll('fieldset')].find(
-      fieldset => fieldset.querySelector('legend')?.textContent?.trim() === 'Estate management grounds'
-    );
-    expect(estate?.closest('.govuk-checkboxes__conditional')?.id).toBe(
-      grounds.querySelector('input[value="ESTATE_MANAGEMENT_GROUNDS_S160"]')?.getAttribute('data-aria-controls')
-    );
-    expect(labelsIn(estate)).toEqual([
-      'Building works (ground A)',
-      'Redevelopment schemes (ground B)',
-      'Charities (ground C)',
-      'Dwelling suitable for disabled people (ground D)',
-      'Housing associations and housing trusts: people difficult to house (ground E)',
-      'Groups of dwellings for people with special needs (ground F)',
-      'Reserve successors (ground G)',
-      'Joint contract-holders (ground H)',
-      'Other estate management reasons (ground I)',
-    ]);
-    expect(estate?.querySelectorAll('input:checked')).toHaveLength(0);
-    expect(
-      text(
-        (await app.post(claimPath('wales-grounds'), { walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'] }))
-          .text
+    givenClaim(
+      withGrounds(
+        { ...OTHER, rentDetails_CurrentRent: '100000' },
+        {
+          otherTenancyGrounds: ['RENT_ARREARS', 'OTHER'],
+          otherTenancyGroundReasons: [{ id: 'c', value: { ground: 'OTHER', reason: 'Subletting' } }],
+        }
       )
-    ).toContain('Select at least one estate management ground');
-  });
-
-  it('asks a reason for each estate management ground in place of section 160, then shows them (AC24, AC25, AC12)', async () => {
-    app = await bootMakeAClaim();
-    givenClaim(WALES);
-    const saved = await app.post(claimPath('wales-grounds'), {
-      walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'],
-      'walesDiscretionaryGrounds.walesEstateManagementGrounds': ['RESERVE_SUCCESSORS', 'BUILDING_WORKS'],
-      walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'],
-    });
-    expect(saved.location).toBe(`${claimPath('ground-reason')}?nav=1`);
-    expect(storedClaim().grounds.walesEstateManagementGrounds).toEqual(['RESERVE_SUCCESSORS', 'BUILDING_WORKS']);
-    const first = await page(claimPath('ground-reason'));
-    expect(first.querySelector('h1')?.textContent?.trim()).toBe(
-      'Why are you making a claim for possession under Building works (ground A)?'
     );
-    expect(
-      (await app.post(`${claimPath('ground-reason')}?ground=BUILDING_WORKS`, { groundReason: 'Works' })).location
-    ).toBe(`${claimPath('ground-reason')}?ground=RESERVE_SUCCESSORS`);
-    expect(
-      (await app.post(`${claimPath('ground-reason')}?ground=RESERVE_SUCCESSORS`, { groundReason: 'Successor' }))
-        .location
-    ).toBe(`${claimPath('ground-reason')}?ground=LANDLORD_BREAK_CLAUSE_S199`);
-    expect(
-      (await app.post(`${claimPath('ground-reason')}?ground=LANDLORD_BREAK_CLAUSE_S199`, { groundReason: 'Break' }))
-        .location
-    ).toMatch(new RegExp(`^${claimPath('tenancy-cya')}`));
-    expect((await app.get(`${claimPath('ground-reason')}?ground=ESTATE_MANAGEMENT_GROUNDS_S160`)).location).toBe(
-      `${claimPath('ground-reason')}?ground=BUILDING_WORKS`
-    );
-
-    const summary = await page(claimPath('tenancy-cya'));
-    const rows = [...summary.querySelectorAll('.govuk-summary-list__row')].map(row => ({
-      key: row.querySelector('.govuk-summary-list__key')?.textContent?.trim(),
-      value: [...(row.querySelector('.govuk-summary-list__value')?.childNodes ?? [])]
-        .map(node => node.textContent?.trim())
-        .filter(Boolean),
-    }));
-    expect(rows.find(row => row.key === 'What are your grounds for possession?')?.value).toEqual([
-      'Estate management grounds (section 160)',
-      'Building works (ground A)',
-      'Reserve successors (ground G)',
-      'Notice given under a landlord’s break clause (section 199)',
-    ]);
-    expect(rows.map(row => row.key).filter(key => key?.startsWith('Why are you making'))).toEqual([
-      'Why are you making a claim for possession under Building works (ground A)?',
-      'Why are you making a claim for possession under Reserve successors (ground G)?',
-      'Why are you making a claim for possession under Notice given under a landlord’s break clause (section 199)?',
-    ]);
-  });
-
-  it('shows the saved estate management grounds again (AC17)', async () => {
-    app = await bootMakeAClaim();
-    givenClaim({
-      ...WALES,
-      grounds: {
-        walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'],
-        walesEstateManagementGrounds: ['BUILDING_WORKS'],
-      },
-    });
-    const grounds = await page(claimPath('wales-grounds'));
-    expect(
-      [...grounds.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.getAttribute('value'))
-    ).toEqual(['ESTATE_MANAGEMENT_GROUNDS_S160', 'BUILDING_WORKS']);
-  });
-
-  it('deletes the estate management grounds and their reasons when section 160 is unticked (AC31)', async () => {
-    app = await bootMakeAClaim();
-    givenClaim({
-      ...WALES,
-      grounds: {
-        walesDiscretionaryGrounds: ['ESTATE_MANAGEMENT_GROUNDS_S160'],
-        walesEstateManagementGrounds: ['BUILDING_WORKS'],
-        walesGroundReasons: [{ id: 'a', value: { ground: 'BUILDING_WORKS', reason: 'Works' } }],
-      },
-    });
-    await app.post(claimPath('wales-grounds'), { walesDiscretionaryGrounds: ['OTHER_BREACH_OF_CONTRACT_S157'] });
-    expect(storedClaim().grounds.walesEstateManagementGrounds ?? []).toEqual([]);
-    expect(storedClaim().grounds.walesGroundReasons).toEqual([]);
-  });
-
-  it('deletes the grounds a secure contract does not offer on changing from a standard contract (AC34)', async () => {
-    app = await bootMakeAClaim();
-    givenClaim({
-      ...WALES,
-      grounds: {
-        hasRentArrearsGrounds: 'YES',
-        walesMandatoryGrounds: [
-          'LANDLORD_NOTICE_PERIODIC_S178',
-          'SERIOUS_ARREARS_PERIODIC_S181',
-          'LANDLORD_BREAK_CLAUSE_S199',
-        ],
-        walesGroundReasons: [
-          { id: 'a', value: { ground: 'LANDLORD_NOTICE_PERIODIC_S178', reason: 'Notice' } },
-          { id: 'b', value: { ground: 'LANDLORD_BREAK_CLAUSE_S199', reason: 'Break' } },
-        ],
-      },
-      rentArrears: { rentAmount: '100000' },
-    });
-    await app.post(claimPath('occupation-contract-type'), { occupationContractType: 'SECURE_CONTRACT' });
-    expect(storedClaim().grounds).toEqual({
-      hasRentArrearsGrounds: 'NO',
-      walesMandatoryGrounds: ['LANDLORD_BREAK_CLAUSE_S199'],
-      walesGroundReasons: [{ id: 'b', value: { ground: 'LANDLORD_BREAK_CLAUSE_S199', reason: 'Break' } }],
-    });
-    expect(storedClaim().rentArrears).toBeUndefined();
-
-    await app.post(claimPath('occupation-contract-type'), {
-      occupationContractType: 'OTHER',
-      'occupationContractType.otherOccupationContractDetails': 'Licence',
-    });
-    expect(storedClaim().grounds ?? {}).toEqual({});
+    await app.post(claimPath('tenancy-type'), { tenancyType: type });
+    expect(groundsOf(storedClaim()) ?? {}).toEqual({});
+    expect(storedClaim().rentDetails_CurrentRent).toBeUndefined();
   });
 });
 
@@ -1284,12 +897,11 @@ describe('the hand-off to Your Support', () => {
     const html = (await app.get(claimPath('your-support'))).text;
     const document = new JSDOM(html).window.document;
     const main = document.querySelector('main');
-    const clean = (node: Element) =>
-      node.innerHTML
-        .replace(/<br\s*\/?>/g, ' ')
-        .replace(/<[^>]*>/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
+    const clean = (node: Element) => {
+      const copy = node.cloneNode(true) as Element;
+      copy.querySelectorAll('br').forEach(br => br.replaceWith(' '));
+      return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
+    };
     expect(document.title).toMatch(/^Tell us if you need support – /);
     expect([...document.querySelectorAll('h1')].map(clean)).toEqual(['Tell us if you need support']);
     expect([...(main?.querySelectorAll('form') ?? [])]).toHaveLength(1);
@@ -1339,7 +951,7 @@ describe('the hand-off to Your Support', () => {
 
   it('sends the claimant to Your Support with the case as the correlation id and a way back', async () => {
     app = await bootMakeAClaim({ flags: { 'cui-your-support-enabled': true } });
-    givenClaim({ ...CLAIM, otherInformation: { supportFlags: SUPPORT_FLAGS } });
+    givenClaim({ ...CLAIM, supportFlags: SUPPORT_FLAGS });
     const answered = await app.post(claimPath('your-support'), { choice: 'continue' });
     expect(answered.location).toBe('https://cui-ra.test/start');
     expect(ccd.cuiRaRequests).toHaveLength(1);
@@ -1378,9 +990,13 @@ describe('the hand-off to Your Support', () => {
     expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(claimPath('language-used'));
   });
 
-  it('offers the equality questions again after Skip when Your Support is redone', async () => {
+  it('offers the equality questions again to a claimant who left PCQ part way or skipped, but not once completed', async () => {
     app = await bootMakeAClaim({ flags: { 'release-1.3-enabled': true, 'cui-pcq-enabled': true } });
-    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'SKIP' } });
+    givenClaim({ ...CLAIM, pcqId: 'reserved' });
+    expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(
+      claimPath('equality-and-diversity')
+    );
+    givenClaim({ ...CLAIM, equalityQuestionsChoice: 'SKIP' });
     expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(
       claimPath('equality-and-diversity')
     );
@@ -1388,7 +1004,7 @@ describe('the hand-off to Your Support', () => {
 
   it('goes on to the language used when the equality questions were completed', async () => {
     app = await bootMakeAClaim({ flags: { 'release-1.3-enabled': true, 'cui-pcq-enabled': true } });
-    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
+    givenClaim({ ...CLAIM, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
     expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(claimPath('language-used'));
   });
 
@@ -1409,10 +1025,10 @@ describe('the hand-off to Your Support', () => {
       expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('your-support')}`));
     });
 
-    it('goes back to the equality questions when PCQ is up and they are not completed', async () => {
+    it('goes back to the equality questions when PCQ is up and they are not answered or declined', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
-      for (const otherInformation of [undefined, { equalityQuestionsChoice: 'SKIP' }]) {
-        givenClaim({ ...CLAIM, otherInformation });
+      for (const equality of [undefined, { pcqId: 'reserved' }]) {
+        givenClaim({ ...CLAIM, ...equality });
         expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
       }
     });
@@ -1420,23 +1036,29 @@ describe('the hand-off to Your Support', () => {
     it('goes back to Your Support when PCQ is down, whether or not they skipped', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
       ccd.pcqStatus = 'DOWN';
-      for (const otherInformation of [undefined, { equalityQuestionsChoice: 'SKIP' }]) {
-        givenClaim({ ...CLAIM, otherInformation });
+      for (const equality of [undefined, { equalityQuestionsChoice: 'SKIP' }]) {
+        givenClaim({ ...CLAIM, ...equality });
         expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('your-support')}`));
       }
     });
 
+    it('goes back to the equality questions once the claimant skipped, so they can reconsider', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim({ ...CLAIM, equalityQuestionsChoice: 'SKIP' });
+      expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
+    });
+
     it('goes back to Your Support once PCQ was completed, without a health check', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
-      givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
+      givenClaim({ ...CLAIM, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
       expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('your-support')}`));
-      // A completed pcqId short-circuits before PCQ is asked about its health.
+      // A recorded choice short-circuits before PCQ is asked about its health.
       expect(ccd.pcqHealthChecks).toBe(0);
     });
 
     it('checks PCQ once to render the page, and not at all on a save that goes on', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
-      givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'SKIP' } });
+      givenClaim({ ...CLAIM, pcqId: 'reserved' });
       await app.get(claimPath('language-used'));
       expect(ccd.pcqHealthChecks).toBe(1);
       ccd.pcqHealthChecks = 0;
@@ -1447,7 +1069,7 @@ describe('the hand-off to Your Support', () => {
 
     it('keeps the Back link rule when the page is shown again with an error', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
-      givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'SKIP' } });
+      givenClaim({ ...CLAIM, pcqId: 'reserved' });
       expect(await backOnError()).toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
       ccd.pcqStatus = 'DOWN';
       expect(await backOnError()).toMatch(new RegExp(`^${claimPath('your-support')}`));
@@ -1478,7 +1100,7 @@ describe('the hand-off to Your Support', () => {
       const returned = await app.get(callback());
       expect(returned.location).toBe(claimPath('equality-and-diversity'));
       expect(storedClaim().claimant).toEqual(CLAIM.claimant);
-      expect(storedClaim().otherInformation.supportFlags).toEqual({
+      expect(storedClaim().supportFlags).toEqual({
         partyName: 'Billy Wright',
         roleOnCase: 'Claimant',
         details: [
@@ -1501,7 +1123,7 @@ describe('the hand-off to Your Support', () => {
       expect((await app.get(callback())).location).toBe(claimPath('language-used'));
       ccd.cuiRaPayload = { action: 'submit', correlationId: '1111111111111111', ...flags };
       expect((await app.get(callback())).location).toBe(claimPath('language-used'));
-      expect(storedClaim().otherInformation).toBeUndefined();
+      expect(storedClaim().supportFlags).toBeUndefined();
     });
   });
 });
@@ -1509,6 +1131,10 @@ describe('the hand-off to Your Support', () => {
 describe('the hand-off to the PCQ equality questions', () => {
   const CLAIM = { eligibility: ELIGIBILITY, claimant: CLAIMANT };
   const FLAGS = { 'release-1.3-enabled': true, 'cui-pcq-enabled': true };
+  const equalityAnswers = () => {
+    const { equalityQuestionsChoice, pcqId } = storedClaim();
+    return { equalityQuestionsChoice, pcqId };
+  };
 
   it('shows the equality page with its two choices', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
@@ -1519,7 +1145,7 @@ describe('the hand-off to the PCQ equality questions', () => {
   });
 
   describe('when the page is opened by URL', () => {
-    const SKIPPED = { ...CLAIM, otherInformation: { equalityQuestionsChoice: 'SKIP' } };
+    const SKIPPED = { ...CLAIM, equalityQuestionsChoice: 'SKIP' };
 
     it('goes on to the language used when PCQ is down', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
@@ -1545,7 +1171,7 @@ describe('the hand-off to the PCQ equality questions', () => {
 
     it('goes on once PCQ was handed off, without a health check', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
-      givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
+      givenClaim({ ...CLAIM, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
       ccd.pcqHealthChecks = 0;
       expect((await app.get(claimPath('equality-and-diversity'))).location).toBe(claimPath('language-used'));
       expect(ccd.pcqHealthChecks).toBe(0);
@@ -1561,7 +1187,7 @@ describe('the hand-off to the PCQ equality questions', () => {
     });
   });
 
-  it('hands the claimant to PCQ with the case, a reserved id and the way back, and records that it did', async () => {
+  it('hands the claimant to PCQ with the case, a reserved id and the way back, and records the answer once PCQ returns', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
     givenClaim(CLAIM);
     const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'continue' });
@@ -1572,38 +1198,105 @@ describe('the hand-off to the PCQ equality questions', () => {
     expect(params.get('actor')).toBe('APPLICANT');
     expect(params.get('partyId')).toBe('landlord-uid');
     expect(params.get('ccdCaseId')).toBe(CASE_REFERENCE);
-    expect(params.get('returnUrl')).toMatch(new RegExp(`/case/${CASE_REFERENCE}/make-a-claim/language-used$`));
+    expect(params.get('returnUrl')).toMatch(
+      new RegExp(`/case/${CASE_REFERENCE}/make-a-claim/language-used\\?pcqReturn=1$`)
+    );
     expect(params.get('returnUrl')).not.toMatch(/^https?:/);
     for (const secure of ['token', 'authTag', 'iv', 'salt']) {
       expect(params.get(secure)).toBeTruthy();
     }
-    expect(storedClaim().otherInformation).toEqual({
+    expect(equalityAnswers()).toEqual({ pcqId: params.get('pcqId') });
+
+    const returned = await app.get(`${claimPath('language-used')}?pcqReturn=1`);
+    expect(returned.location).toBe(claimPath('language-used'));
+    expect(equalityAnswers()).toEqual({
       equalityQuestionsChoice: 'CONTINUE',
       pcqId: params.get('pcqId'),
     });
   });
 
-  it('does not send the claimant to PCQ a second time', async () => {
-    app = await bootMakeAClaim({ flags: FLAGS });
-    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
-    const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'continue' });
-    expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
-    expect(storedClaim().otherInformation).toEqual({ equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
+  describe('Back from the language used page', () => {
+    const backFromLanguageUsed = async () =>
+      new JSDOM((await app.get(claimPath('language-used'))).text).window.document
+        .querySelector('.govuk-back-link')
+        ?.getAttribute('href') ?? '';
+
+    it('returns a claimant who skipped to the equality questions, which offers them again', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim(CLAIM);
+      const skipped = await app.post(claimPath('equality-and-diversity'), { choice: 'skip' });
+      expect(skipped.location).toBe(`${claimPath('language-used')}?nav=1`);
+      const back = await backFromLanguageUsed();
+      expect(back).toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
+      const page = await app.get(back);
+      expect(page.status).toBe(200);
+      expect(buttons(page.text)).toEqual(['Continue to the questions', 'I do not want to answer these questions']);
+    });
+
+    it('does not offer the questions again to a claimant who completed them', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim({ ...CLAIM, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
+      const back = await backFromLanguageUsed();
+      expect(back).not.toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
+      expect(back).toMatch(new RegExp(`^${claimPath('your-support')}`));
+      expect((await app.get(claimPath('equality-and-diversity'))).location).toBe(claimPath('language-used'));
+    });
+
+    it('records the answers once when a claimant who skipped goes back and answers them', async () => {
+      app = await bootMakeAClaim({ flags: FLAGS });
+      givenClaim(CLAIM);
+      await app.post(claimPath('equality-and-diversity'), { choice: 'skip' });
+      const back = await backFromLanguageUsed();
+      const answered = await app.post(back, { choice: 'continue' });
+      const pcqId = new URL(answered.location ?? '').searchParams.get('pcqId');
+      expect(pcqId).toBeTruthy();
+      expect((await app.get(`${claimPath('language-used')}?pcqReturn=1`)).location).toBe(claimPath('language-used'));
+      expect(equalityAnswers()).toEqual({ equalityQuestionsChoice: 'CONTINUE', pcqId });
+
+      await app.get(`${claimPath('language-used')}?pcqReturn=1`);
+      expect((await app.get(claimPath('equality-and-diversity'))).location).toBe(claimPath('language-used'));
+      expect((await app.post(claimPath('equality-and-diversity'), { choice: 'continue' })).location).toBe(
+        `${claimPath('language-used')}?nav=1`
+      );
+      expect(equalityAnswers()).toEqual({ equalityQuestionsChoice: 'CONTINUE', pcqId });
+    });
   });
 
-  it('hands a claimant who skipped to PCQ when they revisit and continue, recording the new choice', async () => {
+  it('does not record the questions as answered when the claimant leaves PCQ without finishing', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
-    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'SKIP' } });
+    givenClaim(CLAIM);
+    await app.post(claimPath('equality-and-diversity'), { choice: 'continue' });
+    expect((await app.get(claimPath('language-used'))).status).toBe(200);
+    expect(storedClaim().equalityQuestionsChoice).toBeUndefined();
+  });
+
+  it('does not send the claimant to PCQ a second time', async () => {
+    app = await bootMakeAClaim({ flags: FLAGS });
+    givenClaim({ ...CLAIM, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
+    const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'continue' });
+    expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
+    expect(equalityAnswers()).toEqual({ equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
+  });
+
+  it('hands a claimant who left PCQ part way back to it under the id already reserved', async () => {
+    app = await bootMakeAClaim({ flags: FLAGS });
+    givenClaim({ ...CLAIM, pcqId: 'reserved' });
     const page = await app.get(claimPath('equality-and-diversity'));
     expect(page.status).toBe(200);
     expect(buttons(page.text)).toEqual(['Continue to the questions', 'I do not want to answer these questions']);
     const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'continue' });
     const url = new URL(answered.location ?? '');
     expect(url.origin + url.pathname).toBe(`${process.env.PCQ_URL}/service-endpoint`);
-    expect(storedClaim().otherInformation).toEqual({
-      equalityQuestionsChoice: 'CONTINUE',
-      pcqId: url.searchParams.get('pcqId'),
-    });
+    expect(url.searchParams.get('pcqId')).toBe('reserved');
+    expect(equalityAnswers()).toEqual({ pcqId: 'reserved' });
+  });
+
+  it('shows the questions again once the claimant declined, with both buttons', async () => {
+    app = await bootMakeAClaim({ flags: FLAGS });
+    givenClaim({ ...CLAIM, equalityQuestionsChoice: 'SKIP' });
+    const page = await app.get(claimPath('equality-and-diversity'));
+    expect(page.status).toBe(200);
+    expect(buttons(page.text)).toEqual(['Continue to the questions', 'I do not want to answer these questions']);
   });
 
   it('goes on to the language used when the claimant declines, recording that they did', async () => {
@@ -1611,15 +1304,15 @@ describe('the hand-off to the PCQ equality questions', () => {
     givenClaim(CLAIM);
     const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'skip' });
     expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
-    expect(storedClaim().otherInformation).toEqual({ equalityQuestionsChoice: 'SKIP' });
+    expect(equalityAnswers()).toEqual({ equalityQuestionsChoice: 'SKIP' });
   });
 
   it('keeps the PCQ choice when the claimant skips after already going to PCQ', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
-    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
+    givenClaim({ ...CLAIM, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
     const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'skip' });
     expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
-    expect(storedClaim().otherInformation).toEqual({ equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
+    expect(equalityAnswers()).toEqual({ equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
   });
 
   it('carries on without recording an answer when PCQ is unavailable', async () => {
@@ -1628,14 +1321,16 @@ describe('the hand-off to the PCQ equality questions', () => {
     ccd.pcqStatus = 'DOWN';
     const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'continue' });
     expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
-    expect(storedClaim().otherInformation).toBeUndefined();
+    expect(equalityAnswers()).toEqual({});
   });
 
   it('shows the support and equality answers on check your answers', async () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...CLAIM,
-      otherInformation: { supportFlags: SUPPORT_FLAGS, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' },
+      supportFlags: SUPPORT_FLAGS,
+      equalityQuestionsChoice: 'CONTINUE',
+      pcqId: 'reserved',
     });
     const page = await app.get(claimPath('check-your-answers'));
     const redirected = page.location ? await app.get(page.location) : page;

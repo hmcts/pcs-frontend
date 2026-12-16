@@ -324,25 +324,32 @@ function validateDocumentIndex(indexParam: string, docs: CcdCollectionItem<CcdUp
   return docIndex;
 }
 
+/** What dm-store says for a file that is empty or not an allowed type (UploadDocumentsCommand's messages). */
+const EMPTY_OR_DAMAGED_REASONS = ['file size is less than allowed limit', 'contains a disallowed file type'];
+
 /**
- * Whether CDAM failed because the document store refused the file itself: empty, unreadable, or content that does
- * not match an allowed type. dm-store answers 422, and CDAM's controller advice turns that into a 500 whose body
- * names it ("422 UNPROCESSABLE_ENTITY: ..." from an HttpClientExceptionWrapper). A plain 422 is accepted too.
+ * Whether CDAM failed because the document store refused the file as empty or of a disallowed type. dm-store answers
+ * 422 for every upload validation failure, including a password protected PDF and a file over the size limit, which
+ * need a different message, so the reason is matched. CDAM's controller advice turns the 422 into a 500 whose body
+ * `error` names it ("422 UNPROCESSABLE_ENTITY: <reason>"); a plain 422 carries the reason the same way.
  */
-function isFileRefusedByDocumentStore(error: unknown): error is AxiosError<{ error?: unknown; exception?: unknown }> {
+type DocumentStoreErrorBody = { error?: unknown; message?: unknown } | string;
+
+/** What CDAM or dm-store said was wrong, from the body's `error` and `message` or a plain text body, cut short for logs. */
+function refusalReasonOf(error: AxiosError): string {
+  const data = error.response?.data as DocumentStoreErrorBody | undefined;
+  const reason = typeof data === 'string' ? data : `${data?.error ?? ''} ${data?.message ?? ''}`;
+  return reason.trim().slice(0, 200);
+}
+
+function isFileEmptyOrDamaged(error: unknown): error is AxiosError<DocumentStoreErrorBody> {
   if (!isAxiosError(error)) {
     return false;
   }
   const status = error.response?.status;
-  if (status === 422) {
-    return true;
-  }
-  const body = error.response?.data as { error?: unknown; exception?: unknown } | undefined;
-  return (
-    status === 500 &&
-    (String(body?.exception ?? '').endsWith('HttpClientExceptionWrapper') ||
-      String(body?.error ?? '').startsWith('422 UNPROCESSABLE_ENTITY'))
-  );
+  const reason = refusalReasonOf(error).toLowerCase();
+  const refused = status === 422 || (status === 500 && reason.includes('422 unprocessable_entity'));
+  return refused && EMPTY_OR_DAMAGED_REASONS.some(known => reason.includes(known));
 }
 
 export default function documentProxyRoutes(app: Application): void {
@@ -424,8 +431,8 @@ export default function documentProxyRoutes(app: Application): void {
 
         uploadCtx(req);
 
-        // The "empty or damaged" message is only on make a claim (restricted) uploads until it has a Welsh
-        // translation; other journeys keep the translated generic message.
+        // Only make a claim (restricted) uploads get the "empty or damaged" message, whose Welsh text is still a
+        // placeholder; other journeys keep the translated generic message.
         const emptyOrDamaged = (req as RequestWithUploadValidation).uploadValidation?.restriction
           ? errors.fileEmptyOrDamaged
           : errors.uploadFailed;
@@ -455,12 +462,12 @@ export default function documentProxyRoutes(app: Application): void {
         try {
           cdamDoc = await uploadDocument(req.file, getUserToken(req));
         } catch (error) {
-          // Retrying the same file cannot help when the document store refused the file itself, unlike a 5xx or a
-          // network failure, which stay the generic "try again" below.
-          if (isFileRefusedByDocumentStore(error)) {
-            logger.warn('The document store refused the uploaded file', {
+          // Retrying the same file cannot help when the document store found it empty or not an allowed type. Any
+          // other failure, including its other 422s (password protected, too large), stays the generic message below.
+          if (isFileEmptyOrDamaged(error)) {
+            logger.warn('The document store refused the uploaded file as empty or damaged', {
               status: error.response?.status,
-              reason: error.response?.data?.error,
+              reason: refusalReasonOf(error),
             });
             return res.status(422).json({ error: { message: emptyOrDamaged } });
           }

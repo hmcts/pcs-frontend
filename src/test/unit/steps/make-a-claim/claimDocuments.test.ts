@@ -12,13 +12,17 @@ jest.mock('../../../../main/steps/utils/userRole', () => ({ getUserToken: () => 
 
 const service = ccdCaseService as jest.Mocked<typeof ccdCaseService>;
 const CASE = '1777027600017761';
-const DOCUMENT = { document_url: 'http://dm/1', document_filename: 'notice.pdf', document_binary_url: 'http://dm/1/b' };
+const DOCUMENT = {
+  document_url: 'http://dm/1',
+  document_filename: 'tenancy.pdf',
+  document_binary_url: 'http://dm/1/b',
+};
 
 const storage = claimDocumentStorage(
-  'upload-notice',
-  claim => claim.notice?.noticeDocuments,
+  'upload-tenancy-agreement',
+  claim => claim.tenancy_TenancyLicenceDocuments,
   (claim, documents) => {
-    claim.notice = { ...claim.notice, noticeDocuments: documents };
+    claim.tenancy_TenancyLicenceDocuments = documents;
   }
 );
 
@@ -31,8 +35,10 @@ describe('claimDocumentStorage', () => {
       id: CASE,
       data: {
         citizenPossessionClaim: {
-          confirmedSections: ['claimant-cya', 'notice-cya'],
-          notice: { noticeServed: 'YES', noticeAvailable: 'YES', noticeDocuments: [] },
+          confirmedSections: ['claimant-cya', 'tenancy-cya'],
+          tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+          tenancy_HasCopyOfTenancyLicence: 'YES',
+          tenancy_TenancyLicenceDocuments: [],
         },
       },
     });
@@ -41,17 +47,23 @@ describe('claimDocumentStorage', () => {
   const savedClaim = () =>
     service.updateDraft.mock.lastCall?.[3].citizenPossessionClaim as { confirmedSections?: string[] } | undefined;
 
-  it('withdraws the confirmation of the summary showing the documents when they change', async () => {
+  it('saves the whole claim with the documents, so no other answer is wiped', async () => {
     await storage.save(request, [{ id: 'doc-1', value: { document: DOCUMENT } }]);
     expect(savedClaim()).toMatchObject({
-      confirmedSections: ['claimant-cya'],
-      notice: { noticeDocuments: [{ id: 'doc-1', value: DOCUMENT }] },
+      tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
+      tenancy_HasCopyOfTenancyLicence: 'YES',
+      tenancy_TenancyLicenceDocuments: [{ id: 'doc-1', value: DOCUMENT }],
     });
+  });
+
+  it('withdraws the confirmation of the summary showing the documents when they change', async () => {
+    await storage.save(request, [{ id: 'doc-1', value: { document: DOCUMENT } }]);
+    expect(savedClaim()?.confirmedSections).toEqual(['claimant-cya']);
   });
 
   it('keeps the confirmations when the documents are unchanged', async () => {
     await storage.save(request, []);
-    expect(savedClaim()?.confirmedSections).toEqual(['claimant-cya', 'notice-cya']);
+    expect(savedClaim()?.confirmedSections).toEqual(['claimant-cya', 'tenancy-cya']);
   });
 });
 

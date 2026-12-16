@@ -5,9 +5,9 @@ import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 export const step: StepDefinition = createUploadStep(
   'upload-epc',
   __dirname,
-  claim => claim.tenancy?.energyPerformanceDocuments,
+  claim => claim.walesDocs_EnergyPerformance,
   (claim, documents) => {
-    claim.tenancy = { ...claim.tenancy, energyPerformanceDocuments: documents };
+    claim.walesDocs_EnergyPerformance = documents;
   },
   true
 );

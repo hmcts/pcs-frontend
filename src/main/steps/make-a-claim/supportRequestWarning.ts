@@ -24,16 +24,14 @@ export const NO_SUPPORT_CHOICE = 'skip';
 
 /** Whether the claim holds a support request still wanted: one that is not marked inactive, as check your answers lists them. */
 export const hasSupportRequests = (claim: CitizenPossessionClaim): boolean =>
-  (claim.otherInformation?.supportFlags?.details ?? []).some(
-    detail => detail.value?.status?.toLowerCase() !== 'inactive'
-  );
+  (claim.supportFlags?.details ?? []).some(detail => detail.value?.status?.toLowerCase() !== 'inactive');
 
 /**
  * Drops the support requests still wanted from a copy of the claim, so none is sent to the court. The inactive ones
  * stay, as does the party's name and role.
  */
 export function clearSupportRequests(claim: CitizenPossessionClaim): void {
-  const flags = claim.otherInformation?.supportFlags;
+  const flags = claim.supportFlags;
   if (flags) {
     flags.details = (flags.details ?? []).filter(detail => detail.value?.status?.toLowerCase() === 'inactive');
   }
