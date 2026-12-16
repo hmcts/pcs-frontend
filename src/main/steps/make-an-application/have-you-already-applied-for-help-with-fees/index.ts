@@ -1,4 +1,5 @@
 import { createFormStep } from '../../../modules/steps';
+import { alreadyAppliedForHwfField } from '../../utils/helpWithFeesFields';
 import { flowConfig } from '../flow.config';
 
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
@@ -9,40 +10,7 @@ export const step: StepDefinition = createFormStep({
   stepDir: __dirname,
   flowConfig,
   customTemplate: `${__dirname}/haveYouAlreadyAppliedForHelp.njk`,
-  fields: [
-    {
-      name: 'alreadyAppliedForHwf',
-      type: 'radio',
-      required: true,
-      translationKey: { label: 'question' },
-      legendClasses: 'govuk-fieldset__legend--m',
-      errorMessage: 'errors.haveYouAlreadyApplied',
-      options: [
-        {
-          value: 'yes',
-          translationKey: 'options.yes',
-          subFields: {
-            hwfReference: {
-              name: 'hwfReference',
-              type: 'text',
-              required: true,
-              maxLength: 60,
-              labelClasses: 'govuk-!-font-weight-bold',
-              translationKey: {
-                label: 'revealedHwfQuestion.label',
-                hint: 'revealedHwfQuestion.hint',
-              },
-              errorMessage: 'errors.hwfReference',
-            },
-          },
-        },
-        {
-          value: 'no',
-          translationKey: 'options.no',
-        },
-      ],
-    },
-  ],
+  fields: [alreadyAppliedForHwfField()],
   translationKeys: {
     pageTitle: 'pageTitle',
     heading: 'heading',

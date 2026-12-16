@@ -1,0 +1,17 @@
+{
+  "pageTitle": "Have you already applied for help with fees?",
+  "question": "Have you already applied for help with fees?",
+  "revealedHwfQuestion": {
+    "label": "Enter your Help with Fees reference number",
+    "hint": "You will have received this number when you applied for Help with Fees. This reference must not have been used for a previous application. For example, HWF-A1B-23C"
+  },
+  "errors": {
+    "haveYouAlreadyApplied": "Confirm whether you have already applied for help with fees",
+    "hwfReference": "You must enter a reference number for Help with Fees",
+    "hwfReferenceFormat": "Enter your Help with Fees reference number in the correct format, for example HWF-A1B-23C"
+  },
+  "options": {
+    "yes": "Yes",
+    "no": "No"
+  }
+}

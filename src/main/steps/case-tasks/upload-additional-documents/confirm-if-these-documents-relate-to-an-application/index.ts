@@ -16,10 +16,10 @@ import {
 } from '@modules/steps';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 import { CANCEL_UPLOAD_ADDITIONAL_DOCUMENTS_ROUTE } from '@routes/cancelUploadAdditionalDocuments';
-import { getDashboardUrl } from '@routes/dashboard';
 import type { CcdCollectionItem, GenApp, RelatedApplicationOption } from '@services/ccdCase.interface';
 import { ccdCaseService } from '@services/ccdCaseService';
 import { getFlowConfigForJourney } from '@steps';
+import { caseDashboardUrl } from '@utils/caseDashboardUrl';
 import { formatLocalisedDate } from '@utils/formatLocalisedDate';
 
 const journeyName = 'uploadAdditionalDocuments';
@@ -149,7 +149,7 @@ export const step: StepDefinition = {
       ];
 
       return {
-        dashboardUrl: getDashboardUrl(caseId),
+        dashboardUrl: caseDashboardUrl(req, caseId),
         cancelUrl: caseId ? CANCEL_UPLOAD_ADDITIONAL_DOCUMENTS_ROUTE.replace(':caseReference', String(caseId)) : '',
         url: req.originalUrl || '',
         applications,

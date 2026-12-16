@@ -440,6 +440,23 @@ describe('CcdCaseModel', () => {
       expect(model.noticeDate).toBe(expected);
     });
 
+    it.each([
+      ['PERSONALLY_HANDED', 'notice_HandedOverDate'],
+      ['EMAIL', 'notice_EmailSentDate'],
+      ['OTHER_ELECTRONIC', 'notice_OtherElectronicDate'],
+      ['OTHER', 'notice_OtherDate'],
+    ])('returns the date-only field for a %s notice', (serviceMethod, field) => {
+      const model = buildModel({ data: { notice_ServiceMethod: serviceMethod, [field]: '2024-05-02' } });
+      expect(model.noticeDate).toBe('2024-05-02');
+    });
+
+    it('returns the service method date when other methods also have dates', () => {
+      const model = buildModel({
+        data: { notice_ServiceMethod: 'EMAIL', notice_PostedDate: '2024-04-01', notice_EmailSentDate: '2024-05-02' },
+      });
+      expect(model.noticeDate).toBe('2024-05-02');
+    });
+
     it('returns undefined when no notice date exists', () => {
       const model = buildModel();
 
