@@ -18,7 +18,7 @@ export const queryOutcomeItems = Object.entries(QUERY_OUTCOMES).map(([value, tex
 }));
 
 export function isQueryOutcome(value: unknown): value is QueryOutcome {
-  return typeof value === 'string' && Object.hasOwn(QUERY_OUTCOMES, value);
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(QUERY_OUTCOMES, value);
 }
 
 /** The judge's answer the order went back with, as the caseworker reviewing it reads it, if it has one. */
