@@ -21,6 +21,8 @@ function request(claim: CitizenPossessionClaim): Request {
   } as unknown as Request;
 }
 
+const openContext = (open: boolean) => ({ equalityOpen: async () => open });
+
 const flag = (name: string, status: string, subTypeValue?: string): CcdFlagDetailInCollection => ({
   id: name,
   value: {
@@ -41,16 +43,14 @@ describe('the your support card', () => {
   it('lists each support request still active, by its sub type when it has one', () => {
     const card = supportCard(
       request({
-        otherInformation: {
-          supportFlags: {
-            partyName: 'Billy',
-            roleOnCase: 'Claimant',
-            details: [
-              flag('Step free access', 'Requested'),
-              flag('Documents', 'Active', 'Large print'),
-              flag('Old', 'Inactive'),
-            ],
-          },
+        supportFlags: {
+          partyName: 'Billy',
+          roleOnCase: 'Claimant',
+          details: [
+            flag('Step free access', 'Requested'),
+            flag('Documents', 'Active', 'Large print'),
+            flag('Old', 'Inactive'),
+          ],
         },
       })
     );
@@ -65,24 +65,24 @@ describe('the your support card', () => {
 });
 
 describe('the equality and diversity card', () => {
-  it('shows Provided after PCQ, and Not provided after a skip, with a Change link while the questions are open', () => {
-    const provided = equalityCard(request({ otherInformation: { equalityQuestionsChoice: 'CONTINUE' } }), true)[0];
+  it('shows Provided after PCQ, and Not provided after a skip, with a Change link while the questions are open', async () => {
+    const provided = (await equalityCard(request({ equalityQuestionsChoice: 'CONTINUE' }), openContext(true)))[0];
     expect(provided.rows[0].value.text).toBe('summary.provided');
     expect(provided.rows[0].actions?.items[0].href).toContain('/equality-and-diversity');
-    const skipped = equalityCard(request({ otherInformation: { equalityQuestionsChoice: 'SKIP' } }), true)[0];
+    const skipped = (await equalityCard(request({ equalityQuestionsChoice: 'SKIP' }), openContext(true)))[0];
     expect(skipped.rows[0].value.text).toBe('summary.notProvided');
   });
 
-  it('has no Change link once the questions are closed, and no card when PCQ was never offered', () => {
-    const closed = equalityCard(request({ otherInformation: { equalityQuestionsChoice: 'CONTINUE' } }), false)[0];
+  it('has no Change link once the questions are closed, and no card when PCQ was never offered', async () => {
+    const closed = (await equalityCard(request({ equalityQuestionsChoice: 'CONTINUE' }), openContext(false)))[0];
     expect(closed.rows[0].actions).toBeUndefined();
-    expect(equalityCard(request({}), false)).toEqual([]);
+    expect(await equalityCard(request({}), openContext(false))).toEqual([]);
   });
 });
 
 describe('the language used card', () => {
   it('shows the language chosen, with a Change link to the question', () => {
-    const card = languageUsedCard(request({ otherInformation: { languageUsed: 'ENGLISH_AND_WELSH' } }));
+    const card = languageUsedCard(request({ languageUsed: 'ENGLISH_AND_WELSH' }));
     expect(card.rows[0].value.text).toBe('values.languageUsed.ENGLISH_AND_WELSH');
     expect(card.rows[0].actions?.items[0].href).toContain('/language-used');
   });

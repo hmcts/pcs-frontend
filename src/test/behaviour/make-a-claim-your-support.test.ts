@@ -16,7 +16,7 @@ import {
 const ELIGIBILITY = { isTrespass: 'NO', whoIsClaiming: 'MYSELF', legislativeCountry: 'England' };
 
 const CLAIMANT = {
-  individualOrOrganisation: 'INDIVIDUAL',
+  clientClaimantType: 'INDIVIDUAL',
   firstName: 'Billy',
   lastName: 'Wright',
   address: { AddressLine1: '12 High Street', PostTown: 'London', PostCode: 'NW1 1AA' },
@@ -129,7 +129,7 @@ describe('the hand-off to Your Support', () => {
 
   it('sends the claimant to Your Support with the case as the correlation id and a way back', async () => {
     app = await bootMakeAClaim({ flags: { 'cui-your-support-enabled': true } });
-    givenClaim({ ...CLAIM, otherInformation: { supportFlags: SUPPORT_FLAGS } });
+    givenClaim({ ...CLAIM, supportFlags: SUPPORT_FLAGS });
     const answered = await app.post(claimPath('your-support'), { choice: 'continue' });
     expect(answered.location).toBe('https://cui-ra.test/start');
     expect(ccd.cuiRaRequests).toHaveLength(1);
@@ -168,17 +168,19 @@ describe('the hand-off to Your Support', () => {
     expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(claimPath('language-used'));
   });
 
-  it('offers the equality questions again after Skip when Your Support is redone', async () => {
+  it('offers the equality questions again when the claimant left PCQ part way, and not after Skip', async () => {
     app = await bootMakeAClaim({ flags: { 'release-1.3-enabled': true, 'cui-pcq-enabled': true } });
-    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'SKIP' } });
+    givenClaim({ ...CLAIM, pcqId: 'reserved' });
     expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(
       claimPath('equality-and-diversity')
     );
+    givenClaim({ ...CLAIM, equalityQuestionsChoice: 'SKIP' });
+    expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(claimPath('language-used'));
   });
 
   it('goes on to the language used when the equality questions were completed', async () => {
     app = await bootMakeAClaim({ flags: { 'release-1.3-enabled': true, 'cui-pcq-enabled': true } });
-    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
+    givenClaim({ ...CLAIM, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
     expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(claimPath('language-used'));
   });
 
@@ -199,10 +201,10 @@ describe('the hand-off to Your Support', () => {
       expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('your-support')}`));
     });
 
-    it('goes back to the equality questions when PCQ is up and they are not completed', async () => {
+    it('goes back to the equality questions when PCQ is up and they are neither answered nor declined', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
-      for (const otherInformation of [undefined, { equalityQuestionsChoice: 'SKIP' }]) {
-        givenClaim({ ...CLAIM, otherInformation });
+      for (const answers of [{}, { pcqId: 'reserved' }]) {
+        givenClaim({ ...CLAIM, ...answers });
         expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
       }
     });
@@ -210,23 +212,25 @@ describe('the hand-off to Your Support', () => {
     it('goes back to Your Support when PCQ is down, whether or not they skipped', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
       ccd.pcqStatus = 'DOWN';
-      for (const otherInformation of [undefined, { equalityQuestionsChoice: 'SKIP' }]) {
-        givenClaim({ ...CLAIM, otherInformation });
+      for (const answers of [{}, { equalityQuestionsChoice: 'SKIP' }]) {
+        givenClaim({ ...CLAIM, ...answers });
         expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('your-support')}`));
       }
     });
 
-    it('goes back to Your Support once PCQ was completed, without a health check', async () => {
+    it('goes back to Your Support once the questions were answered or declined, without a health check', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
-      givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
+      givenClaim({ ...CLAIM, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
       expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('your-support')}`));
-      // A completed pcqId short-circuits before PCQ is asked about its health.
+      givenClaim({ ...CLAIM, equalityQuestionsChoice: 'SKIP' });
+      expect(await backOnPage()).toMatch(new RegExp(`^${claimPath('your-support')}`));
+      // A recorded choice short-circuits before PCQ is asked about its health.
       expect(ccd.pcqHealthChecks).toBe(0);
     });
 
     it('checks PCQ once to render the page, and not at all on a save that goes on', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
-      givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'SKIP' } });
+      givenClaim({ ...CLAIM, pcqId: 'reserved' });
       await app.get(claimPath('language-used'));
       expect(ccd.pcqHealthChecks).toBe(1);
       ccd.pcqHealthChecks = 0;
@@ -237,7 +241,7 @@ describe('the hand-off to Your Support', () => {
 
     it('keeps the Back link rule when the page is shown again with an error', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
-      givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'SKIP' } });
+      givenClaim({ ...CLAIM, pcqId: 'reserved' });
       expect(await backOnError()).toMatch(new RegExp(`^${claimPath('equality-and-diversity')}`));
       ccd.pcqStatus = 'DOWN';
       expect(await backOnError()).toMatch(new RegExp(`^${claimPath('your-support')}`));
@@ -268,7 +272,7 @@ describe('the hand-off to Your Support', () => {
       const returned = await app.get(callback());
       expect(returned.location).toBe(claimPath('equality-and-diversity'));
       expect(storedClaim().claimant).toEqual(CLAIM.claimant);
-      expect(storedClaim().otherInformation.supportFlags).toEqual({
+      expect(storedClaim().supportFlags).toEqual({
         partyName: 'Billy Wright',
         roleOnCase: 'Claimant',
         details: [
@@ -291,7 +295,10 @@ describe('the hand-off to Your Support', () => {
       expect((await app.get(callback())).location).toBe(claimPath('language-used'));
       ccd.cuiRaPayload = { action: 'submit', correlationId: '1111111111111111', ...flags };
       expect((await app.get(callback())).location).toBe(claimPath('language-used'));
-      expect(storedClaim().otherInformation).toBeUndefined();
+      expect(storedClaim().supportFlags).toBeUndefined();
+      expect(storedClaim().equalityQuestionsChoice).toBeUndefined();
+      expect(storedClaim().pcqId).toBeUndefined();
+      expect(storedClaim().languageUsed).toBeUndefined();
     });
 
     it('goes to the Your Support error page when Your Support cannot say what was answered', async () => {
@@ -300,7 +307,10 @@ describe('the hand-off to Your Support', () => {
       ccd.cuiRaPayloadFails = true;
       const returned = await app.get(callback());
       expect(returned.location).toBe(claimPath('your-support-error'));
-      expect(storedClaim().otherInformation).toBeUndefined();
+      expect(storedClaim().supportFlags).toBeUndefined();
+      expect(storedClaim().equalityQuestionsChoice).toBeUndefined();
+      expect(storedClaim().pcqId).toBeUndefined();
+      expect(storedClaim().languageUsed).toBeUndefined();
       const error = await app.get(claimPath('your-support-error'));
       expect(error.status).toBe(200);
       expect(text(error.text)).toContain('There was a problem with the support questions. Try again.');
@@ -317,7 +327,7 @@ describe('the hand-off to Your Support', () => {
       ccd.changeDraftBeforeNextSave = true;
       const returned = await app.get(callback());
       expect(returned.location).toBe(claimPath('language-used'));
-      expect(storedClaim().otherInformation.supportFlags.details).toHaveLength(1);
+      expect(storedClaim().supportFlags.details).toHaveLength(1);
       expect(storedClaim().claimant.lastName).toBe('Changed in another tab');
       expect(ccd.cuiRaPayloadFetches).toBe(1);
     });
@@ -352,7 +362,7 @@ describe('the hand-off to the PCQ equality questions', () => {
 
     it('goes on once PCQ was handed off, without a health check', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
-      givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
+      givenClaim({ ...CLAIM, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
       ccd.pcqHealthChecks = 0;
       expect((await app.get(claimPath('equality-and-diversity'))).location).toBe(claimPath('language-used'));
       expect(ccd.pcqHealthChecks).toBe(0);
@@ -379,38 +389,47 @@ describe('the hand-off to the PCQ equality questions', () => {
     expect(params.get('actor')).toBe('APPLICANT');
     expect(params.get('partyId')).toBe('landlord-uid');
     expect(params.get('ccdCaseId')).toBe(CASE_REFERENCE);
-    expect(params.get('returnUrl')).toMatch(new RegExp(`/case/${CASE_REFERENCE}/make-a-claim/language-used$`));
+    expect(params.get('returnUrl')).toMatch(
+      new RegExp(`/case/${CASE_REFERENCE}/make-a-claim/language-used\\?pcqReturn=1$`)
+    );
     expect(params.get('returnUrl')).not.toMatch(/^https?:/);
     for (const secure of ['token', 'authTag', 'iv', 'salt']) {
       expect(params.get(secure)).toBeTruthy();
     }
-    expect(storedClaim().otherInformation).toEqual({
-      equalityQuestionsChoice: 'CONTINUE',
-      pcqId: params.get('pcqId'),
-    });
+    // The id is reserved, and the questions are recorded as answered only once PCQ sends the claimant back
+    expect(storedClaim().pcqId).toBe(params.get('pcqId'));
+    expect(storedClaim().equalityQuestionsChoice).toBeUndefined();
   });
 
   it('does not send the claimant to PCQ a second time', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
-    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
+    givenClaim({ ...CLAIM, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
     const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'continue' });
     expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
-    expect(storedClaim().otherInformation).toEqual({ equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
+    expect(storedClaim().equalityQuestionsChoice).toBe('CONTINUE');
+    expect(storedClaim().pcqId).toBe('reserved');
   });
 
-  it('hands a claimant who skipped to PCQ when they revisit and continue, recording the new choice', async () => {
+  it('sends a claimant who left PCQ part way back under the id already reserved', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
-    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'SKIP' } });
+    givenClaim({ ...CLAIM, pcqId: 'reserved' });
     const page = await app.get(claimPath('equality-and-diversity'));
     expect(page.status).toBe(200);
-    expect(buttons(page.text)).toEqual(['Continue to the questions', 'I do not want to answer these questions']);
     const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'continue' });
     const url = new URL(answered.location ?? '');
     expect(url.origin + url.pathname).toBe(`${process.env.PCQ_URL}/service-endpoint`);
-    expect(storedClaim().otherInformation).toEqual({
-      equalityQuestionsChoice: 'CONTINUE',
-      pcqId: url.searchParams.get('pcqId'),
-    });
+    expect(url.searchParams.get('pcqId')).toBe('reserved');
+    expect(storedClaim().pcqId).toBe('reserved');
+    expect(storedClaim().equalityQuestionsChoice).toBeUndefined();
+  });
+
+  it('records the questions as answered when PCQ sends the claimant back, and shows the page without the marker', async () => {
+    app = await bootMakeAClaim({ flags: FLAGS });
+    givenClaim({ ...CLAIM, pcqId: 'reserved' });
+    const returned = await app.get(`${claimPath('language-used')}?pcqReturn=1`);
+    expect(returned.location).toBe(claimPath('language-used'));
+    expect(storedClaim().equalityQuestionsChoice).toBe('CONTINUE');
+    expect(storedClaim().pcqId).toBe('reserved');
   });
 
   it('goes on to the language used when the claimant declines, recording that they did', async () => {
@@ -418,15 +437,17 @@ describe('the hand-off to the PCQ equality questions', () => {
     givenClaim(CLAIM);
     const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'skip' });
     expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
-    expect(storedClaim().otherInformation).toEqual({ equalityQuestionsChoice: 'SKIP' });
+    expect(storedClaim().equalityQuestionsChoice).toBe('SKIP');
+    expect(storedClaim().pcqId).toBeUndefined();
   });
 
   it('keeps the PCQ choice when the claimant skips after already going to PCQ', async () => {
     app = await bootMakeAClaim({ flags: FLAGS });
-    givenClaim({ ...CLAIM, otherInformation: { equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' } });
+    givenClaim({ ...CLAIM, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
     const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'skip' });
     expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
-    expect(storedClaim().otherInformation).toEqual({ equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
+    expect(storedClaim().equalityQuestionsChoice).toBe('CONTINUE');
+    expect(storedClaim().pcqId).toBe('reserved');
   });
 
   it('carries on without recording an answer when PCQ is unavailable', async () => {
@@ -435,7 +456,10 @@ describe('the hand-off to the PCQ equality questions', () => {
     ccd.pcqStatus = 'DOWN';
     const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'continue' });
     expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
-    expect(storedClaim().otherInformation).toBeUndefined();
+    expect(storedClaim().supportFlags).toBeUndefined();
+    expect(storedClaim().equalityQuestionsChoice).toBeUndefined();
+    expect(storedClaim().pcqId).toBeUndefined();
+    expect(storedClaim().languageUsed).toBeUndefined();
   });
 
   it('carries on to the language used, recording nothing, when the PCQ link cannot be built', async () => {
@@ -449,7 +473,10 @@ describe('the hand-off to the PCQ equality questions', () => {
       const answered = await app.post(claimPath('equality-and-diversity'), { choice: 'continue' });
       expect(answered.status).toBe(303);
       expect(answered.location).toBe(`${claimPath('language-used')}?nav=1`);
-      expect(storedClaim().otherInformation).toBeUndefined();
+      expect(storedClaim().supportFlags).toBeUndefined();
+      expect(storedClaim().equalityQuestionsChoice).toBeUndefined();
+      expect(storedClaim().pcqId).toBeUndefined();
+      expect(storedClaim().languageUsed).toBeUndefined();
     } finally {
       spy.mockRestore();
     }
@@ -475,12 +502,12 @@ describe('the language used page', () => {
     );
   });
 
-  it('saves the language and, with the final check your answers page not built, returns to the task list (AC13)', async () => {
+  it('saves the language and goes on to check your answers (AC13)', async () => {
     app = await bootMakeAClaim();
     givenClaim(CLAIM);
     const saved = await app.post(claimPath('language-used'), { languageUsed: 'ENGLISH' });
-    expect(saved.location).toBe(claimPath('task-list'));
-    expect(storedClaim().otherInformation).toEqual({ languageUsed: 'ENGLISH' });
+    expect(saved.location).toBe(`${claimPath('check-your-answers')}?nav=1`);
+    expect(storedClaim().languageUsed).toBe('ENGLISH');
   });
 
   it('asks for an answer', async () => {
@@ -492,6 +519,9 @@ describe('the language used page', () => {
         link.textContent?.trim()
       )
     ).toEqual(['Select which language you used to complete this claim']);
-    expect(storedClaim().otherInformation).toBeUndefined();
+    expect(storedClaim().supportFlags).toBeUndefined();
+    expect(storedClaim().equalityQuestionsChoice).toBeUndefined();
+    expect(storedClaim().pcqId).toBeUndefined();
+    expect(storedClaim().languageUsed).toBeUndefined();
   });
 });

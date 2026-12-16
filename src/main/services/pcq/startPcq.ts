@@ -83,7 +83,7 @@ export async function startPcq(req: Request): Promise<string | null> {
     ccdCaseId: ccdCase.id,
   };
 
-  // Built before anything is persisted, so a failure to sign the link leaves no reserved id behind.
+  // Built before anything is saved, so missing PCQ configuration fails before a PcqId is reserved.
   const redirectUrl = pcqUrlFor(params);
 
   // The step controller writes this page's form data to the session immediately before calling us,

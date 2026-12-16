@@ -22,12 +22,15 @@ const logger = Logger.getLogger('makeAClaimHandOffs');
 
 const CLAIMANT_ROLE_ON_CASE = 'Claimant';
 
+/** The query PCQ's return to the language used page carries, which records the equality questions as answered. */
+export const PCQ_RETURN_QUERY = 'pcqReturn';
+
 /** Where Your Support (cui-ra) sends the claimant back to; cui-ra fills in the id of the payload it holds. */
 export const REASONABLE_ADJUSTMENTS_CALLBACK_PATH = 'make-a-claim/reasonable-adjustments/callback';
 
 function claimantNameOf(claim: CitizenPossessionClaim): string {
   const claimant = claim.claimant ?? {};
-  return claimant.individualOrOrganisation === 'ORGANISATION'
+  return claimant.clientClaimantType === 'ORGANISATION'
     ? (claimant.organisationName ?? '')
     : [claimant.firstName, claimant.lastName].filter(Boolean).join(' ');
 }
@@ -51,10 +54,10 @@ export async function startClaimantYourSupport(req: Request): Promise<string> {
   }
 
   const claim = readClaim(req);
-  const stored = claim.otherInformation?.supportFlags;
+  const stored = claim.supportFlags;
   const existingFlags: CuiRaFlags = {
     ...(stored ? toCuiRaFlags(stored) : { details: [] }),
-    partyName: claimantNameOf(claim) || stored?.partyName || '',
+    partyName: stored?.partyName || claimantNameOf(claim),
     roleOnCase: CLAIMANT_ROLE_ON_CASE,
   };
   const baseUrl = `${req.protocol}://${req.get('host')}`;
@@ -94,7 +97,8 @@ export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null>
     logger.warn('Missing case or user session, skipping PCQ redirect');
     return null;
   }
-  if (readClaim(req).otherInformation?.pcqId || !(await isPcqAvailable(req))) {
+  const claim = readClaim(req);
+  if (!(await equalityQuestionsOpen(req, claim))) {
     return null;
   }
   const partyId = String(user.uid ?? user.sub ?? '');
@@ -103,14 +107,15 @@ export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null>
     return null;
   }
 
-  const pcqId = uuid();
+  // A claimant who left PCQ without finishing goes back under the id already reserved, which PCQ files answers by.
+  const pcqId = claim.pcqId ?? uuid();
   const params = {
     serviceId: config.get<string>('pcq.serviceId'),
     actor: config.get<string>('pcq.claimantActor'),
     pcqId,
     partyId,
     // The spec requires the return URL without the scheme
-    returnUrl: `${req.get('host')}${getStepUrl('language-used', flowConfig, caseReference)}`,
+    returnUrl: `${req.get('host')}${getStepUrl('language-used', flowConfig, caseReference)}?${PCQ_RETURN_QUERY}=1`,
     language: getValidatedLanguage(req),
     ccdCaseId: caseReference,
   };
@@ -118,12 +123,13 @@ export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null>
 }
 
 /**
- * Whether the equality questions are still open to the claimant: PCQ can be offered and they have not completed it
- * (no pcqId, so no choice yet or they skipped). A claimant who skipped may go back to reconsider. Where Your Support
- * goes next, and so where Back on the language used page goes. A completed PCQ is never offered again.
+ * Whether the equality questions are still open to the claimant: PCQ can be offered and they have neither come back
+ * from it nor declined, so one who left PCQ part way is offered it again. Where Your Support goes next, and so where
+ * Back on the language used page goes.
  */
 export async function equalityQuestionsOpen(req: Request, claim: CitizenPossessionClaim): Promise<boolean> {
-  if (claim.otherInformation?.pcqId) {
+  const choice = claim.equalityQuestionsChoice;
+  if (choice === 'CONTINUE' || choice === 'SKIP') {
     return false;
   }
   return isPcqAvailable(req);

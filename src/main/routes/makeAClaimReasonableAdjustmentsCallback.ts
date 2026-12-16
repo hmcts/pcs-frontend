@@ -106,6 +106,6 @@ async function saveFlags(
   claim: Parameters<typeof saveClaimDraftForCase>[2],
   flags: CcdFlags
 ): Promise<void> {
-  claim.otherInformation = { ...claim.otherInformation, supportFlags: flags };
+  claim.supportFlags = flags;
   await saveClaimDraftForCase(accessToken, caseReference, claim);
 }

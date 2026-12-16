@@ -44,8 +44,8 @@ export const step: StepDefinition = createInterstitialStep('equality-and-diversi
     if (choice !== 'continue' && choice !== 'skip') {
       throw new HTTPError('Invalid equality and diversity choice', 400);
     }
-    // Once PCQ has been reserved its answers stay linked to the case, so a later skip must not undo CONTINUE.
-    if (choice === 'skip' && readClaim(req).otherInformation?.pcqId) {
+    // A claimant PCQ has sent back keeps CONTINUE: a later skip must not undo it.
+    if (choice === 'skip' && readClaim(req).equalityQuestionsChoice === 'CONTINUE') {
       return;
     }
     let handOff: Awaited<ReturnType<typeof startClaimantPcq>> = null;
@@ -62,14 +62,16 @@ export const step: StepDefinition = createInterstitialStep('equality-and-diversi
         return;
       }
     }
+    // As respond to a claim does, the PCQ id is reserved before the hand-off, as PCQ files the answers under it. The
+    // questions are recorded as answered only once PCQ sends the claimant back.
     await saveFromPage(
       req,
       answeredClaim(req, claim => {
-        claim.otherInformation = {
-          ...claim.otherInformation,
-          equalityQuestionsChoice: handOff ? 'CONTINUE' : 'SKIP',
-          ...(handOff ? { pcqId: handOff.pcqId } : {}),
-        };
+        if (handOff) {
+          claim.pcqId = handOff.pcqId;
+        } else {
+          claim.equalityQuestionsChoice = 'SKIP';
+        }
       }),
       readClaim(req).confirmedSections ?? []
     );

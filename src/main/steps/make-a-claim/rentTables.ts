@@ -22,7 +22,7 @@ import { getStepUrl } from '@modules/steps/flow';
  * added or the rent due lowered from a summary page's Change link would otherwise go on to confirm the section.
  */
 export function nothingOwedUrl(req: Request): string | undefined {
-  const rows = readClaim(req).rentArrears?.rentHistoryTable;
+  const rows = readClaim(req).rentStatement?.rentHistoryTable;
   return rows?.length && rentStatementTotal(rows) <= 0
     ? `${getStepUrl('rent-statement', flowConfig, req.res?.locals.validatedCase?.id)}?problem=${NOTHING_OWED}`
     : undefined;
@@ -95,7 +95,7 @@ function periodLinks(period: RentStatementPeriod, req: Request, dueHidden: strin
 /** The rent statement page's content: a card for each rent period, and the arrears they come to. */
 export function rentStatementView(req: Request): RentStatementView {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
-  const rows = readClaim(req).rentArrears?.rentHistoryTable;
+  const rows = readClaim(req).rentStatement?.rentHistoryTable;
   const cards = rentStatementPeriods(rows).map((period): RentStatementCard => {
     const links = periodLinks(period, req, t('makeAClaim:rentTable.dueThisPeriod'));
     return {
@@ -133,7 +133,7 @@ export function rentStatementView(req: Request): RentStatementView {
 /** The rent statement as check your answers rows: each period's rent due and payments, then the total arrears. */
 export function rentStatementRows(req: Request): SummaryRow[] {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
-  const rows = readClaim(req).rentArrears?.rentHistoryTable;
+  const rows = readClaim(req).rentStatement?.rentHistoryTable;
   const periods = rentStatementPeriods(rows);
   const summaryRows = periods.flatMap((period): SummaryRow[] => {
     const links = periodLinks(period, req, t('makeAClaim:rentTable.dueRow', { number: period.number }));

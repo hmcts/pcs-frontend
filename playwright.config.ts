@@ -79,7 +79,6 @@ export default defineConfig({
   use: { actionTimeout: 60 * 1000, navigationTimeout: 60 * 1000 },
   reportSlowTests: { max: 15, threshold: 5 * 60 * 1000 },
   globalSetup: require.resolve('./src/test/ui/config/global-setup.config.ts'),
-  globalTeardown: require.resolve('./src/test/ui/config/global-teardown.config'),
   reporter: [
     ['list'],
     ...(process.env.CI ? [['junit', { outputFile: junit_result_output }] as const] : []),
@@ -100,12 +99,7 @@ export default defineConfig({
   ],
   projects: [
     {
-      name: 'setup',
-      testMatch: '**/setup/**/*.setup.ts',
-    },
-    {
       name: 'chrome',
-      dependencies: ['setup'],
       ...projectTagFilter,
       use: {
         ...devices['Desktop Chrome'],
@@ -120,7 +114,6 @@ export default defineConfig({
       ? [
           {
             name: 'firefox',
-            dependencies: ['setup'],
             ...projectTagFilter,
             use: {
               ...devices['Desktop Firefox'],
@@ -133,7 +126,6 @@ export default defineConfig({
           },
           {
             name: 'webkit',
-            dependencies: ['setup'],
             ...projectTagFilter,
             use: {
               ...devices['Desktop Safari'],
@@ -146,7 +138,6 @@ export default defineConfig({
           },
           {
             name: 'edge',
-            dependencies: ['setup'],
             ...projectTagFilter,
             use: {
               ...devices['Desktop Edge'],
@@ -159,7 +150,6 @@ export default defineConfig({
           },
           {
             name: 'MicrosoftEdge',
-            dependencies: ['setup'],
             ...projectTagFilter,
             use: {
               ...devices['Desktop Edge'],
@@ -172,7 +162,6 @@ export default defineConfig({
           },
           {
             name: 'mobile-android',
-            dependencies: ['setup'],
             ...projectTagFilter,
             use: {
               ...devices['Pixel 5'],
@@ -183,7 +172,6 @@ export default defineConfig({
           },
           {
             name: 'mobile-ios',
-            dependencies: ['setup'],
             ...projectTagFilter,
             use: {
               ...devices['iPhone 12'],
@@ -194,7 +182,6 @@ export default defineConfig({
           },
           {
             name: 'mobile-ipad',
-            dependencies: ['setup'],
             ...projectTagFilter,
             use: {
               ...devices['iPad Pro 11'],

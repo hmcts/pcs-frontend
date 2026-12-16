@@ -7,9 +7,9 @@ import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 export const step: StepDefinition = createUploadStep(
   'upload-rent-statement',
   __dirname,
-  claim => claim.rentArrears?.rentStatementDocuments,
+  claim => claim.rentArrears_StatementDocuments,
   (claim, documents) => {
-    claim.rentArrears = { ...claim.rentArrears, rentStatementDocuments: documents };
+    claim.rentArrears_StatementDocuments = documents;
   },
   true,
   undefined,

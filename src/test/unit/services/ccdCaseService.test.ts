@@ -998,4 +998,44 @@ describe('updateCase', () => {
 
     expect(result).toEqual({ id: caseId, data: mockData });
   });
+
+  describe('filterCasesCreatedBy', () => {
+    const other = '6543210987654321';
+
+    it('asks CCD for the user’s own roles on the cases and keeps those with [CREATOR], in the order given', async () => {
+      mockPost.mockResolvedValue({
+        data: {
+          case_users: [
+            { case_id: caseId, user_id: 'user-1', case_role: '[CREATOR]' },
+            { case_id: other, user_id: 'user-1', case_role: '[DEFENDANT]' },
+          ],
+        },
+      });
+
+      expect(await ccdCaseService.filterCasesCreatedBy(accessToken, 'user-1', [other, caseId])).toEqual([caseId]);
+      expect(mockPost).toHaveBeenCalledWith(
+        `${mockUrl}/case-users/search`,
+        { case_ids: [other, caseId], user_ids: ['user-1'] },
+        expect.objectContaining({ headers: expect.objectContaining({ Authorization: `Bearer ${accessToken}` }) })
+      );
+    });
+
+    it('ignores a [CREATOR] assignment that belongs to another user', async () => {
+      mockPost.mockResolvedValue({
+        data: { case_users: [{ case_id: caseId, user_id: 'user-2', case_role: '[CREATOR]' }] },
+      });
+      expect(await ccdCaseService.filterCasesCreatedBy(accessToken, 'user-1', [caseId])).toEqual([]);
+    });
+
+    it('is empty without asking CCD when there are no cases or no user', async () => {
+      expect(await ccdCaseService.filterCasesCreatedBy(accessToken, 'user-1', [])).toEqual([]);
+      expect(await ccdCaseService.filterCasesCreatedBy(accessToken, '', [caseId])).toEqual([]);
+      expect(mockPost).not.toHaveBeenCalled();
+    });
+
+    it('fails when CCD refuses', async () => {
+      mockPost.mockRejectedValue({ message: 'forbidden', response: { status: 403 } });
+      await expect(ccdCaseService.filterCasesCreatedBy(accessToken, 'user-1', [caseId])).rejects.toBeDefined();
+    });
+  });
 });

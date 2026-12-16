@@ -320,7 +320,8 @@ const CREATE_POSSESSION_CLAIM_TIMEOUT_MS = 30_000;
 
 /** What the citizen create event takes: the property and eligibility answers, inside the claim pcs-api starts. */
 export interface CitizenCreatePossessionClaimData {
-  citizenPossessionClaim: Required<Pick<CitizenPossessionClaim, 'propertyAddress' | 'eligibility'>>;
+  citizenPossessionClaim: Required<Pick<CitizenPossessionClaim, 'propertyAddress' | 'eligibility'>> &
+    Pick<CitizenPossessionClaim, 'helpWithFees'>;
 }
 
 export interface DefendantSupport {
@@ -363,7 +364,40 @@ async function startDefendantSupport(userToken: string, caseId: string): Promise
   }
 }
 
+interface CaseUserRolesResponse {
+  case_users?: { case_id?: string; user_id?: string; case_role?: string }[];
+}
+
+/** The case role CCD grants the citizen who creates a case. */
+export const CASE_CREATOR_ROLE = '[CREATOR]';
+
 export const ccdCaseService = {
+  /**
+   * The cases among `caseIds` on which `userId` holds the [CREATOR] role, in the order given. CCD answers a citizen
+   * only when `userId` is their own.
+   */
+  async filterCasesCreatedBy(accessToken: string, userId: string, caseIds: string[]): Promise<string[]> {
+    if (!userId || caseIds.length === 0) {
+      return [];
+    }
+    const url = `${getBaseUrl()}/case-users/search`;
+    try {
+      const response = await http.post<CaseUserRolesResponse>(
+        url,
+        { case_ids: caseIds, user_ids: [userId] },
+        getCaseHeaders(accessToken)
+      );
+      const created = new Set(
+        (response.data.case_users ?? [])
+          .filter(assignment => assignment.case_role === CASE_CREATOR_ROLE && assignment.user_id === userId)
+          .map(assignment => String(assignment.case_id))
+      );
+      return caseIds.filter(caseId => created.has(caseId));
+    } catch (error) {
+      throw convertAxiosErrorToHttpError(error, 'filterCasesCreatedBy');
+    }
+  },
+
   async getCaseByIdForEvent(
     accessToken: string,
     caseId: string,
@@ -445,6 +479,7 @@ export const ccdCaseService = {
       return {
         id: String(response.data.id ?? safeCaseId),
         data: caseData,
+        ...(response.data.state ? { state: response.data.state } : {}),
       };
     } catch (error) {
       throw convertReadErrorToHttpError(error, 'getCaseById');
