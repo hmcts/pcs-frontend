@@ -33,6 +33,7 @@ const UNTRANSLATED_ALLOWLIST = new Set([
   'respondToClaim/legalrep/tenancyTypeDetails.json::tenancyTypeOther',
 
   // Private landlord make a claim upload limits, awaiting the Welsh Language Unit
+  'common.json::errors.documentUpload.fileEmptyOrDamaged',
   'common.json::errors.documentUpload.restrictedFileTooLarge',
 
   // Private landlord claimant account page, behind private-landlord-make-a-claim-enabled
@@ -485,6 +486,8 @@ const AWAITING_TRANSLATION = new Set<string>([
   'makeAClaim/rentSummary.json',
   'makeAClaim/rentStatementDue.json',
   'makeAClaim/rentStatementRemovePayment.json',
+  'makeAClaim/deleteRentStatement.json',
+  'makeAClaim/deleteSupportRequests.json',
   'makeAClaim/arrearsAtNotice.json',
   'makeAClaim/currentArrears.json',
   'makeAClaim/arrearsProof.json',
@@ -505,6 +508,7 @@ const AWAITING_TRANSLATION = new Set<string>([
   'makeAClaim/otherReasons.json',
   'makeAClaim/generalApplication.json',
   'makeAClaim/yourSupport.json',
+  'makeAClaim/yourSupportError.json',
   'makeAClaim/equalityAndDiversity.json',
   'makeAClaim/languageUsed.json',
   'makeAClaim/checkYourAnswers.json',

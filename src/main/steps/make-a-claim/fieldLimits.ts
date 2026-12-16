@@ -40,7 +40,7 @@ export const FIELD_LIMITS = {
   otherReasonsDetail: OTHER_REASONS,
   statementOfTruthFullName: STATEMENT_OF_TRUTH,
   statementOfTruthPosition: STATEMENT_OF_TRUTH,
-  walesNoticeType: 60,
+  walesNoticeType: 10,
   noNoticeReason: REASON,
   noticeTypeOther: 60,
   noticeUnavailableReason: REASON,

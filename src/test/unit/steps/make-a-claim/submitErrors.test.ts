@@ -13,6 +13,11 @@ import {
 jest.mock('@modules/steps', () => ({
   getTranslationFunction: () => (key: string, options?: { page?: string }) =>
     options?.page ? `${key}(${options.page})` : key,
+  getStepTranslations: (_req: unknown, step: string) =>
+    step.endsWith('start-date')
+      ? { errors: { date: { futureDate: `${step} must be today or in the past` } } }
+      : { dateErrors: { postedDate: { futureDate: `${step} posted must be today or in the past` } } },
+  loadStepNamespaces: jest.fn(),
 }));
 
 const CASE = '1777027600017761';
@@ -42,9 +47,16 @@ describe('submitRefusalOutcome', () => {
   it('keeps the answer and message refusals for the page to explain', () => {
     expect(
       submitRefusalOutcome(
-        refused('REQUIRED:defendants[1].address', 'TOO_LONG:claimant.organisationName', 'DRAFT_NOT_FOUND', 'OTHER')
+        refused(
+          'REQUIRED:defendants[1].correspondenceAddress',
+          'TOO_LONG:claimant.organisationName',
+          'DRAFT_NOT_FOUND',
+          'OTHER'
+        )
       )
-    ).toEqual({ codes: ['REQUIRED:defendants[1].address', 'TOO_LONG:claimant.organisationName', 'DRAFT_NOT_FOUND'] });
+    ).toEqual({
+      codes: ['REQUIRED:defendants[1].correspondenceAddress', 'TOO_LONG:claimant.organisationName', 'DRAFT_NOT_FOUND'],
+    });
   });
 
   it.each(['OTHER_GROUND_NOT_ALLOWED', 'MULTIPLE_CLAIMANTS_NOT_ELIGIBLE'])(
@@ -68,20 +80,21 @@ describe('submitErrorItems', () => {
 
   it.each([
     ['REQUIRED:grounds', claimPage('regulated-grounds')],
-    ['REQUIRED:grounds.regulatedGrounds', claimPage('regulated-grounds')],
-    ['TOO_LONG:grounds.otherGroundsDetails', claimPage('regulated-grounds')],
-    ['REQUIRED:grounds.hasRentArrearsGrounds', claimPage('rent-arrears-claim')],
-    [
-      'REQUIRED:grounds.regulatedGroundReasons.REGULATED_GROUND_13',
-      `${claimPage('ground-reason')}?ground=REGULATED_GROUND_13`,
-    ],
+    ['REQUIRED:plGrounds_RegulatedMandatoryGrounds', claimPage('regulated-grounds')],
+    ['TOO_LONG:plGrounds_RegulatedOtherGroundDescription', claimPage('regulated-grounds')],
+    ['REQUIRED:plGrounds_RegulatedOwedRent', claimPage('rent-arrears-claim')],
+    ['REQUIRED:plRegulatedReasons_Ground13', `${claimPage('ground-reason')}?ground=REGULATED_GROUND_13`],
   ])('links %s on a claim on a regulated tenancy to %s', (code, page) => {
     const regulated = {
       res: {
         locals: {
           validatedCase: {
             id: CASE,
-            data: { citizenPossessionClaim: { tenancy: { tenancyType: 'REGULATED' } } },
+            data: {
+              citizenPossessionClaim: {
+                tenancy_PrivateLandlordTypeOfTenancyLicence: 'REGULATED_TENANCY',
+              },
+            },
           },
         },
       },
@@ -93,41 +106,67 @@ describe('submitErrorItems', () => {
     ({ res: { locals: { validatedCase: { id: CASE, data: { citizenPossessionClaim } } } } }) as unknown as Request;
 
   it.each([
-    [{ tenancy: { tenancyType: 'OTHER' } }, 'REQUIRED:grounds.otherTenancyGrounds', claimPage('other-tenancy-grounds')],
     [
-      { tenancy: { tenancyType: 'OTHER' } },
-      'REQUIRED:grounds.otherTenancyGroundReasons.ANTI_SOCIAL',
+      { tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER' },
+      'REQUIRED:introGrounds_IntroductoryDemotedOrOtherGrounds',
+      claimPage('other-tenancy-grounds'),
+    ],
+    [
+      { tenancy_PrivateLandlordTypeOfTenancyLicence: 'OTHER' },
+      'REQUIRED:antiSocialBehaviourGround',
       `${claimPage('ground-reason')}?ground=ANTI_SOCIAL`,
     ],
     [
-      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { occupationContractType: 'OTHER' } },
-      'TOO_LONG:grounds.otherTenancyGroundReasons.OTHER',
+      {
+        eligibility: { legislativeCountry: 'Wales' },
+        occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'OTHER' },
+      },
+      'TOO_LONG:otherGround',
       `${claimPage('ground-reason')}?ground=OTHER`,
     ],
     [
-      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { occupationContractType: 'OTHER' } },
-      'TOO_LONG:tenancy.noTenancyAgreementReason',
+      {
+        eligibility: { legislativeCountry: 'Wales' },
+        occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'OTHER' },
+      },
+      'TOO_LONG:occupationLicenceDetailsWales.reasonsForNoLicenceDocuments',
       claimPage('occupation-contract-agreement'),
     ],
     [
-      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { occupationContractType: 'SECURE_CONTRACT' } },
-      'REQUIRED:grounds.walesEstateManagementGrounds',
+      {
+        eligibility: { legislativeCountry: 'Wales' },
+        occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'SECURE_CONTRACT' },
+      },
+      'REQUIRED:secureGroundsWales_EstateManagementGrounds',
       claimPage('wales-grounds'),
     ],
     [
-      { eligibility: { legislativeCountry: 'Wales' }, tenancy: { occupationContractType: 'SECURE_CONTRACT' } },
-      'REQUIRED:grounds.walesGroundReasons.BUILDING_WORKS',
+      {
+        eligibility: { legislativeCountry: 'Wales' },
+        occupationLicenceDetailsWales: { occupationLicenceTypeWales: 'SECURE_CONTRACT' },
+      },
+      'REQUIRED:walesSecureBuildingWorksReason',
       `${claimPage('ground-reason')}?ground=BUILDING_WORKS`,
     ],
   ])('links on a claim with %j the refusal %s to %s', (claim, code, page) => {
     expect(submitErrorItems(claimFor(claim), [code])[0].href).toBe(withReturnTo(page, 'check-your-answers'));
   });
 
+  it('links a Wales contract start date that is not in the past to its page, with the page’s own message', () => {
+    const wales = claimFor({ eligibility: { legislativeCountry: 'Wales' } });
+    expect(submitErrorItems(wales, ['NOT_IN_PAST:occupationLicenceDetailsWales.licenceStartDate'])).toEqual([
+      {
+        text: 'occupation-contract-start-date must be today or in the past',
+        href: withReturnTo(claimPage('occupation-contract-start-date'), 'check-your-answers'),
+      },
+    ]);
+  });
+
   it.each([
-    ['REQUIRED:tenancy.occupationContractType', 'occupation-contract-type'],
-    ['REQUIRED:tenancy.otherOccupationContractDetails', 'occupation-contract-type'],
-    ['TOO_LONG:tenancy.noTenancyAgreementReason', 'occupation-contract-agreement'],
-    ['REQUIRED:tenancy.tenancyAgreementDocuments', 'upload-occupation-contract'],
+    ['REQUIRED:occupationLicenceDetailsWales.occupationLicenceTypeWales', 'occupation-contract-type'],
+    ['REQUIRED:occupationLicenceDetailsWales.otherLicenceTypeDetails', 'occupation-contract-type'],
+    ['TOO_LONG:occupationLicenceDetailsWales.reasonsForNoLicenceDocuments', 'occupation-contract-agreement'],
+    ['REQUIRED:occupationLicenceDetailsWales.licenceDocuments', 'upload-occupation-contract'],
   ])('links %s on a claim for a property in Wales to the %s page', (code, step) => {
     const wales = {
       res: {
@@ -144,68 +183,99 @@ describe('submitErrorItems', () => {
 
   it.each([
     ['REQUIRED:claimant.address', claimPage('claimant-address')],
+    ['REQUIRED:claimant.clientClaimantType', claimPage('individual-or-organisation')],
+    ['REQUIRED:hasAdditionalClaimants', claimPage('multiple-claimants')],
+    ['REQUIRED:additionalClaimants[1].claimantType', `${claimPage('additional-claimant-type')}?index=1`],
+    ['REQUIRED:tenancy_PrivateLandlordTypeOfTenancyLicence', claimPage('tenancy-type')],
+    ['TOO_LONG:tenancy_ReasonsForNoTenancyLicenceDocuments', claimPage('tenancy-agreement')],
     ['REQUIRED:claimant.firstName', claimPage('claimant-name')],
     ['REQUIRED:claimant.phoneNumber', claimPage('claimant-phone')],
     ['REQUIRED:claimant.textMessageNumber', claimPage('claimant-text-message')],
     ['REQUIRED:claimant.emailAddress', claimPage('claimant-email')],
-    ['TOO_LONG:notice.noNoticeReason', claimPage('notice-served')],
+    ['TOO_LONG:noticeNotServedReason', claimPage('notice-served')],
     ['TOO_LONG:claimant.name', claimPage('claimant-name')],
-    ['INVALID_FORMAT:tenancy.landlordRegistrationNumber', claimPage('rent-smart-wales')],
-    ['INVALID_FORMAT:tenancy.licensedAgentRegistrationNumber', claimPage('licensed-agent')],
+    ['INVALID_FORMAT:welshCompliance.landlordRegistrationNumber', claimPage('rent-smart-wales')],
+    ['INVALID_FORMAT:welshCompliance.licensedAgentRegistrationNumber', claimPage('licensed-agent')],
     ['REQUIRED:defendants[1].nameKnown', `${claimPage('defendant-name')}?index=1`],
     ['REQUIRED:defendants[0].addressKnown', claimPage('defendant-address')],
-    ['REQUIRED:defendants[2].addressSameAsProperty', `${claimPage('defendant-address')}?index=2`],
-    ['REQUIRED:notice.noticeType', claimPage('notice-type')],
-    ['REQUIRED:notice.noticeMethods', claimPage('notice-method')],
-    ['REQUIRED:notice.postedDate', claimPage('notice-method')],
-    ['REQUIRED:notice.otherMethodDate', claimPage('notice-method')],
-    ['REQUIRED:submission.statementOfTruthFullName', '#statementOfTruthFullName'],
+    ['REQUIRED:defendants[2].addressSameAsPossession', `${claimPage('defendant-address')}?index=2`],
+    ['REQUIRED:notice_NoticeType', claimPage('notice-type')],
+    ['REQUIRED:notice_ServiceMethods', claimPage('notice-method')],
+    ['REQUIRED:notice_PostedDate', claimPage('notice-method')],
+    ['REQUIRED:notice_OtherDate', claimPage('notice-method')],
+    ['REQUIRED:statementOfTruth.fullNameParty', '#statementOfTruthFullName'],
     ['TOO_LONG:claimant.address.AddressLine1', claimPage('claimant-address')],
-    ['TOO_LONG:defendants[1].address.PostCode', `${claimPage('defendant-address')}?index=1`],
-    ['REQUIRED:rentArrears.rentFrequency', claimPage('rent-frequency')],
-    ['REQUIRED:rentArrears.rentPaymentPattern', claimPage('rent-payment-pattern')],
-    ['REQUIRED:rentArrears.rentDueWeekday', claimPage('rent-due-weekday')],
-    ['REQUIRED:rentArrears.rentDueDay', claimPage('rent-due-day')],
-    ['REQUIRED:rentArrears.rentIntervalCount', claimPage('rent-interval')],
-    ['REQUIRED:rentArrears.rentIntervalUnit', claimPage('rent-interval')],
-    ['TOO_LONG:rentArrears.recoverySteps', claimPage('recovery-steps')],
-    ['REQUIRED:notice.noticeTypeOther', claimPage('notice-type')],
-    ['REQUIRED:grounds.rentArrearsGrounds', claimPage('rent-arrears-grounds')],
-    ['REQUIRED:grounds.otherGrounds', claimPage('other-grounds')],
+    ['TOO_LONG:defendants[1].correspondenceAddress.PostCode', `${claimPage('defendant-address')}?index=1`],
+    ['REQUIRED:rentDetails_Frequency', claimPage('rent-frequency')],
+    ['REQUIRED:rentStatement.rentPaymentPattern', claimPage('rent-payment-pattern')],
+    ['REQUIRED:rentStatement.rentDueWeekday', claimPage('rent-due-weekday')],
+    ['REQUIRED:rentStatement.rentDueDay', claimPage('rent-due-day')],
+    ['REQUIRED:rentStatement.rentIntervalCount', claimPage('rent-interval')],
+    ['REQUIRED:rentStatement.rentIntervalUnit', claimPage('rent-interval')],
+    ['TOO_LONG:rentArrears_RecoveryAttemptDetails', claimPage('recovery-steps')],
+    ['REQUIRED:notice_OtherNoticeTypeDetails', claimPage('notice-type')],
+    ['REQUIRED:claimDueToRentArrears', claimPage('rent-arrears-claim')],
+    ['REQUIRED:rentArrears_RentArrearsGrounds', claimPage('rent-arrears-grounds')],
+    ['REQUIRED:hasOtherAdditionalGrounds', claimPage('other-grounds-claim')],
+    ['REQUIRED:plGrounds_NoArrearsMandatoryGrounds', claimPage('other-grounds')],
     ['TOO_LONG:claimant.organisationName', claimPage('organisation-name')],
     ['TOO_LONG:claimant.emailAddress', claimPage('claimant-email')],
     ['REQUIRED:defendants', claimPage('defendant-name')],
     ['REQUIRED:defendants[0].lastName', claimPage('defendant-name')],
     ['REQUIRED:defendants[2].firstName', `${claimPage('defendant-name')}?index=2`],
-    ['REQUIRED:defendants[1].address', `${claimPage('defendant-address')}?index=1`],
-    ['REQUIRED:tenancy.otherTenancyTypeDetails', claimPage('tenancy-type')],
+    ['REQUIRED:defendants[1].correspondenceAddress', `${claimPage('defendant-address')}?index=1`],
+    ['REQUIRED:tenancy_DetailsOfOtherTypeOfTenancyLicence', claimPage('tenancy-type')],
     ['REQUIRED:grounds', claimPage('rent-arrears-claim')],
-    ['TOO_LONG:grounds.groundReasons.reason', claimPage('ground-reason')],
-    ['REQUIRED:grounds.groundReasons.GROUND_14ZA', `${claimPage('ground-reason')}?ground=GROUND_14ZA`],
-    ['REQUIRED:grounds.otherGroundsDetails', claimPage('other-grounds')],
-    ['REQUIRED:grounds.walesMandatoryGrounds', claimPage('wales-grounds')],
+    ['TOO_LONG:plAssuredReasons_Ground1A', `${claimPage('ground-reason')}?ground=GROUND_1A`],
+    ['REQUIRED:plAssuredReasons_Ground14ZA', `${claimPage('ground-reason')}?ground=GROUND_14ZA`],
+    ['REQUIRED:plGrounds_AdditionalOtherGroundDescription', claimPage('other-grounds')],
+    ['REQUIRED:possessionGroundsWales_MandatoryGrounds', claimPage('wales-grounds')],
+    ['REQUIRED:introGrounds_HasIntroductoryDemotedOtherGroundsForPossession', claimPage('excluded-grounds-claim')],
+    ['REQUIRED:introGrounds_OtherGroundDescription', claimPage('excluded-grounds')],
+    ['REQUIRED:noGrounds', claimPage('excluded-reason')],
+    ['REQUIRED:breachOfTheTenancyGround', `${claimPage('ground-reason')}?ground=BREACH_OF_THE_TENANCY`],
     [
-      'REQUIRED:grounds.walesGroundReasons.LANDLORD_BREAK_CLAUSE_S199',
-      `${claimPage('ground-reason')}?ground=LANDLORD_BREAK_CLAUSE_S199`,
+      'REQUIRED:walesSeriousArrearsPeriodicS181Reason',
+      `${claimPage('ground-reason')}?ground=SERIOUS_ARREARS_PERIODIC_S181`,
     ],
-    ['REQUIRED:tenancy.hasEnergyPerformanceCertificate', claimPage('epc-available')],
-    ['REQUIRED:tenancy.noGasSafetyReportReason', claimPage('gas-safety-available')],
-    ['REQUIRED:tenancy.electricalInstallationDocuments', claimPage('upload-eicr')],
-    ['REQUIRED:rentArrears.currentArrears', claimPage('current-arrears')],
-    ['TOO_LONG:notice.noticeTypeOther', claimPage('notice-type')],
-    ['TOO_LONG:notice.emailedTo', claimPage('notice-method')],
-    ['REQUIRED:otherInformation.languageUsed', claimPage('language-used')],
-    ['REQUIRED:submission.statementOfTruthAgreed', '#statementOfTruth'],
-    ['TOO_LONG:submission.statementOfTruthFullName', '#statementOfTruthFullName'],
-    ['REQUIRED:rentArrears.rentAmount', claimPage('rent-amount')],
-    ['TOO_LONG:rentArrears.arrearsAtNoticeDate', claimPage('arrears-at-notice')],
-    ['REQUIRED:rentArrears.rentHistoryTable', claimPage('rent-statement')],
-    ['REQUIRED:rentArrears.rentHistoryTable[2].dateDue', claimPage('rent-statement')],
-    ['REQUIRED:rentArrears.rentHistoryTable[2].amountPaid', `${claimPage('rent-statement-payment')}?row=2`],
-    ['REQUIRED:tenancy.tenancyAgreementDocuments', claimPage('upload-tenancy-agreement')],
-    ['REQUIRED:notice.noticeDocuments', claimPage('upload-notice')],
-    ['REQUIRED:rentArrears.rentStatementDocuments', claimPage('upload-rent-statement')],
-    ['TOO_LONG:otherInformation.otherDocuments[0]', claimPage('upload-other-documents')],
+    ['REQUIRED:walesLandlordBreakClauseS199Reason', `${claimPage('ground-reason')}?ground=LANDLORD_BREAK_CLAUSE_S199`],
+    ['REQUIRED:walesDocs_HasEnergyPerformanceCertificate', claimPage('epc-available')],
+    ['REQUIRED:walesDocs_NoGasReportReason', claimPage('gas-safety-available')],
+    ['REQUIRED:walesDocs_ElectricalInstallation', claimPage('upload-eicr')],
+    ['TOO_LONG:walesDocs_NoEicrReason', claimPage('eicr-available')],
+    ['TOO_LONG:welshCompliance.noEnergyPerformanceServedReason', claimPage('epc-served')],
+    ['REQUIRED:welshCompliance.writtenTermsService.methods', claimPage('written-terms-method')],
+    ['REQUIRED:welshCompliance.depositSchemeNumber', claimPage('deposit-protected')],
+    ['REQUIRED:rentArrears_Total', claimPage('current-arrears')],
+    ['TOO_LONG:notice_OtherNoticeTypeDetails', claimPage('notice-type')],
+    ['TOO_LONG:notice_EmailAddress', claimPage('notice-method')],
+    ['REQUIRED:languageUsed', claimPage('language-used')],
+    ['REQUIRED:statementOfTruth.agreementClaimant', '#statementOfTruth'],
+    ['TOO_LONG:statementOfTruth.fullNameParty', '#statementOfTruthFullName'],
+    ['REQUIRED:rentDetails_CurrentRent', claimPage('rent-amount')],
+    ['TOO_LONG:rentArrears_ArrearsAtNoticeDate', claimPage('arrears-at-notice')],
+    ['REQUIRED:rentStatement.rentHistoryTable', claimPage('rent-statement')],
+    ['REQUIRED:rentStatement.rentHistoryTable[2].dateDue', claimPage('rent-statement')],
+    ['REQUIRED:rentStatement.rentHistoryTable[2].amountPaid', `${claimPage('rent-statement-payment')}?row=2`],
+    ['REQUIRED:tenancy_TenancyLicenceDocuments', claimPage('upload-tenancy-agreement')],
+    ['REQUIRED:notice_Documents', claimPage('upload-notice')],
+    ['REQUIRED:rentArrears_StatementDocuments', claimPage('upload-rent-statement')],
+    ['REQUIRED:walesDocs_EnergyPerformance', claimPage('upload-epc')],
+    ['REQUIRED:walesDocs_GasSafetyReport', claimPage('upload-gas-safety')],
+    ['REQUIRED:claimant.address.PostTown', claimPage('claimant-address')],
+    ['INVALID_FORMAT:claimant.address.PostCode', claimPage('claimant-address')],
+    ['REQUIRED:additionalClaimants[1].address.PostTown', `${claimPage('additional-claimant-address')}?index=1`],
+    ['INVALID_FORMAT:additionalClaimants[0].address.PostCode', claimPage('additional-claimant-address')],
+    ['REQUIRED:defendants[0].correspondenceAddress.PostTown', claimPage('defendant-address')],
+    ['TOO_LONG:otherDocuments[0]', claimPage('upload-other-documents')],
+    ['REQUIRED:walesNoticeServed', claimPage('notice-served')],
+    ['TOO_LONG:walesNoticeStatement', claimPage('notice-served')],
+    ['TOO_LONG:walesTypeOfNoticeServed', claimPage('wales-notice-type')],
+    ['TOO_LONG:notice_UnableToUploadReason', claimPage('notice-available')],
+    ['TOO_LONG:claimantCircumstances.claimantCircumstancesDetails', claimPage('claimant-circumstances')],
+    ['TOO_LONG:defendantCircumstancesInfo', claimPage('defendant-circumstances')],
+    ['TOO_LONG:additionalReasonsForPossession.reasons', claimPage('other-reasons')],
+    ['TOO_LONG:statementOfTruth.positionParty', '#statementOfTruthPosition'],
   ])('links %s to %s', (code, href) => {
     expect(items(code)).toEqual([
       { text: expect.any(String), href: href.startsWith('#') ? href : withReturnTo(href, 'check-your-answers') },
@@ -217,6 +287,37 @@ describe('submitErrorItems', () => {
     const [tooLong] = items('TOO_LONG:claimant.address');
     expect(missing.text).toBe('makeAClaim:submitErrors.required(makeAClaim:submitErrors.pages.claimant-address)');
     expect(tooLong.text).toBe('makeAClaim:submitErrors.tooLong(makeAClaim:submitErrors.pages.claimant-address)');
+  });
+
+  it.each([
+    ['NOT_IN_PAST:notice_PostedDate', claimPage('notice-method'), 'notice-method posted must be today or in the past'],
+    [
+      'NOT_IN_PAST:welshCompliance.writtenTermsService.postedDate',
+      claimPage('written-terms-method'),
+      'written-terms-method posted must be today or in the past',
+    ],
+    [
+      'NOT_IN_PAST:tenancy_TenancyLicenceDate',
+      claimPage('tenancy-start-date'),
+      'tenancy-start-date must be today or in the past',
+    ],
+  ])('links %s to %s with the page’s own date message', (code, href, text) => {
+    expect(items(code)).toEqual([{ text, href: withReturnTo(href, 'check-your-answers') }]);
+  });
+
+  it('says a date that is not in the past is not in the correct format when its page has no message for it', () => {
+    expect(items('NOT_IN_PAST:notice_DeliveredDate')[0].text).toBe(
+      'makeAClaim:submitErrors.invalidFormat(makeAClaim:submitErrors.pages.notice-method)'
+    );
+  });
+
+  it('says a postcode is not in the correct format, and an upload is missing', () => {
+    expect(items('INVALID_FORMAT:claimant.address.PostCode')[0].text).toBe(
+      'makeAClaim:submitErrors.invalidFormat(makeAClaim:submitErrors.pages.claimant-address)'
+    );
+    expect(items('REQUIRED:notice_Documents')[0].text).toBe(
+      'makeAClaim:submitErrors.required(makeAClaim:submitErrors.pages.upload-notice)'
+    );
   });
 
   it('sends a path it does not know to the task list', () => {
@@ -286,8 +387,15 @@ describe('draft changed elsewhere', () => {
 describe('submitErrorCodes', () => {
   it('reads only the codes the page explains', () => {
     expect(
-      submitErrorCodes('REQUIRED:claimant.address,<script>,TOO_LONG:rentArrears.recoverySteps,DRAFT_NOT_FOUND,failed')
-    ).toEqual(['REQUIRED:claimant.address', 'TOO_LONG:rentArrears.recoverySteps', 'DRAFT_NOT_FOUND', 'failed']);
+      submitErrorCodes(
+        'REQUIRED:claimant.address,<script>,TOO_LONG:rentArrears_RecoveryAttemptDetails,DRAFT_NOT_FOUND,failed'
+      )
+    ).toEqual([
+      'REQUIRED:claimant.address',
+      'TOO_LONG:rentArrears_RecoveryAttemptDetails',
+      'DRAFT_NOT_FOUND',
+      'failed',
+    ]);
     expect(submitErrorCodes(undefined)).toEqual([]);
   });
 });

@@ -7,8 +7,8 @@ import { formatCaseReferenceForDisplay } from '../../main/utils/caseReference';
 
 import { CASE_REFERENCE, type TestApp, bootMakeAClaim, ccd, givenClaim } from './makeAClaimHarness';
 
-const SUBMISSION = { submission: { serviceRequestReference: 'SR-1', feeAmount: '40400' } };
-const PAID = { submission: { ...SUBMISSION.submission, paymentStatus: 'PAID' } };
+const SUBMITTED_FEE = { serviceRequestReference: 'SR-1', feeAmount: '40400' };
+const PAID_FEE = { ...SUBMITTED_FEE, paymentStatus: 'PAID' };
 
 let app: TestApp;
 afterEach(() => app?.close());
@@ -86,7 +86,7 @@ describe('your property possession account', () => {
 
   it('lists a submitted claim linking to its dashboard', async () => {
     app = await bootMakeAClaim();
-    givenClaim(PAID, 'CASE_ISSUED');
+    givenClaim({}, 'CASE_ISSUED', PAID_FEE);
 
     const page = await pageOf('/claims');
 
@@ -95,7 +95,7 @@ describe('your property possession account', () => {
 
   it('says a submitted claim whose fee is not paid is unpaid, and links to its dashboard', async () => {
     app = await bootMakeAClaim();
-    givenClaim(SUBMISSION, 'PENDING_CASE_ISSUED');
+    givenClaim({}, 'PENDING_CASE_ISSUED', SUBMITTED_FEE);
 
     const page = await pageOf('/claims');
 
@@ -103,7 +103,7 @@ describe('your property possession account', () => {
       `/case/${CASE_REFERENCE}/claimant-dashboard`
     );
 
-    givenClaim(PAID, 'CASE_ISSUED');
+    givenClaim({}, 'CASE_ISSUED', PAID_FEE);
     expect(linkNamed(await pageOf('/claims'), 'Submitted claim')).toBeDefined();
   });
 
@@ -162,7 +162,7 @@ describe('your property possession account', () => {
 describe('claimant dashboard', () => {
   it('shows the property address, claim state, claim form, documents and contact details', async () => {
     app = await bootMakeAClaim();
-    givenClaim(SUBMISSION, 'PENDING_CASE_ISSUED');
+    givenClaim({}, 'PENDING_CASE_ISSUED', SUBMITTED_FEE);
 
     const page = await pageOf(`/case/${CASE_REFERENCE}/claimant-dashboard`);
 
@@ -180,12 +180,12 @@ describe('claimant dashboard', () => {
   it('links an unpaid submitted claim to its fee payment, and stops once it is paid', async () => {
     app = await bootMakeAClaim();
 
-    givenClaim(SUBMISSION, 'PENDING_CASE_ISSUED');
+    givenClaim({}, 'PENDING_CASE_ISSUED', SUBMITTED_FEE);
     expect(
       linkNamed(await pageOf(`/case/${CASE_REFERENCE}/claimant-dashboard`), 'Pay the claim fee')?.getAttribute('href')
     ).toBe(`/case/${CASE_REFERENCE}/pay-claim-fee`);
 
-    givenClaim(PAID, 'CASE_ISSUED');
+    givenClaim({}, 'CASE_ISSUED', PAID_FEE);
     expect(linkNamed(await pageOf(`/case/${CASE_REFERENCE}/claimant-dashboard`), 'Pay the claim fee')).toBeUndefined();
   });
 
@@ -200,7 +200,7 @@ describe('claimant dashboard', () => {
 
   it('is not found for a case the citizen did not create', async () => {
     app = await bootMakeAClaim();
-    givenClaim(PAID, 'CASE_ISSUED');
+    givenClaim({}, 'CASE_ISSUED', PAID_FEE);
     ccd.storedCaseIsTheirs = false;
 
     expect((await app.get(`/case/${CASE_REFERENCE}/claimant-dashboard`)).status).toBe(404);
@@ -208,14 +208,14 @@ describe('claimant dashboard', () => {
 
   it('is not found while the journey is switched off', async () => {
     app = await bootMakeAClaim({ enabled: false });
-    givenClaim(PAID, 'CASE_ISSUED');
+    givenClaim({}, 'CASE_ISSUED', PAID_FEE);
 
     expect((await app.get(`/case/${CASE_REFERENCE}/claimant-dashboard`)).status).toBe(404);
   });
 
   it('is where the documents page goes back to for the claimant', async () => {
     app = await bootMakeAClaim();
-    givenClaim(PAID, 'CASE_ISSUED');
+    givenClaim({}, 'CASE_ISSUED', PAID_FEE);
 
     const page = await pageOf(`/case/${CASE_REFERENCE}/view-documents`);
 
@@ -226,7 +226,7 @@ describe('claimant dashboard', () => {
 
   it('is not where the documents page goes back to for someone else', async () => {
     app = await bootMakeAClaim();
-    givenClaim(PAID, 'CASE_ISSUED');
+    givenClaim({}, 'CASE_ISSUED', PAID_FEE);
     ccd.storedCaseIsTheirs = false;
 
     const page = await pageOf(`/case/${CASE_REFERENCE}/view-documents`);
