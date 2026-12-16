@@ -10,7 +10,6 @@ import { oidcMiddleware } from '../middleware';
 import { CcdCaseData } from '@services/ccdCase.interface';
 import { ccdCaseService } from '@services/ccdCaseService';
 import { formatCaseReferenceForDisplay } from '@utils/caseReference';
-import { formatAddress } from '@utils/ccdDashboardUtils';
 import {
   EvictionOutcome,
   EvictionSuccessfulReturnName,
@@ -33,6 +32,7 @@ import {
   ValidationIssue,
   errorSummary,
   formatDateTime,
+  formatShortAddress,
   manageCaseDetailsUrl,
   mapXuiValidation,
   refusedXuiEvent,
@@ -176,7 +176,7 @@ async function caseModel(req: Request, caseReference: string): Promise<CaseModel
   return {
     evictionData: evictionSummary(ccdCase),
     caseReferenceDisplay: formatCaseReferenceForDisplay(caseReference),
-    propertyAddressDisplay: formatAddress(ccdCase.propertyAddress),
+    propertyAddressDisplay: formatShortAddress(ccdCase.propertyAddress),
     caseName: ccdCase.caseNameHmctsInternal,
   };
 }

@@ -7,6 +7,7 @@ import { CallbackRejectedError, HTTPError } from '../HttpError';
 import { linkSignOutToLogout } from '../middleware';
 import { getUserRoles } from '../steps/utils';
 
+import type { CcdCaseAddress } from '@services/ccdCase.interface';
 import { buildManageCaseDetailsRedirect } from '@utils/manageCaseRedirect';
 
 export interface ValidationIssue {
@@ -83,4 +84,11 @@ export function xuiHeaderModel(req: Request, roleAssignments: string[] = []): Re
   headerModel.assetsPath = '/assets/ui-component-lib';
   linkSignOutToLogout(headerModel);
   return headerModel;
+}
+
+export function formatShortAddress(addr: CcdCaseAddress | undefined): string | undefined {
+  if (!addr) {
+    return undefined;
+  }
+  return [addr.AddressLine1, addr.PostTown, addr.PostCode].filter(Boolean).join(', ');
 }
