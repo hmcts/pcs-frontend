@@ -897,12 +897,11 @@ describe('the hand-off to Your Support', () => {
     const html = (await app.get(claimPath('your-support'))).text;
     const document = new JSDOM(html).window.document;
     const main = document.querySelector('main');
-    const clean = (node: Element) =>
-      node.innerHTML
-        .replace(/<br\s*\/?>/g, ' ')
-        .replace(/<[^>]*>/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
+    const clean = (node: Element) => {
+      const copy = node.cloneNode(true) as Element;
+      copy.querySelectorAll('br').forEach(br => br.replaceWith(' '));
+      return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
+    };
     expect(document.title).toMatch(/^Tell us if you need support – /);
     expect([...document.querySelectorAll('h1')].map(clean)).toEqual(['Tell us if you need support']);
     expect([...(main?.querySelectorAll('form') ?? [])]).toHaveLength(1);
