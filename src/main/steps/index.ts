@@ -1,5 +1,6 @@
 import type { Request, RequestHandler } from 'express';
 
+import { caseTaskFeatureMiddleware, claimantOfCaseMiddleware } from '../middleware/claimantOfCase';
 import { makeAClaimFeatureMiddleware } from '../middleware/makeAClaimFeature';
 
 import { flowConfig as uploadAdditionalDocumentsFlowConfig } from './case-tasks/upload-additional-documents/flow.config';
@@ -75,6 +76,8 @@ export const journeyRegistry: Record<string, JourneyConfig> = {
       flowConfig: makeAnApplicationFlowConfig,
       stepRegistry: makeAnApplicationStepRegistry,
     },
+    routeMiddleware: [claimantOfCaseMiddleware],
+    featureMiddleware: caseTaskFeatureMiddleware,
   },
   makeAClaim: {
     name: 'makeAClaim',
@@ -93,6 +96,8 @@ export const journeyRegistry: Record<string, JourneyConfig> = {
       flowConfig: uploadAdditionalDocumentsFlowConfig,
       stepRegistry: uploadAdditionalDocumentsStepRegistry,
     },
+    routeMiddleware: [claimantOfCaseMiddleware],
+    featureMiddleware: caseTaskFeatureMiddleware,
   },
 };
 

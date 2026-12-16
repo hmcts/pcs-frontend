@@ -7,7 +7,7 @@ import type { SummaryCard } from './summary';
  * The summary pages a Change link can return to. `?returnTo=` names one of these steps, never a URL, so it cannot
  * send the claimant anywhere outside the journey.
  */
-const RETURN_TO_STEPS = [...SECTION_SUMMARY_STEPS, 'rent-summary'] as const;
+const RETURN_TO_STEPS = [...SECTION_SUMMARY_STEPS, 'rent-summary', 'check-your-answers'] as const;
 
 export type ReturnToStep = (typeof RETURN_TO_STEPS)[number];
 

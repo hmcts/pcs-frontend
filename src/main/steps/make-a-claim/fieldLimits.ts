@@ -4,7 +4,9 @@
  */
 const NAME = 60;
 const REASON = 500;
+const CIRCUMSTANCES = 950;
 const OTHER_REASONS = 6400;
+const STATEMENT_OF_TRUTH = 100;
 const ADDRESS_LINE = 100;
 const POSTCODE = 14;
 const SHORT_TEXT = 250;
@@ -33,8 +35,12 @@ export const FIELD_LIMITS = {
   otherGroundsDetails: REASON,
   groundReason: REASON,
   recoverySteps: REASON,
+  defendantCircumstances: CIRCUMSTANCES,
+  claimantCircumstances: CIRCUMSTANCES,
   otherReasonsDetail: OTHER_REASONS,
-  walesNoticeType: 60,
+  statementOfTruthFullName: STATEMENT_OF_TRUTH,
+  statementOfTruthPosition: STATEMENT_OF_TRUTH,
+  walesNoticeType: 10,
   noNoticeReason: REASON,
   noticeTypeOther: 60,
   noticeUnavailableReason: REASON,
