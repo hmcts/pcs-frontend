@@ -165,6 +165,18 @@ describe('the rent statement deletion warning', () => {
       expect(req.session.rentStatementPeriods).toEqual(remembered);
     });
 
+    it('is kept when the claim never claimed arrears, as with grounds not yet answered', () => {
+      const req = withSession(remembered);
+      forgetStatementStartWhenUnused(req, { languageUsed: 'ENGLISH' }, { languageUsed: 'WELSH' });
+      expect(req.session.rentStatementPeriods).toEqual(remembered);
+    });
+
+    it('is forgotten when a frequency change deletes the created rows, as the statement is gone', () => {
+      const req = withSession(remembered);
+      forgetStatementStartWhenUnused(req, createdArrears, { ...arrears, rentDetails_Frequency: 'MONTHLY' });
+      expect(req.session.rentStatementPeriods).toEqual({ '5678': { statementStart: '2026-01-01' } });
+    });
+
     it('does nothing when no date is remembered', () => {
       const req = withSession(undefined);
       forgetStatementStartWhenUnused(req, createdArrears, deleted);
