@@ -202,7 +202,10 @@ describe('the warning before earlier support requests are cleared (HDPI-10597 AC
     givenClaim(withSupport({ languageUsed: 'WELSH', additionalReasonsForPossession: { hasReasons: 'NO' } }));
     const { action, body } = await confirmation(warning);
     await app.post(action, body);
-    expect(storedClaim()).toMatchObject({ languageUsed: 'WELSH', additionalReasonsForPossession: { hasReasons: 'NO' } });
+    expect(storedClaim()).toMatchObject({
+      languageUsed: 'WELSH',
+      additionalReasonsForPossession: { hasReasons: 'NO' },
+    });
     expect(storedClaim().claimant).toEqual(CLAIM.claimant);
   });
 
