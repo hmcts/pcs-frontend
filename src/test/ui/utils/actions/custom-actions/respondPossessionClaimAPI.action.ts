@@ -5,6 +5,7 @@ import Axios from 'axios';
 import { respondPossessionClaimApiData } from '../../../data/api-data/respondPossessionClaim.api.data';
 import { respondPossessionClaimEventTokenApiData } from '../../../data/api-data/respondPossessionClaimEventToken.api.data';
 import { respondPossessionClaimMidEventApiData } from '../../../data/api-data/respondPossessionClaimMidEvent.api.data';
+import { withUploadedTestDocuments } from '../../common/uploadDocument.utils';
 import { IAction, actionData, actionRecord } from '../../interfaces';
 
 export class respondPossessionClaimAPIAction implements IAction {
@@ -50,7 +51,7 @@ export class respondPossessionClaimAPIAction implements IAction {
   private async respondPossessionClaimMidEvent(
     respondPossessionClaimMidEventApi: ReturnType<typeof Axios.create>
   ): Promise<void> {
-    const midEventRequest = {
+    const midEventRequest = await withUploadedTestDocuments({
       event: {
         id: 'respondPossessionClaim',
         summary: 'Citizen respondPossessionClaim draft save summary',
@@ -62,7 +63,7 @@ export class respondPossessionClaimAPIAction implements IAction {
           respondPossessionClaimMidEventApiData.respondPossessionClaimPayload.event_data.possessionClaimResponse,
       },
       ignore_warning: false,
-    };
+    });
     try {
       console.log('RESPONDTOCLAIM MID EVENT REQUEST:\n', JSON.stringify(midEventRequest, null, 2));
       console.log('MID EVENT ENDPOINT:', respondPossessionClaimMidEventApiData.respondPossessionClaimApiEndPoint());
@@ -94,7 +95,7 @@ export class respondPossessionClaimAPIAction implements IAction {
     const draftVersion = startEvent.case_details?.case_data?.possessionClaimResponse?.draftVersion;
 
     const { possessionClaimResponse } = respondPossessionClaimApiData.respondPossessionClaimPayload;
-    const submitRequest = {
+    const submitRequest = await withUploadedTestDocuments({
       data: {
         possessionClaimResponse: {
           ...possessionClaimResponse,
@@ -110,7 +111,7 @@ export class respondPossessionClaimAPIAction implements IAction {
 
       event_token: eventToken,
       ignore_warning: false,
-    };
+    });
 
     try {
       console.log('RESPONDTOCLAIM SUBMIT REQUEST:\n', JSON.stringify(submitRequest, null, 2));

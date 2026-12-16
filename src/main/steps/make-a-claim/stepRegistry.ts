@@ -21,6 +21,7 @@ import { step as defendantAddress } from './defendant-address';
 import { step as defendantCya } from './defendant-cya';
 import { step as defendantDetails } from './defendant-details';
 import { step as defendantName } from './defendant-name';
+import { step as deleteRentStatement } from './delete-rent-statement';
 import { step as depositProtected } from './deposit-protected';
 import { step as depositReceived } from './deposit-received';
 import { step as eicrAvailable } from './eicr-available';
@@ -186,6 +187,7 @@ export const stepRegistry: Record<string, StepDefinition> = {
   'rent-statement-payment': rentStatementPayment,
   'rent-statement-due': rentStatementDue,
   'rent-statement-remove-payment': rentStatementRemovePayment,
+  'delete-rent-statement': deleteRentStatement,
   'money-judgment': moneyJudgment,
   'recovery-steps': recoverySteps,
   'arrears-cya': arrearsCya,
