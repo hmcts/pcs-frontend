@@ -155,8 +155,20 @@ describe('claimantDashboard route', () => {
     expect((response.render as jest.Mock).mock.calls[0][1].claimMade).toBe(false);
   });
 
+  it('offers no application or upload while the claim waits for its fee to be paid', async () => {
+    (findClaimantClaim as jest.Mock).mockResolvedValue({
+      caseReference: CASE,
+      state: 'PENDING_CASE_ISSUED',
+      paymentStatus: 'NOT_PAID',
+    });
+    const response = res();
+
+    await handler()(req(), response, next);
+
+    expect((response.render as jest.Mock).mock.calls[0][1].iWantToLinks).toEqual([]);
+  });
+
   it.each([
-    ['PENDING_CASE_ISSUED', 'NOT_PAID'],
     ['CASE_ISSUED', 'PAID'],
     ['HEARING_READINESS', 'PAID'],
   ])(

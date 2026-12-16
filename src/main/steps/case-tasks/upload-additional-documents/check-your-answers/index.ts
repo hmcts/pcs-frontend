@@ -14,9 +14,9 @@ import {
 } from '@modules/steps';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 import { CANCEL_UPLOAD_ADDITIONAL_DOCUMENTS_ROUTE } from '@routes/cancelUploadAdditionalDocuments';
-import { getDashboardUrl } from '@routes/dashboard';
 import { ccdCaseService } from '@services/ccdCaseService';
 import { getFlowConfigForJourney } from '@steps';
+import { caseDashboardUrl } from '@utils/caseDashboardUrl';
 import { toCaseReference16 } from '@utils/caseReference';
 
 const logger = Logger.getLogger('uploadAdditionalDocumentsCheckYourAnswers');
@@ -35,7 +35,7 @@ async function getCheckYourAnswersContent(req: Request) {
   const relatedApplicationText = (confirmData?.relatedApplicationText as string) ?? '';
 
   return {
-    dashboardUrl: getDashboardUrl(caseId),
+    dashboardUrl: caseDashboardUrl(req, caseId),
     cancelUrl: caseId ? CANCEL_UPLOAD_ADDITIONAL_DOCUMENTS_ROUTE.replace(':caseReference', String(caseId)) : '',
     url: req.originalUrl || '',
     documents,
@@ -58,7 +58,7 @@ export const step: StepDefinition = {
       const relatedApplicationText = (confirmData?.relatedApplicationText as string) ?? '';
 
       return {
-        dashboardUrl: getDashboardUrl(caseId),
+        dashboardUrl: caseDashboardUrl(req, caseId),
         cancelUrl: caseId ? CANCEL_UPLOAD_ADDITIONAL_DOCUMENTS_ROUTE.replace(':caseReference', String(caseId)) : '',
         url: req.originalUrl || '',
         documents,

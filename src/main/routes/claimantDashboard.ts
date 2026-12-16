@@ -29,8 +29,17 @@ const HELP_AND_SUPPORT_LINKS = [
   { key: 'findInformationAboutMyCourt', href: 'https://www.gov.uk/find-court-tribunal' },
 ] as const;
 
-/** The same "I want to..." links as the defendant's dashboard, offered from submission, while the fee is unpaid too. */
-function iWantToLinks(caseReference: string): { key: string; href: string }[] {
+/** The state of a submitted claim that is waiting for its fee to be paid before it is issued. */
+const AWAITING_ISSUE_STATE = 'PENDING_CASE_ISSUED';
+
+/**
+ * The same "I want to..." links as the defendant's dashboard. They are offered only once the claim is issued: until
+ * the claim fee is paid, pcs-api refuses an application or an upload on the case.
+ */
+function iWantToLinks(caseReference: string, state: string | undefined): { key: string; href: string }[] {
+  if (state === AWAITING_ISSUE_STATE) {
+    return [];
+  }
   return [
     { key: 'askCourtToMakeOrder', href: makeAClaimPath(MAKE_GENERAL_APPLICATION_ROUTE, caseReference) },
     { key: 'uploadAdditionalDocuments', href: makeAClaimPath(UPLOAD_ADDITIONAL_DOCUMENTS_ROUTE, caseReference) },
@@ -106,7 +115,7 @@ export default function claimantDashboardRoutes(app: Application): void {
         caseNumber: formatCaseReferenceForDisplay(caseReference),
         claimMade: AWAITING_HEARING_STATES.includes(claim.state ?? ''),
         taskGroups,
-        iWantToLinks: iWantToLinks(caseReference),
+        iWantToLinks: iWantToLinks(caseReference, claim.state),
         helpAndSupportLinks: HELP_AND_SUPPORT_LINKS,
       });
     } catch (error) {
