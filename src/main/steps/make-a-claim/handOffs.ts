@@ -124,13 +124,13 @@ export async function startClaimantPcq(req: Request): Promise<PcqHandOff | null>
 }
 
 /**
- * Whether the equality questions are still open to the claimant: PCQ can be offered and they have neither come back
- * from it nor declined, so one who left PCQ part way is offered it again. Where Your Support goes next, and so where
- * Back on the language used page goes.
+ * Whether the equality questions are still open to the claimant: PCQ can be offered and they have not completed it
+ * (PCQ sent them back, recorded as CONTINUE). One who skipped, or left PCQ part way, is offered it again, so they can
+ * reconsider. Where Your Support goes next, and so where Back on the language used page goes. A completed PCQ is never
+ * offered again.
  */
 export async function equalityQuestionsOpen(req: Request, claim: CitizenPossessionClaim): Promise<boolean> {
-  const choice = claim.equalityQuestionsChoice;
-  if (choice === 'CONTINUE' || choice === 'SKIP') {
+  if (claim.equalityQuestionsChoice === 'CONTINUE') {
     return false;
   }
   return isPcqAvailable(req);

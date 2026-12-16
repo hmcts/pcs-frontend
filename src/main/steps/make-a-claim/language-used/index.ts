@@ -38,8 +38,8 @@ export const step: StepDefinition = createMakeAClaimStep({
     }
     return getStepUrl('language-used', flowConfig, caseReference);
   },
-  // Back mirrors where Your Support goes next: the equality questions while they are open (PCQ up, and neither
-  // answered nor declined, so a claimant who left PCQ part way can go back), else Your Support.
+  // Back mirrors where Your Support goes next: the equality questions while they are open (PCQ up, and not
+  // completed, so a claimant who skipped or left PCQ part way can go back and reconsider), else Your Support.
   // Only on a render, so a POST that redirects makes no PCQ health check.
   extendGetContent: async (req, formContent) => {
     if (!isRendering(formContent)) {
