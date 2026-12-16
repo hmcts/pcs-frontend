@@ -10,7 +10,5 @@ export const step: StepDefinition = createAdditionalClaimantStep({
   fields: [radioQuestion('individualOrOrganisation', ORGANISATION_TYPES)],
   previous: () => 'multiple-claimants',
   next: claimant =>
-    claimant?.individualOrOrganisation === 'ORGANISATION'
-      ? 'additional-claimant-organisation-name'
-      : 'additional-claimant-name',
+    claimant?.claimantType === 'ORGANISATION' ? 'additional-claimant-organisation-name' : 'additional-claimant-name',
 });

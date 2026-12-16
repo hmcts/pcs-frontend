@@ -18,14 +18,14 @@ export const step: StepDefinition = createMakeAClaimStep({
   fields: [],
   // A statement that shows nothing owed is no proof of rent arrears, so the claimant can't continue from it.
   resolveRedirectAfterPost: async req =>
-    rentStatementTotal(readClaim(req).rentArrears?.rentHistoryTable) > 0
+    rentStatementTotal(readClaim(req).rentStatement?.rentHistoryTable) > 0
       ? undefined
       : `${getStepUrl('rent-statement', flowConfig, req.res?.locals.validatedCase?.id)}?problem=${NOTHING_OWED}`,
   extendGetContent: (req, formContent) => {
     const t = getTranslationFunction(req, ['makeAClaim', 'common']);
     const stepT = getTranslationFunction(req);
     return {
-      rentStatement: readClaim(req).rentArrears?.rentHistoryTable?.length ? rentStatementView(req) : undefined,
+      rentStatement: readClaim(req).rentStatement?.rentHistoryTable?.length ? rentStatementView(req) : undefined,
       ...(PROBLEMS.includes(String(req.query?.problem)) && !formContent.errorSummary
         ? {
             errorSummary: {

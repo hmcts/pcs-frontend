@@ -103,6 +103,7 @@
     "path": "/service-endpoint",
     "serviceId": "PCS",
     "actor": "RESPONDENT",
+    "claimantActor": "APPLICANT",
     "healthTimeoutMs": 3000
   },
   "secrets": {
@@ -149,7 +150,8 @@
     "manageCaseReturnURL": "https://manage-case.aat.platform.hmcts.net/cases/case-details/PCS/PCS"
   },
   "payment": {
-    "returnUrl": "https://pcs.aat.platform.hmcts.net/payment/return"
+    "returnUrl": "https://pcs.aat.platform.hmcts.net/payment/return",
+    "govPayUrl": "https://card.payments.service.gov.uk"
   },
   "cuiRa": {
     "url": "https://cui-ra.aat.platform.hmcts.net",

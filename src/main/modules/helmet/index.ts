@@ -60,6 +60,12 @@ export function securityHeaders(developmentMode: boolean): express.RequestHandle
     formAction.push(cuiRaDomain);
   }
 
+  // A form that starts a card payment is answered with a redirect to GOV.UK Pay's payment page.
+  const govPayUrl: string | undefined = config.get('payment.govPayUrl');
+  if (govPayUrl) {
+    formAction.push(new URL(govPayUrl).origin);
+  }
+
   return [
     cspNonceMiddleware,
     helmet({
