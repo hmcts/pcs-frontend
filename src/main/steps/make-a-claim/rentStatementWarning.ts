@@ -66,10 +66,10 @@ const shownVersionOf = (req: Request): number | undefined => {
 };
 
 /** Where to send a request made from a page that is out of date with the saved claim, as a refused save would. */
-export function staleDraftRedirect(req: Request): string | undefined {
+export function staleDraftRedirect(req: Request, stepName: string): string | undefined {
   const shown = shownVersionOf(req);
   return shown !== undefined && shown !== parseDraftVersion(readClaim(req).draftVersion)
-    ? draftChangedUrl(req.res?.locals.validatedCase?.id ?? '')
+    ? draftChangedUrl(req.res?.locals.validatedCase?.id ?? '', stepName, readClaim(req))
     : undefined;
 }
 
@@ -101,7 +101,7 @@ export function warnBeforeClearingStatement(stepName: string): (req: Request) =>
       return undefined;
     }
     // An out-of-date page is refused as its save would be, rather than shown a warning for a fresh claim.
-    const stale = staleDraftRedirect(req);
+    const stale = staleDraftRedirect(req, stepName);
     if (stale) {
       return stale;
     }

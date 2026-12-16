@@ -199,7 +199,10 @@ export async function saveFromPage(
       throw error;
     }
     onRefused?.();
-    req.res?.redirect(303, draftChangedUrl(caseReferenceOf(req), stepNameOfUrl(req.originalUrl ?? req.path ?? '')));
+    req.res?.redirect(
+      303,
+      draftChangedUrl(caseReferenceOf(req), stepNameOfUrl(req.originalUrl ?? req.path ?? ''), readClaim(req))
+    );
     return false;
   }
 }

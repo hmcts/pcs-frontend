@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 
 import { CallbackRejectedError, HTTPError } from '../../../../main/HttpError';
+import type { CitizenPossessionClaim } from '../../../../main/services/citizenPossessionClaim.interface';
 import { withReturnTo } from '../../../../main/steps/make-a-claim/returnTo';
 import {
   draftChangedUrl,
@@ -383,6 +384,35 @@ describe('draft changed elsewhere', () => {
     expect(isDraftChanged(new Error('DRAFT_CHANGED'))).toBe(false);
     expect(draftChangedUrl(CASE)).toBe(`${claimPage('check-your-answers')}?submitError=DRAFT_CHANGED`);
   });
+
+  it("sends a refused save from a section's page to that section's check your answers page (HDPI-10428)", () => {
+    const page = (step: string) => `/case/${CASE}/make-a-claim/${step}?submitError=DRAFT_CHANGED`;
+    expect(draftChangedUrl(CASE, 'claimant-name')).toBe(page('claimant-cya'));
+    expect(draftChangedUrl(CASE, 'claimant-cya')).toBe(page('claimant-cya'));
+    expect(draftChangedUrl(CASE, 'defendant-name')).toBe(page('defendant-cya'));
+    expect(draftChangedUrl(CASE, 'remove-claimant')).toBe(page('claimant-cya'));
+    expect(draftChangedUrl(CASE, 'remove-defendant')).toBe(page('defendant-cya'));
+    expect(draftChangedUrl(CASE, 'not-a-step')).toBe(page('check-your-answers'));
+  });
+
+  it("sends a refused rent arrears page to the rent arrears section's page only while that section applies", () => {
+    const page = (step: string) => `/case/${CASE}/make-a-claim/${step}?submitError=DRAFT_CHANGED`;
+    const claimed = { claimDueToRentArrears: 'Yes' } as CitizenPossessionClaim;
+    const notClaimed = { claimDueToRentArrears: 'No' } as CitizenPossessionClaim;
+    expect(draftChangedUrl(CASE, 'rent-amount')).toBe(page('arrears-cya'));
+    expect(draftChangedUrl(CASE, 'rent-amount', claimed)).toBe(page('arrears-cya'));
+    expect(draftChangedUrl(CASE, 'rent-amount', notClaimed)).toBe(page('check-your-answers'));
+    expect(draftChangedUrl(CASE, 'claimant-name', notClaimed)).toBe(page('claimant-cya'));
+  });
+
+  it("tells the claimant on a section's check your answers page, without asking them to submit again", () => {
+    const req = (submitError?: string) => ({ query: { submitError } }) as unknown as Request;
+    expect(sectionDraftChangedItems(req('DRAFT_CHANGED'))).toEqual([
+      { text: 'makeAClaim:submitErrors.sectionDraftChanged' },
+    ]);
+    expect(sectionDraftChangedItems(req())).toEqual([]);
+    expect(sectionDraftChangedItems(req('failed'))).toEqual([]);
+  });
 });
 
 describe('submitErrorCodes', () => {
@@ -398,24 +428,5 @@ describe('submitErrorCodes', () => {
       'failed',
     ]);
     expect(submitErrorCodes(undefined)).toEqual([]);
-  });
-
-  it("sends a refused save from a section's page to that section's check your answers page (HDPI-10428)", () => {
-    const page = (step: string) => `/case/${CASE}/make-a-claim/${step}?submitError=DRAFT_CHANGED`;
-    expect(draftChangedUrl(CASE, 'claimant-name')).toBe(page('claimant-cya'));
-    expect(draftChangedUrl(CASE, 'claimant-cya')).toBe(page('claimant-cya'));
-    expect(draftChangedUrl(CASE, 'defendant-name')).toBe(page('defendant-cya'));
-    expect(draftChangedUrl(CASE, 'remove-claimant')).toBe(page('claimant-cya'));
-    expect(draftChangedUrl(CASE, 'remove-defendant')).toBe(page('defendant-cya'));
-    expect(draftChangedUrl(CASE, 'not-a-step')).toBe(page('check-your-answers'));
-  });
-
-  it("tells the claimant on a section's check your answers page, without asking them to submit again", () => {
-    const req = (submitError?: string) => ({ query: { submitError } }) as unknown as Request;
-    expect(sectionDraftChangedItems(req('DRAFT_CHANGED'))).toEqual([
-      { text: 'makeAClaim:submitErrors.sectionDraftChanged' },
-    ]);
-    expect(sectionDraftChangedItems(req())).toEqual([]);
-    expect(sectionDraftChangedItems(req('failed'))).toEqual([]);
   });
 });
