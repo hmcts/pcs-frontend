@@ -1,4 +1,14 @@
-import { CASE_REFERENCE, type TestApp, bootApp, check, control, openPage, type, typeDate } from './harness';
+import {
+  CASE_REFERENCE,
+  MANAGE_CASE_URL,
+  type TestApp,
+  bootApp,
+  check,
+  control,
+  openPage,
+  type,
+  typeDate,
+} from './harness';
 
 const PAGE = `/case/${CASE_REFERENCE}/make-order`;
 
@@ -8,20 +18,25 @@ describe('make an order: outright possession', () => {
 
   it.each([
     ['someone who is not a judge', { judge: false }],
-    ['anyone while its feature flag is off', { makeOrderEnabled: false }],
     ['a caseworker, whom CCD does not let make an order', { caseworker: true }],
   ])('does not exist for %s', async (_who, options) => {
     app = await bootApp(options);
     expect((await app.get(PAGE)).status).toBe(404);
   });
 
-  it('serves the order templates to neither a citizen nor anyone while the flag is off', async () => {
-    for (const options of [{ judge: false }, { makeOrderEnabled: false }]) {
-      app = await bootApp(options);
-      expect((await app.get('/docweave/templates')).status).toBe(404);
-      await app.close();
-    }
-    app = await bootApp();
+  it('return staff to case in XUI when feature flag is off', async () => {
+    app = await bootApp({ makeOrderEnabled: false });
+
+    const page = await app.get(PAGE);
+    expect(page.status).toBe(303);
+    expect(page.location).toBe(MANAGE_CASE_URL);
+
+    expect((await app.get('/docweave/templates')).status).toBe(303);
+  });
+
+  it('does not serve the order templates to a citizen', async () => {
+    app = await bootApp({ judge: false });
+    expect((await app.get('/docweave/templates')).status).toBe(404);
   });
 
   it("shows a judge XUI's judicial header, which XUI chooses from their role assignments", async () => {
@@ -146,35 +161,43 @@ describe('make an order: outright possession', () => {
     const page = await openPage((await app.get(PAGE)).text);
     const pill = (days: number): HTMLButtonElement =>
       control<HTMLButtonElement>(`#outright-by-date-pills [data-date-pill-days="${days}"]`);
-    const chosen = (): string[] =>
-      [14, 28, 42].filter(days => pill(days).getAttribute('aria-pressed') === 'true').map(String);
 
     check('outright-possession', 'by');
-    expect(page.orderText()).toContain('on or before 4pm on 27 October 2026.');
-    expect(chosen()).toEqual(['14']);
+    expect(page.orderText()).toContain('on or before 27 October 2026.');
 
     pill(28).click();
-    expect(page.orderText()).toContain('on or before 4pm on 10 November 2026.');
+    expect(page.orderText()).toContain('on or before 10 November 2026.');
     pill(42).click();
-    expect(page.orderText()).toContain('on or before 4pm on 24 November 2026.');
-    expect(chosen()).toEqual(['42']);
+    expect(page.orderText()).toContain('on or before 24 November 2026.');
 
-    // A date of the judge's own, past or future, deselects the quick date and is not overwritten.
+    // A date of the judge's own, past or future, is not overwritten.
     typeDate('outright-by-date', '1', '9', '2026');
-    expect(chosen()).toEqual([]);
-    expect(page.orderText()).toContain('on or before 4pm on 1 September 2026.');
+    expect(page.orderText()).toContain('on or before 1 September 2026.');
     check('outright-possession', 'forthwith');
     check('outright-possession', 'by');
-    expect(page.orderText()).toContain('on or before 4pm on 1 September 2026.');
+    expect(page.orderText()).toContain('on or before 1 September 2026.');
   });
 
   it('counts the quick possession dates from the hearing the judge chooses to make the order at', async () => {
     app = await bootApp({ hearings: [{ id: 2, date: '2026-11-20T14:00:00', caseFacts: {} }] });
     const page = await openPage((await app.get(PAGE)).text);
     check('outright-possession', 'by');
-    expect(page.orderText()).toContain('on or before 4pm on 27 October 2026.');
+    expect(page.orderText()).toContain('on or before 27 October 2026.');
     check('made-at', '2');
-    expect(page.orderText()).toContain('on or before 4pm on 4 December 2026.');
+    expect(page.orderText()).toContain('on or before 4 December 2026.');
+
+    // Moves again from there, but a date of the judge's own stays as they gave it.
+    check('made-at', '1');
+    expect(page.orderText()).toContain('on or before 27 October 2026.');
+    typeDate('outright-by-date', '1', '11', '2026');
+    check('made-at', '2');
+    expect(page.orderText()).toContain('on or before 1 November 2026.');
+
+    // Even a typed date that a quick date would have given, 28 days after the first hearing.
+    check('made-at', '1');
+    typeDate('outright-by-date', '10', '11', '2026');
+    check('made-at', '2');
+    expect(page.orderText()).toContain('on or before 10 November 2026.');
   });
 
   it('requires judgment for arrears with a money judgment, and the payment terms only if the judge gives them', async () => {
@@ -192,13 +215,35 @@ describe('make an order: outright possession', () => {
     expect(rejected.text).toContain('Select judgment for arrears');
   });
 
-  it('gives possession by 4pm unless the judge changes or clears the time', async () => {
+  it('lets the judge edit the costs wording, keeping only the amount as the form gives it', async () => {
+    app = await bootApp();
+    const page = await openPage((await app.get(PAGE)).text);
+    check('outright-possession', 'forthwith');
+    check('costs', 'yes');
+    check('costs-choice', 'def-pay-cl-fixed');
+    type('costs-def-pay-cl-fixed-amount', '300');
+    const clause = [...document.querySelectorAll('#order-editor .ProseMirror li p')].find(paragraph =>
+      paragraph.textContent?.includes('fixed costs')
+    )!;
+    const wording = [...clause.childNodes].find(node => node.nodeType === Node.TEXT_NODE);
+    expect(wording?.textContent).toBe("The Defendant shall pay the Claimant's fixed costs of £");
+
+    // As typing does, this changes the text on the page, which the editor then reads.
+    wording!.textContent = "The Defendant shall pay the Claimant's fixed costs of the claim of £";
+    await new Promise(resolve => setTimeout(resolve, 50));
+    type('costs-def-pay-cl-fixed-amount', '350');
+    expect(page.documentText()).toContain(
+      "The Defendant shall pay the Claimant's fixed costs of the claim of £350.00."
+    );
+  });
+
+  it('gives possession by a day, and by a time on it only if the judge gives one', async () => {
     app = await bootApp();
     const page = await openPage((await app.get(PAGE)).text);
     check('outright-possession', 'by');
     typeDate('outright-by-date', '1', '10', '2026');
-    expect(control('[name="outright-by-time"]').value).toBe('16:00');
-    expect(page.orderText()).toContain('on or before 4pm on 1 October 2026.');
+    expect(control('[name="outright-by-time"]').value).toBe('');
+    expect(page.orderText()).toContain('on or before 1 October 2026.');
 
     type('outright-by-time', '10:30');
     expect(page.orderText()).toContain('on or before 10:30am on 1 October 2026.');
@@ -272,11 +317,11 @@ describe('make an order: outright possession', () => {
       [
         'The Court heard from Sam Solicitor, the solicitor for the Claimant and the Defendant did not attend.',
         'IT IS ORDERED THAT:',
-        'The Defendant must leave and give up possession of 10 Test Street, Bristol, BS1 1AA to the Claimant on or before 4pm on 1 October 2026.',
+        'The Defendant must leave and give up possession of 10 Test Street, Bristol, BS1 1AA to the Claimant on or before 1 October 2026.',
         'This order for possession was made on mandatory grounds, namely Ground 8.',
         'There is judgment for the Claimant against the Defendant in the sum of £2,500.00.',
         "The Defendant shall pay the Claimant's fixed costs of £300.00.",
-        'The sums ordered above are to be paid by the Defendant to the Claimant by instalment payments of £50.00 every week, the first instalment to be paid on or before 8 October 2026.',
+        'The sums ordered above are to be paid by the Defendant to the Claimant by payments of £50.00 every week, the first payment to be made on or before 8 October 2026.',
       ].join('\n')
     );
 

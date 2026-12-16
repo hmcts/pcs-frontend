@@ -12,7 +12,6 @@ export const contactPreferencesTelephone = {
   invalidUkPhoneNumberTextInput: `07ab0z90*2&`,
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,
   selectWhetherHappyToBeContactedByTelephoneErrorMessage: `Select whether you’re happy to be contacted by telephone`,
   enterUKPhoneNumberErrorMessage: `Enter a UK phone number`,

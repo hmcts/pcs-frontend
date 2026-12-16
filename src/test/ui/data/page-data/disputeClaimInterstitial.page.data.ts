@@ -12,7 +12,6 @@ export const disputeClaimInterstitial = {
   theClaimantParagraph: `The claimant will be able to see your answers.`,
   continueButton: `Continue`,
   cancelLink: `Cancel`,
-  cymraegLink: `Cymraeg`,
   backLink: `Back`,
   feedbackLink: `feedback (opens in new tab)`,
   pageSlug: `dispute-claim-interstitial`,
