@@ -151,6 +151,16 @@ describe('the rent statement deletion warning', () => {
       expect(req.session.rentStatementPeriods).toEqual({ '5678': { statementStart: '2026-01-01' } });
     });
 
+    it('is kept when the proof type is deleted but other rent answers remain, as a rent frequency change does', () => {
+      const req = withSession(remembered);
+      forgetStatementStartWhenUnused(
+        req,
+        { rentArrears_ProofType: 'TABLE', rentDetails_CurrentRent: '100000' },
+        { rentDetails_CurrentRent: '100000' }
+      );
+      expect(req.session.rentStatementPeriods).toEqual(remembered);
+    });
+
     it('does nothing when no date is remembered', () => {
       const req = withSession(undefined);
       forgetStatementStartWhenUnused(req, created, deleted);

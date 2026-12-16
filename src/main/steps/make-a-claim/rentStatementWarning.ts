@@ -8,7 +8,7 @@ import { returnToOf, withReturnTo } from './returnTo';
 import { draftChangedUrl } from './submitErrors';
 
 import { getStepUrl } from '@modules/steps/flow';
-import type { CitizenPossessionClaim } from '@services/citizenPossessionClaim.interface';
+import { type CitizenPossessionClaim, RENT_FIELDS } from '@services/citizenPossessionClaim.interface';
 
 /** The page warning that a created rent statement will be deleted. */
 export const DELETE_STATEMENT_STEP = 'delete-rent-statement';
@@ -137,8 +137,10 @@ export function forgetStatementStartWhenUnused(
   }
   const after = normaliseClaim(updated);
   const proofType = after.rentArrears_ProofType;
-  const noArrearsAnswers = !Object.keys(after).some(key => key.startsWith('rentArrears_'));
-  const noLongerTable = noArrearsAnswers || (proofType !== undefined && !proofUsesCreatedStatement(proofType));
+  // The rent answers were all deleted by this save (the claim stopped claiming arrears), not merely not given yet.
+  const rentAnswersDeleted =
+    RENT_FIELDS.some(f => saved[f] !== undefined) && RENT_FIELDS.every(f => after[f] === undefined);
+  const noLongerTable = rentAnswersDeleted || (proofType !== undefined && !proofUsesCreatedStatement(proofType));
   const deleted = hasCreatedStatement(normaliseClaim(saved)) && !hasCreatedStatement(after);
   if (noLongerTable || deleted) {
     const { [caseId]: _forgotten, ...others } = remembered;
