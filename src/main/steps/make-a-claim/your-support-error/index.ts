@@ -21,10 +21,9 @@ export const step: StepDefinition = createMakeAClaimStep({
     const content = getStepTranslations(req) as Record<string, unknown>;
     const caseReference = caseReferenceOf(req);
     // Your Support is optional, so the claimant can always carry on to the page after it
-    const carryOn = String(content.carryOn ?? '').replace(
-      '{{href}}',
-      await pageAfterSupport(req, readClaim(req), caseReference)
-    );
+    const carryOnUrl = await pageAfterSupport(req, readClaim(req), caseReference);
+    // A function replacer, so the URL is taken literally and not read for $-patterns
+    const carryOn = String(content.carryOn ?? '').replace('{{href}}', () => carryOnUrl);
     return {
       paragraphs: [...(content.paragraphs as string[]), carryOn],
       exitUrl: getStepUrl('your-support', flowConfig, caseReference),
