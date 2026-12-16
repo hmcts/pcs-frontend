@@ -912,7 +912,7 @@ function propertyCard(req: Request): SummaryCard {
 
 /** Answers that cost a call to work out, asked for at most once while the cards are built. */
 interface CardContext {
-  /** Whether the equality questions are still open to the claimant; no health check once PCQ was handed off. */
+  /** Whether the equality questions are still open to the claimant; no health check once PCQ is completed (CONTINUE). */
   equalityOpen: (claim: CitizenPossessionClaim) => Promise<boolean>;
 }
 
