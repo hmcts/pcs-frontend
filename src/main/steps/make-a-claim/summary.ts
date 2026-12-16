@@ -844,7 +844,7 @@ export function otherInformationCard(req: Request): SummaryCard {
 }
 
 /** The support the claimant asked for through Your Support, one line for each request. */
-function supportCard(req: Request): SummaryCard {
+export function supportCard(req: Request): SummaryCard {
   const t = getTranslationFunction(req, ['makeAClaim', 'common']);
   const requests = (readClaim(req).supportFlags?.details ?? [])
     .map(detail => detail.value)

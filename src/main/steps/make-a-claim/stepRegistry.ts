@@ -26,6 +26,7 @@ import { step as defendantCya } from './defendant-cya';
 import { step as defendantDetails } from './defendant-details';
 import { step as defendantName } from './defendant-name';
 import { step as deleteRentStatement } from './delete-rent-statement';
+import { step as deleteSupportRequests } from './delete-support-requests';
 import { step as depositProtected } from './deposit-protected';
 import { step as depositReceived } from './deposit-received';
 import { step as doYouNeedHelpPayingTheFee } from './do-you-need-help-paying-the-fee';
@@ -117,6 +118,7 @@ import { step as writtenTermsServed } from './written-terms-served';
 import { step as youNeedToApplyForHelpWithYourClaimFee } from './you-need-to-apply-for-help-with-your-claim-fee';
 import { step as yourDetails } from './your-details';
 import { step as yourSupport } from './your-support';
+import { step as yourSupportNotChanged } from './your-support-not-changed';
 
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 
@@ -234,6 +236,8 @@ export const stepRegistry: Record<string, StepDefinition> = {
   'other-reasons': otherReasons,
   'general-application': generalApplication,
   'your-support': yourSupport,
+  'delete-support-requests': deleteSupportRequests,
+  'your-support-not-changed': yourSupportNotChanged,
   'equality-and-diversity': equalityAndDiversity,
   'language-used': languageUsed,
   'check-your-answers': checkYourAnswers,
