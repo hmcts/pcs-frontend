@@ -184,7 +184,8 @@ def setFunctionalTestEnvVars() {
   env.PCS_API_URL = internalUrl('pcs-api', env.ENVIRONMENT)
   env.DATA_STORE_URL_BASE = internalUrl('ccd-data-store-api', env.ENVIRONMENT)
   env.CDAM_URL = env.CDAM_URL ?: internalUrl('ccd-case-document-am-api', env.ENVIRONMENT)
-  env.S2S_URL = env.S2S_URL ?: internalUrl('rpe-service-auth-provider', env.ENVIRONMENT, '/testing-support/lease')
+  env.S2S_LEASE_URL = env.S2S_LEASE_URL ?: internalUrl('rpe-service-auth-provider', env.ENVIRONMENT, '/testing-support/lease')
+  env.S2S_URL = env.S2S_URL ?: env.S2S_LEASE_URL
   env.SAUCE_GREP = (params.SAUCE_GREP?.trim()) ?: '@crossbrowser'
   env.ENABLE_ALL_PAGE_FUNCTIONAL_TESTS = params.ENABLE_ALL_PAGE_FUNCTIONAL_TESTS
   env.ENABLE_AXE_AUDIT = params.ENABLE_AXE_AUDIT

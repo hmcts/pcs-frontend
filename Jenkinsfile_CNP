@@ -96,7 +96,8 @@ withPipeline(type, product, component) {
     ])
     before('smoketest:preview') {
       // Playwright S2S lease URL; set from smoke onwards so unit and pact tests keep their own s2s config.
-      env.S2S_URL = internalUrl('rpe-service-auth-provider', 'aat', '/testing-support/lease')
+      env.S2S_LEASE_URL = internalUrl('rpe-service-auth-provider', 'aat', '/testing-support/lease')
+      env.S2S_URL = env.S2S_LEASE_URL
     }
     before('functionalTest:preview') {
       sh 'rm -rf allure-results allure-report'
@@ -128,7 +129,8 @@ withPipeline(type, product, component) {
     ])
     before('smoketest:aat') {
       // Playwright S2S lease URL; set from smoke onwards so unit and pact tests keep their own s2s config.
-      env.S2S_URL = internalUrl('rpe-service-auth-provider', 'aat', '/testing-support/lease')
+      env.S2S_LEASE_URL = internalUrl('rpe-service-auth-provider', 'aat', '/testing-support/lease')
+      env.S2S_URL = env.S2S_LEASE_URL
     }
     before('functionalTest:aat') {
       sh 'rm -rf allure-results allure-report'
@@ -184,6 +186,7 @@ def runPerftestSmokeTests(yarnBuilder, Map secrets, String product) {
         "TEST_URL=https://pcs.perftest.platform.hmcts.net/",
         "PCS_API_URL=${internalUrl('pcs-api', 'perftest')}",
         "CDAM_URL=${internalUrl('ccd-case-document-am-api', 'perftest')}",
+        "S2S_LEASE_URL=${internalUrl('rpe-service-auth-provider', 'perftest', '/testing-support/lease')}",
         "S2S_URL=${internalUrl('rpe-service-auth-provider', 'perftest', '/testing-support/lease')}",
         "DATA_STORE_URL_BASE=${internalUrl('ccd-data-store-api', 'perftest')}",
         "CASE_TYPE_ID=PCS",
@@ -211,6 +214,7 @@ def runDemoSmokeTests(yarnBuilder, Map secrets, String product) {
         "TEST_URL=https://pcs.demo.platform.hmcts.net/",
         "PCS_API_URL=${internalUrl('pcs-api', 'demo')}",
         "CDAM_URL=${internalUrl('ccd-case-document-am-api', 'demo')}",
+        "S2S_LEASE_URL=${internalUrl('rpe-service-auth-provider', 'demo', '/testing-support/lease')}",
         "S2S_URL=${internalUrl('rpe-service-auth-provider', 'demo', '/testing-support/lease')}",
         "DATA_STORE_URL_BASE=${internalUrl('ccd-data-store-api', 'demo')}",
         "CASE_TYPE_ID=PCS",

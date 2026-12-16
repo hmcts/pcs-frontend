@@ -18,6 +18,23 @@ export function applyPlaywrightServiceUrls(): void {
   process.env.IDAM_TESTING_SUPPORT_URL ||= `https://idam-testing-support-api.${idamEnvironment}.platform.hmcts.net`;
 }
 
+/**
+ * Playwright needs the full S2S `/testing-support/lease` URL. Prefer `S2S_LEASE_URL` so local
+ * `.env` can keep `S2S_URL` as the app base (node-config). Fall back to `S2S_URL` when Jenkins
+ * still injects the lease URL under that name.
+ */
+export function resolvePlaywrightS2sLeaseUrl(): string | undefined {
+  const leaseUrl = process.env.S2S_LEASE_URL?.trim();
+  if (leaseUrl) {
+    return leaseUrl;
+  }
+  const s2sUrl = process.env.S2S_URL?.trim();
+  if (s2sUrl?.includes('/testing-support/lease')) {
+    return s2sUrl;
+  }
+  return undefined;
+}
+
 /** Clears PFT lock dir on local runs only (skipped when CI is set). */
 export function clearEmvLocksIfLocal(): void {
   if (process.env.CI) {
@@ -30,9 +47,15 @@ export function clearEmvLocksIfLocal(): void {
 export const getS2SToken = async (): Promise<void> => {
   const { ServiceAuthUtils } = await import('@hmcts/playwright-common');
   applyPlaywrightServiceUrls();
-  if (!process.env.S2S_URL) {
-    throw new Error('S2S_URL is not set (Jenkins sets it; locally, export the S2S /testing-support/lease URL)');
+  const leaseUrl = resolvePlaywrightS2sLeaseUrl();
+  if (!leaseUrl) {
+    throw new Error(
+      'S2S_LEASE_URL is not set (full S2S /testing-support/lease URL). ' +
+        'Locally keep S2S_URL as the app base and export S2S_LEASE_URL for Playwright; ' +
+        'Jenkins may still set S2S_URL to the lease URL.'
+    );
   }
+  process.env.S2S_URL = leaseUrl;
 
   let lastError: unknown;
   for (let attempt = 1; attempt <= 2; attempt++) {
