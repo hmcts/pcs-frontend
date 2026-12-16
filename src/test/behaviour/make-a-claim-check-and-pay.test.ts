@@ -286,13 +286,13 @@ describe('submitting the claim', () => {
       expect(card?.change).toBeUndefined();
     });
 
-    it('shows a recorded Skip without Change when PCQ is up, without a health check', async () => {
+    it('offers a claimant who skipped the questions again, after one health check', async () => {
       app = await bootMakeAClaim({ flags: FLAGS });
       ccd.pcqHealthChecks = 0;
       const card = await equalityCard({ equalityQuestionsChoice: 'SKIP' });
       expect(card?.text).toContain('Not provided');
-      expect(card?.change).toBeUndefined();
-      expect(ccd.pcqHealthChecks).toBe(0);
+      expect(card?.change).toBe(`${claimPath('equality-and-diversity')}?returnTo=check-your-answers`);
+      expect(ccd.pcqHealthChecks).toBe(1);
     });
 
     it('offers a claimant who left PCQ part way the questions again, after one health check', async () => {
