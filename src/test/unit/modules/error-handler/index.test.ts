@@ -483,50 +483,31 @@ describe('error-handler', () => {
       expect(next).toHaveBeenCalledWith(err);
     });
 
-    it('should skip logging for 404 on /.well-known/ URLs', () => {
+    it.each([
+      [404, 'info'],
+      [400, 'warn'],
+      [403, 'warn'],
+    ] as const)('should log a %i at %s, not as an error and without a stack', (status, level) => {
       const errorHandler = createErrorHandler('test');
-      const err = new HTTPError('Page not found', 404);
-      const req = {
-        originalUrl: '/.well-known/openid-configuration',
-        i18n: { getFixedT: () => createMockTranslation() },
-        language: 'en',
-      } as any;
+      const err = new HTTPError('Client error', status);
+      const req = { method: 'GET', originalUrl: '/phpinfo.php' } as any;
       const res = {
         status: jest.fn().mockReturnThis(),
         render: jest.fn().mockReturnThis(),
-        locals: { t: createMockTranslation() },
+        locals: {},
         headersSent: false,
       } as any;
-      const next = jest.fn() as NextFunction;
 
-      errorHandler(err, req, res, next);
-
-      expect(mockLogger.error).not.toHaveBeenCalled();
-      expect(res.status).toHaveBeenCalledWith(404);
-      expect(res.render).toHaveBeenCalledWith('error');
-    });
-
-    it('should skip logging for 404 on favicon.ico requests', () => {
-      const errorHandler = createErrorHandler('test');
-      const err = new HTTPError('Page not found', 404);
-      const req = {
-        originalUrl: '/favicon.ico',
-        i18n: { getFixedT: () => createMockTranslation() },
-        language: 'en',
-      } as any;
-      const res = {
-        status: jest.fn().mockReturnThis(),
-        render: jest.fn().mockReturnThis(),
-        locals: { t: createMockTranslation() },
-        headersSent: false,
-      } as any;
-      const next = jest.fn() as NextFunction;
-
-      errorHandler(err, req, res, next);
+      errorHandler(err, req, res, jest.fn() as NextFunction);
 
       expect(mockLogger.error).not.toHaveBeenCalled();
-      expect(res.status).toHaveBeenCalledWith(404);
-      expect(res.render).toHaveBeenCalledWith('error');
+      expect(mockLogger[level]).toHaveBeenCalledWith('Request failed', {
+        errorMessage: 'Client error',
+        method: 'GET',
+        status,
+        url: '/phpinfo.php',
+      });
+      expect(res.status).toHaveBeenCalledWith(status);
     });
 
     it('should handle 400 status with access denied error message', () => {

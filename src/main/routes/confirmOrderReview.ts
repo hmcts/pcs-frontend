@@ -8,7 +8,7 @@ import { CONFIRM_ORDER_REVIEW_ROUTE } from '../constants/caseRoutes';
 import { makeOrderFeatureMiddleware, oidcMiddleware } from '../middleware';
 
 import { ccdCaseService } from '@services/ccdCaseService';
-import { applicationsToDecide, caseBundleModel, upcomingHearings } from '@utils/makeOrderForm';
+import { applicationsToDecide, caseBundleModel, lastOrderModel, upcomingHearings } from '@utils/makeOrderForm';
 import { validateFreeformWording, validateStillCurrent } from '@utils/makeOrderValidation';
 import {
   FREQUENCIES,
@@ -237,6 +237,21 @@ function applicationChoices(review: OrderReviewSession) {
   });
 }
 
+export const MAIN_CLAIM = 'main-claim';
+
+/** The parts of the case the order may finally resolve: the main claim, then the applications it may resolve. */
+function resolvedChoices(review: OrderReviewSession) {
+  return [
+    {
+      value: MAIN_CLAIM,
+      text: 'The main claim',
+      checked: !!review.answers.resolvesClaim,
+      hint: { text: 'The case will move to All final orders when you issue the order, unless it has a counterclaim.' },
+    },
+    ...applicationChoices(review),
+  ];
+}
+
 function partyNamesOf(review: OrderReviewSession): (id: string) => string {
   const names = new Map(partyChoices(review).map(party => [party.value, party.text]));
   return id => names.get(id) ?? id;
@@ -275,8 +290,9 @@ function checkYourAnswersContent(req: Request, review: OrderReviewSession): Reco
   const row = (key: string, hiddenText: string, ...lines: string[]) => ({ key, hiddenText, lines });
   const reviewDates = answers.hasReviewDates === 'yes' ? answers.reviewDates : [];
   const partyName = partyNamesOf(review);
-  const applications = applicationChoices(review);
-  const resolved = applications.filter(({ checked }) => checked).map(application => application.text);
+  const resolved = resolvedChoices(review)
+    .filter(({ checked }) => checked)
+    .map(resolvedChoice => resolvedChoice.text);
   const change = (section: string) => `${pageUrl(caseReferenceOf(req), 'record')}#${section}`;
   return {
     issueSummary: issueSummary(review),
@@ -324,11 +340,11 @@ function checkYourAnswersContent(req: Request, review: OrderReviewSession): Reco
             'whether this order finally resolves any part of the case',
             yesNo(answers.finalOrder)
           ),
-          ...(answers.finalOrder === 'yes' && applications.length
+          ...(answers.finalOrder === 'yes'
             ? [
                 row(
-                  'Which applications does this order finally resolve?',
-                  'which applications this order finally resolves',
+                  'What does this order finally resolve?',
+                  'what this order finally resolves',
                   ...(resolved.length ? resolved : ['None'])
                 ),
               ]
@@ -388,6 +404,7 @@ const VIEWS = {
     caseBundle: review.caseContext.caseBundle
       ? caseBundleModel(review.caseContext.caseBundle, review.caseContext.caseReference)
       : undefined,
+    lastOrder: lastOrderModel(review.caseContext.lastOrder, review.caseContext.caseReference),
     answers: review.answers,
     maxQueryLength: MAX_QUERY_LENGTH,
   }),
@@ -422,7 +439,7 @@ const VIEWS = {
       tasksOutstanding: TASKS_OUTSTANDING,
       seals: SEALS,
       parties: partyChoices(review),
-      applications: applicationChoices(review),
+      resolvedChoices: resolvedChoices(review),
       issueSummary: issueSummary(review),
     };
   },
@@ -554,9 +571,10 @@ function takeRecordAnswers(review: OrderReviewSession, body: Record<string, unkn
   answers.nextSteps = list(body['next-steps']).includes('complete') ? 'complete' : undefined;
   const resolvable = new Set(resolvableApplications(review).map(({ id }) => id));
   answers.finalOrder = choice(body['final-order'], ['yes', 'no'] as const);
-  // A browser still posts the applications selected under Yes after the answer changes to No.
-  answers.resolvedApplications =
-    answers.finalOrder === 'yes' ? list(body['resolved-applications']).filter(id => resolvable.has(id)) : [];
+  // A browser still posts the parts selected under Yes after the answer changes to No.
+  const resolved = answers.finalOrder === 'yes' ? list(body.resolved) : [];
+  answers.resolvesClaim = resolved.includes(MAIN_CLAIM);
+  answers.resolvedApplications = resolved.filter(id => resolvable.has(id));
   answers.restitutionPermission = choice(body['restitution-permission'], ['yes', 'no'] as const);
   answers.serveAllParties = choice(body['serve-all-parties'], ['yes', 'no'] as const);
   answers.partiesToServe = list(body['parties-to-serve']).filter(id => parties.has(id));

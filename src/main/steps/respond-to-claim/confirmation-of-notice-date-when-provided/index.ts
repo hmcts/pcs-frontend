@@ -5,7 +5,6 @@ import { DateTime } from 'luxon';
 import { buildDraftDefendantResponse, saveDraftDefendantResponse } from '../../utils/buildDraftDefendantResponse';
 import { formatDatePartsToISODate } from '../../utils/dateUtils';
 import { getClaimantName } from '../../utils/getClaimantName';
-import { isRelease12Enabled } from '../../utils/isRelease12Enabled';
 import { createRespondToClaimFormStep } from '../formStep';
 
 import { getRequestLanguage } from '@modules/i18n';
@@ -15,7 +14,6 @@ import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 import type { CaseData } from '@services/ccdCase.interface';
 import type { CcdCaseModel } from '@services/ccdCaseData.model';
 import { extractCaseDocuments } from '@utils/documentUtils';
-import { formatLocalisedDate } from '@utils/formatLocalisedDate';
 import { formatDateOrdinal } from '@utils/viewTheClaim/viewTheClaimUtils';
 
 const logger = Logger.getLogger('confirmation-of-notice-date-when-provided');
@@ -23,16 +21,6 @@ const logger = Logger.getLogger('confirmation-of-notice-date-when-provided');
 const textOrUndefined = (value?: string): string | undefined => {
   const trimmed = value?.trim();
   return trimmed || undefined;
-};
-
-// Flag cleanup (`release-1.2-enabled`): once the flag is permanently on, inline `formatDateOrdinal` at the
-// call site and delete this helper, along with the pre-release-1.2 plain-date branch.
-const formatNoticeDate = (noticeDate: string, release12Enabled: boolean, lang: string): string => {
-  if (release12Enabled) {
-    return formatDateOrdinal(noticeDate, lang) ?? '';
-  }
-
-  return formatLocalisedDate(noticeDate, lang) ?? '';
 };
 
 const getNoticeDocumentId = (validatedCase?: CcdCaseModel): string | undefined => {
@@ -163,31 +151,25 @@ export const step: StepDefinition = createRespondToClaimFormStep({
   extendGetContent: req => {
     const validatedCase = req.res?.locals.validatedCase;
     const claimantName = getClaimantName(req);
-    const release12Enabled = isRelease12Enabled(req);
     const lang = getRequestLanguage(req);
 
     const noticeDateRaw = validatedCase?.noticeDate || '';
-    const noticeDate = formatNoticeDate(noticeDateRaw, release12Enabled, lang);
+    const noticeDate = formatDateOrdinal(noticeDateRaw, lang) ?? '';
 
     const t = getTranslationFunction(req);
 
     const bulletPointLabel = t('bulletPointLabel', { returnObjects: true, claimantName });
-    // Flag cleanup (`release-1.2-enabled`): once the flag is permanently on, move the `release12.*` copy up to
-    // the top-level `hintText` / `listItem1` keys in both citizen and legal-rep en/cy locale files, delete all
-    // four `release12` blocks, and read the top-level keys unconditionally.
-    const hintText = t(release12Enabled ? 'release12.hintText' : 'hintText', {
+    const hintText = t('hintText', {
       returnObjects: true,
       claimantName,
     });
-    const listItem1 = t(release12Enabled ? 'release12.listItem1' : 'listItem1', {
+    const listItem1 = t('listItem1', {
       returnObjects: true,
       noticeDate,
     });
 
-    // Flag cleanup (`release-1.2-enabled`): once the flag is permanently on, drop these guards and
-    // `release12Enabled` above so the notice link and service method are always resolved.
-    const noticeDocumentId = release12Enabled ? getNoticeDocumentId(validatedCase) : undefined;
-    const noticeMethodText = release12Enabled ? getNoticeMethodText(validatedCase, t, lang) : undefined;
+    const noticeDocumentId = getNoticeDocumentId(validatedCase);
+    const noticeMethodText = getNoticeMethodText(validatedCase, t, lang);
 
     return {
       claimantName,

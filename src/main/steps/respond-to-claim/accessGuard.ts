@@ -11,7 +11,6 @@ import { getStepUrl } from '@modules/steps/flow';
 import type { SectionConfig } from '@modules/steps/stepFlow.interface';
 import { getAllSectionStatuses, getFirstVisibleStep, safeIsAnswered } from '@services/sectionStatus';
 import { shouldShowStep } from '@steps';
-import { isRespondToClaimEnabledForRelease } from '@utils/isRespondToClaimEnabledForUser';
 import { safeRedirect303 } from '@utils/safeRedirect';
 
 const logger = Logger.getLogger('respondToClaimAccessGuard');
@@ -59,13 +58,6 @@ export function respondToClaimAccessGuard(): RequestHandler {
     try {
       if (POST_SUBMISSION_STEPS.has(stepName)) {
         return next();
-      }
-
-      // The guard runs before the per-step respondToClaimFeatureMiddleware, which is what normally sets
-      // this flag; showConditions such as exempt-landlord read it.
-      const locals = req.res?.locals;
-      if (locals && locals.release12Enabled === undefined) {
-        locals.release12Enabled = await isRespondToClaimEnabledForRelease(req);
       }
 
       if (sectionId && (await isSectionUnavailable(sectionId, req))) {
