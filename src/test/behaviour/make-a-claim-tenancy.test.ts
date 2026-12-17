@@ -635,6 +635,22 @@ describe('the grounds for possession on an assured tenancy', () => {
     });
   });
 
+  it('keeps the other grounds newly ticked when the grounds page is saved for later after No to other grounds', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(
+      withGrounds(
+        { ...ASSURED },
+        { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'NO' }
+      )
+    );
+    await app.post(claimPath('other-grounds'), {
+      mandatoryGrounds: ['GROUND_8'],
+      discretionaryGrounds: ['GROUND_14'],
+      action: 'saveForLater',
+    });
+    expect(groundsOf(storedClaim())).toMatchObject({ hasOtherGrounds: 'YES', otherGrounds: ['GROUND_14'] });
+  });
+
   it('shows the saved grounds and details again, with Others only in the group it was ticked in', async () => {
     app = await bootMakeAClaim();
     givenClaim(
