@@ -200,6 +200,20 @@ export const interimReturnTypeList: { value: InterimReturnName | string; text: s
   },
 ];
 
+export function returnNameLabel({ returnType, evictionOutcome, returnName }: WarrantReturn): string {
+  let returnNames: { value: string; text: string }[];
+  if (returnType === WarrantReturnType.INTERIM) {
+    returnNames = interimReturnTypeList;
+  } else if (evictionOutcome === EvictionOutcome.SUCCESSFUL) {
+    returnNames = evictionSuccessfulReturnTypeList;
+  } else if (evictionOutcome === EvictionOutcome.UNSUCCESSFUL || evictionOutcome === EvictionOutcome.CANCELLED) {
+    returnNames = evictionUnsuccessfulReturnTypeList;
+  } else {
+    return '';
+  }
+  return (returnName && returnNames.find(item => item.value === returnName)?.text) || '';
+}
+
 export function formatDefendants(ccdCase: CcdCaseData): string {
   const allDefendants: CcdCollectionItem<CcdParty>[] | undefined = ccdCase.allDefendants;
   let hasUnknownDefendants: boolean = false;
@@ -315,6 +329,22 @@ const EVICTION_DATE_INPUT_IDS = [
   'eviction-date-minute',
 ];
 
+const RETURN_DATE_FINAL_INPUT_IDS = [
+  'return-date-final-day',
+  'return-date-final-month',
+  'return-date-final-year',
+  'return-date-final-hour',
+  'return-date-final-minute',
+];
+
+const RETURN_DATE_INPUT_INTERIM_IDS = [
+  'return-date-interim-day',
+  'return-date-interim-month',
+  'return-date-interim-year',
+  'return-date-interim-hour',
+  'return-date-interim-minute',
+];
+
 export function initWarrantReturn(): void {
   const returnTypeList = document.querySelector<HTMLSelectElement>('select#return-type');
   if (!returnTypeList) {
@@ -351,12 +381,23 @@ function updateWarrantReturnVisibility(): void {
 
   const isEvictionUnsuccessfulOrCancelled =
     isFinal && (finalOutcome === EvictionOutcome.UNSUCCESSFUL || finalOutcome === EvictionOutcome.CANCELLED);
-  setSectionVisible('eviction-unsuccessful-cancelled', isEvictionUnsuccessfulOrCancelled, () =>
-    resetSelect('eviction-unsuccessful-return-name')
-  );
+  setSectionVisible('eviction-unsuccessful-cancelled', isEvictionUnsuccessfulOrCancelled, () => {
+    resetSelect('eviction-unsuccessful-return-name');
+    RETURN_DATE_FINAL_INPUT_IDS.forEach(resetInput);
+  });
 
   const isInterim = returnType === WarrantReturnType.INTERIM;
-  setSectionVisible('interim', isInterim, () => resetSelect('interim-return-name'));
+  setSectionVisible('interim', isInterim, () => {
+    resetSelect('interim-return-name');
+    RETURN_DATE_INPUT_INTERIM_IDS.forEach(resetInput);
+  });
+
+  setSectionVisible('return-type-conditional', isInterim || isFinal, () => undefined);
+  setSectionVisible(
+    'final-outcome-conditional',
+    isEvictionSuccessful || isEvictionUnsuccessfulOrCancelled,
+    () => undefined
+  );
 
   updateAdditionalDetailsLabel();
 }

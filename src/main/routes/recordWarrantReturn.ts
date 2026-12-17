@@ -1,4 +1,5 @@
 import { buildFooterModel } from '@hmcts-cft/cft-ui-component-lib';
+import escapeHtml from 'escape-html';
 import { Application, NextFunction, Request, Response } from 'express';
 import { DateTime } from 'luxon';
 
@@ -9,7 +10,6 @@ import { oidcMiddleware } from '../middleware';
 import { CcdCaseData } from '@services/ccdCase.interface';
 import { ccdCaseService } from '@services/ccdCaseService';
 import { formatCaseReferenceForDisplay } from '@utils/caseReference';
-import { formatAddress } from '@utils/ccdDashboardUtils';
 import {
   EvictionOutcome,
   EvictionSuccessfulReturnName,
@@ -25,11 +25,14 @@ import {
   formatDefendants,
   interimReturnTypeList,
   isAdditionalDetailsMandatory,
+  returnNameLabel,
   warrantReturnTypeList,
 } from '@utils/warrantReturn';
 import {
   ValidationIssue,
   errorSummary,
+  formatDateTime,
+  formatShortAddress,
   manageCaseDetailsUrl,
   mapXuiValidation,
   refusedXuiEvent,
@@ -55,12 +58,18 @@ export const ADDITIONAL_DETAILS_MAX_LENGTH: number = 6800;
 const ADDITIONAL_DETAILS_TOO_LONG_ERROR_MESSAGE: string = `Additional details must be ${ADDITIONAL_DETAILS_MAX_LENGTH.toLocaleString('en-GB')} characters or fewer`;
 
 const EVICTION_DATE_ID = 'eviction-date';
-const EVICTION_DATE_PARTS = ['day', 'month', 'year', 'hour', 'minute'] as const;
-type EvictionDatePart = (typeof EVICTION_DATE_PARTS)[number];
-const EVICTION_DATE_ZONE = 'Europe/London';
+const OUTCOME_DATE_PARTS = ['day', 'month', 'year', 'hour', 'minute'] as const;
+type EvictionDatePart = (typeof OUTCOME_DATE_PARTS)[number];
+const OUTCOME_DATE_ZONE = 'Europe/London';
 const EVICTION_DATE_REQUIRED_ERROR_MESSAGE: string = 'Eviction date and time is required';
 const EVICTION_DATE_ERROR_MESSAGE: string = 'The data entered is not valid for Eviction date and time';
 const EVICTION_DATE_FUTURE_ERROR_MESSAGE: string = 'Eviction time cannot be in the future';
+
+const RETURN_DATE_FINAL_ID = 'return-date-final';
+const RETURN_DATE_INTERIM_ID = 'return-date-interim';
+const RETURN_DATE_REQUIRED_ERROR_MESSAGE: string = 'Return date and time is required';
+const RETURN_DATE_ERROR_MESSAGE: string = 'The data entered is not valid for Return date and time';
+const RETURN_DATE_FUTURE_ERROR_MESSAGE: string = 'Return date must be today or in the past';
 
 export interface WarrantReturnAnswers {
   returnType: string;
@@ -70,11 +79,26 @@ export interface WarrantReturnAnswers {
   interimReturnName: string;
   additionalDetails: string;
   evictionDate: Record<EvictionDatePart, string>;
+  returnDateFinal: Record<EvictionDatePart, string>;
+  returnDateInterim: Record<EvictionDatePart, string>;
 }
 
 interface ValidationResult {
   issues: ValidationIssue[];
   warrantReturn?: WarrantReturn;
+}
+
+interface CheckYourAnswersRow {
+  key: { text: string };
+  value: { text?: string; html?: string };
+  actions: { items: { href: string; text: string; visuallyHiddenText: string }[] };
+}
+
+interface CaseModel {
+  evictionData: EvictionSummaryData;
+  caseReferenceDisplay: string;
+  propertyAddressDisplay?: string;
+  caseName?: string;
 }
 
 function route(page: Page): string {
@@ -95,6 +119,7 @@ function pageModel(req: Request, issues: ValidationIssue[] = []): Record<string,
   const caseReference = caseReferenceOf(req);
   return {
     footerModel: buildFooterModel(),
+    headerModel: xuiHeaderModel(req),
     formAction: req.originalUrl,
     errorSummary: errorSummary(issues),
     validationErrors: mapXuiValidation(issues),
@@ -138,7 +163,7 @@ function evictionSummary(ccdCase: CcdCaseData): EvictionSummaryData {
   };
 }
 
-async function caseModel(req: Request, caseReference: string): Promise<Record<string, unknown>> {
+async function caseModel(req: Request, caseReference: string): Promise<CaseModel> {
   const started = await ccdCaseService.startCaseEvent(
     req.session.user!.accessToken,
     caseReference,
@@ -151,8 +176,57 @@ async function caseModel(req: Request, caseReference: string): Promise<Record<st
   return {
     evictionData: evictionSummary(ccdCase),
     caseReferenceDisplay: formatCaseReferenceForDisplay(caseReference),
-    propertyAddressDisplay: formatAddress(ccdCase.propertyAddress),
+    propertyAddressDisplay: formatShortAddress(ccdCase.propertyAddress),
     caseName: ccdCase.caseNameHmctsInternal,
+  };
+}
+
+export function checkYourAnswersRows(caseReference: string, warrantReturn: WarrantReturn): CheckYourAnswersRow[] {
+  const changeLink = pageUrl(caseReference, 'warrantReturn');
+  const row = (label: string, value: CheckYourAnswersRow['value']): CheckYourAnswersRow => ({
+    key: { text: label },
+    value,
+    actions: { items: [{ href: changeLink, text: 'Change', visuallyHiddenText: label.toLowerCase() }] },
+  });
+  const isFinal = warrantReturn.returnType === WarrantReturnType.FINAL;
+  const isEvictionSuccessful = isFinal && warrantReturn.evictionOutcome === EvictionOutcome.SUCCESSFUL;
+
+  const rows = [
+    row('Return', { text: warrantReturnTypeList.find(item => item.value === warrantReturn.returnType)?.text }),
+  ];
+  if (isFinal) {
+    rows.push(
+      row('Outcome', { text: evictionOutcomeList.find(item => item.value === warrantReturn.evictionOutcome)?.text })
+    );
+  }
+
+  rows.push(
+    row('Return name', { text: returnNameLabel(warrantReturn) }),
+    row(isEvictionSuccessful ? 'Eviction date and time' : 'Return date and time', {
+      text: formatDateTime(warrantReturn.outcomeDate),
+    })
+  );
+  if (warrantReturn.additionalDetails) {
+    rows.push(
+      row('Additional details', { html: escapeHtml(warrantReturn.additionalDetails).replace(/\r?\n/g, '<br>') })
+    );
+  }
+
+  return rows;
+}
+
+function checkYourAnswersModel(req: Request): Record<string, unknown> | undefined {
+  const caseReference = caseReferenceOf(req);
+  const warrantReturn = req.session.warrantReturn?.[caseReference];
+  const caseDetails = req.session.warrantReturnCaseDetails?.[caseReference];
+  if (!warrantReturn || !caseDetails) {
+    return undefined;
+  }
+
+  return {
+    caseReferenceDisplay: formatCaseReferenceForDisplay(caseReference),
+    ...caseDetails,
+    answerRows: checkYourAnswersRows(caseReference, warrantReturn),
   };
 }
 
@@ -169,10 +243,11 @@ function formModel(
     evictionSuccessfulReturnTypeList,
     evictionUnsuccessfulReturnTypeList,
     interimReturnTypeList,
-    headerModel: xuiHeaderModel(req),
     additionalDetailsMaxLength: ADDITIONAL_DETAILS_MAX_LENGTH,
     answers,
     evictionDateError: issues.find(issue => issue.id.startsWith(`${EVICTION_DATE_ID}-`))?.message,
+    returnDateFinalError: issues.find(issue => issue.id.startsWith(`${RETURN_DATE_FINAL_ID}-`))?.message,
+    returnDateInterimError: issues.find(issue => issue.id.startsWith(`${RETURN_DATE_INTERIM_ID}-`))?.message,
   };
 }
 
@@ -181,11 +256,20 @@ export default function recordWarrantReturnRoutes(app: Application): void {
     try {
       const caseReference = caseReferenceOf(req);
       const answers = answersFromSession(req.session.warrantReturn?.[caseReference]);
+      const caseDetails = await caseModel(req, caseReference);
 
-      res.render('record-warrant-return/warrant-return', {
-        ...formModel(req, answers),
-        ...(await caseModel(req, caseReference)),
-      });
+      req.session.warrantReturnCaseDetails = {
+        ...req.session.warrantReturnCaseDetails,
+        [caseReference]: {
+          propertyAddressDisplay: caseDetails.propertyAddressDisplay,
+          caseName: caseDetails.caseName,
+        },
+      };
+      req.session.save(error =>
+        error
+          ? next(error)
+          : res.render('record-warrant-return/warrant-return', { ...formModel(req, answers), ...caseDetails })
+      );
     } catch (error) {
       refusedXuiEvent(res, next, error);
     }
@@ -211,15 +295,13 @@ export default function recordWarrantReturnRoutes(app: Application): void {
     req.session.save(error => (error ? next(error) : res.redirect(pageUrl(caseReference, 'checkYourAnswers'))));
   });
 
-  app.get(route('checkYourAnswers'), ...journey, async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      res.render('record-warrant-return/check-your-answers', {
-        ...pageModel(req),
-        ...(await caseModel(req, caseReferenceOf(req))),
-      });
-    } catch (error) {
-      refusedXuiEvent(res, next, error);
+  app.get(route('checkYourAnswers'), ...journey, (req: Request, res: Response) => {
+    const model = checkYourAnswersModel(req);
+    if (!model) {
+      return res.redirect(pageUrl(caseReferenceOf(req), 'warrantReturn'));
     }
+
+    res.render('record-warrant-return/check-your-answers', { ...pageModel(req), ...model });
   });
 
   app.post(route('checkYourAnswers'), ...journey, async (req: Request, res: Response, next: NextFunction) => {
@@ -233,47 +315,77 @@ export default function recordWarrantReturnRoutes(app: Application): void {
       return res.redirect(pageUrl(caseReference, 'warrantReturn'));
     }
 
+    const submittedWarrantReturn: WarrantReturn = {
+      ...warrantReturn,
+      outcomeDate: warrantReturn.outcomeDate
+        ? (DateTime.fromISO(warrantReturn.outcomeDate, { zone: OUTCOME_DATE_ZONE })
+            .toUTC()
+            .toISO({ includeOffset: false }) ?? undefined)
+        : undefined,
+    };
+
     try {
       const accessToken = req.session.user!.accessToken;
       await ccdCaseService.startAndSubmitEvent(accessToken, caseReference, RECORD_WARRANT_RETURN_EVENT_ID, {
-        warrantReturn,
+        warrantReturn: submittedWarrantReturn,
       });
     } catch (error) {
-      return refusedXuiEvent(res, next, error, rejected => void showFailedSubmit(req, res, next, rejected));
+      return refusedXuiEvent(res, next, error, rejected => showFailedSubmit(req, res, rejected));
     }
 
     delete req.session.warrantReturn![caseReference];
+    req.session.warrantReturnConfirmation = {
+      ...req.session.warrantReturnConfirmation,
+      [caseReference]: {
+        returnType: warrantReturn.returnType,
+        evictionOutcome: warrantReturn.evictionOutcome,
+        returnName: warrantReturn.returnName,
+      },
+    };
     req.session.save(error => (error ? next(error) : res.redirect(pageUrl(caseReference, 'confirmed'))));
   });
 
-  app.get(route('confirmed'), ...journey, (req: Request, res: Response) => {
-    res.render('record-warrant-return/confirmation', {
-      ...pageModel(req),
-    });
+  app.get(route('confirmed'), ...journey, (req: Request, res: Response, next: NextFunction) => {
+    const caseReference = caseReferenceOf(req);
+    const confirmation = req.session.warrantReturnConfirmation?.[caseReference];
+    const caseDetails = req.session.warrantReturnCaseDetails?.[caseReference];
+    if (!confirmation?.returnName || !caseDetails) {
+      return res.redirect(pageUrl(caseReference, 'warrantReturn'));
+    }
+
+    delete req.session.warrantReturnCaseDetails?.[caseReference];
+    delete req.session.warrantReturnConfirmation?.[caseReference];
+    const caseNumber = formatCaseReferenceForDisplay(caseReference);
+    req.session.save(error =>
+      error
+        ? next(error)
+        : res.render('record-warrant-return/confirmation', {
+            ...pageModel(req),
+            caseReferenceDisplay: caseNumber,
+            ...caseDetails,
+            title: `Outcome recorded as ${returnNameLabel(confirmation)}`,
+            bodyLines: [`Case number: ${caseNumber}`],
+            closeUrl: manageCaseDetailsUrl(caseReference),
+          })
+    );
   });
 
   app.get(route('cancel'), ...journey, (req: Request, res: Response, next: NextFunction) => {
     const caseReference = caseReferenceOf(req);
     delete req.session.warrantReturn?.[caseReference];
+    delete req.session.warrantReturnCaseDetails?.[caseReference];
     req.session.save(error => (error ? next(error) : res.redirect(manageCaseDetailsUrl(caseReference))));
   });
 }
 
-async function showFailedSubmit(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-  error: CallbackRejectedError
-): Promise<void> {
-  try {
-    const issues = error.reasons.map(message => ({ id: 'record-warrant-return-form', message }));
-    res.status(error.status).render('record-warrant-return/check-your-answers', {
-      ...pageModel(req, issues),
-      ...(await caseModel(req, caseReferenceOf(req))),
-    });
-  } catch (renderError) {
-    next(renderError);
+function showFailedSubmit(req: Request, res: Response, error: CallbackRejectedError): void {
+  const model = checkYourAnswersModel(req);
+  if (!model) {
+    return res.redirect(pageUrl(caseReferenceOf(req), 'warrantReturn'));
   }
+
+  const issues = error.reasons.map(message => ({ id: 'record-warrant-return-form', message }));
+  res.status(error.status).render('record-warrant-return/check-your-answers', { ...pageModel(req, issues), ...model });
 }
 
 function text(body: Record<string, unknown> | undefined, name: string): string {
@@ -290,17 +402,35 @@ function answersFromBody(body: Record<string, unknown> | undefined): WarrantRetu
     interimReturnName: text(body, 'interim-return-name').trim(),
     additionalDetails: text(body, 'additional-details'),
     evictionDate: Object.fromEntries(
-      EVICTION_DATE_PARTS.map(part => [part, text(body, `${EVICTION_DATE_ID}-${part}`).trim()])
+      OUTCOME_DATE_PARTS.map(part => [part, text(body, `${EVICTION_DATE_ID}-${part}`).trim()])
+    ) as Record<EvictionDatePart, string>,
+    returnDateFinal: Object.fromEntries(
+      OUTCOME_DATE_PARTS.map(part => [part, text(body, `${RETURN_DATE_FINAL_ID}-${part}`).trim()])
+    ) as Record<EvictionDatePart, string>,
+    returnDateInterim: Object.fromEntries(
+      OUTCOME_DATE_PARTS.map(part => [part, text(body, `${RETURN_DATE_INTERIM_ID}-${part}`).trim()])
     ) as Record<EvictionDatePart, string>,
   };
 }
 
 function answersFromSession(warrantReturn: WarrantReturn | undefined): WarrantReturnAnswers {
-  const evictionDate = warrantReturn?.outcomeDate
-    ? DateTime.fromISO(warrantReturn.outcomeDate, { zone: 'utc' }).setZone(EVICTION_DATE_ZONE)
+  const outcomeDate = warrantReturn?.outcomeDate
+    ? DateTime.fromISO(warrantReturn.outcomeDate, { zone: OUTCOME_DATE_ZONE })
     : undefined;
   const isFinal = warrantReturn?.returnType === WarrantReturnType.FINAL;
   const outcome = warrantReturn?.evictionOutcome;
+
+  const formattedDateParts = Object.fromEntries(
+    OUTCOME_DATE_PARTS.map(part => [
+      part,
+      outcomeDate?.isValid ? String(part === 'minute' ? outcomeDate.toFormat('mm') : outcomeDate[part]) : '',
+    ])
+  ) as Record<EvictionDatePart, string>;
+
+  const emptyDateParts = Object.fromEntries(OUTCOME_DATE_PARTS.map(part => [part, ''])) as Record<
+    EvictionDatePart,
+    string
+  >;
 
   return {
     returnType: warrantReturn?.returnType ?? '',
@@ -311,12 +441,9 @@ function answersFromSession(warrantReturn: WarrantReturn | undefined): WarrantRe
       (isFinal && outcome !== EvictionOutcome.SUCCESSFUL && warrantReturn?.returnName) || '',
     interimReturnName: (warrantReturn?.returnType === WarrantReturnType.INTERIM && warrantReturn.returnName) || '',
     additionalDetails: warrantReturn?.additionalDetails ?? '',
-    evictionDate: Object.fromEntries(
-      EVICTION_DATE_PARTS.map(part => [
-        part,
-        evictionDate?.isValid ? String(part === 'minute' ? evictionDate.toFormat('mm') : evictionDate[part]) : '',
-      ])
-    ) as Record<EvictionDatePart, string>,
+    evictionDate: isFinal && outcome === EvictionOutcome.SUCCESSFUL ? formattedDateParts : emptyDateParts,
+    returnDateFinal: isFinal && outcome !== EvictionOutcome.SUCCESSFUL ? formattedDateParts : emptyDateParts,
+    returnDateInterim: !isFinal ? formattedDateParts : emptyDateParts,
   };
 }
 
@@ -391,6 +518,8 @@ function validateEvictionUnsuccessful(answers: WarrantReturnAnswers, outcome: Ev
     issues.push({ id: 'eviction-unsuccessful-return-name', message: RETURN_NAME_ERROR_MESSAGE });
   }
 
+  const returnDate = validateReturnDate(answers.returnDateFinal, RETURN_DATE_FINAL_ID, issues);
+
   if (issues.length > 0) {
     return { issues };
   }
@@ -401,6 +530,7 @@ function validateEvictionUnsuccessful(answers: WarrantReturnAnswers, outcome: Ev
       returnType: WarrantReturnType.FINAL,
       evictionOutcome: outcome,
       returnName,
+      outcomeDate: returnDate,
       additionalDetails: answers.additionalDetails || undefined,
     },
   };
@@ -414,6 +544,8 @@ function validateInterimWarrantReturn(answers: WarrantReturnAnswers): Validation
     issues.push({ id: 'interim-return-name', message: RETURN_NAME_ERROR_MESSAGE });
   }
 
+  const returnDate = validateReturnDate(answers.returnDateInterim, RETURN_DATE_INTERIM_ID, issues);
+
   if (issues.length > 0) {
     return { issues };
   }
@@ -423,6 +555,7 @@ function validateInterimWarrantReturn(answers: WarrantReturnAnswers): Validation
     warrantReturn: {
       returnType: WarrantReturnType.INTERIM,
       returnName,
+      outcomeDate: returnDate,
       additionalDetails: answers.additionalDetails || undefined,
     },
   };
@@ -438,42 +571,72 @@ function validateAdditionalDetails(additionalDetails: string, isMandatory: boole
   return [];
 }
 
-function validateEvictionDate(
-  parts: Record<EvictionDatePart, string>,
-  issues: ValidationIssue[],
-  now: DateTime = DateTime.now()
-): string | undefined {
-  const fieldId = (part: EvictionDatePart) => `${EVICTION_DATE_ID}-${part}`;
+function validateEvictionDate(parts: Record<EvictionDatePart, string>, issues: ValidationIssue[]): string | undefined {
+  return validateDate(
+    parts,
+    EVICTION_DATE_ID,
+    EVICTION_DATE_REQUIRED_ERROR_MESSAGE,
+    EVICTION_DATE_ERROR_MESSAGE,
+    EVICTION_DATE_FUTURE_ERROR_MESSAGE,
+    issues
+  );
+}
 
-  const missing = EVICTION_DATE_PARTS.filter(part => !parts[part]);
-  if (missing.length === EVICTION_DATE_PARTS.length) {
-    issues.push({ id: fieldId('day'), message: EVICTION_DATE_REQUIRED_ERROR_MESSAGE });
+function validateReturnDate(
+  parts: Record<EvictionDatePart, string>,
+  id: string,
+  issues: ValidationIssue[]
+): string | undefined {
+  return validateDate(
+    parts,
+    id,
+    RETURN_DATE_REQUIRED_ERROR_MESSAGE,
+    RETURN_DATE_ERROR_MESSAGE,
+    RETURN_DATE_FUTURE_ERROR_MESSAGE,
+    issues
+  );
+}
+
+function validateDate(
+  parts: Record<EvictionDatePart, string>,
+  id: string,
+  requiredDateErrorMessage: string,
+  invalidDateErrorMessage: string,
+  futureDateErrorMessage: string,
+  issues: ValidationIssue[]
+): string | undefined {
+  const fieldId = (part: EvictionDatePart) => `${id}-${part}`;
+
+  const missing = OUTCOME_DATE_PARTS.filter(part => !parts[part]);
+  if (missing.length === OUTCOME_DATE_PARTS.length) {
+    issues.push({ id: fieldId('day'), message: requiredDateErrorMessage });
     return undefined;
   }
   if (missing.length > 0) {
-    issues.push({ id: fieldId(missing[0]), message: EVICTION_DATE_ERROR_MESSAGE });
+    issues.push({ id: fieldId(missing[0]), message: invalidDateErrorMessage });
     return undefined;
   }
 
-  const notNumeric = EVICTION_DATE_PARTS.find(part =>
+  const notNumeric = OUTCOME_DATE_PARTS.find(part =>
     part === 'year' ? !/^\d{4}$/.test(parts[part]) : !/^\d{1,2}$/.test(parts[part])
   );
   if (notNumeric) {
-    issues.push({ id: fieldId(notNumeric), message: EVICTION_DATE_ERROR_MESSAGE });
+    issues.push({ id: fieldId(notNumeric), message: invalidDateErrorMessage });
     return undefined;
   }
 
-  const [day, month, year, hour, minute] = EVICTION_DATE_PARTS.map(part => Number(parts[part]));
-  const evictionDate = DateTime.fromObject({ day, month, year, hour, minute }, { zone: EVICTION_DATE_ZONE });
-  if (!evictionDate.isValid || evictionDate.hour !== hour || evictionDate.minute !== minute) {
-    issues.push({ id: fieldId('day'), message: EVICTION_DATE_ERROR_MESSAGE });
+  const [day, month, year, hour, minute] = OUTCOME_DATE_PARTS.map(part => Number(parts[part]));
+  const outcomeDate = DateTime.fromObject({ day, month, year, hour, minute }, { zone: OUTCOME_DATE_ZONE });
+  if (!outcomeDate.isValid || outcomeDate.hour !== hour || outcomeDate.minute !== minute) {
+    issues.push({ id: fieldId('day'), message: invalidDateErrorMessage });
     return undefined;
   }
 
-  if (evictionDate > now) {
-    issues.push({ id: fieldId('day'), message: EVICTION_DATE_FUTURE_ERROR_MESSAGE });
+  const now = DateTime.now().setZone(OUTCOME_DATE_ZONE);
+  if (outcomeDate > now) {
+    issues.push({ id: fieldId('day'), message: futureDateErrorMessage });
     return undefined;
   }
 
-  return evictionDate.toUTC().toISO({ includeOffset: false }) ?? undefined;
+  return outcomeDate.toISO({ includeOffset: false }) ?? undefined;
 }
