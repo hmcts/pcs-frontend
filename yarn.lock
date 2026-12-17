@@ -4337,10 +4337,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/nunjucks@npm:3.2.6":
-  version: 3.2.6
-  resolution: "@types/nunjucks@npm:3.2.6"
-  checksum: 10/6b77fd2e5e3a63f82149779ae83e6ade7f70779c63b9bdab9fdd52c388db4b442c8b5993f62917a9564fc5e5690784ea5558513c629bee5b8cf6b8e6d8eeac38
+"@types/nunjucks@npm:3.2.7":
+  version: 3.2.7
+  resolution: "@types/nunjucks@npm:3.2.7"
+  checksum: 10/010881bf5bfc7b2e7078704d4ab6f11cd637340ac597dadc6438c6eb6fe6cc5f2240aefa375d55944b6c89b2102c848348a41af2ad70228b3772ca5f4ae04a25
   languageName: node
   linkType: hard
 
@@ -9072,10 +9072,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"i18next-fs-backend@npm:2.7.3":
-  version: 2.7.3
-  resolution: "i18next-fs-backend@npm:2.7.3"
-  checksum: 10/505281a51b2a64bbac5621f3861e56853e7628d1efc2653642e69d4683a24a9d75ee7e24b0a4ebe72e46939f4691520f81c33641ef49707422b22df60138fe16
+"i18next-fs-backend@npm:2.7.4":
+  version: 2.7.4
+  resolution: "i18next-fs-backend@npm:2.7.4"
+  checksum: 10/1ef17d3cd78051c3805b8f6b71ba29ca9a5735bb39ad6b67264ed80ff5b9e5f70e352427b896d997e6c9719eff376a1d2cdee520bca7109ea312fe8172ae69df
   languageName: node
   linkType: hard
 
@@ -12037,7 +12037,7 @@ __metadata:
     "@types/luxon": "npm:3.7.6"
     "@types/multer": "npm:^2.2.0"
     "@types/node": "npm:26.6.12"
-    "@types/nunjucks": "npm:3.2.6"
+    "@types/nunjucks": "npm:3.2.7"
     "@types/serve-favicon": "npm:2.5.7"
     "@types/validator": "npm:13.15.11"
     "@types/webpack-env": "npm:1.18.8"
@@ -12074,7 +12074,7 @@ __metadata:
     http-terminator: "npm:3.2.0"
     husky: "npm:9.1.7"
     i18next: "npm:26.7.2"
-    i18next-fs-backend: "npm:2.7.3"
+    i18next-fs-backend: "npm:2.7.4"
     i18next-http-middleware: "npm:3.9.11"
     ioredis: "npm:6.0.0"
     jest: "npm:30.5.2"

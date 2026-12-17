@@ -33,7 +33,7 @@ export const step: StepDefinition = createMakeAClaimStep({
       return getStepUrl('task-list', flowConfig, req.res?.locals.validatedCase?.id);
     }
     // Bounce back when confirming would delete nothing, and refuse a warning for a claim saved since.
-    return wouldClearStatement(req, from) ? staleDraftRedirect(req) : stepUrlKeepingReturn(req, from);
+    return wouldClearStatement(req, from) ? staleDraftRedirect(req, from) : stepUrlKeepingReturn(req, from);
   },
   extendGetContent: req => {
     const from = warnedStepOf(req);
