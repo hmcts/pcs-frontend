@@ -976,7 +976,7 @@ describe('the hand-off to Your Support', () => {
   });
 
   it('offers the equality questions next when PCQ is on and up', async () => {
-    app = await bootMakeAClaim({ flags: { 'release-1.3-enabled': true, 'cui-pcq-enabled': true } });
+    app = await bootMakeAClaim({ flags: { 'cui-pcq-enabled': true } });
     givenClaim(CLAIM);
     expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(
       claimPath('equality-and-diversity')
@@ -984,14 +984,14 @@ describe('the hand-off to Your Support', () => {
   });
 
   it('does not offer the equality questions when PCQ is down', async () => {
-    app = await bootMakeAClaim({ flags: { 'release-1.3-enabled': true, 'cui-pcq-enabled': true } });
+    app = await bootMakeAClaim({ flags: { 'cui-pcq-enabled': true } });
     givenClaim(CLAIM);
     ccd.pcqStatus = 'DOWN';
     expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(claimPath('language-used'));
   });
 
   it('offers the equality questions again to a claimant who left PCQ part way or skipped, but not once completed', async () => {
-    app = await bootMakeAClaim({ flags: { 'release-1.3-enabled': true, 'cui-pcq-enabled': true } });
+    app = await bootMakeAClaim({ flags: { 'cui-pcq-enabled': true } });
     givenClaim({ ...CLAIM, pcqId: 'reserved' });
     expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(
       claimPath('equality-and-diversity')
@@ -1003,13 +1003,13 @@ describe('the hand-off to Your Support', () => {
   });
 
   it('goes on to the language used when the equality questions were completed', async () => {
-    app = await bootMakeAClaim({ flags: { 'release-1.3-enabled': true, 'cui-pcq-enabled': true } });
+    app = await bootMakeAClaim({ flags: { 'cui-pcq-enabled': true } });
     givenClaim({ ...CLAIM, equalityQuestionsChoice: 'CONTINUE', pcqId: 'reserved' });
     expect((await app.post(claimPath('your-support'), { choice: 'skip' })).location).toBe(claimPath('language-used'));
   });
 
   describe('Back on the language used', () => {
-    const FLAGS = { 'release-1.3-enabled': true, 'cui-pcq-enabled': true };
+    const FLAGS = { 'cui-pcq-enabled': true };
     const backHref = (html: string) =>
       new JSDOM(html).window.document.querySelector('.govuk-back-link')?.getAttribute('href');
     const backOnPage = async () => backHref((await app.get(claimPath('language-used'))).text);
@@ -1093,7 +1093,7 @@ describe('the hand-off to Your Support', () => {
 
     it('keeps the flags with the claim and carries on to the next page', async () => {
       app = await bootMakeAClaim({
-        flags: { 'cui-your-support-enabled': true, 'release-1.3-enabled': true, 'cui-pcq-enabled': true },
+        flags: { 'cui-your-support-enabled': true, 'cui-pcq-enabled': true },
       });
       givenClaim(CLAIM);
       ccd.cuiRaPayload = { action: 'submit', correlationId: CASE_REFERENCE, ...flags };
@@ -1130,7 +1130,7 @@ describe('the hand-off to Your Support', () => {
 
 describe('the hand-off to the PCQ equality questions', () => {
   const CLAIM = { eligibility: ELIGIBILITY, claimant: CLAIMANT };
-  const FLAGS = { 'release-1.3-enabled': true, 'cui-pcq-enabled': true };
+  const FLAGS = { 'cui-pcq-enabled': true };
   const equalityAnswers = () => {
     const { equalityQuestionsChoice, pcqId } = storedClaim();
     return { equalityQuestionsChoice, pcqId };

@@ -489,3 +489,10 @@ $pcs-case-facts-collapsed-reserve: calc(24px + #{govuk-spacing(3) * 2 + 2px});
 .pcs-application .govuk-details__text .govuk-summary-list {
   @include govuk-font($size: 16);
 }
+
+// The whole file download and the last order, side by side where the page has room.
+.pcs-case-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: govuk-spacing(3) govuk-spacing(8);
+}
