@@ -390,9 +390,7 @@ export function draftChangedUrl(
       : undefined);
   const url = `${getStepUrl(sectionCya ?? 'check-your-answers', flowConfig, caseId)}?submitError=${DRAFT_CHANGED}`;
   // Reached from a Change link on a summary page, a section's page goes on to that page when continued.
-  // A summary page inside the refused page's own section is where the section's check your answers leads anyway.
-  const returnsInside = Boolean(section && returnTo && section.steps.includes(returnTo));
-  return sectionCya && returnTo && !returnsInside ? withReturnTo(url, returnTo) : url;
+  return sectionCya && returnTo && returnTo !== sectionCya ? withReturnTo(url, returnTo) : url;
 }
 
 /** The error summary a section's check your answers page shows when a save from it, or from its pages, was refused. */

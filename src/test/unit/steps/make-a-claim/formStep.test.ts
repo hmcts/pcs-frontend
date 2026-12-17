@@ -213,13 +213,36 @@ describe('Save for later with an answer the page would refuse (HDPI-10429)', () 
             id: '1',
             data: { citizenPossessionClaim: { defendants: [{ id: 'd1', value: { nameKnown: 'YES' } }] } },
           },
-          saveForLaterErrors: { 'defendant-postcode': 'Postcode must not include < or >' },
+          saveForLaterErrors: { 'defendant-postcode': 'Postcode must not include HTML, such as <b>' },
         },
       },
     } as unknown as Request;
     await built!.beforeRedirect!(req);
     expect(req.body.sameAsProperty).toBeUndefined();
     expect(req.body.otherAnswer).toBe('kept');
+  });
+
+  it('keeps the choice that needs no address when a hidden address part was refused', async () => {
+    jest.mocked(saveClaimDraft).mockReset().mockResolvedValue(undefined);
+    createMakeAClaimStep({ stepName: 'defendant-address', fields: [] });
+    const req = {
+      body: { action: 'saveForLater', sameAsProperty: 'yes', 'defendant-postcode': '<b>AB1</b>' },
+      query: {},
+      originalUrl: '/case/1/make-a-claim/defendant-address',
+      res: {
+        locals: {
+          validatedCase: {
+            id: '1',
+            data: { citizenPossessionClaim: { defendants: [{ id: 'd1', value: { nameKnown: 'YES' } }] } },
+          },
+          saveForLaterErrors: { 'defendant-postcode': 'Postcode must not include HTML, such as <b>' },
+        },
+      },
+    } as unknown as Request;
+    await built!.beforeRedirect!(req);
+    expect(jest.mocked(saveClaimDraft).mock.calls[0][1].defendants?.[0]?.value).toMatchObject({
+      addressSameAsPossession: 'YES',
+    });
   });
 
   it('restores a saved address part the page did not post, such as the county', async () => {

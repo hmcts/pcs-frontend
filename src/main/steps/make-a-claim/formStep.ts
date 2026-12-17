@@ -300,7 +300,9 @@ function keepSavedAnswers(req: Request, stepName: string, refused: string[], sav
   // defendant's address being the property's: put that saved choice back, not a new one with no address.
   const prefixes = new Set(refused.flatMap(name => addressPrefixOf(name) ?? []));
   const unrestorable = [...prefixes].some(prefix => keysOf(saved, prefix).length === 0);
-  if (unrestorable) {
+  // A choice that needs no address (the address is the property's) stands: the refused parts were hidden by it.
+  const needsNoAddress = ADDRESS_CONTROLLERS[stepName]?.some(key => body[key] === 'yes');
+  if (unrestorable && !needsNoAddress) {
     // Nor may a new choice stay when none was saved, as on a first visit
     ADDRESS_CONTROLLERS[stepName]?.forEach(key => delete body[key]);
     Object.assign(body, saved);

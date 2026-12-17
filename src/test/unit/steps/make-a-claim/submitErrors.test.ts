@@ -401,8 +401,12 @@ describe('draft changed elsewhere', () => {
       `${page('claimant-cya')}&returnTo=check-your-answers`
     );
     expect(draftChangedUrl(CASE, 'not-a-step', undefined, 'check-your-answers')).toBe(page('check-your-answers'));
-    // The rent summary is in the rent arrears section, whose check your answers needs no way back to it
-    expect(draftChangedUrl(CASE, 'rent-amount', undefined, 'rent-summary')).toBe(page('arrears-cya'));
+    // The rent summary is mid-section, so Continue on the section's check your answers must still reach it
+    expect(draftChangedUrl(CASE, 'rent-amount', undefined, 'rent-summary')).toBe(
+      `${page('arrears-cya')}&returnTo=rent-summary`
+    );
+    // Returning to the section's own check your answers is where it already leads
+    expect(draftChangedUrl(CASE, 'rent-amount', undefined, 'arrears-cya')).toBe(page('arrears-cya'));
   });
 
   it("sends a refused rent arrears page to the rent arrears section's page only while that section applies", () => {
