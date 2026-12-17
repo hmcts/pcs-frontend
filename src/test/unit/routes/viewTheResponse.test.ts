@@ -368,7 +368,7 @@ describe('viewTheResponse route', () => {
     expect(res.render).toHaveBeenCalledWith(
       'view-the-response',
       expect.objectContaining({
-        caseReferenceDisplay: '1234 5678 9012 3456',
+        caseReferenceDisplay: '1234-5678-9012-3456',
         caseDates: expect.objectContaining({
           rows: expect.arrayContaining([
             expect.objectContaining({

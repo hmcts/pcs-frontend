@@ -1,4 +1,41 @@
-import { formatTimeEstimate, parseTime, parseTimeEstimate, workingDayOnOrAfter } from '@utils/makeOrderFormat';
+import {
+  formatMoney,
+  formatTimeEstimate,
+  misplacedComma,
+  parseMoney,
+  parseTime,
+  parseTimeEstimate,
+  workingDayOnOrAfter,
+} from '@utils/makeOrderFormat';
+
+describe('parseMoney', () => {
+  it.each([
+    ['12.50', 12.5, '12.50'],
+    ['1250', 1250, '1,250.00'],
+    ['1,250.00', 1250, '1,250.00'],
+    ['1,000.50', 1000.5, '1,000.50'],
+    ['2,000,000', 2000000, '2,000,000.00'],
+    [' 100 ', 100, '100.00'],
+  ])('reads %j as £%s, which the order words as £%s', (raw, amount, worded) => {
+    expect(parseMoney(raw)).toBe(amount);
+    expect(formatMoney(parseMoney(raw)!)).toBe(worded);
+  });
+
+  it.each(['12,50', '100,00', '1,0000', '10,00.50', ',100', '100,', '1,,000', '12.5.0', '12.505', '£12'])(
+    'does not guess at %j',
+    raw => {
+      expect(parseMoney(raw)).toBeUndefined();
+    }
+  );
+
+  it('tells a decimal comma from an amount that is not one for other reasons', () => {
+    expect(misplacedComma('12,50')).toBe(true);
+    expect(misplacedComma('100,00')).toBe(true);
+    expect(misplacedComma('1,250.00')).toBe(false);
+    expect(misplacedComma('ten pounds')).toBe(false);
+    expect(misplacedComma('12.505')).toBe(false);
+  });
+});
 
 describe('parseTime', () => {
   it.each([

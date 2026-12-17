@@ -20,6 +20,13 @@
   "api": {
     "url": "PCS_API_URL"
   },
+  "tracking": {
+    "enabled": {
+      "__name": "ENABLE_TRACKING",
+      "__format": "boolean"
+    },
+    "gtmContainerId": "GTM_CONTAINER_ID"
+  },
   "node-env": "NODE_ENV",
   "use-ssl": "USE_SSL",
   "appInsights": {
@@ -48,6 +55,7 @@
   },
   "oidc": {
     "issuer": "OIDC_ISSUER",
+    "signInOrigin": "OIDC_SIGN_IN_ORIGIN",
     "clientId": "OIDC_CLIENT_ID",
     "redirectUri": "OIDC_REDIRECT_URI",
     "scope": "OIDC_SCOPE",
@@ -88,10 +96,12 @@
     "manageCaseReturnURL": "REDIRECTS_MANAGE_CASE_RETURN_URL"
   },
   "payment": {
-    "returnUrl": "PAYMENT_RETURN_URL"
+    "returnUrl": "PAYMENT_RETURN_URL",
+    "govPayUrl": "GOV_PAY_URL"
   },
   "pcq": {
-    "url": "PCQ_URL"
+    "url": "PCQ_URL",
+    "claimantActor": "PCQ_CLAIMANT_ACTOR"
   },
   "cuiRa": {
     "url": "CUI_RA_URL",

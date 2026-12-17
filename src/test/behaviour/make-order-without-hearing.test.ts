@@ -26,6 +26,19 @@ const APPLICATION = {
   documents: [],
 };
 
+describe('make an order: case heading', () => {
+  let app: TestApp;
+  afterEach(() => app.close());
+
+  it('shows the case name pcs-api gives', async () => {
+    app = await bootApp({ caseName: 'Example Housing vs Emma Brown, James Johnson and Others' });
+    await openPage((await app.get(PAGE)).text);
+
+    const caseName = document.querySelector('#make-order-form .pcs-case-title__name');
+    expect(caseName?.textContent?.trim()).toBe('Example Housing vs Emma Brown, James Johnson and Others');
+  });
+});
+
 describe('make an order: without a hearing or an application', () => {
   let app: TestApp;
   beforeEach(async () => {
@@ -132,6 +145,7 @@ describe('make an order: without a hearing or an application', () => {
     check('claim-order', 'yes');
     selectTab('tab-adjournment');
     check('adj-type', 'generally');
+    uncheck('adj-gen-current-rent', 'yes');
     const lines = page.documentText().split('\n');
     expect(lines.slice(lines.indexOf('IT IS ORDERED THAT:'))).toEqual([
       'IT IS ORDERED THAT:',
@@ -149,12 +163,12 @@ describe('make an order: without a hearing or an application', () => {
     incomplete.set('action', 'SUBMIT_FOR_REVIEW');
     const rejected = await app.post(PAGE, incomplete);
     expect(rejected.status).toBe(400);
-    expect(rejected.text).toContain('Enter a valid hearing date');
+    expect(rejected.text).toContain('Select when the hearing should be listed');
 
     typeDate('list-hearing-date-next-list', '2', '11', '2026');
     type('list-time-estimate-hours', '1');
     expect(page.orderText().split('\n').slice(2)).toEqual([
-      'The claim shall be listed for a hearing on notice to all parties on the next available possession list after 2 November 2026 with a time estimate of 1 hour. Further details of the hearing will be provided by the Court.',
+      'The claim shall be listed for a hearing on notice to all parties on the next available possession list after 2 November 2026 with a time estimate of 1 hour. The hearing will be in person. Further details of the hearing will be provided by the Court.',
     ]);
 
     const body = page.body();

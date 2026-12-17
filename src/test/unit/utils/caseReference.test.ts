@@ -1,7 +1,13 @@
 import { CcdCaseModel } from '@services/ccdCaseData.model';
-import { sanitiseCaseReference, toCaseReference16 } from '@utils/caseReference';
+import { formatCaseReferenceForDisplay, sanitiseCaseReference, toCaseReference16 } from '@utils/caseReference';
 
 describe('caseReference utilities', () => {
+  describe('formatCaseReferenceForDisplay', () => {
+    it('groups a 16-digit reference in fours joined with hyphens', () => {
+      expect(formatCaseReferenceForDisplay('1234567890123456')).toBe('1234-5678-9012-3456');
+    });
+  });
+
   describe('sanitiseCaseReference', () => {
     describe('Valid case references', () => {
       it('should return valid 16-digit string case reference', () => {

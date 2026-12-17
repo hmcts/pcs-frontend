@@ -46,6 +46,29 @@ jest.mock('../../../main/middleware', () => ({
   oidcMiddleware: jest.fn((_req: unknown, _res: unknown, next: () => void) => next()),
 }));
 
+// Replace the production Redis-backed lock with an in-process per-key serialiser.
+// The concurrency-safety tests below run several uploads/deletes in parallel
+// against `Promise.all`; we need real serialisation in tests for those assertions
+// to mean anything, but we can't (and shouldn't) stand up a real Redis here.
+jest.mock('../../../main/modules/redisLock', () => {
+  const tails = new Map<string, Promise<unknown>>();
+  return {
+    withRedisLock: jest.fn(async (_redis: unknown, key: string, _opts: unknown, fn: () => Promise<unknown>) => {
+      const previous = tails.get(key) ?? Promise.resolve();
+      const settled = previous.then(() => fn());
+      // Chain the next caller on us; swallow errors so one failing holder
+      // doesn't poison the queue.
+      tails.set(
+        key,
+        settled.catch(() => undefined)
+      );
+      return settled;
+    }),
+    RedisLockTimeoutError: class extends Error {},
+  };
+});
+
+import { AxiosError } from 'axios';
 import type { Application, Request, Response } from 'express';
 import multer from 'multer';
 
@@ -84,6 +107,7 @@ function makeReqWithDocs(overrides: Record<string, unknown>, docs: unknown[] = [
   return {
     session: { user: { accessToken: 'token' } },
     params: { caseReference: '123456', journey: 'respond-to-claim', step: 'upload-document' },
+    app: { locals: { redisClient: {} } },
     t: mockT,
     res: {
       locals: {
@@ -640,6 +664,259 @@ describe('documentProxyRoutes', () => {
       expect(savedDocs[0].id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
     });
 
+    const restricted = (req: Request): Request => {
+      (req as unknown as { uploadValidation: unknown }).uploadValidation = {
+        restriction: {
+          types: [{ extension: '.pdf', mimeType: 'application/pdf' }],
+          maxBytes: 20 * 1024 * 1024,
+          wrongTypeKey: 'errors.documentUpload.wrongFileTypeDocStore',
+          tooLargeKey: 'errors.documentUpload.restrictedFileTooLarge',
+        },
+      };
+      return req;
+    };
+
+    it('returns 400 with the empty-or-damaged message for a 0-byte file on a make a claim upload, without calling CDAM', async () => {
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from(''), size: 0 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.fileEmptyOrDamaged' } });
+      expect(mockUploadDocument).not.toHaveBeenCalled();
+    });
+
+    it('returns 422 with the empty-or-damaged message when the document store rejects a make a claim upload', async () => {
+      mockUploadDocument.mockRejectedValue(
+        new AxiosError('rejected', '422', undefined, undefined, {
+          status: 422,
+          data: { error: 'Your upload contains a disallowed file type' },
+        } as never)
+      );
+
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(422);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.fileEmptyOrDamaged' } });
+    });
+
+    it("returns 422 with the empty-or-damaged message for CDAM's 500 wrapping a document store 422", async () => {
+      mockUploadDocument.mockRejectedValue(
+        new AxiosError('wrapped', '500', undefined, undefined, {
+          status: 500,
+          data: {
+            error: '422 UNPROCESSABLE_ENTITY: "Your upload contains a disallowed file type"',
+            exception: 'uk.gov.hmcts.reform.ccd.documentam.controller.advice.HttpClientExceptionWrapper',
+          },
+        } as never)
+      );
+
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(422);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.fileEmptyOrDamaged' } });
+    });
+
+    it('keeps the generic try-again message for a CDAM 500 that is not a document store refusal', async () => {
+      mockUploadDocument.mockRejectedValue(
+        new AxiosError('boom', '500', undefined, undefined, {
+          status: 500,
+          data: { error: 'Internal Server Error', exception: 'java.lang.NullPointerException' },
+        } as never)
+      );
+
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(502);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadFailed' } });
+    });
+
+    it('returns the empty-or-damaged message when dm-store says the file is below the minimum size', async () => {
+      mockUploadDocument.mockRejectedValue(
+        new AxiosError('rejected', '422', undefined, undefined, {
+          status: 422,
+          data: { error: 'Your upload file size is less than allowed limit.' },
+        } as never)
+      );
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(422);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.fileEmptyOrDamaged' } });
+    });
+
+    it.each([
+      [
+        'a reason in another case',
+        { status: 422, data: { error: 'YOUR UPLOAD FILE SIZE IS LESS THAN ALLOWED LIMIT.' } },
+      ],
+      ['a reason only in message', { status: 422, data: { message: 'Your upload contains a disallowed file type' } }],
+      ['a plain text 422 body', { status: 422, data: 'Your upload file size is less than allowed limit.' }],
+    ])('returns the empty-or-damaged message for %s', async (_what, response) => {
+      mockUploadDocument.mockRejectedValue(new AxiosError('rejected', '422', undefined, undefined, response as never));
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(422);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.fileEmptyOrDamaged' } });
+    });
+
+    it('keeps the generic message for an oversize reason that is only in message', async () => {
+      mockUploadDocument.mockRejectedValue(
+        new AxiosError('rejected', '422', undefined, undefined, {
+          status: 422,
+          data: { message: 'Your upload file size is more than allowed limit.' },
+        } as never)
+      );
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(502);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadFailed' } });
+    });
+
+    it.each([
+      ['a password protected PDF', 'Your upload file is password protected.'],
+      ['a file over the size limit', 'Your upload file size is more than allowed limit.'],
+      ['an unknown reason', 'Something else'],
+    ])('keeps the generic try-again message for a 422 about %s, plain or wrapped by CDAM', async (_what, reason) => {
+      for (const response of [
+        { status: 422, data: { error: reason } },
+        { status: 500, data: { error: `422 UNPROCESSABLE_ENTITY: "${reason}"` } },
+      ]) {
+        mockUploadDocument.mockRejectedValue(
+          new AxiosError('rejected', '422', undefined, undefined, response as never)
+        );
+        const req = restricted(
+          makeReqWithDocs({
+            file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+          })
+        );
+        const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+        await handler(req, res);
+
+        expect(res.status).toHaveBeenCalledWith(502);
+        expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadFailed' } });
+      }
+    });
+
+    it("keeps the generic try-again message for CDAM's 500 wrapping a document store failure other than 422", async () => {
+      mockUploadDocument.mockRejectedValue(
+        new AxiosError('boom', '500', undefined, undefined, {
+          status: 500,
+          data: {
+            error: '503 SERVICE_UNAVAILABLE: "Document store unavailable"',
+            exception: 'uk.gov.hmcts.reform.ccd.documentam.controller.advice.HttpClientExceptionWrapper',
+          },
+        } as never)
+      );
+
+      const req = restricted(
+        makeReqWithDocs({
+          file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+        })
+      );
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(502);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadFailed' } });
+    });
+
+    it('keeps the translated generic message for an empty file on other journeys, until the new one is in Welsh', async () => {
+      const req = makeReqWithDocs({
+        file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from(''), size: 0 },
+      });
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadFailed' } });
+      expect(mockUploadDocument).not.toHaveBeenCalled();
+    });
+
+    it('keeps the translated generic message when the document store rejects a file on other journeys', async () => {
+      mockUploadDocument.mockRejectedValue(
+        new AxiosError('rejected', '422', undefined, undefined, {
+          status: 422,
+          data: { error: 'Your upload contains a disallowed file type' },
+        } as never)
+      );
+
+      const req = makeReqWithDocs({
+        file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+      });
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(422);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadFailed' } });
+    });
+
+    it('keeps the generic try-again message for a 5xx from CDAM', async () => {
+      mockUploadDocument.mockRejectedValue(
+        new AxiosError('down', '503', undefined, undefined, { status: 503 } as never)
+      );
+
+      const req = makeReqWithDocs({
+        file: { originalname: 'test.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 1 },
+      });
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(502);
+      expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadFailed' } });
+    });
+
     it('returns 502 when cdamService throws', async () => {
       mockUploadDocument.mockRejectedValue(new Error('CDAM down'));
 
@@ -968,6 +1245,7 @@ describe('documentProxyRoutes', () => {
       const req = {
         session: { user: { accessToken: 'token' } },
         params: { caseReference: '123', journey: 'respond-to-claim', step: 'upload-document' },
+        app: { locals: { redisClient: {} } },
         t: mockT,
         res: { locals: {} },
         body: { delete: 'unknown-id' },
@@ -1028,6 +1306,7 @@ describe('documentProxyRoutes', () => {
       const baseReq = {
         session: { user: { accessToken: 'token' } },
         params: { caseReference: '123456', journey: 'respond-to-claim', step: 'upload-document' },
+        app: { locals: { redisClient: {} } },
         t: mockT,
         res: { locals: {} },
       };
@@ -1069,6 +1348,7 @@ describe('documentProxyRoutes', () => {
       const baseReq = {
         session: { user: { accessToken: 'token' } },
         params: { caseReference: '123456', journey: 'respond-to-claim', step: 'upload-document' },
+        app: { locals: { redisClient: {} } },
         t: mockT,
         res: { locals: {} },
       };
@@ -1110,6 +1390,7 @@ describe('documentProxyRoutes', () => {
       const baseReq = {
         session: { user: { accessToken: 'token' } },
         params: { caseReference: '123456', journey: 'respond-to-claim', step: 'upload-document' },
+        app: { locals: { redisClient: {} } },
         t: mockT,
         res: { locals: {} },
       };
@@ -1129,6 +1410,56 @@ describe('documentProxyRoutes', () => {
         (r.status as jest.Mock).mock.calls.some(([code]: [number]) => code === 400)
       );
       expect(rejected).toHaveLength(1);
+    });
+
+    const lockedReq = (caseReference: string, file: ReturnType<typeof makeFile>) =>
+      ({
+        session: { user: { accessToken: 'token' } },
+        params: { caseReference, journey: 'respond-to-claim', step: 'upload-document' },
+        app: { locals: { redisClient: {} } },
+        t: mockT,
+        res: { locals: {} },
+        file,
+      }) as unknown as Request;
+
+    it('keys the case lock on the normalised case reference', async () => {
+      const { withRedisLock } = jest.requireMock('../../../main/modules/redisLock');
+      const { findStep } = require('../../../main/steps/index');
+      (findStep as jest.Mock).mockReturnValue({
+        documentStorage: {
+          read: jest.fn().mockResolvedValue([]),
+          readFresh: jest.fn().mockResolvedValue([]),
+          save: jest.fn().mockResolvedValue(undefined),
+        },
+      });
+      mockUploadDocument.mockResolvedValue(makeCdamDoc('keyed', 'keyed.pdf', 10));
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await uploadHandler(lockedReq(' 1234567890123456 ', makeFile('keyed.pdf', 10)), res);
+
+      expect(withRedisLock).toHaveBeenCalledWith(
+        expect.anything(),
+        'pcs:case-documents:1234567890123456',
+        expect.objectContaining({ waitTimeoutMs: 60_000 }),
+        expect.any(Function)
+      );
+    });
+
+    it('deletes the uploaded CDAM document and returns 502 when the case lock times out', async () => {
+      const { withRedisLock, RedisLockTimeoutError } = jest.requireMock('../../../main/modules/redisLock');
+      const { findStep } = require('../../../main/steps/index');
+      (findStep as jest.Mock).mockReturnValue({
+        documentStorage: { read: jest.fn(), readFresh: jest.fn(), save: jest.fn() },
+      });
+      mockUploadDocument.mockResolvedValue(makeCdamDoc('timed-out', 'timed-out.pdf', 10));
+      mockDeleteDocument.mockResolvedValue(undefined);
+      (withRedisLock as jest.Mock).mockRejectedValueOnce(new RedisLockTimeoutError('lock timed out'));
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await uploadHandler(lockedReq('1234567890123456', makeFile('timed-out.pdf', 10)), res);
+
+      expect(mockDeleteDocument).toHaveBeenCalledWith('http://dm/doc/timed-out', 'token');
+      expect(res.status).toHaveBeenCalledWith(502);
     });
 
     it('readFresh is called inside the lock — fresh state used, not stale read', async () => {
@@ -1151,6 +1482,7 @@ describe('documentProxyRoutes', () => {
       const req = {
         session: { user: { accessToken: 'token' } },
         params: { caseReference: '123456', journey: 'respond-to-claim', step: 'upload-document' },
+        app: { locals: { redisClient: {} } },
         t: mockT,
         res: { locals: { validatedCase: {} } },
         file: makeFile('new.pdf', 99),

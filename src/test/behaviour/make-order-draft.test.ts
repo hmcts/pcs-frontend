@@ -212,11 +212,11 @@ describe('make an order: drafting', () => {
   it('offers quick dates and a collapsible case facts panel', async () => {
     await openPage((await app.get(PAGE)).text);
     check('outright-possession', 'by');
+    // Possession is counted from the hearing on 13 October 2026.
     control<HTMLButtonElement>('#outright-by-date-pills [data-date-pill-days="28"]').click();
-    const inFourWeeks = futureDate(28);
-    expect(control('[name="outright-by-date-day"]').value).toBe(inFourWeeks.day);
-    expect(control('[name="outright-by-date-month"]').value).toBe(inFourWeeks.month);
-    expect(control('[name="outright-by-date-year"]').value).toBe(inFourWeeks.year);
+    expect(control('[name="outright-by-date-day"]').value).toBe('10');
+    expect(control('[name="outright-by-date-month"]').value).toBe('11');
+    expect(control('[name="outright-by-date-year"]').value).toBe('2026');
 
     type('outright-mj-lump-date-day', '2w');
     const inTwoWeeks = futureDate(14);

@@ -13,6 +13,7 @@ import {
 import { getCaseApiData } from '../../../data/api-data/getCase.api.data';
 import { paymentApiData } from '../../../data/api-data/payment.api.data';
 import { user } from '../../../data/user-data';
+import { withUploadedTestDocuments } from '../../common/uploadDocument.utils';
 import { performAction } from '../../controller';
 import { IAction, actionData, actionRecord } from '../../interfaces';
 
@@ -65,7 +66,7 @@ export class CreateCaseAPIAction implements IAction {
         });
         if (createResponse.status === 200 || createResponse.status === 201) {
           process.env.CASE_NUMBER = createResponse.data.id;
-          process.env.CASE_FID = createResponse.data.id.replace(/(.{4})(?=.)/g, '$1 ');
+          process.env.CASE_FID = createResponse.data.id.replace(/(.{4})(?=.)/g, '$1-');
           return;
         }
       } catch (error: unknown) {
@@ -144,7 +145,9 @@ export class CreateCaseAPIAction implements IAction {
           throw new Error('Failed to get submit token');
         }
         const SUBMIT_EVENT_TOKEN = tokenResponse.data.token;
-        const submitCasePayloadData = typeof caseData === 'object' && 'data' in caseData ? caseData.data : caseData;
+        const submitCasePayloadData = await withUploadedTestDocuments(
+          typeof caseData === 'object' && 'data' in caseData ? caseData.data : caseData
+        );
         const response = await submitCaseApi.post(submitCaseApiData.submitCaseApiEndPoint(), {
           data: submitCasePayloadData,
           event: { id: submitCaseApiData.submitCaseEventName },

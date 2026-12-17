@@ -1,3 +1,5 @@
+const REPORT_INTERVAL_MS = 5 * 60 * 1000;
+
 export function initSessionTimeout(): void {
   // Public pages are not signed in, so have no timeout.
   if (!document.getElementById('timeout-modal-container')) {
@@ -21,6 +23,8 @@ export function initSessionTimeout(): void {
   const inertContainer = inertSelector ? document.querySelector<HTMLElement>(inertSelector) : null;
 
   let lastActivity = Date.now();
+  let lastReported = lastActivity;
+  let lastReportAttempt = lastActivity;
   let warningShown = false;
   let countdownInterval: number | null = null;
 
@@ -167,6 +171,25 @@ export function initSessionTimeout(): void {
     }
   };
 
+  // The server only sees requests, so report activity on a page the user stays on. Activity since the last report
+  // is sent even once the user has stopped, so that the server's session does not end before this timer does.
+  const reportActivity = () => {
+    const now = Date.now();
+    if (warningShown || lastActivity <= lastReported || now - lastReportAttempt < REPORT_INTERVAL_MS) {
+      return;
+    }
+    lastReportAttempt = now;
+    fetch('/active')
+      .then(response => {
+        if (response.ok) {
+          lastReported = now;
+        }
+      })
+      .catch(() => {
+        // Tried again after the next interval.
+      });
+  };
+
   // check session status
   const checkSessionStatus = () => {
     const inactiveMinutes = (Date.now() - lastActivity) / (1000 * 60);
@@ -179,6 +202,8 @@ export function initSessionTimeout(): void {
     if (inactiveMinutes >= sessionTimeoutMinutes) {
       window.location.replace('/logout');
     }
+
+    reportActivity();
   };
 
   // stay signed in- button click

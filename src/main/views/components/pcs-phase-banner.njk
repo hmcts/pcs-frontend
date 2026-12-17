@@ -1,0 +1,14 @@
+{% from "govuk/components/phase-banner/macro.njk" import govukPhaseBanner %}
+
+{% macro pcsPhaseBanner(params, languageToggle) %}
+  <div class="pcs-phase-banner-row">
+    <div class="pcs-phase-banner-row__banner">
+      {{ govukPhaseBanner(params) }}
+    </div>
+    {% if languageToggle %}
+      <div class="govuk-language-toggle pcs-phase-banner-row__language">
+        {{ languageToggle | safe }}
+      </div>
+    {% endif %}
+  </div>
+{% endmacro %}

@@ -5,7 +5,7 @@ import path from 'path';
 import Axios from 'axios';
 
 const INPUT_FILES_DIR = path.join(__dirname, '../../data/inputFiles');
-const MANIFEST_PATH = path.join(__dirname, '../../.auth/test-documents.json');
+const PENDING_UPLOAD_PREFIX = 'pending-test-upload:';
 
 const MIME_TYPES: Record<string, string> = {
   '.pdf': 'application/pdf',
@@ -21,18 +21,6 @@ export interface CcdDocument {
   document_binary_url: string;
   document_filename: string;
 }
-
-export const TEST_DOCUMENT_SLOTS = [
-  'tenancyLicenceDocuments.pdf',
-  'RentArrearsStatement.pdf',
-  'rentArrears.pdf',
-  'WitnessStatement.png',
-  'RentStatement.pdf',
-  'NoticeServiceJurisdiction.docx',
-  'CertificateOfSuitability.xlsx',
-  'OtherDocument.png',
-  'tentency.pdf',
-] as const;
 
 const mimeTypeFor = (fileName: string): string =>
   MIME_TYPES[path.extname(fileName).toLowerCase()] ?? 'application/octet-stream';
@@ -71,27 +59,41 @@ export async function uploadTestDocument(fileName: string): Promise<CcdDocument>
   };
 }
 
-export async function uploadTestDocuments(): Promise<void> {
+export function testDocument(fileName: string): CcdDocument {
+  if (!fs.existsSync(path.join(INPUT_FILES_DIR, fileName))) {
+    throw new Error(`Test document '${fileName}' not found in ${INPUT_FILES_DIR}`);
+  }
+  return {
+    document_url: `${PENDING_UPLOAD_PREFIX}${fileName}`,
+    document_binary_url: `${PENDING_UPLOAD_PREFIX}${fileName}/binary`,
+    document_filename: fileName,
+  };
+}
+
+const isPendingUpload = (value: unknown): value is CcdDocument =>
+  typeof (value as CcdDocument | null)?.document_url === 'string' &&
+  (value as CcdDocument).document_url.startsWith(PENDING_UPLOAD_PREFIX);
+
+export async function withUploadedTestDocuments<T>(payload: T): Promise<T> {
   if (!process.env.CDAM_URL) {
     throw new Error('CDAM_URL is not set');
   }
-  if (fs.existsSync(MANIFEST_PATH)) {
-    return;
-  }
-  const uploads = await Promise.all(
-    TEST_DOCUMENT_SLOTS.map(async file => [file, await uploadTestDocument(file)] as const)
-  );
-  fs.mkdirSync(path.dirname(MANIFEST_PATH), { recursive: true });
-  fs.writeFileSync(MANIFEST_PATH, JSON.stringify(Object.fromEntries(uploads), null, 2), 'utf8');
-}
-
-let manifest: Record<string, CcdDocument> | undefined;
-
-export function testDocument(fileName: string): CcdDocument {
-  manifest ??= JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8')) as Record<string, CcdDocument>;
-  const document = manifest[fileName];
-  if (!document) {
-    throw new Error(`No uploaded test document for '${fileName}'`);
-  }
-  return document;
+  const uploads: Promise<void>[] = [];
+  const copy = (value: unknown): unknown => {
+    if (isPendingUpload(value)) {
+      const document = { ...value };
+      uploads.push(uploadTestDocument(value.document_filename).then(uploaded => Object.assign(document, uploaded)));
+      return document;
+    }
+    if (Array.isArray(value)) {
+      return value.map(copy);
+    }
+    if (value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copy(item)]));
+    }
+    return value;
+  };
+  const result = copy(payload) as T;
+  await Promise.all(uploads);
+  return result;
 }

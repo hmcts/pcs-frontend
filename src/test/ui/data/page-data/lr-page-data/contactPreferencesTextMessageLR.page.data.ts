@@ -6,7 +6,6 @@ export const contactPreferencesTextMessageLR = {
   noRadioOption: `No`,
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   backLink: `Back`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,
   selectIfYouWantErrorMessage: `Select if you want to be contacted by text message.`,
