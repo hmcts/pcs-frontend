@@ -84,7 +84,8 @@ describe('accessCodeRateLimit', () => {
     const { retryAfter } = (await blocked.json()) as { retryAfter: string };
     expect(Number(retryAfter)).toBeGreaterThan(14 * 60);
     expect(Number(retryAfter)).toBeLessThanOrEqual(15 * 60);
-    expect(mockLogger.warn).toHaveBeenCalledWith(expect.stringContaining('user:user-1'));
+    expect(mockLogger.warn).toHaveBeenCalledWith(expect.stringContaining('Access code attempts limit reached'));
+    expect(mockLogger.warn).not.toHaveBeenCalledWith(expect.stringContaining('user-1'));
   });
 
   it('refuses even a correct access code once the limit is reached', async () => {
@@ -133,7 +134,7 @@ describe('accessCodeRateLimit', () => {
     const call = jest.fn().mockRejectedValue(new Error('not a real Redis'));
     await startApp({ redisClient: { call } });
 
-    expect(call).toHaveBeenCalledWith('SCRIPT', ['LOAD', expect.any(String)]);
+    expect(call).toHaveBeenCalledWith('SCRIPT', 'LOAD', expect.any(String));
   });
 
   it('lets attempts through when Redis cannot be reached', async () => {

@@ -54,7 +54,7 @@ export function accessCodeRateLimit(app: Application): RequestHandler {
     store: redis
       ? new RedisStore({
           prefix: 'pcs-access-code-rate-limit:',
-          sendCommand: (command: string, ...args: string[]) => redis.call(command, args) as Promise<RedisReply>,
+          sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<RedisReply>,
         })
       : undefined,
     // If Redis is down, sessions are too, so nobody can reach this page signed in anyway.
@@ -71,7 +71,7 @@ export function accessCodeRateLimit(app: Application): RequestHandler {
       const resetTime = (req as AugmentedRequest).rateLimit?.resetTime?.getTime() ?? Date.now() + windowMs;
       const retryAfterSeconds = Math.max(1, Math.ceil((resetTime - Date.now()) / 1000));
 
-      logger.warn(`Access code attempts limit reached for ${rateLimitKey(req)}; retry after ${retryAfterSeconds}s`);
+      logger.warn(`Access code attempts limit reached; retry after ${retryAfterSeconds}s`);
       next(new HTTPError('Too many access code attempts', 429, String(retryAfterSeconds)));
     },
   });

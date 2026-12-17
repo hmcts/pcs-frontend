@@ -161,8 +161,7 @@ export default function citizenCaseLinkRoutes(app: Application): void {
         return safeRedirect303(res, `/case/${caseId}/dashboard`, '/', ['/case']);
       }
 
-      // 'unknown' is pcs-api failing or refusing the call, not a verdict on what the user entered.
-      if (result.error !== 'unknown') {
+      if (result.error === 'not_found' || result.error === 'mismatch') {
         markAccessCodeRejected(res);
       }
 
