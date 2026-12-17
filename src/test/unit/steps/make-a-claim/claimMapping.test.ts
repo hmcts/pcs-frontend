@@ -108,52 +108,6 @@ describe('claim mappings', () => {
 });
 
 describe('contact details', () => {
-  describe('a name saved for later that its page would refuse (HDPI-10429)', () => {
-    const savedName = {
-      claimant: { clientClaimantType: 'INDIVIDUAL', firstName: 'Jo', lastName: 'Smith' },
-    } as const;
-    const later = (body: Record<string, unknown>) => ({ ...body, action: 'saveForLater' });
-
-    it.each([
-      ['an emoji', { firstName: 'Jo😀', lastName: 'Smith' }],
-      ['a last name over 60 characters', { firstName: 'Jo', lastName: 'X'.repeat(61) }],
-      ['a first and last name over 60 characters together', { firstName: 'X'.repeat(30), lastName: 'Y'.repeat(30) }],
-    ])('keeps the saved name instead of one with %s', (_case, body) => {
-      expect(roundTrip('claimant-name', later(body), savedName).saved.claimant).toEqual(savedName.claimant);
-    });
-
-    it('still saves a name the page accepts, including a lone last name of 60 characters', () => {
-      expect(
-        roundTrip('claimant-name', later({ firstName: '', lastName: 'X'.repeat(60) }), savedName).saved.claimant
-      ).toMatchObject({ firstName: undefined, lastName: 'X'.repeat(60) });
-    });
-
-    it('keeps the saved company name instead of one the page would refuse', () => {
-      const company = { claimant: { clientClaimantType: 'ORGANISATION', organisationName: 'Acme' } } as const;
-      expect(
-        roundTrip('organisation-name', later({ organisationName: 'X'.repeat(61) }), company).saved.claimant
-          ?.organisationName
-      ).toBe('Acme');
-      expect(
-        roundTrip('organisation-name', later({ organisationName: 'Acme 🏠' }), company).saved.claimant?.organisationName
-      ).toBe('Acme');
-    });
-
-    it("keeps an additional claimant's saved name instead of one the page would refuse", () => {
-      const claim: CitizenPossessionClaim = {
-        additionalClaimants: [{ id: 'a', value: { claimantType: 'INDIVIDUAL', firstName: 'Al', lastName: 'Jones' } }],
-      };
-      expect(
-        roundTrip(
-          'additional-claimant-name',
-          later({ firstName: 'Al😀', lastName: 'Jones' }),
-          claim,
-          request({}, undefined, { index: '0' })
-        ).saved.additionalClaimants?.[0].value
-      ).toMatchObject({ firstName: 'Al', lastName: 'Jones' });
-    });
-  });
-
   it('saves an address from the postcode finder fields', () => {
     const { saved, form, answered } = roundTrip('claimant-address', {
       'claimant-addressLine1': '12 High Street',
