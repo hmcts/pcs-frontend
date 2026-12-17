@@ -113,6 +113,43 @@ describe('an upload page that no longer applies (HDPI-10495)', () => {
 
     expect(service.updateDraft).toHaveBeenCalled();
   });
+
+  it('lets a document be removed while others remain on the page', async () => {
+    const second = { ...DOCUMENT, document_url: 'http://dm/2', document_binary_url: 'http://dm/2/b' };
+    service.getCaseByIdForEvent.mockResolvedValue({
+      id: CASE,
+      data: {
+        citizenPossessionClaim: {
+          ...claimSaying('NO'),
+          notice_Documents: [
+            { id: 'doc-1', value: DOCUMENT },
+            { id: 'doc-2', value: second },
+          ],
+        },
+      },
+    });
+    service.updateDraft.mockResolvedValue({ id: CASE, data: {} });
+
+    await noticeStorage.save(request, [{ id: 'doc-2', value: { document: second } }]);
+
+    expect(service.updateDraft).toHaveBeenCalled();
+  });
+
+  it('still refuses a new upload alongside documents already on the page', async () => {
+    service.getCaseByIdForEvent.mockResolvedValue({
+      id: CASE,
+      data: { citizenPossessionClaim: { ...claimSaying('NO'), notice_Documents: [{ id: 'doc-1', value: DOCUMENT }] } },
+    });
+    const added = { ...DOCUMENT, document_url: 'http://dm/3', document_binary_url: 'http://dm/3/b' };
+
+    const saving = noticeStorage.save(request, [
+      { id: 'doc-1', value: { document: DOCUMENT } },
+      { value: { document: added } },
+    ]);
+
+    await expect(saving).rejects.toBeInstanceOf(UploadNotAskedError);
+    expect(service.updateDraft).not.toHaveBeenCalled();
+  });
 });
 
 describe('MAKE_A_CLAIM_UPLOAD', () => {

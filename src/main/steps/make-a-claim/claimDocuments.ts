@@ -56,6 +56,12 @@ export function uploadPageApplies(
   return (get(normaliseClaim(probe))?.length ?? 0) > 0;
 }
 
+/** Whether saving these documents would add one the claim doesn't already hold, as an upload does and a delete doesn't. */
+function addsDocument(documents: UploadedDocuments, saved: ClaimDocuments | undefined): boolean {
+  const savedUrls = new Set((saved ?? []).map(item => item.value.document_url));
+  return documents.some(item => !savedUrls.has(item.value.document.document_url));
+}
+
 /**
  * Where an upload page keeps its documents in the claim. Uploads and deletes arrive outside the journey's
  * event start, so each save reads the claim afresh and saves it whole: saving only the documents would wipe
@@ -78,8 +84,9 @@ export function claimDocumentStorage(
 
     async save(req: Request, documents: UploadedDocuments): Promise<void> {
       const { caseId, claim: saved } = await freshClaim(req);
-      if (documents.length > 0 && !uploadPageApplies(saved, get, set)) {
+      if (addsDocument(documents, get(saved)) && !uploadPageApplies(saved, get, set)) {
         // Saving would report the upload as done and then drop it: the page no longer applies to the claim.
+        // A delete adds nothing, so it always goes through, even when other files remain.
         throw new UploadNotAskedError();
       }
       const claim = cloneDeep(saved);
