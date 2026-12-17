@@ -310,7 +310,7 @@ describe('warning before a created rent statement is deleted (HDPI-10518)', () =
       proofType: 'UPLOAD_STATEMENT',
       draftVersion: staleVersion,
     });
-    expect(response.location).toContain('submitError=DRAFT_CHANGED');
+    expect(response.location).toBe(`${claimPath('arrears-cya')}?submitError=DRAFT_CHANGED`);
     expect(storedClaim().rentArrears_ProofType).toBe('TABLE');
     expect(storedClaim().rentStatement.rentHistoryTable).toHaveLength(2);
   });
@@ -326,8 +326,8 @@ describe('warning before a created rent statement is deleted (HDPI-10518)', () =
     expect(body.draftVersion).toBe(version);
     ccd.changeDraftBeforeNextSave = true;
     await app.post(claimPath('claimant-name'), { firstName: 'Billy', lastName: 'Wright' });
-    expect((await app.get(post.location!)).location).toContain('submitError=DRAFT_CHANGED');
-    expect((await app.post(action, body)).location).toContain('submitError=DRAFT_CHANGED');
+    expect((await app.get(post.location!)).location).toBe(`${claimPath('arrears-cya')}?submitError=DRAFT_CHANGED`);
+    expect((await app.post(action, body)).location).toBe(`${claimPath('arrears-cya')}?submitError=DRAFT_CHANGED`);
     expect(storedClaim().rentStatement.rentHistoryTable).toHaveLength(2);
   });
 
@@ -369,7 +369,7 @@ describe('warning before a created rent statement is deleted (HDPI-10518)', () =
     const { action, body } = await confirmation(warningPath('arrears-proof'));
     ccd.changeDraftBeforeNextSave = true;
     const response = await app.post(action, body);
-    expect(response.location).toContain('submitError=DRAFT_CHANGED');
+    expect(response.location).toBe(`${claimPath('arrears-cya')}?submitError=DRAFT_CHANGED`);
     expect(storedClaim().rentArrears_ProofType).toBe('TABLE');
     expect(storedClaim().rentStatement.rentHistoryTable).toHaveLength(2);
   });
