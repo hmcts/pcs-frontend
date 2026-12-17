@@ -37,6 +37,7 @@ export class ActionRegistry {
     ['check', new CheckAction()],
     ['uncheck', new CheckAction()],
     ['clickButton', new ClickButtonAction()],
+    ['clickButtonAndVerifyPageNavigation', new ClickButtonAction()],
     ['clickSummary', new ClickSummaryAction()],
     ['clickLink', new ClickLinkAction()],
     ['clickLinkAndSwitchToNewTab', new ClickLinkAction()],

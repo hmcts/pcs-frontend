@@ -1,0 +1,11 @@
+{
+  "pageTitle": "cyWhat type of notice did you serve?",
+  "question": "cyWhat type of notice did you serve?",
+  "hint": "cyFor example, Form RHW20",
+  "errors": {
+    "walesNoticeType": "cyEnter the type of notice you served"
+  },
+  "fieldNames": {
+    "walesNoticeType": "cyThe type of notice"
+  }
+}

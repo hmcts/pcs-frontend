@@ -36,6 +36,13 @@ describe('make an order: free form and strike out', () => {
     expect((await app.post(PAGE, body)).status).toBe(302);
   });
 
+  it('records recitals as soon as they are ticked, before anything is typed', async () => {
+    const page = await openPage((await app.get(PAGE)).text);
+    selectTab('tab-free-form');
+    check('recitals', 'yes');
+    expect(page.orderText()).toBe(['The Court records that:', 'IT IS ORDERED THAT:'].join('\n'));
+  });
+
   it('includes the costs order, and needs a complete one before review', async () => {
     const page = await openPage((await app.get(PAGE)).text);
     selectTab('tab-free-form');

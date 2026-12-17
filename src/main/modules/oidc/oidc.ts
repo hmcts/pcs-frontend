@@ -52,9 +52,10 @@ export class OIDCModule {
 
       try {
         const issuer = new URL(this.oidcConfig.issuer);
-        const discoveryOptions = this.shouldAllowInsecureDiscovery(issuer)
-          ? { execute: [client.allowInsecureRequests] }
-          : undefined;
+        const discoveryOptions: client.DiscoveryRequestOptions = {
+          [client.customFetch]: this.expectingSignedIssuer(issuer),
+          ...(this.shouldAllowInsecureDiscovery(issuer) ? { execute: [client.allowInsecureRequests] } : {}),
+        };
 
         this.logger.info('Fetching OIDC configuration from:', { issuer: this.oidcConfig.issuer });
 
@@ -73,6 +74,31 @@ export class OIDCModule {
     })();
 
     return this.clientConfigPromise;
+  }
+
+  /**
+   * IDAM's discovery document can name a different issuer from the one its tokens are signed with (outside prod it
+   * names hmcts-access while tokens carry idam-web-public), and openid-client rejects either mismatch. The configured
+   * issuer is the one tokens are signed with, so the discovery document is read as naming it.
+   */
+  private expectingSignedIssuer(issuer: URL): client.CustomFetch {
+    return async (url, options) => {
+      const response = await fetch(url, options as RequestInit);
+      if (!url.endsWith('/.well-known/openid-configuration') || !response.ok) {
+        return response;
+      }
+      const metadata = (await response.json()) as { issuer?: string };
+      if (metadata.issuer !== issuer.href) {
+        this.logger.warn('IDAM discovery names a different issuer from the configured one', {
+          discovered: metadata.issuer,
+          configured: issuer.href,
+        });
+      }
+      return new globalThis.Response(JSON.stringify({ ...metadata, issuer: issuer.href }), {
+        status: response.status,
+        headers: response.headers,
+      });
+    };
   }
 
   private shouldAllowInsecureDiscovery(issuer: URL): boolean {
@@ -225,6 +251,9 @@ export class OIDCModule {
 
       try {
         const callbackUrl = OIDCModule.getCurrentUrl(req);
+        // IDAM's unsigned iss parameter names its public host, which differs from the signed issuer outside prod.
+        // IDAM does not advertise authorization_response_iss_parameter_supported; the id token's iss is still checked.
+        callbackUrl.searchParams.delete('iss');
 
         const authorizationChecks: Parameters<typeof client.authorizationCodeGrant>[2] = {
           pkceCodeVerifier: codeVerifier,
