@@ -3,7 +3,6 @@ import type { Request } from 'express';
 import { getTranslationFunction } from '../../../modules/steps';
 import { fromYesNoNotSureEnum, isWalesProperty, toYesNoNotSureEnum } from '../../utils';
 import { buildDraftDefendantResponse, saveDraftDefendantResponse } from '../../utils/buildDraftDefendantResponse';
-import { isRelease12Enabled } from '../../utils/isRelease12Enabled';
 import { isLegalRepresentativeUser } from '../../utils/userRole';
 import { createRespondToClaimFormStep } from '../formStep';
 import { getTenancyDocumentInfo, resolveStepDocumentId } from '../utils/stepDocumentUtils';
@@ -160,8 +159,6 @@ export const step: StepDefinition = createRespondToClaimFormStep({
       ? t(`tenancyTypeAgreementTypes.${tenancyTypeOfTenancyLicence}`, { defaultValue: englishAgreementType })
       : undefined;
     const senderName = isLegalRepresentativeUser(req) ? claimantName : orgName;
-    const release12Enabled = isRelease12Enabled(req);
-
     let tenancyType: unknown;
     if (walesProperty) {
       if (occupationLicenceTypeWales === 'OTHER') {
@@ -191,7 +188,6 @@ export const step: StepDefinition = createRespondToClaimFormStep({
       tenancyTypeConfirm,
       correctType,
       tenancyDocument,
-      isRelease12Enabled: release12Enabled,
     };
   },
 });

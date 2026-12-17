@@ -6,7 +6,7 @@ import { JSDOM } from 'jsdom';
 import { type TestApp, bootMakeAClaim, ccd, claimPath, givenClaim, storedClaim } from './makeAClaimHarness';
 
 const FLAGS = { 'cui-your-support-enabled': true };
-const PCQ_FLAGS = { ...FLAGS, 'release-1.3-enabled': true, 'cui-pcq-enabled': true };
+const PCQ_FLAGS = { ...FLAGS, 'cui-pcq-enabled': true };
 
 const CLAIM = {
   eligibility: { isTrespass: 'NO', whoIsClaiming: 'MYSELF', legislativeCountry: 'England' },

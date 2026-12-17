@@ -5,7 +5,6 @@ import { respondToClaimFeatureMiddleware } from './respondToClaimFeatureMiddlewa
 import { isClaimantOfCase } from '@utils/claimantClaims';
 import { RELEASE_1_4_ENABLED } from '@utils/featureFlags';
 import { getLaunchDarklyFlag } from '@utils/getLaunchDarklyFlag';
-import { isRespondToClaimEnabledForRelease } from '@utils/isRespondToClaimEnabledForUser';
 
 /**
  * Records in `res.locals.claimantOfCase` whether the user is the claimant of the case, for the case task journeys a
@@ -36,7 +35,6 @@ export const caseTaskFeatureMiddleware: RequestHandler = async (
     await respondToClaimFeatureMiddleware(req, res, next);
     return;
   }
-  res.locals.release12Enabled = await isRespondToClaimEnabledForRelease(req);
   res.locals.release14Enabled = await getLaunchDarklyFlag(req, RELEASE_1_4_ENABLED, false);
   next();
 };

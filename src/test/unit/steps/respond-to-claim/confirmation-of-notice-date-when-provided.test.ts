@@ -7,17 +7,12 @@ jest.mock('../../../../main/modules/i18n', () => ({
   getRequestLanguage: jest.fn(() => 'en'),
 }));
 
-jest.mock('../../../../main/steps/utils/isRelease12Enabled', () => ({
-  isRelease12Enabled: jest.fn(() => true),
-}));
-
 import fs from 'node:fs';
 import path from 'node:path';
 
 import { getRequestLanguage } from '../../../../main/modules/i18n';
 import { getTranslationFunction } from '../../../../main/modules/steps';
 import { step } from '../../../../main/steps/respond-to-claim/confirmation-of-notice-date-when-provided';
-import { isRelease12Enabled } from '../../../../main/steps/utils/isRelease12Enabled';
 
 import type { CcdCaseData } from '@services/ccdCase.interface';
 import { CcdCaseModel } from '@services/ccdCaseData.model';
@@ -62,44 +57,6 @@ describe('confirmation-of-notice-date-when-provided step', () => {
   });
 
   describe('extendGetContent', () => {
-    // Flag cleanup (`release-1.2-enabled`): delete this case and the isRelease12Enabled mock once the flag is on.
-    it('keeps the existing content and hides release 1.2 additions when the flag is disabled', () => {
-      (isRelease12Enabled as jest.Mock).mockReturnValueOnce(false);
-
-      const content = testedStep.extendGetContent({
-        res: {
-          locals: {
-            validatedCase: makeValidatedCase({
-              claimantName: 'Test Claimant',
-              notice_PostedDate: '2024-01-15',
-              notice_ServiceMethod: 'FIRST_CLASS_POST',
-              notice_Documents: [
-                {
-                  id: 'doc-123',
-                  value: {
-                    document_filename: 'notice.pdf',
-                    document_url: 'http://doc-store/notice',
-                    document_binary_url: 'http://doc-store/notice/binary',
-                  },
-                },
-              ],
-            }),
-          },
-        },
-      });
-
-      expect(tMock).toHaveBeenCalledWith('hintText', {
-        returnObjects: true,
-        claimantName: 'Test Claimant',
-      });
-      expect(tMock).toHaveBeenCalledWith('listItem1', {
-        returnObjects: true,
-        noticeDate: '15 January 2024',
-      });
-      expect(content.noticeDocumentId).toBeUndefined();
-      expect(content.noticeMethodText).toBeUndefined();
-    });
-
     it('sets noticeDocumentId when a notice document is uploaded', () => {
       const content = testedStep.extendGetContent({
         res: {
@@ -341,7 +298,7 @@ describe('confirmation-of-notice-date-when-provided step', () => {
   });
 
   describe('legal representative copy', () => {
-    type NoticeDateLocale = { release12: Record<string, string> };
+    type NoticeDateLocale = Record<string, unknown>;
 
     // Legal rep copy names the defendant where the citizen copy says "you".
     const DEFENDANT_TERM: Record<string, string> = { en: 'the defendant', cy: 'diffynnydd' };
@@ -360,16 +317,19 @@ describe('confirmation-of-notice-date-when-provided step', () => {
         )
       );
 
-    it.each(['en', 'cy'])('overrides every release 1.2 key in %s so citizen wording cannot leak through', lang => {
-      const citizen = readLocale(lang, 'respondToClaim');
-      const legalRep = readLocale(lang, 'respondToClaim/legalrep');
+    it.each(['en', 'cy'])(
+      'overrides the hint and notice date copy in %s so citizen wording cannot leak through',
+      lang => {
+        const citizen = readLocale(lang, 'respondToClaim');
+        const legalRep = readLocale(lang, 'respondToClaim/legalrep');
 
-      for (const key of Object.keys(citizen.release12)) {
-        expect(legalRep.release12[key]).toBeDefined();
-        expect(legalRep.release12[key]).not.toBe(citizen.release12[key]);
-        expect(legalRep.release12[key]).toContain(DEFENDANT_TERM[lang]);
+        for (const key of ['hintText', 'listItem1']) {
+          expect(legalRep[key]).toBeDefined();
+          expect(legalRep[key]).not.toBe(citizen[key]);
+          expect(legalRep[key]).toContain(DEFENDANT_TERM[lang]);
+        }
       }
-    });
+    );
   });
 
   describe('Welsh', () => {
@@ -382,19 +342,6 @@ describe('confirmation-of-notice-date-when-provided step', () => {
     });
 
     it('formats the notice date in Welsh', () => {
-      testedStep.extendGetContent({
-        res: { locals: { validatedCase: makeValidatedCase({ notice_PostedDate: '2024-01-15' }) } },
-      });
-
-      expect(tMock).toHaveBeenCalledWith('release12.listItem1', {
-        returnObjects: true,
-        noticeDate: '15 Ionawr 2024',
-      });
-    });
-
-    it('formats the notice date in Welsh when release 1.2 is off', () => {
-      (isRelease12Enabled as jest.Mock).mockReturnValueOnce(false);
-
       testedStep.extendGetContent({
         res: { locals: { validatedCase: makeValidatedCase({ notice_PostedDate: '2024-01-15' }) } },
       });
