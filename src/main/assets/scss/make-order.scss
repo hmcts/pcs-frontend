@@ -223,7 +223,7 @@ $pcs-case-facts-collapsed-reserve: calc(24px + #{govuk-spacing(3) * 2 + 2px});
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  // The claimant bank stacks its groups, and the suspended ones while they show, an even gap apart.
+  // The claimant bank stacks its groups, and the costs suspension while it shows, an even gap apart.
   > div {
     display: flex;
     flex-direction: column;
@@ -361,12 +361,6 @@ $pcs-case-facts-collapsed-reserve: calc(24px + #{govuk-spacing(3) * 2 + 2px});
     background: govuk-colour('black', $variant: 'tint-95');
   }
 
-  &[aria-pressed='true'] {
-    border-color: $govuk-link-colour;
-    color: govuk-colour('white');
-    background: $govuk-link-colour;
-  }
-
   &:active {
     border-color: $govuk-link-colour;
     color: govuk-colour('white');
@@ -494,4 +488,11 @@ $pcs-case-facts-collapsed-reserve: calc(24px + #{govuk-spacing(3) * 2 + 2px});
 
 .pcs-application .govuk-details__text .govuk-summary-list {
   @include govuk-font($size: 16);
+}
+
+// The whole file download and the last order, side by side where the page has room.
+.pcs-case-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: govuk-spacing(3) govuk-spacing(8);
 }

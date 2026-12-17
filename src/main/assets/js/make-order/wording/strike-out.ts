@@ -11,7 +11,7 @@ const OUTCOMES: Record<string, string> = {
 
 /**
  * "The Claimant's claim is struck out." A counterclaim is the Defendant's where there is one; with several, the order
- * says "The counterclaim", as the spec has it.
+ * says "The counterclaim", as the spec has it. Only the outcome is a fact, so the judge can edit the words around it.
  */
 export function addStrikeOutDismissalClauses(list: OrderedListBuilder, data: OrderData): void {
   const { claimant, defendant } = partyLabels(data);
@@ -27,9 +27,10 @@ export function addStrikeOutDismissalClauses(list: OrderedListBuilder, data: Ord
 
   for (const { subject, field } of outcomes) {
     list.item(`${subject}-outcome`, content => {
-      content.fact('outcome', `${owners[subject]} ${OUTCOMES[value(data, field)]}.`, {
-        sourceId: selectedControlId(data, field),
-      });
+      content
+        .text(`${owners[subject]} `)
+        .fact('outcome', OUTCOMES[value(data, field)], { sourceId: selectedControlId(data, field) })
+        .text('.');
     });
   }
 }

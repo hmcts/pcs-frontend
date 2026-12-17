@@ -4,6 +4,10 @@
     "insightname": "pcs-frontend",
     "enabled": false
   },
+  "tracking": {
+    "enabled": false,
+    "gtmContainerId": "GTM-T2DH9CD5"
+  },
   "node-env": "development",
   "use-ssl": false,
   "session": {
@@ -23,16 +27,16 @@
     "deadline": 15000
   },
   "api": {
-    "url": "http://pcs-api-aat.service.core-compute-aat.internal"
+    "url": "http://localhost:3206"
   },
   "s2s": {
     "microservice": "pcs_frontend",
-    "url": "http://rpe-service-auth-provider-aat.service.core-compute-aat.internal",
+    "url": "http://localhost:8489",
     "ttl": 3600,
     "key": "s2s:service-token"
   },
   "ccd": {
-    "url": "http://ccd-data-store-api-aat.service.core-compute-aat.internal",
+    "url": "http://localhost:4452",
 
     "caseTypeId": "PCS"
   },
@@ -40,7 +44,7 @@
     "url": "https://api.os.uk/search/places/v1"
   },
   "feeService": {
-    "url": "http://fees-register-api-aat.service.core-compute-aat.internal",
+    "url": "http://localhost:8180",
     "lookup": {
       "genAppStandardFee": {
         "service": "general",
@@ -99,6 +103,7 @@
     "path": "/service-endpoint",
     "serviceId": "PCS",
     "actor": "RESPONDENT",
+    "claimantActor": "APPLICANT",
     "healthTimeoutMs": 3000
   },
   "secrets": {
@@ -122,6 +127,7 @@
   },
   "oidc": {
     "issuer": "https://idam-web-public.aat.platform.hmcts.net/o",
+    "signInOrigin": "https://hmcts-access.aat.platform.hmcts.net",
     "clientId": "pcs-frontend",
     "redirectUri": "http://localhost:3209/oauth2/callback",
     "scope": "openid profile roles",
@@ -131,7 +137,7 @@
     "uri": "https://manage-case.aat.platform.hmcts.net"
   },
   "cdam": {
-    "url": "http://ccd-case-document-am-api-aat.service.core-compute-aat.internal"
+    "url": "http://localhost:4455"
   },
   "documentUpload": {
     "maxFileSizePerFileMB": 1024,
@@ -144,7 +150,8 @@
     "manageCaseReturnURL": "https://manage-case.aat.platform.hmcts.net/cases/case-details/PCS/PCS"
   },
   "payment": {
-    "returnUrl": "https://pcs.aat.platform.hmcts.net/payment/return"
+    "returnUrl": "https://pcs.aat.platform.hmcts.net/payment/return",
+    "govPayUrl": "https://card.payments.service.gov.uk"
   },
   "cuiRa": {
     "url": "https://cui-ra.aat.platform.hmcts.net",

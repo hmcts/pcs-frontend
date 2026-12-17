@@ -1,12 +1,12 @@
 export const uploadFiles = {
   mainHeader: `Uwchlwytho ffeiliau (dewisol)`,
-  uploadAnyFilesParagraph: `Uwchlwythwch unrhyw ffeiliau rydych yn meddwl sy'n berthnasol i'ch ymateb. Bydd yr hawlydd yn gallu gweld y ffeiliau rydych yn eu huwchlwytho.`,
-  beforeYouUploadYourFilesParagraph: `Cyn i chi uwchlwytho eich ffeiliau`,
-  giveYourFileANameParagraph: `Rhowch enw i'ch ffeil sy'n esbonio beth ydyw. Er enghraifft, 'Derbynneb taliad gan Jane Smith'`,
+  uploadAnyFilesParagraph: `Uwchlwythwch unrhyw ffeiliau rydych yn meddwl sy’n berthnasol i’ch ymateb. Bydd yr hawlydd yn gallu gweld y ffeiliau fyddwch yn eu huwchlwytho.`,
+  beforeYouUploadYourFilesParagraph: `Cyn ichi uwchlwytho eich ffeiliau`,
+  giveYourFileANameParagraph: `Rhowch enw i’ch ffeil sy’n egluro beth ydyw. Er enghraifft, ‘Derbyn taliad gan Jane Smith’`,
   uploadFileParagraph: `Uwchlwytho ffeil`,
-  chooseFileButton: `Dewis ffeiliau`,
+  chooseFileButton: `Choose files`,
   saveAndContinueButton: `Cadw a pharhau`,
-  saveForLaterButton: `Cadw am nes ymlaen`,
+  saveForLaterButton: `Cadw at hwyrach ymlaen`,
   backLink: `Yn ôl`,
   pageSlug: `upload-document`,
 };

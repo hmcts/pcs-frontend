@@ -12,11 +12,10 @@
   }) }}
   {{ compact.text("outright-by-time", {
     label: "Time (optional)",
-    hint: "For example, 16:00. Clear it to give no time.",
+    hint: "For example, 16:00",
     classes: "govuk-input--width-5",
     spellcheck: false,
-    optional: true,
-    default: "16:00"
+    optional: true
   }) }}
 {% endset %}
 {{ compact.radios("outright-possession", {
@@ -68,17 +67,17 @@
 {% endset %}
 
 {% set instalmentsHtml %}
-  {% call compact.row({ groupLabel: "Instalment payments" }) %}
-    {{ compact.copy("Instalment payments of") }}
-    {{ compact.money({ id: "outright-mj-inst-amount", label: "Instalment amount", labelHidden: true }) }}
+  {% call compact.row({ groupLabel: "Regular payments" }) %}
+    {{ compact.copy("Payments of") }}
+    {{ compact.money({ id: "outright-mj-inst-amount", label: "Regular payment amount", labelHidden: true }) }}
     {{ compact.select("outright-mj-inst-freq", {
-      label: "Instalment frequency",
+      label: "Payment frequency",
       labelHidden: true,
       items: compact.paymentFrequencies,
       default: "monthly"
     }) }}
-    {{ compact.copy("the first instalment to be paid on or before") }}
-    {{ compact.date({ id: "outright-mj-inst-date", legend: "First instalment deadline", legendHidden: true }) }}
+    {{ compact.copy("the first payment to be made on or before") }}
+    {{ compact.date({ id: "outright-mj-inst-date", legend: "First payment deadline", legendHidden: true }) }}
   {% endcall %}
 {% endset %}
 
@@ -89,7 +88,7 @@
     legendHidden: true,
     items: [
       { value: "lump", text: "Initial payment", conditional: { html: lumpHtml } },
-      { value: "instalments", text: "Instalment payments", conditional: { html: instalmentsHtml } }
+      { value: "instalments", text: "Regular payments", conditional: { html: instalmentsHtml } }
     ]
   }) }}
 {% endset %}

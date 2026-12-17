@@ -129,7 +129,7 @@ describe('scheduleEvictionRoutes', () => {
 
     expect(res.render).toHaveBeenCalledWith(
       'schedule-eviction/check-your-answers',
-      expect.objectContaining({ scheduledEviction: '1 Jan 2099, 10:00:00 AM' })
+      expect.objectContaining({ scheduledEviction: '1 Jan 2099, 10:00 AM' })
     );
   });
 

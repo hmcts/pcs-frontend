@@ -20,6 +20,24 @@ export function looksLikeHtml(text: string): boolean {
   return HTML_LIKE_PATTERN.test(text);
 }
 
+/**
+ * Invisible formatting characters (Unicode category Cf), such as U+200B and U+200D, which show nothing on the page.
+ * Some are part of how a name is spelled in some scripts, such as the zero-width non-joiner in Persian, so they are
+ * only left out when deciding whether an answer is blank.
+ */
+const INVISIBLE_CHARACTERS = /\p{Cf}/gu;
+
+/** Characters that never change how text reads: the zero-width space, word joiner and byte order mark. */
+const MEANINGLESS_CHARACTERS = /[\u200B\u2060\uFEFF]/g;
+
+export function withoutInvisibleCharacters(text: string): string {
+  return text.replace(INVISIBLE_CHARACTERS, '');
+}
+
+export function withoutMeaninglessCharacters(text: string): string {
+  return text.replace(MEANINGLESS_CHARACTERS, '');
+}
+
 export function stripHtmlTags(text: string): string {
   if (!looksLikeHtml(text)) {
     return text;

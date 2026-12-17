@@ -319,6 +319,7 @@ export interface HttpResponse {
 export interface TestApp {
   get(path: string): Promise<HttpResponse>;
   post(path: string, body: URLSearchParams): Promise<HttpResponse>;
+  postJson(path: string, body: unknown): Promise<HttpResponse>;
   close(): Promise<void>;
 }
 
@@ -348,6 +349,8 @@ export async function bootApp(
     hearing?: Record<string, unknown> | null;
     /** The case bundle pcs-api gives a judge, once the case has one. */
     caseBundle?: Record<string, unknown>;
+    /** The case's last issued order pcs-api gives, once its document is on the case. */
+    lastOrder?: Record<string, unknown>;
     /** The case's hearings, over the one the order is made at, which the judge can choose to make it at. */
     hearings?: (Record<string, unknown> & { id: number; date: string })[];
     /** The judge pcs-api names the order made by, over the default, or null when it names none. */
@@ -393,6 +396,9 @@ export async function bootApp(
   if (options.caseBundle) {
     envelope.caseContext.caseBundle = options.caseBundle;
   }
+  if (options.lastOrder) {
+    envelope.caseContext.lastOrder = options.lastOrder;
+  }
   if (options.hearing !== undefined) {
     envelope.hearing = options.hearing && { ...envelope.hearing, ...options.hearing };
   }
@@ -403,7 +409,11 @@ export async function bootApp(
     ])
   );
   // pcs-api always lists the case's hearings, the one the order is made at among them.
-  envelope.caseContext.hearings = [...hearings.values()].map(({ id, date }) => ({ id, date }));
+  envelope.caseContext.hearings = [...hearings.values()].map(({ id, date, orders }) => ({
+    id,
+    date,
+    ...(orders ? { orders } : {}),
+  }));
   newOrderHearing = envelope.hearing;
   startTokens = [];
   startContexts = [];
@@ -426,6 +436,7 @@ export async function bootApp(
     { default: recordWarrantReturnRoutes },
     { default: decentralisedEventRoutes },
     { default: docweaveTemplateRoutes },
+    { default: clientErrorRoutes },
     { setupErrorHandlers },
     middleware,
   ] = await Promise.all([
@@ -436,12 +447,14 @@ export async function bootApp(
     import('../../main/routes/recordWarrantReturn'),
     import('../../main/routes/decentralisedEvent'),
     import('../../main/routes/docweaveTemplates'),
+    import('../../main/routes/clientError'),
     import('../../main/modules/error-handler'),
     import('../../main/middleware'),
   ]);
   httpService.setToken('s2s-token', Date.now() + 60 * 60 * 1000);
 
   const app = express();
+  app.use(express.json());
   app.use(middleware.formBodyMiddleware);
   new Nunjucks(false).enableFor(app);
   app.locals.nunjucksEnv.addGlobal('sessionTimeout', {});
@@ -461,21 +474,28 @@ export async function bootApp(
     res.locals.csrfToken = 'csrf-test';
     next();
   });
+  app.use(middleware.staffXuiRedirectMiddleware);
   app.param('caseReference', middleware.caseReferenceParamMiddleware);
   makeOrderRoutes(app);
   confirmOrderReviewRoutes(app);
   recordWarrantReturnRoutes(app);
   decentralisedEventRoutes(app);
   docweaveTemplateRoutes(app);
+  clientErrorRoutes(app);
   setupErrorHandlers(app, 'test');
   const server = await listen(app);
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
-  const request = (method: string, path: string, body?: string): Promise<HttpResponse> =>
+  const request = (
+    method: string,
+    path: string,
+    body?: string,
+    contentType = 'application/x-www-form-urlencoded'
+  ): Promise<HttpResponse> =>
     new Promise((resolve, reject) => {
       const req = http.request(
         `${baseUrl}${path}`,
-        { method, agent: false, headers: body ? { 'content-type': 'application/x-www-form-urlencoded' } : {} },
+        { method, agent: false, headers: body ? { 'content-type': contentType } : {} },
         res => {
           let text = '';
           res.setEncoding('utf8');
@@ -490,6 +510,7 @@ export async function bootApp(
   return {
     get: path => request('GET', path),
     post: (path, body) => request('POST', path, body.toString()),
+    postJson: (path, body) => request('POST', path, JSON.stringify(body), 'application/json'),
     close: () => {
       server.closeAllConnections();
       return new Promise<void>(resolve => server.close(() => resolve()));
@@ -645,7 +666,7 @@ export function futureDate(days: number): { day: string; month: string; year: st
 
 /** The order's first sentence, before the judge the harness signs in, at its court, on the date given. */
 export function before(date: string): string {
-  return `This order is made by District Judge Sam Judge on ${date} at the County Court at Bristol.`;
+  return `This order is made by District Judge Sam Judge sitting at the County Court at Bristol on ${date}.`;
 }
 
 /** The first sentence of an order made at the harness's hearing. */

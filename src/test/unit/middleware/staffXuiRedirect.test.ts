@@ -212,4 +212,13 @@ describe('staffXuiRedirectMiddleware', () => {
     expect(next).toHaveBeenCalled();
     expect(res.redirect).not.toHaveBeenCalled();
   });
+
+  it('allows browser error reports from the judicial journeys through', async () => {
+    mockIsStaffUser.mockReturnValue(true);
+
+    await invokeMiddleware('/client-error');
+
+    expect(next).toHaveBeenCalled();
+    expect(res.redirect).not.toHaveBeenCalled();
+  });
 });

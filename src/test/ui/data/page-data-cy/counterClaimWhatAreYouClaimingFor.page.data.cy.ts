@@ -1,6 +1,6 @@
 export const counterClaimWhatAreYouClaimingFor = {
   mainHeader: `Beth ydych chi’n ei hawlio?`,
-  sumOfMoneyOrCompensationRadioOption: `wm o arian neu iawndal`,
+  sumOfMoneyOrCompensationRadioOption: `Swm o arian neu iawndal`,
   somethingElseRadioOption: `Rhywbeth arall`,
   bothRadioOption: `Y ddau`,
   sumOfMoneyErrorMessage: `Dewiswch os ydych yn hawlio am swm o arian neu iawndal, y ddau neu rywbeth arall`,

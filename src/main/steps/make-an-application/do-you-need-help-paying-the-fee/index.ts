@@ -1,6 +1,7 @@
 import { Request } from 'express';
 
 import { createFormStep, getFormData } from '../../../modules/steps';
+import { helpWithFeesNeededField } from '../../utils/helpWithFeesFields';
 import { flowConfig } from '../flow.config';
 import { getSuspendApplicationFee } from '../suspendFee';
 
@@ -13,26 +14,7 @@ export const step: StepDefinition = createFormStep({
   stepDir: __dirname,
   flowConfig,
   customTemplate: `${__dirname}/doYouNeedHelpPayingTheFee.njk`,
-  fields: [
-    {
-      name: 'helpWithFeesNeeded',
-      type: 'radio',
-      required: true,
-      translationKey: { label: 'question' },
-      legendClasses: 'govuk-fieldset__legend--m',
-      errorMessage: 'errors.needHelpPayingFee',
-      options: [
-        {
-          value: 'yes',
-          translationKey: 'options.yes',
-        },
-        {
-          value: 'no',
-          translationKey: 'options.no',
-        },
-      ],
-    },
-  ],
+  fields: [helpWithFeesNeededField()],
   translationKeys: {
     pageTitle: 'pageTitle',
     caption: 'caption',

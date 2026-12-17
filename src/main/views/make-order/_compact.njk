@@ -192,7 +192,7 @@
     }) }}
     <div class="pcs-date-pills" role="group" aria-label="Quick date for {{ params.legend | lower }}">
       {% for days in params.pills or [14, 28, 42] %}
-        <button type="button" class="pcs-date-pill" data-date-pill-days="{{ days }}" aria-pressed="false">
+        <button type="button" class="pcs-date-pill" data-date-pill-days="{{ days }}">
           {{- days }} days{% if params.pillsFrom == "hearing" %}<span class="govuk-visually-hidden"> after the hearing</span>{% endif -%}
         </button>
       {% endfor %}

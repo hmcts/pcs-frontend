@@ -1,0 +1,7 @@
+{
+  "pageTitle": "Did you receive a deposit from the contract holders?",
+  "question": "Did you receive a deposit from the contract holders?",
+  "errors": {
+    "depositReceived": "Select whether you received a deposit"
+  }
+}

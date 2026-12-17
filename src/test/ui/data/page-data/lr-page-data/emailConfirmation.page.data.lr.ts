@@ -14,7 +14,6 @@ export const emailConfirmation = {
   missingDomainExtensionTextInput: `user@example.`,
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
-  cymraegLink: `Cymraeg`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,
   enterDefendantEmailAddressErrorMessage: `Enter the defendant’s email address`,
   selectIfYouKnowEmailAddressErrorMessage: `Select if you know the defendant’s email address`,
