@@ -1,5 +1,6 @@
 {% macro xuiConfirmationPanel(params) %}
-  <div class="govuk-panel govuk-panel--confirmation govuk-!-padding-top-3 govuk-!-padding-bottom-3 govuk-!-margin-bottom-6">
+  <div class="govuk-panel govuk-panel--confirmation govuk-!-padding-top-3
+      govuk-!-padding-bottom-3 govuk-!-margin-bottom-6 xui-confirmation-panel">
     <h1 class="govuk-panel__title govuk-!-font-size-36">{{ params.title }}</h1>
     {% for bodyLine in params.bodyLines %}
       {% if bodyLine %}

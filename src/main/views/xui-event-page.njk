@@ -1,0 +1,27 @@
+{% extends "xui-layout.njk" %}
+
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "macros/caseTitle.njk" import caseTitle %}
+
+{% block content %}
+  {% if errorSummary %}
+    {{ govukErrorSummary(errorSummary) }}
+  {% endif %}
+
+  {% if not hideCaseTitle %}
+  {{ caseTitle({
+    eventName: eventName,
+    heading: pageHeading,
+    caseReference: caseReferenceDisplay,
+    propertyAddress: propertyAddressDisplay,
+    caseName: caseName,
+    featureFlags: featureFlags
+  }) }}
+  {% endif %}
+
+  <div class="govuk-grid-row">
+    <div class="xui-page-width">
+  {% block page %}{% endblock %}
+    </div>
+  </div>
+{% endblock %}
