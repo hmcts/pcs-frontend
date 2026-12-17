@@ -72,6 +72,7 @@ import { AxiosError } from 'axios';
 import type { Application, Request, Response } from 'express';
 import multer from 'multer';
 
+import { HTTPError, UploadNotAskedError } from '../../../main/HttpError';
 import documentProxyRoutes, {
   UploadValidationFailure,
   fileFilter,
@@ -978,6 +979,50 @@ describe('documentProxyRoutes', () => {
       expect(mockDeleteDocument).toHaveBeenCalledWith('http://dm/doc/new-after-cap', 'token');
       expect(mockSave).not.toHaveBeenCalled();
       expect(res.status).toHaveBeenCalledWith(400);
+    });
+
+    describe('when saving the new document fails with a 409', () => {
+      const newCdamDoc = {
+        document_url: 'http://dm/doc/new-upload',
+        document_binary_url: 'http://dm/doc/new-upload/binary',
+        document_filename: 'notice.pdf',
+        content_type: 'application/pdf',
+        size: 10,
+      };
+
+      async function uploadWhenSaveThrows(error: Error): Promise<Response> {
+        mockUploadDocument.mockResolvedValue(newCdamDoc);
+        mockDeleteDocument.mockResolvedValue(undefined);
+        const req = makeReqWithDocs({
+          file: { originalname: 'notice.pdf', mimetype: 'application/pdf', buffer: Buffer.from('x'), size: 10 },
+        });
+        const { findStep } = require('../../../main/steps/index');
+        (findStep as jest.Mock).mockReturnValue({
+          documentStorage: {
+            read: jest.fn().mockResolvedValue([]),
+            readFresh: jest.fn().mockResolvedValue([]),
+            save: jest.fn().mockRejectedValue(error),
+          },
+        });
+        const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+        await handler(req, res);
+        return res;
+      }
+
+      it('deletes the upload and tells the claimant to check their answer when the page no longer applies', async () => {
+        const res = await uploadWhenSaveThrows(new UploadNotAskedError());
+
+        expect(mockDeleteDocument).toHaveBeenCalledWith('http://dm/doc/new-upload', 'token');
+        expect(res.status).toHaveBeenCalledWith(409);
+        expect(res.json).toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadNotAsked' } });
+      });
+
+      it('keeps the upload, and does not say the page no longer applies, for a CCD conflict', async () => {
+        const res = await uploadWhenSaveThrows(new HTTPError('CCD case service error: conflict', 409));
+
+        expect(mockDeleteDocument).not.toHaveBeenCalled();
+        expect(res.json).not.toHaveBeenCalledWith({ error: { message: 'errors.documentUpload.uploadNotAsked' } });
+      });
     });
 
     describe('post-upload validation via req.uploadValidation', () => {
