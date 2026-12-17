@@ -138,6 +138,58 @@ describe('Save for later with an answer the page would refuse (HDPI-10429)', () 
     expect(jest.mocked(saveClaimDraft).mock.calls[0][1].claimant).toMatchObject({ firstName: 'Jo', lastName: 'Smith' });
   });
 
+  it("keeps a defendant's saved 'same as the property' answer when the correspondence address typed is refused", async () => {
+    jest.mocked(saveClaimDraft).mockReset().mockResolvedValue(undefined);
+    createMakeAClaimStep({ stepName: 'defendant-address', fields: [] });
+    const req = {
+      body: {
+        action: 'saveForLater',
+        sameAsProperty: 'no',
+        'defendant-addressLine1': '2 New Street',
+        'defendant-town': 'Newtown',
+        'defendant-postcode': '<b>AB1</b>',
+      },
+      query: {},
+      originalUrl: '/case/1/make-a-claim/defendant-address',
+      res: {
+        locals: {
+          validatedCase: {
+            id: '1',
+            data: {
+              citizenPossessionClaim: {
+                defendants: [{ id: 'd1', value: { addressSameAsPossession: 'YES', addressKnown: 'YES' } }],
+              },
+            },
+          },
+          saveForLaterErrors: { 'defendant-postcode': 'Postcode must not include < or >' },
+        },
+      },
+    } as unknown as Request;
+    await built!.beforeRedirect!(req);
+    expect(jest.mocked(saveClaimDraft).mock.calls[0][1].defendants?.[0]?.value).toMatchObject({
+      addressSameAsPossession: 'YES',
+      addressKnown: 'YES',
+    });
+  });
+
+  it('restores a saved address part the page did not post, such as the county', async () => {
+    jest.mocked(saveClaimDraft).mockReset().mockResolvedValue(undefined);
+    createMakeAClaimStep({ stepName: 'claimant-address', fields: [] });
+    const oldAddress = { AddressLine1: '1 Old Road', PostTown: 'Oldtown', County: 'Oldshire', PostCode: 'AB1 2CD' };
+    const req = {
+      body: { action: 'saveForLater', 'claimant-addressLine1': '2 New Street', 'claimant-postcode': '<b>AB1</b>' },
+      originalUrl: '/case/1/make-a-claim/claimant-address',
+      res: {
+        locals: {
+          validatedCase: { id: '1', data: { citizenPossessionClaim: { claimant: { address: oldAddress } } } },
+          saveForLaterErrors: { 'claimant-postcode': 'Postcode must not include < or >' },
+        },
+      },
+    } as unknown as Request;
+    await built!.beforeRedirect!(req);
+    expect(jest.mocked(saveClaimDraft).mock.calls[0][1].claimant?.address).toEqual(oldAddress);
+  });
+
   it('counts a blank date as unanswered, so the rest of the page is saved', async () => {
     jest.mocked(saveClaimDraft).mockReset().mockResolvedValue(undefined);
     createMakeAClaimStep({ stepName: 'tenancy-start-date', fields: [] });

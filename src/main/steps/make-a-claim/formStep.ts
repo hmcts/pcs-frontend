@@ -6,7 +6,7 @@ import { parseDraftVersion } from '../utils/buildDraftDefendantResponse';
 import { answeredClaim, readClaim, saveClaimDraft } from './claimDraft';
 import { claimMappings } from './claimMapping';
 import { MAKE_A_CLAIM_JOURNEY, MAKE_A_CLAIM_ROUTE, flowConfig, taskListPath } from './flow.config';
-import { ADDRESS_PARTS } from './formValues';
+import { ADDRESS_PARTS, addressFieldName } from './formValues';
 import { languageToggleFor } from './languageToggle';
 import { forgetStatementStartWhenUnused } from './rentStatementWarning';
 import {
@@ -273,7 +273,7 @@ function refusedFields(req: Request): string[] {
   );
   // An address is one answer in several fields: refuse one part and the saved address is kept whole.
   const addressPrefixes = new Set(refused.flatMap(name => addressPrefixOf(name) ?? []));
-  const parts = Object.keys(body).filter(name => addressPrefixes.has(addressPrefixOf(name) ?? ''));
+  const parts = [...addressPrefixes].flatMap(prefix => ADDRESS_PARTS.map(part => addressFieldName(prefix, part)));
   return [...new Set([...refused, ...parts])];
 }
 
@@ -292,7 +292,20 @@ function keepSavedAnswers(req: Request, refused: string[], saved: Record<string,
     keysOf(body, name).forEach(key => delete body[key]);
     keysOf(saved, name).forEach(key => (body[key] = saved[key]));
   }
+  // An address with nothing saved to put back in its parts may hang on a choice the page saved instead, such as a
+  // defendant's address being the property's: keep the page's saved answer whole rather than a new choice with no address.
+  const prefixes = new Set(refused.flatMap(name => addressPrefixOf(name) ?? []));
+  const unrestorable = [...prefixes].some(prefix => keysOf(saved, prefix).length === 0);
+  if (unrestorable) {
+    Object.keys(body)
+      .filter(key => !FORM_META_KEYS.includes(key))
+      .forEach(key => delete body[key]);
+    Object.assign(body, saved);
+  }
 }
+
+/** What a posted page carries besides its answers. */
+const FORM_META_KEYS = ['action', 'draftVersion', '_csrf'];
 
 /**
  * Saves a page's answers, withdrawing the confirmation of the summary showing them when they changed. Save for later
