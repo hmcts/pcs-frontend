@@ -30,7 +30,8 @@ module.exports = {
   ],
   entry,
   mode: devMode ? 'development' : 'production',
-  devtool: devMode ? 'source-map' : false,
+  // Production maps go outside public/ so they are never served; rebuild a commit to get them back.
+  devtool: devMode ? 'source-map' : 'hidden-source-map',
   module: {
     rules: [
       ...scss.rules,
@@ -53,5 +54,6 @@ module.exports = {
     publicPath: '/',
     filename,
     chunkFilename: filename,
+    sourceMapFilename: devMode ? '[file].map' : '../sourcemaps/[file].map',
   },
 };

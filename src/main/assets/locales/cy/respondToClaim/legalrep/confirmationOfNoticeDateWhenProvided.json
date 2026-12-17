@@ -3,10 +3,6 @@
   "bulletPointLabel": "Manylion yr hysbysiad a roddwyd gan {{claimantName}}:",
   "hintText": "Wrth wneud yr hawliad, roedd yn rhaid i {{claimantName}} roi’r dyddiad pan wnaethant roi’r hysbysiad i’r diffynnydd (y dyddiad cyflwyno).",
   "listItem1": "Gwnaethant gyflwyno hysbysiad i’r diffynnydd yn ceisio meddiant ar {{noticeDate}}",
-  "release12": {
-    "hintText": "Wrth wneud yr hawliad, roedd yn rhaid i {{claimantName}} roi’r dyddiad pan wnaethant roi’r hysbysiad i’r diffynnydd (y dyddiad cyflwyno).",
-    "listItem1": "Gwnaethant gyflwyno hysbysiad i’r diffynnydd yn ceisio meddiant ar {{noticeDate}}"
-  },
   "methodOfService": {
     "PERSONALLY_HANDED": "cyflwynwyd yr hysbysiad drwy ei drosglwyddo’n bersonol i neu ei adael gyda {{name}}",
     "PERSONALLY_HANDED_ALT": "cyflwynwyd yr hysbysiad drwy ei drosglwyddo’n bersonol i neu ei adael gyda rhywun",

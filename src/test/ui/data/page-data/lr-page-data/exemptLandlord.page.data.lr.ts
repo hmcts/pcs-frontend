@@ -14,6 +14,5 @@ export const exemptLandlord = {
   publicRegisterLinkText: `Rent Smart Wales’ Public Register (opens in new tab)`,
   isYourLandlordAnExemptSubHeader: `Is the landlord an exempt landlord under Part 1 of the Housing (Wales) Act 2014?`,
   defendantNotSureRadioOption: `Defendant is not sure`,
-  cymraegLink: `Cymraeg`,
   selectIfYouAgreeWithExemptLandLordErrorMessage: `Select whether the landlord is an exempt landlord under Part 1 of the Housing (Wales) Act 2014`,
 };

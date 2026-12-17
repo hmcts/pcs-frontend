@@ -24,7 +24,11 @@ function getDefaultPostalAddress(): string {
 export const correspondenceAddress = {
   get correspondenceAddressPostalMainHeader(): string {
     const postalAddress = process.env.CORRESPONDENCE_ADDRESS === 'UNKNOWN' ? getDefaultPostalAddress() : address;
-    return `Ai dyma yw eich cyfeiriad post ${postalAddress}?`;
+    return `Ai dyma yw eich cyfeiriad ar gyfer anfon gohebiaeth ${postalAddress}?`;
+  },
+  get correspondenceAddressCyaHiddenQuestion(): string {
+    const postalAddress = process.env.CORRESPONDENCE_ADDRESS === 'UNKNOWN' ? getDefaultPostalAddress() : address;
+    return `Ai eich cyfeiriad post yw ${postalAddress}?`;
   },
   correspondenceAddressUnKnownMainHeader: `Beth yw eich cyfeiriad gohebiaeth?`,
   correspondenceAddressUnKnownParagraph: `Eich cyfeiriad post yw eich cyfeiriad gohebiaeth.`,
@@ -35,7 +39,6 @@ export const correspondenceAddress = {
   backLink: `Yn ôl`,
   saveAndContinueButton: `Cadw a pharhau`,
   saveForLaterButton: `Cadw at hwyrach ymlaen`,
-  cymraegLink: `Cymraeg`,
   sectionHiddenTitle: `Rhowch gyfeiriad gohebiaeth`,
   enterUKPostcodeHiddenTextLabel: `Nodwch god post yn y DU`,
   findAddressHiddenButton: `Dod o hyd i gyfeiriad`,

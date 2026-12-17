@@ -30,7 +30,6 @@ import { findCaseDocumentById } from '@utils/documentUtils';
 import { RELEASE_1_4_ENABLED } from '@utils/featureFlags';
 import { formatLocalisedDate } from '@utils/formatLocalisedDate';
 import { getLaunchDarklyFlag } from '@utils/getLaunchDarklyFlag';
-import { isRespondToClaimEnabledForRelease } from '@utils/isRespondToClaimEnabledForUser';
 import { enumToSentence } from '@utils/viewTheClaim/viewTheClaimUtils';
 
 const logger = Logger.getLogger('viewTheResponse');
@@ -703,10 +702,9 @@ export default function viewTheResponseRoutes(app: Application): void {
 
       const t = getTranslationFunction(req, ['viewTheResponse', 'common']);
       const lang = getRequestLanguage(req);
-      const release12Enabled = await isRespondToClaimEnabledForRelease(req);
       const release14Enabled = await getLaunchDarklyFlag(req, RELEASE_1_4_ENABLED, false);
-      const showExemptLandlord = release12Enabled && isWalesProperty(caseData);
-      const rankedDefendantNumbering = release12Enabled && release14Enabled;
+      const showExemptLandlord = isWalesProperty(caseData);
+      const rankedDefendantNumbering = release14Enabled;
 
       const dateSubmitted = formatGdsDate(caseData.dateSubmitted, lang);
       const dateIssued = formatGdsDate(caseData.possessionClaimResponse?.claimIssuedDate, lang);
@@ -739,9 +737,11 @@ export default function viewTheResponseRoutes(app: Application): void {
         counterclaimPdfUrl: release14Enabled
           ? resolveDocumentUrl(caseData.possessionClaimResponse?.counterclaimDocumentId, caseData, caseReference)
           : undefined,
-        responsePdfUrl: release12Enabled
-          ? resolveDocumentUrl(caseData.possessionClaimResponse?.responseDocumentId, caseData, caseReference)
-          : undefined,
+        responsePdfUrl: resolveDocumentUrl(
+          caseData.possessionClaimResponse?.responseDocumentId,
+          caseData,
+          caseReference
+        ),
       });
     } catch (e) {
       logger.error(`Failed to fetch case data for case ${caseReference}. Error was: ${String(e)}`);

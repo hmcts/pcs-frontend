@@ -333,6 +333,20 @@ export class CcdCaseModel {
   }
 
   get noticeDate(): string | undefined {
+    const d = this.data;
+    const serviceMethodDates: Record<string, (string | undefined)[]> = {
+      FIRST_CLASS_POST: [d.notice_PostedDate],
+      DELIVERED_PERMITTED_PLACE: [d.notice_DeliveredDate],
+      PERSONALLY_HANDED: [d.notice_HandedOverDateTime, d.notice_HandedOverDate],
+      EMAIL: [d.notice_EmailSentDateTime, d.notice_EmailSentDate],
+      OTHER_ELECTRONIC: [d.notice_OtherElectronicDateTime, d.notice_OtherElectronicDate],
+      OTHER: [d.notice_OtherDateTime, d.notice_OtherDate],
+    };
+    const serviceMethodDate = serviceMethodDates[this.notice_ServiceMethod ?? '']?.find(Boolean);
+    if (serviceMethodDate) {
+      return serviceMethodDate.slice(0, 10);
+    }
+
     const populatedNoticeField = [
       this.notice_PostedDate,
       this.notice_DeliveredDate,

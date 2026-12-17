@@ -106,8 +106,10 @@ describe('make an order: sent for review', () => {
     expect(confirmation.location).toBe(MANAGE_CASE_URL);
   });
 
-  it('does not exist while the make order feature flag is off', async () => {
+  it('returns staff to the case while the make order feature flag is off', async () => {
     app = await bootApp({ makeOrderEnabled: false });
-    expect((await app.get(SENT_FOR_REVIEW)).status).toBe(404);
+    const response = await app.get(SENT_FOR_REVIEW);
+    expect(response.status).toBe(303);
+    expect(response.location).toBe(MANAGE_CASE_URL);
   });
 });

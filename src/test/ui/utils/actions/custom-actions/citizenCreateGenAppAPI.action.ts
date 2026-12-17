@@ -3,6 +3,7 @@ import { Page } from '@playwright/test';
 import Axios from 'axios';
 
 import { citizenCreateGenAppApiData, citizenCreateGenAppEventTokenApiData } from '../../../data/api-data';
+import { withUploadedTestDocuments } from '../../common/uploadDocument.utils';
 import { IAction, actionData, actionRecord } from '../../interfaces';
 
 export class CitizenCreateGenAppAPIAction implements IAction {
@@ -22,8 +23,9 @@ export class CitizenCreateGenAppAPIAction implements IAction {
     const GENAPP_EVENT_TOKEN = (
       await citizenCreateGenAppApi.get(citizenCreateGenAppEventTokenApiData.citizenCreateGenAppApiEndPoint())
     ).data.token;
-    const citizenCreateGenAppPayloadData =
-      typeof caseData === 'object' && 'data' in caseData ? caseData.data : caseData;
+    const citizenCreateGenAppPayloadData = await withUploadedTestDocuments(
+      typeof caseData === 'object' && 'data' in caseData ? caseData.data : caseData
+    );
     // create config instance (defaults to ADJOURN if nothing passed)
 
     const genAppApiConfig = citizenCreateGenAppApiData();

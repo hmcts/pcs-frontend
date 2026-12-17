@@ -1,3 +1,4 @@
+import { renderHtml } from '@hmcts-cft/docweave';
 import { DateTime } from 'luxon';
 
 import {
@@ -9,6 +10,7 @@ import {
   futureDate,
   openPage,
   recordAttendance,
+  selectTab,
   submittedOrders,
   typeDate,
   workingDate,
@@ -18,11 +20,11 @@ const PAGE = `/case/${CASE_REFERENCE}/make-order`;
 const REVIEW = `/case/${CASE_REFERENCE}/confirm-order-review`;
 
 const OWN_INITIATIVE =
-  "As this order was made on the Court's own initiative, any party affected by the order may apply to set aside, " +
+  "As this order was made of the Court's own initiative, any party affected by the order may apply to set aside, " +
   'vary, or stay the order. Any such application must be made by 4pm on';
 const WITHOUT_NOTICE =
-  'If you were not notified of the application before this order was made, you may apply to set aside, vary, or ' +
-  'stay the order. Any such application must be made by 4pm on';
+  'If you were not notified of the application or the order was made without a hearing, you may apply to set ' +
+  'aside, vary, or stay the order. Any such application must be made by 4pm on';
 
 const APPLICATION = {
   id: 'gen-app-1',
@@ -168,6 +170,29 @@ describe("make an order: made on the court's own initiative or without notice", 
     expect((await app.post(`${PAGE}?genAppId=gen-app-1`, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
   });
 
+  it('numbers the statement as the last clause, after any decision on an application', async () => {
+    app = await bootApp({ application: APPLICATION });
+    const page = await openPage((await app.get(`${PAGE}?genAppId=gen-app-1`)).text);
+    /** The number the statement has in the order's HTML, where it is the one clause of the last list. */
+    const statementNumber = (): number => {
+      const order = document.createElement('div');
+      order.innerHTML = renderHtml(JSON.parse(control<HTMLTextAreaElement>('#order-document').value));
+      const last = order.lastElementChild as HTMLOListElement;
+      expect(last.children).toHaveLength(1);
+      expect(last.textContent).toMatch(/^(As this order was made|If you were not notified)/);
+      return last.start;
+    };
+    expect(page.documentText()).toContain(WITHOUT_NOTICE);
+    expect(statementNumber()).toBe(1);
+    check('app-gen-app-1-decision', 'dismiss');
+    expect(statementNumber()).toBe(2);
+    check('claim-order', 'yes');
+    selectTab('tab-strike-out');
+    check('strike-claim-outcome', 'dismissed');
+    check('order-notice', 'own-initiative');
+    expect(statementNumber()).toBe(3);
+  });
+
   it('offers the default date, not one kept from before, on a draft saved with neither', async () => {
     // A draft saved by an earlier page, which kept dates for choices not made.
     app = await bootApp({
@@ -224,6 +249,29 @@ describe("make an order: made on the court's own initiative or without notice", 
     check('order-notice', 'without-notice');
     control<HTMLButtonElement>('#without-notice-by-pills [data-date-pill-days="14"]').click();
     expect(dateValues('without-notice-by')).toEqual(Object.values(workingDate(14)));
+  });
+
+  it('lets the judge edit the statement, keeping only its date as the form gives it', async () => {
+    app = await bootApp();
+    const page = await openPage((await app.get(PAGE)).text);
+    check('order-notice', 'own-initiative');
+    const due = workingDate(10);
+    const clause = [...document.querySelectorAll('#order-editor .ProseMirror > ol > li p')].at(-1)!;
+    const wording = [...clause.childNodes].find(node => node.nodeType === Node.TEXT_NODE);
+    expect(wording?.textContent).toBe(`${OWN_INITIATIVE} `);
+
+    // As typing does, this changes the text on the page, which the editor then reads.
+    wording!.textContent = wording!.textContent!.replace('any party', 'any other party');
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(page.documentText().split('\n').at(-1)).toBe(
+      `${OWN_INITIATIVE.replace('any party', 'any other party')} ${shown(due)}.`
+    );
+
+    const later = futureDate(30);
+    typeDate('own-initiative-by', later.day, later.month, later.year);
+    expect(page.documentText().split('\n').at(-1)).toBe(
+      `${OWN_INITIATIVE.replace('any party', 'any other party')} ${shown(later)}.`
+    );
   });
 
   it('leaves a date the judge cleared blank when it asks for one, rather than fill it in again', async () => {
@@ -286,6 +334,51 @@ describe("make an order: made on the court's own initiative or without notice", 
     const notIssued = await app.post(`${REVIEW}/review`, review.body('ISSUE'));
     expect(notIssued.status).toBe(400);
     expect(notIssued.text).toContain('must be today or in the future. Return the order to the Judge with a query.');
+  });
+
+  it('moves to neither when the judge chooses a hearing on a page opened without one, until they answer it', async () => {
+    const LATER_HEARING = { id: 2, date: '2026-11-20T14:00:00' };
+    app = await bootApp({ hearing: null, hearings: [LATER_HEARING] });
+    const page = await openPage((await app.get(PAGE)).text);
+    expect(control('[name="order-notice"]:checked').value).toBe('own-initiative');
+
+    check('made-at', '2');
+    expect(control('[name="order-notice"]:checked').value).toBe('none');
+    expect(page.orderText()).not.toContain('set aside');
+
+    check('made-at', 'without-hearing');
+    expect(control('[name="order-notice"]:checked').value).toBe('own-initiative');
+
+    // Once the judge has answered, their answer stays whatever they choose for when the order is made.
+    check('order-notice', 'without-notice');
+    check('made-at', '2');
+    expect(control('[name="order-notice"]:checked').value).toBe('without-notice');
+    expect(page.orderText().split('\n').at(-1)).toContain(WITHOUT_NOTICE);
+  });
+
+  it('keeps the answer filled in once the judge gives its date, when they then choose a hearing', async () => {
+    const LATER_HEARING = { id: 2, date: '2026-11-20T14:00:00' };
+    app = await bootApp({ hearing: null, hearings: [LATER_HEARING] });
+    await openPage((await app.get(PAGE)).text);
+    expect(control('[name="order-notice"]:checked').value).toBe('own-initiative');
+
+    const due = futureDate(25);
+    typeDate('own-initiative-by', due.day, due.month, due.year);
+    check('made-at', '2');
+    expect(control('[name="order-notice"]:checked').value).toBe('own-initiative');
+    expect(control('[name="own-initiative-by-day"]').value).toBe(due.day);
+  });
+
+  it('keeps the answer saved on a draft when the judge chooses a hearing', async () => {
+    const LATER_HEARING = { id: 2, date: '2026-11-20T14:00:00' };
+    app = await bootApp({
+      hearing: null,
+      hearings: [LATER_HEARING],
+      order: { formData: { 'order-notice': 'own-initiative' } },
+    });
+    await openPage((await app.get(PAGE)).text);
+    check('made-at', '2');
+    expect(control('[name="order-notice"]:checked').value).toBe('own-initiative');
   });
 
   it('starts with the answer the judges agreed for how the order is made', async () => {

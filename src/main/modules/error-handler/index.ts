@@ -27,20 +27,29 @@ function getErrorTranslationFunction(req: Request, lang: AllowedLang): TFunction
 }
 
 export function createNotFoundHandler(): (req: Request, res: Response, next: NextFunction) => void {
-  return (req: Request, res: Response, next: NextFunction) => {
+  return (_req: Request, res: Response, next: NextFunction) => {
     if (!res.headersSent && !(res as { writableEnded?: boolean }).writableEnded) {
-      const url = req.originalUrl || 'Unknown URL';
-      // Skip logging for common browser/dev tools requests that generate harmless 404s
-      const shouldSkipLogging = url.startsWith('/.well-known/') || url.startsWith('/favicon.ico');
-
-      if (!shouldSkipLogging) {
-        logger.error('Page not found', url);
-      }
+      // Logged once, by the error handler.
       next(new HTTPError('Page not found', 404));
     } else {
       next();
     }
   };
+}
+
+/**
+ * Only server faults are errors. A 404 is usually a scanner or a mistyped address, so it is logged at info, which stays
+ * out of App Insights. Other client errors are warnings, without a stack.
+ */
+function logRequestFailure(err: Error, req: Request, status: number): void {
+  const details = { errorMessage: err.message, method: req.method, status, url: req.originalUrl || 'Unknown URL' };
+  if (status >= 500) {
+    logger.error('Request failed', { ...details, stack: err.stack });
+  } else if (status === 404) {
+    logger.info('Request failed', details);
+  } else {
+    logger.warn('Request failed', details);
+  }
 }
 
 export function createErrorHandler(env: string): (err: Error, req: Request, res: Response, next: NextFunction) => void {
@@ -56,19 +65,7 @@ export function createErrorHandler(env: string): (err: Error, req: Request, res:
         : new HTTPError(err.message || 'Internal server error', (err as HTTPError).status || 500);
     const status = httpError.status || 500;
 
-    // Skip logging for common browser/dev tools requests that generate harmless 404s
-    const url = req.originalUrl || 'Unknown URL';
-    const shouldSkipLogging = status === 404 && (url.startsWith('/.well-known/') || url.startsWith('/favicon.ico'));
-
-    if (!shouldSkipLogging) {
-      logger.error('Request failed', {
-        errorMessage: err.message,
-        stack: err.stack,
-        method: req.method,
-        status,
-        url,
-      });
-    }
+    logRequestFailure(err, req, status);
 
     const lang = getRequestLanguage(req);
     const t = getErrorTranslationFunction(req, lang);
