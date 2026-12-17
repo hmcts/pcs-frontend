@@ -1300,9 +1300,9 @@ export const claimMappings: Record<string, StepMapping> = {
           delete grounds.rentArrearsGrounds;
         }
         grounds.otherGrounds = [...listed, ...(ticked.includes(OTHER_GROUND) ? [OTHER_GROUND] : [])] as OtherGround[];
-        if (rentArrears.length) {
+        if (rentArrears.length && !isSaveForLater(body)) {
           grounds.hasOtherGrounds = grounds.otherGrounds.length ? 'YES' : 'NO';
-        } else {
+        } else if (!rentArrears.length) {
           delete grounds.hasOtherGrounds;
         }
         grounds.otherGroundsDetails = ticked.includes(OTHER_GROUND) ? otherGroundsDetailsOf(body) : undefined;

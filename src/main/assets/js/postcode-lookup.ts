@@ -516,9 +516,13 @@ export function initPostcodeLookup(): void {
     if (!form) {
       return;
     }
-    // Save for later keeps whatever was entered without checking it, so an unchosen address must not stop it.
+    // Make a claim's Save for later leaves an unchosen address unanswered, so the choice must not stop it there.
     const submitter = (evt as SubmitEvent).submitter as HTMLButtonElement | null | undefined;
-    if (submitter?.name === 'action' && submitter.value === 'saveForLater') {
+    if (
+      submitter?.name === 'action' &&
+      submitter.value === 'saveForLater' &&
+      window.location.pathname.includes('/make-a-claim/')
+    ) {
       return;
     }
 

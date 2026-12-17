@@ -947,7 +947,8 @@ describe('initPostcodeLookup', () => {
   });
 
   describe('Form submission validation', () => {
-    it('lets Save for later through when addresses were found but none selected', () => {
+    const submitWithSaveForLater = (path: string): jest.Mock => {
+      window.history.pushState({}, '', path);
       document.body.innerHTML = `
         <form id="testForm">
           ${buildErrorSummary()}
@@ -968,8 +969,18 @@ describe('initPostcodeLookup', () => {
         value: document.querySelector('button[value="saveForLater"]'),
       });
       (document.getElementById('testForm') as HTMLFormElement).dispatchEvent(submitEvent);
+      window.history.pushState({}, '', '/');
+      return preventDefaultSpy;
+    };
 
-      expect(preventDefaultSpy).not.toHaveBeenCalled();
+    it('lets Save for later through on make a claim when addresses were found but none selected', () => {
+      expect(submitWithSaveForLater('/case/1234567812345678/make-a-claim/claimant-address')).not.toHaveBeenCalled();
+    });
+
+    it('still asks for an address on Save for later outside make a claim', () => {
+      expect(
+        submitWithSaveForLater('/case/1234567812345678/respond-to-claim/correspondence-address')
+      ).toHaveBeenCalled();
     });
 
     it('prevents submission when addresses found but none selected', () => {

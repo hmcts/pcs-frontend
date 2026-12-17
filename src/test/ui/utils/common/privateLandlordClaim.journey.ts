@@ -77,7 +77,6 @@ export async function expectTaskStatus(page: Page, task: string, status: string)
   await expect(item.locator('.govuk-task-list__status')).toHaveText(status);
 }
 
-/** From the public start page to signing in, the journey every claimant begins with. */
 /** Opens the start page and signs in for the first question, whether the claim is against trespassers. */
 export async function startAndSignIn(page: Page, startUrl: string): Promise<void> {
   await page.goto(startUrl);
@@ -364,7 +363,6 @@ async function completeGrounds(page: Page, otherGrounds: OtherGroundReasons = []
   await expectTaskStatus(page, 'About the tenancy and your grounds for possession', 'Done');
 }
 
-/** The served date is asked only under the method the notice was served by, then the arrears at that time. */
 /** In Wales the notice served is typed in, for example Form RHW20, instead of chosen. */
 export async function completeNotice(page: Page, wales = false): Promise<void> {
   await openTask(page, 'About the notice you served');
