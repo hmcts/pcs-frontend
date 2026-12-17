@@ -1,0 +1,10 @@
+{
+  "pageTitle": "Are you sure you do not want to answer these questions?",
+  "heading": "Are you sure you do not want to answer these questions?",
+  "paragraphs": [
+    "You’ve already provided some information about the support you need from the court.",
+    "If you continue, your previous answers will be deleted."
+  ],
+  "continueButton": "Continue",
+  "goBack": "Go back"
+}

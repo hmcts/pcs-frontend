@@ -30,7 +30,9 @@ import {
   isOtherTenancy,
   isRegulatedTenancy,
   isWalesClaim,
+  mustApplyForHelpWithFees,
   needsGroundReasons,
+  needsHelpWithFees,
   noticeServed,
   servedWrittenTerms,
   uploadsRentStatement,
@@ -49,9 +51,6 @@ export const MAKE_A_CLAIM_JOURNEY = 'makeAClaim';
 /** The pages the claimant is sent to by a redirect, never as the next page in order. */
 const REACHED_BY_REDIRECT_ONLY = (): boolean => false;
 
-/** The last pages of Check your answers and submit, not built yet: no page leads to them. */
-const NOT_YET_BUILT = (): boolean => false;
-
 export const flowConfig: JourneyFlowConfig = {
   basePath: MAKE_A_CLAIM_ROUTE,
   journeyName: MAKE_A_CLAIM_JOURNEY,
@@ -59,9 +58,23 @@ export const flowConfig: JourneyFlowConfig = {
   useSessionFormData: false,
   eventId: MAKE_A_CLAIM_EVENT_ID,
   sections: makeAClaimSections,
-  nonSectionStepOrder: ['eligible', 'task-list', 'remove-defendant', 'remove-claimant', 'cannot-continue'],
+  nonSectionStepOrder: [
+    'eligible',
+    'task-list',
+    'remove-defendant',
+    'remove-claimant',
+    'cannot-continue',
+    'your-support-error',
+    // Asked before the claim exists; here to correct the claim's answers from check your answers, or to answer them on
+    // a claim started before they were asked first.
+    'do-you-need-help-paying-the-fee',
+    'have-you-already-applied-for-help-with-fees',
+    'you-need-to-apply-for-help-with-your-claim-fee',
+  ],
   hubStepName: 'task-list',
   steps: {
+    'have-you-already-applied-for-help-with-fees': { showCondition: needsHelpWithFees },
+    'you-need-to-apply-for-help-with-your-claim-fee': { showCondition: mustApplyForHelpWithFees },
     'claimant-name': { showCondition: isIndividual },
     'organisation-name': { showCondition: isOrganisation },
     'tenancy-type': { showCondition: isEnglandClaim },
@@ -85,24 +98,20 @@ export const flowConfig: JourneyFlowConfig = {
     'upload-hmo-licence': { showCondition: hasHmoLicenceCopy },
     'wales-documents-cya': { showCondition: isWalesClaim },
     'uploaded-documents': { showCondition: isWalesClaim },
-    'your-support': { showCondition: NOT_YET_BUILT },
-    'equality-and-diversity': { showCondition: NOT_YET_BUILT },
-    'language-used': { showCondition: NOT_YET_BUILT },
-    'check-your-answers': { showCondition: NOT_YET_BUILT },
     'excluded-grounds-claim': { showCondition: isExcludedTenancy },
     'excluded-grounds': { showCondition: hasExcludedGrounds },
-    'excluded-reason': { showCondition: isExcludedTenancy },
+    'excluded-reason': { showCondition: req => isExcludedTenancy(req) && !hasExcludedGrounds(req) },
     'mandatory-documents': { showCondition: isWalesClaim },
     'epc-available': { showCondition: isWalesClaim },
-    'upload-epc': { showCondition: hasWalesDocument('hasEnergyPerformanceCertificate') },
+    'upload-epc': { showCondition: hasWalesDocument('walesDocs_HasEnergyPerformanceCertificate') },
     'epc-served': { showCondition: isWalesClaim },
     'epc-method': { showCondition: walesAnswered('energyPerformanceServed') },
     'gas-safety-available': { showCondition: isWalesClaim },
-    'upload-gas-safety': { showCondition: hasWalesDocument('hasGasSafetyReport') },
+    'upload-gas-safety': { showCondition: hasWalesDocument('walesDocs_HasGasSafetyReport') },
     'gas-safety-served': { showCondition: isWalesClaim },
     'gas-safety-method': { showCondition: walesAnswered('gasSafetyReportServed') },
     'eicr-available': { showCondition: isWalesClaim },
-    'upload-eicr': { showCondition: hasWalesDocument('hasElectricalInstallationConditionReport') },
+    'upload-eicr': { showCondition: hasWalesDocument('walesDocs_HasElectricalInstallationConditionReport') },
     'eicr-served': { showCondition: isWalesClaim },
     'eicr-method': { showCondition: walesAnswered('electricalInstallationServed') },
     'other-tenancy-grounds': { showCondition: isOtherTenancy },
@@ -132,6 +141,8 @@ export const flowConfig: JourneyFlowConfig = {
     'rent-statement-due': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'rent-statement-remove-payment': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'delete-rent-statement': { showCondition: REACHED_BY_REDIRECT_ONLY },
+    'delete-support-requests': { showCondition: REACHED_BY_REDIRECT_ONLY },
+    'your-support-not-changed': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'additional-claimant-type': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'additional-claimant-name': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'additional-claimant-organisation-name': { showCondition: REACHED_BY_REDIRECT_ONLY },
@@ -142,6 +153,7 @@ export const flowConfig: JourneyFlowConfig = {
     'remove-defendant': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'remove-claimant': { showCondition: REACHED_BY_REDIRECT_ONLY },
     'cannot-continue': { showCondition: REACHED_BY_REDIRECT_ONLY },
+    'your-support-error': { showCondition: REACHED_BY_REDIRECT_ONLY },
   },
 };
 

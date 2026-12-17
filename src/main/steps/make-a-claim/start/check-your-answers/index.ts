@@ -3,7 +3,7 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express';
 
 import { formatCcdAddressLines } from '../../../utils/ccdAddress';
 import { addressFromBody } from '../../formValues';
-import { createClaimFromStartAnswers, startAnswersRedirect } from '../createClaim';
+import { createClaimFromStartAnswers, helpWithFeesFromStartAnswers, startAnswersRedirect } from '../createClaim';
 import { MAKE_A_CLAIM_START_ROUTE } from '../flow.config';
 import { offeredCountriesText } from '../propertyCountry';
 import { createStartStep } from '../startStep';
@@ -18,6 +18,8 @@ const QUESTION_STEPS = [
   'property-country',
   'claimant-type',
   'who-is-claiming',
+  'do-you-need-help-paying-the-fee',
+  'have-you-already-applied-for-help-with-fees',
 ] as const;
 
 interface SummaryRow {
@@ -79,6 +81,28 @@ async function summaryRows(req: Request): Promise<SummaryRow[]> {
       option('who-is-claiming', answers['who-is-claiming']?.whoIsClaiming)
     )
   );
+  const helpWithFees = helpWithFeesFromStartAnswers(req);
+  rows.push(
+    row(
+      'do-you-need-help-paying-the-fee',
+      question('do-you-need-help-paying-the-fee'),
+      option('do-you-need-help-paying-the-fee', helpWithFees?.needHwf === 'YES' ? 'yes' : 'no')
+    )
+  );
+  if (helpWithFees?.needHwf === 'YES') {
+    rows.push(
+      row(
+        'have-you-already-applied-for-help-with-fees',
+        question('have-you-already-applied-for-help-with-fees'),
+        option('have-you-already-applied-for-help-with-fees', 'yes')
+      ),
+      row(
+        'have-you-already-applied-for-help-with-fees',
+        own('makeAClaim:summary.labels.hwfReference'),
+        escapeHtml(helpWithFees.hwfReference ?? '')
+      )
+    );
+  }
   return rows;
 }
 

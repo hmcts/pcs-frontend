@@ -27,7 +27,7 @@ export const submitCaseApiDataWales = {
     isClaimantNameCorrect: 'YES',
     claimantNamePossessiveForm: "Possession Claims Solicitor Org's",
 
-    claimantContactEmail: 'pcs-solicitor1@test.com',
+    claimantContactEmail: 'claimant-contact@example.com',
     isCorrectClaimantContactEmail: 'YES',
 
     orgNameFound: 'YES',
@@ -539,12 +539,6 @@ export const submitCaseApiDataWales = {
     walesDocs_HasElectricalInstallationConditionReport: 'NO',
     walesDocs_NoEicrReason: 'test',
     wantToUploadDocuments: 'NO',
-    featureFlags: {
-      release1dot2Enabled: 'YES',
-      release1dot3Enabled: 'YES',
-      caseWorkerEventsEnabled: 'YES',
-      walesMakeAClaimEnabled: 'YES',
-    },
     documentsYouveUploaded: ['WRITTEN_TERMS_OF_OCCUPATION_CONTRACT'],
     applicationWithClaim: 'NO',
     languageUsed: 'WELSH',
@@ -593,7 +587,7 @@ export const submitCaseApiDataWales = {
     },
     claimAgainstTrespassers: 'NO',
     isExemptLandlord: 'NO',
-    claimantContactEmail: 'pcs-solicitor1@test.com',
+    claimantContactEmail: 'claimant-contact@example.com',
     isCorrectClaimantContactEmail: 'YES',
     orgAddressFound: 'Yes',
     organisationAddress: {
@@ -797,12 +791,6 @@ export const submitCaseApiDataWales = {
     walesDocs_HasElectricalInstallationConditionReport: 'NO',
     walesDocs_NoEicrReason: 'test',
     wantToUploadDocuments: 'NO',
-    featureFlags: {
-      release1dot2Enabled: 'YES',
-      release1dot3Enabled: 'YES',
-      caseWorkerEventsEnabled: 'YES',
-      walesMakeAClaimEnabled: 'YES',
-    },
     documentsYouveUploaded: ['WRITTEN_TERMS_OF_OCCUPATION_CONTRACT'],
     applicationWithClaim: 'YES',
     languageUsed: 'WELSH',
@@ -904,12 +892,6 @@ export const submitCaseApiDataWales = {
     walesDocs_HasElectricalInstallationConditionReport: 'NO',
     walesDocs_NoEicrReason: 'test',
     wantToUploadDocuments: 'NO',
-    featureFlags: {
-      release1dot2Enabled: 'YES',
-      release1dot3Enabled: 'YES',
-      caseWorkerEventsEnabled: 'YES',
-      walesMakeAClaimEnabled: 'YES',
-    },
     documentsYouveUploaded: ['DEPOSIT_SCHEME'],
     applicationWithClaim: 'YES',
     languageUsed: 'WELSH',
@@ -1153,12 +1135,6 @@ export const submitCaseApiDataWales = {
         },
       },
     ],
-    featureFlags: {
-      release1dot2Enabled: 'YES',
-      release1dot3Enabled: 'YES',
-      caseWorkerEventsEnabled: 'YES',
-      walesMakeAClaimEnabled: 'YES',
-    },
     applicationWithClaim: 'YES',
     documentsYouveUploaded: [
       'WRITTEN_TERMS_OF_OCCUPATION_CONTRACT',

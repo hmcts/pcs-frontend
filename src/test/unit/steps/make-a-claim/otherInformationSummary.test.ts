@@ -28,9 +28,7 @@ const file = (name: string) => ({
 
 describe('the upload documents card', () => {
   it('lists the files uploaded, with a Change link to the upload files page', () => {
-    const card = uploadDocumentsCard(
-      request({ otherInformation: { otherDocuments: [file('a.pdf'), file('b.docx')] } })
-    );
+    const card = uploadDocumentsCard(request({ otherDocuments: [file('a.pdf'), file('b.docx')] }));
     expect(card.id).toBe('uploadDocuments');
     expect(card.rows).toHaveLength(1);
     expect(card.rows[0].key.text).toBe('summary.labels.otherDocuments');
@@ -40,7 +38,8 @@ describe('the upload documents card', () => {
 
   it('adds the documents ticked for a property in Wales only', () => {
     const answers = {
-      otherInformation: { otherDocuments: [], uploadedDocumentChecklist: ['DEPOSIT_SCHEME' as const] },
+      otherDocuments: [],
+      documentsYouveUploaded: ['DEPOSIT_SCHEME' as const],
     };
     expect(uploadDocumentsCard(request(answers)).rows).toHaveLength(1);
     const wales = uploadDocumentsCard(request({ ...WALES, ...answers }));
@@ -54,11 +53,12 @@ describe('the upload documents card', () => {
 
 describe('the other information card', () => {
   it('shows Yes with the details, and the general application answer', () => {
-    const card = uploadedAnswers({
-      hasOtherReasons: 'YES',
-      otherReasonsDetail: 'The tenant sublet',
-      generalApplicationIntent: 'NO',
-    });
+    const card = otherInformationCard(
+      request({
+        additionalReasonsForPossession: { hasReasons: 'YES', reasons: 'The tenant sublet' },
+        applicationWithClaim: 'NO',
+      })
+    );
     expect(card.rows.map(row => row.key.text)).toEqual([
       'summary.labels.hasOtherReasons',
       'summary.labels.generalApplicationIntent',
@@ -68,12 +68,8 @@ describe('the other information card', () => {
   });
 
   it('shows No on its own, and Not answered for a question not yet answered', () => {
-    const card = uploadedAnswers({ hasOtherReasons: 'NO' });
+    const card = otherInformationCard(request({ additionalReasonsForPossession: { hasReasons: 'NO' } }));
     expect(card.rows[0].value.text).toBe('options.no');
     expect(card.rows[1].value.text).toBe('summary.notAnswered');
   });
 });
-
-function uploadedAnswers(otherInformation: NonNullable<CitizenPossessionClaim['otherInformation']>) {
-  return otherInformationCard(request({ otherInformation }));
-}

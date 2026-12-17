@@ -6,20 +6,22 @@ import {
   PROPERTY_INELIGIBLE_URL,
   PROPERTY_NO_COURT_URL,
 } from '../../../constants/makeAClaimRoutes';
+import { isHwfReferenceFormat, normaliseHwfReference } from '../../utils/helpWithFeesFields';
 import { getUserToken } from '../../utils/userRole';
 import { flowConfig } from '../flow.config';
 import { addressFromBody } from '../formValues';
 
-import { MAKE_A_CLAIM_START_ROUTE } from './flow.config';
+import { HAVE_YOU_APPLIED_URL, MAKE_A_CLAIM_START_ROUTE } from './flow.config';
 
 import { clearFormData, getAllFormData } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
 import { ccdCaseService } from '@services/ccdCaseService';
-import type { LegislativeCountry } from '@services/citizenPossessionClaim.interface';
+import type { CitizenPossessionClaim, LegislativeCountry } from '@services/citizenPossessionClaim.interface';
 
 export { CHECK_YOUR_ANSWERS_URL, PROPERTY_INELIGIBLE_URL, PROPERTY_NO_COURT_URL };
 export const PROPERTY_COUNTRY_URL = `${MAKE_A_CLAIM_START_ROUTE}/property-country`;
 export const CLAIMANT_TYPE_URL = `${MAKE_A_CLAIM_START_ROUTE}/claimant-type`;
+export const NEED_HELP_WITH_FEES_URL = `${MAKE_A_CLAIM_START_ROUTE}/do-you-need-help-paying-the-fee`;
 
 const eligibleUrl = (caseReference: string) => getStepUrl('eligible', flowConfig, caseReference);
 
@@ -39,8 +41,26 @@ export function refusedClaimRedirect(error: unknown): string | undefined {
 }
 
 /**
- * Where to send a claimant whose answers do not make them eligible to make a claim: back to the start. Undefined
- * when the claim can be created.
+ * The Help with Fees answers given before the claim exists, as the claim keeps them, or undefined until they let the
+ * claim go ahead: not needing help, or having applied with a reference in the Help with Fees format.
+ */
+export function helpWithFeesFromStartAnswers(req: Request): CitizenPossessionClaim['helpWithFees'] {
+  const answers = getAllFormData(req);
+  const needed = answers['do-you-need-help-paying-the-fee']?.helpWithFeesNeeded;
+  if (needed === 'no') {
+    return { needHwf: 'NO' };
+  }
+  const applied = answers['have-you-already-applied-for-help-with-fees'] ?? {};
+  const reference = String(applied['alreadyAppliedForHwf.hwfReference'] ?? '');
+  if (needed !== 'yes' || applied.alreadyAppliedForHwf !== 'yes' || !isHwfReferenceFormat(reference)) {
+    return undefined;
+  }
+  return { needHwf: 'YES', appliedForHwf: 'YES', hwfReference: normaliseHwfReference(reference) };
+}
+
+/**
+ * Where to send a claimant whose answers do not let the claim be created: back to the start when they are not
+ * eligible, or to the Help with Fees question still to answer. Undefined when the claim can be created.
  */
 export function startAnswersRedirect(req: Request): string | undefined {
   const answers = getAllFormData(req);
@@ -52,20 +72,26 @@ export function startAnswersRedirect(req: Request): string | undefined {
   ) {
     return MAKE_A_CLAIM_START_ROUTE;
   }
+  if (!helpWithFeesFromStartAnswers(req)) {
+    return answers['do-you-need-help-paying-the-fee']?.helpWithFeesNeeded === 'yes'
+      ? HAVE_YOU_APPLIED_URL
+      : NEED_HELP_WITH_FEES_URL;
+  }
   return undefined;
 }
 
 /**
  * Creates the claim from the answers given before it existed, which pcs-api keeps as the claim's first draft,
- * and gives the page to continue on. Answers that do not make the claimant eligible start them again.
+ * and gives the page to continue on. Answers that do not let the claim be created go back to where they are put right.
  */
 export async function createClaimFromStartAnswers(req: Request): Promise<string> {
   const answers = getAllFormData(req);
   const propertyAddress = addressFromBody(answers['property-address'] ?? {}, 'property');
   const legislativeCountry = answers['property-country']?.legislativeCountry as LegislativeCountry | undefined;
-  const ineligible = startAnswersRedirect(req);
-  if (ineligible || !propertyAddress) {
-    return ineligible ?? MAKE_A_CLAIM_START_ROUTE;
+  const helpWithFees = helpWithFeesFromStartAnswers(req);
+  const unanswered = startAnswersRedirect(req);
+  if (unanswered || !propertyAddress || !helpWithFees) {
+    return unanswered ?? MAKE_A_CLAIM_START_ROUTE;
   }
 
   try {
@@ -78,6 +104,7 @@ export async function createClaimFromStartAnswers(req: Request): Promise<string>
           whoIsClaiming: 'MYSELF',
           ...(legislativeCountry === 'England' || legislativeCountry === 'Wales' ? { legislativeCountry } : {}),
         },
+        helpWithFees,
       },
     });
     // The answers now belong to the claim, so going back to check them can't create a second one.

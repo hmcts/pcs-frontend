@@ -21,6 +21,9 @@ const CASE = '1777027600017761';
 const journeyPaths = [
   ...Object.values(startStepRegistry).map(step => step.url),
   ...Object.values(stepRegistry).map(step => step.url.replace(':caseReference', CASE)),
+  `/case/${CASE}/pay-claim-fee`,
+  `/case/${CASE}/pay-claim-fee/start`,
+  `/case/${CASE}/claim-submitted`,
 ];
 
 function run(path: string, roles: string[] = ['citizen']) {
