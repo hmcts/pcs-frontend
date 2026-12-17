@@ -55,6 +55,8 @@ export interface OrderCaseContext {
   hearings: { id: number; date: string; orders?: MadeOrder[] }[];
   /** The court managing the case, as an order names where the judge sits. */
   court: string;
+  /** The case's latest issued order whose document is on the case; none from a pcs-api that does not send it. */
+  lastOrder?: MadeOrder | null;
 }
 
 export interface OrderCaseBundle {

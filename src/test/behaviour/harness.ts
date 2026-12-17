@@ -349,6 +349,8 @@ export async function bootApp(
     hearing?: Record<string, unknown> | null;
     /** The case bundle pcs-api gives a judge, once the case has one. */
     caseBundle?: Record<string, unknown>;
+    /** The case's last issued order pcs-api gives, once its document is on the case. */
+    lastOrder?: Record<string, unknown>;
     /** The case's hearings, over the one the order is made at, which the judge can choose to make it at. */
     hearings?: (Record<string, unknown> & { id: number; date: string })[];
     /** The judge pcs-api names the order made by, over the default, or null when it names none. */
@@ -393,6 +395,9 @@ export async function bootApp(
   }
   if (options.caseBundle) {
     envelope.caseContext.caseBundle = options.caseBundle;
+  }
+  if (options.lastOrder) {
+    envelope.caseContext.lastOrder = options.lastOrder;
   }
   if (options.hearing !== undefined) {
     envelope.hearing = options.hearing && { ...envelope.hearing, ...options.hearing };

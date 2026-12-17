@@ -35,8 +35,6 @@ const UNTRANSLATED_ALLOWLIST = new Set([
   // Private landlord make a claim upload limits, awaiting the Welsh Language Unit
   'common.json::errors.documentUpload.fileEmptyOrDamaged',
   'common.json::errors.documentUpload.restrictedFileTooLarge',
-  // An upload from a page the claim no longer asks for (HDPI-10495)
-  'common.json::errors.documentUpload.uploadNotAsked',
 
   // Private landlord claimant account page, behind private-landlord-make-a-claim-enabled
   'claimList.json::claimantHeading',
@@ -348,6 +346,9 @@ const UNTRANSLATED_ALLOWLIST = new Set([
   'makeAnApplication/chooseAnApplication.json::caption_r2',
   'makeAnApplication/chooseAnApplication.json::heading_r2',
   'makeAnApplication/chooseAnApplication.json::errors.typeOfApplication_r2',
+
+  // An upload from a page the claim no longer asks for (HDPI-10495), awaiting the Welsh Language Unit
+  'common.json::errors.documentUpload.uploadNotAsked',
 ]);
 
 /**
