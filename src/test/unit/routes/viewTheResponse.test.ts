@@ -13,11 +13,6 @@ import type { CcdCaseData, CcdDefendantResponses } from '@services/ccdCase.inter
 import { ccdCaseService } from '@services/ccdCaseService';
 import { RELEASE_1_4_ENABLED } from '@utils/featureFlags';
 import { getLaunchDarklyFlag } from '@utils/getLaunchDarklyFlag';
-import { isRespondToClaimEnabledForRelease } from '@utils/isRespondToClaimEnabledForUser';
-
-const mockIsRespondToClaimEnabledForRelease = isRespondToClaimEnabledForRelease as jest.MockedFunction<
-  typeof isRespondToClaimEnabledForRelease
->;
 
 jest.mock('../../../main/middleware', () => ({
   oidcMiddleware: jest.fn((req, res, next) => next()),
@@ -98,10 +93,6 @@ jest.mock('@services/ccdCaseService', () => ({
   ccdCaseService: {
     getCaseById: jest.fn(),
   },
-}));
-
-jest.mock('@utils/isRespondToClaimEnabledForUser', () => ({
-  isRespondToClaimEnabledForRelease: jest.fn(),
 }));
 
 function buildComprehensiveCaseData(): CcdCaseData {
@@ -319,7 +310,6 @@ describe('viewTheResponse route', () => {
       get: jest.fn(),
     } as unknown as Application;
     (getLaunchDarklyFlag as jest.Mock).mockResolvedValue(true);
-    mockIsRespondToClaimEnabledForRelease.mockResolvedValue(true);
   });
 
   afterEach(() => {
@@ -837,7 +827,7 @@ describe('viewTheResponse route', () => {
   });
 
   it('should show persons unknown when additional defendant name is redacted with no name fields', async () => {
-    mockIsRespondToClaimEnabledForRelease.mockResolvedValue(false);
+    (getLaunchDarklyFlag as jest.Mock).mockResolvedValue(false);
     mockCaseById({
       propertyAddress: {
         AddressLine1: 'Clapping Gate',
@@ -883,7 +873,7 @@ describe('viewTheResponse route', () => {
   });
 
   it('should show persons unknown for additional defendants when name is not known', async () => {
-    mockIsRespondToClaimEnabledForRelease.mockResolvedValue(false);
+    (getLaunchDarklyFlag as jest.Mock).mockResolvedValue(false);
     mockCaseById({
       possessionClaimResponse: {
         currentDefendantPartyId: 'def-1',
@@ -923,7 +913,7 @@ describe('viewTheResponse route', () => {
   });
 
   it('should show other co-defendants as additional defendant sections when viewer is not defendant 1 on the claim', async () => {
-    mockIsRespondToClaimEnabledForRelease.mockResolvedValue(false);
+    (getLaunchDarklyFlag as jest.Mock).mockResolvedValue(false);
     mockCaseById({
       possessionClaimResponse: {
         currentDefendantPartyId: 'def-2',
@@ -963,7 +953,7 @@ describe('viewTheResponse route', () => {
   });
 
   it('should omit the viewing defendant from additional defendant sections', async () => {
-    mockIsRespondToClaimEnabledForRelease.mockResolvedValue(false);
+    (getLaunchDarklyFlag as jest.Mock).mockResolvedValue(false);
     mockCaseById({
       possessionClaimResponse: {
         currentDefendantPartyId: 'def-1',
@@ -1595,7 +1585,7 @@ describe('viewTheResponse route', () => {
     expect(renderArgs.responsePdfUrl).toBeUndefined();
   });
   it('should format every date in Welsh when the request language is cy', async () => {
-    mockIsRespondToClaimEnabledForRelease.mockResolvedValue(false);
+    (getLaunchDarklyFlag as jest.Mock).mockResolvedValue(false);
     (getRequestLanguage as jest.Mock).mockReturnValueOnce('cy');
     mockCaseById(buildComprehensiveCaseData());
 
@@ -1733,8 +1723,8 @@ describe('viewTheResponse route', () => {
     expect(renderArgs.defendant1Details.sectionTitle).toBe('Defendant 2 details');
   });
 
-  it('should fall back to the legacy defendant title when the release flag is off', async () => {
-    mockIsRespondToClaimEnabledForRelease.mockResolvedValue(false);
+  it('should fall back to the legacy defendant title when release 1.4 is off', async () => {
+    (getLaunchDarklyFlag as jest.Mock).mockResolvedValue(false);
 
     const renderArgs = await renderResponse({
       dateSubmitted: '2026-02-01',
