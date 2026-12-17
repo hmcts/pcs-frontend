@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 
-import { HTTPError } from '../../../../main/HttpError';
+import { HTTPError, UploadNotAskedError } from '../../../../main/HttpError';
 import { ccdCaseService } from '../../../../main/services/ccdCaseService';
 import type { CitizenPossessionClaim } from '../../../../main/services/citizenPossessionClaim.interface';
 import {
@@ -101,7 +101,7 @@ describe('an upload page that no longer applies (HDPI-10495)', () => {
     const saving = noticeStorage.save(request, [{ id: 'doc-1', value: { document: DOCUMENT } }]);
 
     await expect(saving).rejects.toBeInstanceOf(HTTPError);
-    await expect(saving).rejects.toMatchObject({ status: 409 });
+    await expect(saving).rejects.toBeInstanceOf(UploadNotAskedError);
     expect(service.updateDraft).not.toHaveBeenCalled();
   });
 

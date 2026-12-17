@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 import { cloneDeep } from 'lodash';
 
-import { HTTPError } from '../../HttpError';
+import { HTTPError, UploadNotAskedError } from '../../HttpError';
 import { getUserToken } from '../utils/userRole';
 
 import { MAKE_A_CLAIM_EVENT_ID, normaliseClaim, readClaim, saveClaimDraftForCase } from './claimDraft';
@@ -80,7 +80,7 @@ export function claimDocumentStorage(
       const { caseId, claim: saved } = await freshClaim(req);
       if (documents.length > 0 && !uploadPageApplies(saved, get, set)) {
         // Saving would report the upload as done and then drop it: the page no longer applies to the claim.
-        throw new HTTPError('The upload page no longer applies to the claim', 409);
+        throw new UploadNotAskedError();
       }
       const claim = cloneDeep(saved);
       set(claim, toClaimDocuments(documents));
