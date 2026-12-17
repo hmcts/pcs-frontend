@@ -18,14 +18,14 @@ export const step: StepDefinition = createMakeAClaimStep({
   fields: [],
   redirectWhen: req => {
     const rowIndex = rentStatementRowOf(req, readClaim(req));
-    return rowIndex === undefined || !readClaim(req).rentArrears?.rentHistoryTable?.[rowIndex]?.value.amountPaid
+    return rowIndex === undefined || !readClaim(req).rentStatement?.rentHistoryTable?.[rowIndex]?.value.amountPaid
       ? rentStatementUrl(req)
       : undefined;
   },
   extendGetContent: req => {
     const t = getTranslationFunction(req);
     const rowIndex = rentStatementRowOf(req, readClaim(req));
-    const row = rowIndex === undefined ? undefined : readClaim(req).rentArrears?.rentHistoryTable?.[rowIndex]?.value;
+    const row = rowIndex === undefined ? undefined : readClaim(req).rentStatement?.rentHistoryTable?.[rowIndex]?.value;
     return {
       hiddenFields: [
         { name: 'removePeriod', value: row?.periodStart ?? '' },

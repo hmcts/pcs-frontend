@@ -33,9 +33,20 @@ const UNTRANSLATED_ALLOWLIST = new Set([
   'respondToClaim/legalrep/tenancyTypeDetails.json::tenancyTypeOther',
 
   // Private landlord make a claim upload limits, awaiting the Welsh Language Unit
-  'common.json::errors.documentUpload.restrictedFileType',
+  'common.json::errors.documentUpload.fileEmptyOrDamaged',
   'common.json::errors.documentUpload.restrictedFileTooLarge',
 
+  // Private landlord claimant account page, behind private-landlord-make-a-claim-enabled
+  'claimList.json::claimantHeading',
+  'claimList.json::claimsMade.heading',
+  'claimList.json::claimsMade.claimState',
+  'claimList.json::claimsMade.claimNumber',
+  'claimList.json::claimsMade.draftClaim',
+  'claimList.json::claimsMade.submittedClaim',
+  'claimList.json::claimsMade.noClaims',
+  'claimList.json::claimsMade.makeAClaim',
+  'claimList.json::claimsMade.unpaidClaim',
+  'claimList.json::claimsMade.unavailable',
   // HDPI-1234: Awaiting approved Welsh translation.
   'viewTheResponse.json::defendant.smsMobileNumber',
 
@@ -475,6 +486,8 @@ const AWAITING_TRANSLATION = new Set<string>([
   'makeAClaim/rentSummary.json',
   'makeAClaim/rentStatementDue.json',
   'makeAClaim/rentStatementRemovePayment.json',
+  'makeAClaim/deleteRentStatement.json',
+  'makeAClaim/deleteSupportRequests.json',
   'makeAClaim/arrearsAtNotice.json',
   'makeAClaim/currentArrears.json',
   'makeAClaim/arrearsProof.json',
@@ -485,7 +498,26 @@ const AWAITING_TRANSLATION = new Set<string>([
   'makeAClaim/moneyJudgment.json',
   'makeAClaim/recoverySteps.json',
   'makeAClaim/arrearsCya.json',
+  'makeAClaim/circumstances.json',
+  'makeAClaim/defendantCircumstances.json',
+  'makeAClaim/claimantCircumstances.json',
+  'makeAClaim/situationCya.json',
   'makeAClaim/claimantCya.json',
+  'makeAClaim/otherInformation.json',
+  'makeAClaim/uploadOtherDocuments.json',
+  'makeAClaim/otherReasons.json',
+  'makeAClaim/generalApplication.json',
+  'makeAClaim/yourSupport.json',
+  'makeAClaim/yourSupportError.json',
+  'makeAClaim/equalityAndDiversity.json',
+  'makeAClaim/languageUsed.json',
+  'makeAClaim/checkYourAnswers.json',
+  // Private landlord make a claim, Help with fees for the claim fee: where the general application's Welsh says the
+  // same it is copied, the rest awaits the Welsh Language Unit
+  'makeAClaim/doYouNeedHelpPayingTheFee.json',
+  'makeAClaim/haveYouAlreadyAppliedForHelpWithFees.json',
+  'makeAClaim/youNeedToApplyForHelpWithYourClaimFee.json',
+  'claimantDashboard.json',
 ]);
 
 type Json = string | number | boolean | null | Json[] | { [k: string]: Json };

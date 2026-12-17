@@ -30,7 +30,7 @@ import type {
   TranslationKeys,
 } from '@modules/steps/formBuilder/formFieldConfig.interface';
 import type { JourneyFlowConfig } from '@modules/steps/stepFlow.interface';
-import { getDashboardUrl } from '@routes/dashboard';
+import { caseDashboardUrl } from '@utils/caseDashboardUrl';
 import { buildManageCaseDetailsRedirect } from '@utils/manageCaseRedirect';
 import { safeRedirect303 } from '@utils/safeRedirect';
 
@@ -43,7 +43,21 @@ function defaultSaveForLaterRedirect(req: Request, flowConfig: JourneyFlowConfig
   if (flowConfig?.hubStepName && caseId) {
     return getStepUrl(flowConfig.hubStepName, flowConfig, caseId);
   }
-  return (caseId && getDashboardUrl(caseId)) || '/';
+  return (caseId && caseDashboardUrl(req, caseId)) || '/';
+}
+
+/** The posted form with every CRLF line break as LF, at any depth. */
+export function normalizeLineBreaks<T>(value: T): T {
+  if (typeof value === 'string') {
+    return value.replace(/\r\n?/g, '\n') as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map(normalizeLineBreaks) as T;
+  }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, normalizeLineBreaks(item)])) as T;
+  }
+  return value;
 }
 
 export function createPostHandler(
@@ -96,6 +110,10 @@ export function createPostHandler(
       // Note: We only normalize checkboxes here, NOT date fields, because date validation expects individual day/month/year keys
       normalizeCheckboxFields(req, fields);
 
+      // Browsers send a line break in a textarea as CRLF. The GOV.UK character count counts it as one character, so
+      // the length checks here and in the API must too: keep line breaks as LF from here on.
+      req.body = normalizeLineBreaks(req.body);
+
       // For file fields backed by documentStorage, the form body's `uploadedDocuments[]`
       // hidden inputs are a UI mirror only — session is the source of truth. Hydrate
       // req.body[field.name] from storage so required-validation and the error re-render
@@ -131,6 +149,10 @@ export function createPostHandler(
 
       const fieldErrors = getTranslationErrors(t, fields, undefined, interpolationValues);
       const errors = validateForm(req, fieldsWithLabels, { ...fieldErrors, ...stepSpecificErrors }, allFormData, t);
+      if (isSaveForLater && res.locals) {
+        // Save for later goes ahead whatever the errors; a step can read them to keep answers its page refuses
+        res.locals.saveForLaterErrors = errors;
+      }
 
       if (!isSaveForLater && Object.keys(errors).length > 0) {
         const formContent = buildFormContent(

@@ -12,7 +12,7 @@ import type {
   FormFieldType,
   TranslationKeys,
 } from '@modules/steps/formBuilder/formFieldConfig.interface';
-import { getDashboardUrl } from '@routes/dashboard';
+import { caseDashboardUrl } from '@utils/caseDashboardUrl';
 
 export interface ErrorSummaryData {
   titleText: string;
@@ -162,7 +162,7 @@ export async function renderWithErrors(
     pageUrl: req.originalUrl || '/',
     t,
     ccdId: req.res?.locals.validatedCase?.id,
-    dashboardUrl: getDashboardUrl(req.res?.locals.validatedCase?.id),
+    dashboardUrl: caseDashboardUrl(req, req.res?.locals.validatedCase?.id),
     languageToggle: t('languageToggle'),
     showCancelButton,
   });

@@ -1,7 +1,7 @@
 import { buildFooterModel, buildHeaderModel } from '@hmcts-cft/cft-ui-component-lib';
 import { type DocWeaveSnapshot, InvalidSnapshotError, parseSnapshot } from '@hmcts-cft/docweave';
 import config from 'config';
-import type { NextFunction, Request, Response } from 'express';
+import type { Request, Response } from 'express';
 
 import { CallbackRejectedError, HTTPError } from '../HttpError';
 import { linkSignOutToLogout } from '../middleware';
@@ -21,6 +21,18 @@ export interface OrderParty {
 }
 
 /** The case an order is made on, as pcs-api sends it to the judge making it and the caseworker reviewing it. */
+/**
+ * An order made at one of the case's hearings: sent for review, returned to its judge or issued, as its latest step
+ * left it, with its document's id once issued.
+ */
+export interface MadeOrder {
+  id: string;
+  orderType?: string | null;
+  state: 'SUBMITTED_FOR_REVIEW' | 'RETURNED_TO_JUDGE' | 'ISSUED';
+  on: string;
+  documentId?: string | null;
+}
+
 export interface OrderCaseContext {
   caseReference: number;
   propertyAddress?: Record<string, string | undefined>;
@@ -36,8 +48,11 @@ export interface OrderCaseContext {
   drafts?: OrderDraft[];
   /** The case bundle, every document on the case in one PDF, for a judge once one has been made. */
   caseBundle?: OrderCaseBundle | null;
-  /** The case's hearings that have not been cancelled, earliest first, which a judge can make the order at. */
-  hearings: { id: number; date: string }[];
+  /**
+   * The case's hearings that have not been cancelled, earliest first, which a judge can make the order at, each with
+   * the orders already made at it, earliest first.
+   */
+  hearings: { id: number; date: string; orders?: MadeOrder[] }[];
   /** The court managing the case, as an order names where the judge sits. */
   court: string;
 }
@@ -190,27 +205,6 @@ export function manageCaseDetailsUrl(caseReference: string): string {
     throw new HTTPError('The Manage Case return URL is not configured', 500);
   }
   return url;
-}
-
-/**
- * Answers an order event that was refused. pcs-api refuses one with its reasons, which the page answers
- * if it can; otherwise the error handler logs them and shows a generic error. CCD decides who may use
- * an order event from their role assignments: anyone else is not given the event's payload or allowed
- * to submit it, and is shown the page does not exist.
- */
-export function refusedOrderEvent(
-  res: Response,
-  next: NextFunction,
-  error: unknown,
-  rejected: (error: CallbackRejectedError) => void = next
-): void {
-  if (error instanceof CallbackRejectedError) {
-    return rejected(error);
-  }
-  if (error instanceof HTTPError && (error.status === 403 || error.status === 404)) {
-    return void res.status(404).send('Not Found');
-  }
-  next(error);
 }
 
 /** Shows the user why pcs-api would not start an order event, in XUI's page, with the way back to the case. */

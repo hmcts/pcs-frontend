@@ -404,7 +404,11 @@ export async function bootApp(
     ])
   );
   // pcs-api always lists the case's hearings, the one the order is made at among them.
-  envelope.caseContext.hearings = [...hearings.values()].map(({ id, date }) => ({ id, date }));
+  envelope.caseContext.hearings = [...hearings.values()].map(({ id, date, orders }) => ({
+    id,
+    date,
+    ...(orders ? { orders } : {}),
+  }));
   newOrderHearing = envelope.hearing;
   startTokens = [];
   startContexts = [];
@@ -424,6 +428,7 @@ export async function bootApp(
     { http: httpService },
     { default: makeOrderRoutes },
     { default: confirmOrderReviewRoutes },
+    { default: recordWarrantReturnRoutes },
     { default: decentralisedEventRoutes },
     { default: docweaveTemplateRoutes },
     { default: clientErrorRoutes },
@@ -434,6 +439,7 @@ export async function bootApp(
     import('../../main/modules/http'),
     import('../../main/routes/makeOrder'),
     import('../../main/routes/confirmOrderReview'),
+    import('../../main/routes/recordWarrantReturn'),
     import('../../main/routes/decentralisedEvent'),
     import('../../main/routes/docweaveTemplates'),
     import('../../main/routes/clientError'),
@@ -463,10 +469,11 @@ export async function bootApp(
     res.locals.csrfToken = 'csrf-test';
     next();
   });
-  app.use(middleware.judgeXuiRedirectMiddleware);
+  app.use(middleware.staffXuiRedirectMiddleware);
   app.param('caseReference', middleware.caseReferenceParamMiddleware);
   makeOrderRoutes(app);
   confirmOrderReviewRoutes(app);
+  recordWarrantReturnRoutes(app);
   decentralisedEventRoutes(app);
   docweaveTemplateRoutes(app);
   clientErrorRoutes(app);
