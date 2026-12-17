@@ -3,7 +3,6 @@ import { TFunction } from 'i18next';
 
 import { isLegalRepresentativeUser, penceToPounds } from '../../utils';
 import { getCounterClaimAmountInPence } from '../../utils/counterClaimAmount';
-import { isRelease12Enabled } from '../../utils/isRelease12Enabled';
 import { createRespondToClaimFormStep } from '../formStep';
 
 import { Logger } from '@modules/logger';
@@ -78,10 +77,6 @@ async function rehydratePaymentSessionIfNeeded(
 ): Promise<PaymentSessionState | undefined> {
   const paymentSession = getPaymentSessionState(req);
   if (paymentSession?.serviceRequestReference && paymentSession.feeAmount !== undefined) {
-    return paymentSession;
-  }
-
-  if (!isRelease12Enabled(req)) {
     return paymentSession;
   }
 
