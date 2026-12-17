@@ -5,7 +5,7 @@ import { MAKE_A_CLAIM_START_ROUTE, PROPERTY_INELIGIBLE_URL } from '../../constan
 
 import { isOtherTenancy, isRegulatedTenancy, isWalesClaim } from './conditions';
 import { MAKE_A_CLAIM_JOURNEY, flowConfig, taskListPath } from './flow.config';
-import { withReturnTo } from './returnTo';
+import { type ReturnToStep, withReturnTo } from './returnTo';
 import { SECTION_APPLIES, SECTION_CYAS } from './sections.config';
 import { WALES_BLOCKS, type WalesBlock } from './walesBlocks';
 
@@ -373,7 +373,12 @@ const REMOVE_PAGE_SUMMARIES: Record<string, string> = {
  * a page whose section no longer applies to the claim as it is now (`claim`), such as rent arrears once another tab
  * said none are claimed.
  */
-export function draftChangedUrl(caseId: string, stepName?: string, claim?: CitizenPossessionClaim): string {
+export function draftChangedUrl(
+  caseId: string,
+  stepName?: string,
+  claim?: CitizenPossessionClaim,
+  returnTo?: ReturnToStep
+): string {
   const section = stepName ? flowConfig.sections?.find(candidate => candidate.steps.includes(stepName)) : undefined;
   const sectionCya =
     (stepName ? REMOVE_PAGE_SUMMARIES[stepName] : undefined) ??
@@ -383,7 +388,9 @@ export function draftChangedUrl(caseId: string, stepName?: string, claim?: Citiz
         false)
       ? SECTION_CYAS[section.id as keyof typeof SECTION_CYAS]
       : undefined);
-  return `${getStepUrl(sectionCya ?? 'check-your-answers', flowConfig, caseId)}?submitError=${DRAFT_CHANGED}`;
+  const url = `${getStepUrl(sectionCya ?? 'check-your-answers', flowConfig, caseId)}?submitError=${DRAFT_CHANGED}`;
+  // Reached from a Change link on a summary page, a section's page goes on to that page when continued.
+  return sectionCya && returnTo ? withReturnTo(url, returnTo) : url;
 }
 
 /** The error summary a section's check your answers page shows when a save from it, or from its pages, was refused. */

@@ -395,6 +395,14 @@ describe('draft changed elsewhere', () => {
     expect(draftChangedUrl(CASE, 'not-a-step')).toBe(page('check-your-answers'));
   });
 
+  it('keeps the summary page a Change link came from, so Continue goes back there (HDPI-10428)', () => {
+    const page = (step: string) => `/case/${CASE}/make-a-claim/${step}?submitError=DRAFT_CHANGED`;
+    expect(draftChangedUrl(CASE, 'claimant-name', undefined, 'check-your-answers')).toBe(
+      `${page('claimant-cya')}&returnTo=check-your-answers`
+    );
+    expect(draftChangedUrl(CASE, 'not-a-step', undefined, 'check-your-answers')).toBe(page('check-your-answers'));
+  });
+
   it("sends a refused rent arrears page to the rent arrears section's page only while that section applies", () => {
     const page = (step: string) => `/case/${CASE}/make-a-claim/${step}?submitError=DRAFT_CHANGED`;
     const claimed = { claimDueToRentArrears: 'Yes' } as CitizenPossessionClaim;

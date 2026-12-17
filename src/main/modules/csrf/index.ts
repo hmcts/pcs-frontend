@@ -1,3 +1,4 @@
+import config from 'config';
 import { csrfSync } from 'csrf-sync';
 import { Express, NextFunction, Request, RequestHandler, Response } from 'express';
 
@@ -38,7 +39,7 @@ export class Csrf {
      */
     app.use((req: Request, res: Response, next: NextFunction) => {
       csrfSynchronisedProtection(req, res, (error?: unknown) => {
-        if (error === invalidCsrfTokenError && !req.session?.user && isPagePost(req)) {
+        if (error === invalidCsrfTokenError && !req.session?.user && isPagePost(req) && carriedSessionCookie(req)) {
           this.logger.info('Form posted after the session ended; opening the page again', { path: req.path });
           // Only ever back to a page on this site: a crafted URL such as //evil.example goes to the home page.
           return safeRedirect303(res, req.originalUrl);
@@ -82,4 +83,13 @@ function isPagePost(req: Request): boolean {
   }
   const mode = req.get('sec-fetch-mode');
   return mode ? mode === 'navigate' : /text\/html/.test(req.get('accept') ?? '');
+}
+
+/**
+ * Whether the request carried the session cookie, so the session it belonged to has ended. Without one (cookies
+ * blocked) opening the page again would only fail the same way and loop.
+ */
+function carriedSessionCookie(req: Request): boolean {
+  const name = config.get<string>('session.cookieName');
+  return (req.get('cookie') ?? '').split(';').some(part => part.trim().startsWith(`${name}=`));
 }

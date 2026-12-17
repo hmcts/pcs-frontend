@@ -112,7 +112,7 @@ describe('Save for later with an answer the page would refuse (HDPI-10429)', () 
       res: {
         locals: {
           validatedCase: { id: '1', data: { citizenPossessionClaim: { claimant: { address: oldAddress } } } },
-          saveForLaterErrors: { 'claimant-postcode': 'Postcode must not include < or >' },
+          saveForLaterErrors: { 'claimant-postcode': 'Postcode must not include HTML, such as <b>' },
         },
       },
     } as unknown as Request;
@@ -129,7 +129,7 @@ describe('Save for later with an answer the page would refuse (HDPI-10429)', () 
       res: {
         locals: {
           validatedCase: { id: '1', data: { citizenPossessionClaim: saved } },
-          saveForLaterErrors: { firstName: 'First name must not include < or >' },
+          saveForLaterErrors: { firstName: 'First name must not include HTML, such as <b>' },
           saveForLaterHtmlFields: ['firstName'],
         },
       },
@@ -161,7 +161,7 @@ describe('Save for later with an answer the page would refuse (HDPI-10429)', () 
               },
             },
           },
-          saveForLaterErrors: { 'defendant-postcode': 'Postcode must not include < or >' },
+          saveForLaterErrors: { 'defendant-postcode': 'Postcode must not include HTML, such as <b>' },
         },
       },
     } as unknown as Request;
@@ -170,6 +170,34 @@ describe('Save for later with an answer the page would refuse (HDPI-10429)', () 
       addressSameAsPossession: 'YES',
       addressKnown: 'YES',
     });
+  });
+
+  it("keeps the page's other answers when a refused address has nothing saved to put back", async () => {
+    jest.mocked(saveClaimDraft).mockReset().mockResolvedValue(undefined);
+    createMakeAClaimStep({ stepName: 'defendant-address', fields: [] });
+    const req = {
+      body: {
+        action: 'saveForLater',
+        sameAsProperty: 'no',
+        'defendant-addressLine1': '2 New Street',
+        'defendant-postcode': '<b>AB1</b>',
+        otherAnswer: 'kept',
+      },
+      query: {},
+      originalUrl: '/case/1/make-a-claim/defendant-address',
+      res: {
+        locals: {
+          validatedCase: {
+            id: '1',
+            data: { citizenPossessionClaim: { defendants: [{ id: 'd1', value: { addressSameAsPossession: 'YES' } }] } },
+          },
+          saveForLaterErrors: { 'defendant-postcode': 'Postcode must not include HTML, such as <b>' },
+        },
+      },
+    } as unknown as Request;
+    await built!.beforeRedirect!(req);
+    expect(req.body).toMatchObject({ sameAsProperty: 'yes', otherAnswer: 'kept' });
+    expect(req.body['defendant-addressLine1']).toBeUndefined();
   });
 
   it('restores a saved address part the page did not post, such as the county', async () => {
@@ -182,7 +210,7 @@ describe('Save for later with an answer the page would refuse (HDPI-10429)', () 
       res: {
         locals: {
           validatedCase: { id: '1', data: { citizenPossessionClaim: { claimant: { address: oldAddress } } } },
-          saveForLaterErrors: { 'claimant-postcode': 'Postcode must not include < or >' },
+          saveForLaterErrors: { 'claimant-postcode': 'Postcode must not include HTML, such as <b>' },
         },
       },
     } as unknown as Request;

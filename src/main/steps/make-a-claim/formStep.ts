@@ -207,7 +207,8 @@ export async function saveFromPage(
         caseReferenceOf(req),
         stepNameOfUrl(req.originalUrl ?? req.path ?? ''),
         // The claim as the other tab left it, when the refusal found it, else as this request loaded it
-        ((error as CallbackRejectedError).storedClaim as CitizenPossessionClaim | undefined) ?? readClaim(req)
+        ((error as CallbackRejectedError).storedClaim as CitizenPossessionClaim | undefined) ?? readClaim(req),
+        returnToOf(req)
       )
     );
     return false;
@@ -293,19 +294,13 @@ function keepSavedAnswers(req: Request, refused: string[], saved: Record<string,
     keysOf(saved, name).forEach(key => (body[key] = saved[key]));
   }
   // An address with nothing saved to put back in its parts may hang on a choice the page saved instead, such as a
-  // defendant's address being the property's: keep the page's saved answer whole rather than a new choice with no address.
+  // defendant's address being the property's: put that saved choice back, not a new one with no address.
   const prefixes = new Set(refused.flatMap(name => addressPrefixOf(name) ?? []));
   const unrestorable = [...prefixes].some(prefix => keysOf(saved, prefix).length === 0);
   if (unrestorable) {
-    Object.keys(body)
-      .filter(key => !FORM_META_KEYS.includes(key))
-      .forEach(key => delete body[key]);
     Object.assign(body, saved);
   }
 }
-
-/** What a posted page carries besides its answers. */
-const FORM_META_KEYS = ['action', 'draftVersion', '_csrf'];
 
 /**
  * Saves a page's answers, withdrawing the confirmation of the summary showing them when they changed. Save for later

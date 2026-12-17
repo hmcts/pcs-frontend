@@ -110,7 +110,7 @@ describe('validateForm', () => {
 
       const errors = validateForm(req as Request, emojiFields, {});
 
-      expect(errors.testField).toBe('Test field must not include < or >');
+      expect(errors.testField).toBe('Test field must not include HTML, such as <b>');
       expect(req.body.testField).toBe('<script>alert(1)</script>hello');
     });
 
@@ -121,7 +121,7 @@ describe('validateForm', () => {
 
         const errors = validateForm(req as Request, emojiFields, {});
 
-        expect(errors.testField).toBe('Test field must not include < or >');
+        expect(errors.testField).toBe('Test field must not include HTML, such as <b>');
         expect(req.body.testField).toBe(typed);
       }
     );
@@ -130,10 +130,10 @@ describe('validateForm', () => {
       const req = { body: { testField: 'A<B' }, session: {} } as Partial<Request>;
 
       const errors = validateForm(req as Request, emojiFields, {
-        defaultHtmlNotAllowed: 'Ni ddylai {fieldName} gynnwys < neu >',
+        defaultHtmlNotAllowed: 'Ni ddylai {fieldName} gynnwys HTML, fel <b>',
       });
 
-      expect(errors.testField).toBe('Ni ddylai Test field gynnwys < neu >');
+      expect(errors.testField).toBe('Ni ddylai Test field gynnwys HTML, fel <b>');
     });
 
     it('should keep a "<" that does not start a tag', () => {
@@ -154,7 +154,7 @@ describe('validateForm', () => {
       const errors = validateForm(req as Request, emojiFields, {});
 
       expect(req.body.testField).toBe('hello');
-      expect(errors.testField).toBe('Test field must not include < or >');
+      expect(errors.testField).toBe('Test field must not include HTML, such as <b>');
     });
   });
 

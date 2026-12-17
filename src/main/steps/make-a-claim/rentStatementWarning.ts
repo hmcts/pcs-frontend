@@ -69,7 +69,7 @@ const shownVersionOf = (req: Request): number | undefined => {
 export function staleDraftRedirect(req: Request, stepName: string): string | undefined {
   const shown = shownVersionOf(req);
   return shown !== undefined && shown !== parseDraftVersion(readClaim(req).draftVersion)
-    ? draftChangedUrl(req.res?.locals.validatedCase?.id ?? '', stepName, readClaim(req))
+    ? draftChangedUrl(req.res?.locals.validatedCase?.id ?? '', stepName, readClaim(req), returnToOf(req))
     : undefined;
 }
 

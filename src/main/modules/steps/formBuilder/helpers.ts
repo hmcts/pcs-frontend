@@ -502,7 +502,8 @@ export function validateForm(
             '{fieldName}',
             fieldDisplayName(field, fieldName)
           );
-          errors[fieldName] = htmlNotAllowedMsg || `${fieldDisplayName(field, fieldName)} must not include < or >`;
+          errors[fieldName] =
+            htmlNotAllowedMsg || `${fieldDisplayName(field, fieldName)} must not include HTML, such as <b>`;
         }
       }
 

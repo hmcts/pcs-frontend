@@ -101,7 +101,7 @@ describe('Csrf', () => {
     const run = (
       req: Partial<Request>,
       failWith?: 'invalid' | Error,
-      headers: Record<string, string> = { 'sec-fetch-mode': 'navigate' }
+      headers: Record<string, string> = { 'sec-fetch-mode': 'navigate', cookie: 'a=b; pcs_session=s%3Aabc' }
     ) => {
       csrf.enableFor(mockApp);
       const sync = (csrfSync as jest.Mock).mock.results[0].value;
@@ -126,6 +126,16 @@ describe('Csrf', () => {
       expect(next).not.toHaveBeenCalled();
     });
 
+    it('refuses a request that carried no session cookie, which sending it back to sign in could loop on', () => {
+      const { res, next, error } = run({ session: {} as Request['session'] }, 'invalid', {
+        'sec-fetch-mode': 'navigate',
+        cookie: 'other=1',
+      });
+
+      expect(res.redirect).not.toHaveBeenCalled();
+      expect(next).toHaveBeenCalledWith(error);
+    });
+
     it('only sends the user back to a page on this site', () => {
       const { res } = run({ session: {} as Request['session'], originalUrl: '//evil.example/x' }, 'invalid');
 
@@ -148,13 +158,14 @@ describe('Csrf', () => {
 
     it('refuses a request without fetch metadata unless it asks for HTML', () => {
       const session = {} as Request['session'];
-      expect(run({ session }, 'invalid', { accept: '*/*' }).res.redirect).not.toHaveBeenCalled();
+      expect(
+        run({ session }, 'invalid', { accept: '*/*', cookie: 'pcs_session=x' }).res.redirect
+      ).not.toHaveBeenCalled();
       jest.clearAllMocks();
       mockUse.mockClear();
-      expect(run({ session }, 'invalid', { accept: 'text/html,*/*' }).res.redirect).toHaveBeenCalledWith(
-        303,
-        '/p?index=1'
-      );
+      expect(
+        run({ session }, 'invalid', { accept: 'text/html,*/*', cookie: 'pcs_session=x' }).res.redirect
+      ).toHaveBeenCalledWith(303, '/p?index=1');
     });
 
     it('passes on any other error', () => {
