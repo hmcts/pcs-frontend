@@ -170,6 +170,8 @@ export const makeAClaimSections: readonly SectionConfig[] = [
       'other-reasons',
       'general-application',
       'your-support',
+      'delete-support-requests',
+      'your-support-not-changed',
       'equality-and-diversity',
       'language-used',
       'check-your-answers',

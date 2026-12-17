@@ -1,0 +1,27 @@
+{% extends "make-a-claim/templates/layout.njk" %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/table/macro.njk" import govukTable %}
+{% from "macros/csrf.njk" import csrfProtection %}
+
+{% block mainContent %}
+  {% if paymentProblem %}
+    {{ govukErrorSummary({ titleText: problemTitle, descriptionText: paymentProblem }) }}
+  {% endif %}
+  <h1 class="govuk-heading-l">{{ heading }}</h1>
+  <h2 class="govuk-heading-s">{{ makePaymentHeading }}</h2>
+  <p class="govuk-body">{{ payIntro }}</p>
+  {{ govukTable({
+    firstCellIsHeader: false,
+    head: [{ text: feeHeading }, { text: amountHeading, format: 'numeric' }],
+    rows: [[{ text: feeName }, { text: feeAmount, format: 'numeric' }]]
+  }) }}
+  <form method="post" action="{{ payUrl }}" novalidate>
+    {{ govukButton({
+      text: payButton,
+      preventDoubleClick: true,
+      attributes: { type: 'submit' }
+    }) }}
+    {{ csrfProtection(csrfToken) }}
+  </form>
+{% endblock %}

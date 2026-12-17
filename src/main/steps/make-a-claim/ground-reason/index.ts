@@ -54,13 +54,13 @@ function redirectForUnknownGround(req: Request): string | undefined {
 const LISTED_GROUND_LABEL = /^(.+) \(Ground ([^)]+)\)$/;
 
 /**
- * A listed ground as "ground 7B (no right to rent)", and a ground of an "Other" tenancy or contract as
+ * A listed ground as "ground 7B (no right to rent)", and a ground of an excluded or "Other" tenancy or contract as
  * "antisocial behaviour". A Wales ground keeps its full label.
  */
 function groundHeadingName(req: Request, ground: string): string {
   const claim = readClaim(req);
   const label = getTranslationFunction(req, ['makeAClaim', 'common'])(reasonGroundLabelKey(claim, ground));
-  if (isOtherTenancyClaim(claim)) {
+  if (isOtherTenancyClaim(claim) || isExcludedClaim(claim)) {
     return `${label.charAt(0).toLowerCase()}${label.slice(1)}`;
   }
   const listed = LISTED_GROUND_LABEL.exec(label);

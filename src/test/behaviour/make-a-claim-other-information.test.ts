@@ -53,7 +53,7 @@ describe('Upload files (optional)', () => {
 
     const saved = await app.post(claimPath('upload-other-documents'), { action: 'continue' });
     expect(saved.location).toBe(claimPath('task-list'));
-    expect(storedClaim().otherInformation.otherDocuments).toEqual([]);
+    expect(storedClaim().otherDocuments).toEqual([]);
     expect(await taskListText()).toContain('Upload documents Done');
   });
 
@@ -61,7 +61,7 @@ describe('Upload files (optional)', () => {
     app = await bootMakeAClaim();
     givenClaim(ENGLAND_CLAIM);
     await app.post(claimPath('upload-other-documents'), { action: 'saveForLater' });
-    expect(storedClaim().otherInformation?.otherDocuments).toBeUndefined();
+    expect(storedClaim().otherDocuments).toBeUndefined();
     expect(await taskListText()).toContain('Upload documents Available');
   });
 
@@ -82,7 +82,7 @@ describe('Upload files (optional)', () => {
     app = await bootMakeAClaim();
     givenClaim(WALES_CLAIM);
     expect((await app.post(claimPath('uploaded-documents'), {})).location).toBe(claimPath('task-list'));
-    expect(storedClaim().otherInformation.uploadedDocumentChecklist).toEqual([]);
+    expect(storedClaim().documentsYouveUploaded).toEqual([]);
   });
 
   it('does not show a claim in England the documents checklist', async () => {
@@ -92,22 +92,22 @@ describe('Upload files (optional)', () => {
     expect(
       (await app.post(claimPath('uploaded-documents'), { uploadedDocumentChecklist: ['DEPOSIT_SCHEME'] })).location
     ).toBe(claimPath('task-list'));
-    expect(storedClaim().otherInformation?.uploadedDocumentChecklist).toBeUndefined();
+    expect(storedClaim().documentsYouveUploaded).toBeUndefined();
   });
 
   it('leaves the Wales checklist unanswered when saved for later with nothing ticked', async () => {
     app = await bootMakeAClaim();
     givenClaim(WALES_CLAIM);
     await app.post(claimPath('uploaded-documents'), { action: 'saveForLater' });
-    expect(storedClaim().otherInformation?.uploadedDocumentChecklist).toBeUndefined();
+    expect(storedClaim().documentsYouveUploaded).toBeUndefined();
     expect(await taskListText()).not.toContain('Upload documents Done');
   });
 
   it('clears saved ticks when every box is unticked and the claim is saved for later', async () => {
     app = await bootMakeAClaim();
-    givenClaim({ ...WALES_CLAIM, otherInformation: { uploadedDocumentChecklist: ['DEPOSIT_SCHEME'] } });
+    givenClaim({ ...WALES_CLAIM, documentsYouveUploaded: ['DEPOSIT_SCHEME'] });
     await app.post(claimPath('uploaded-documents'), { action: 'saveForLater' });
-    expect(storedClaim().otherInformation?.uploadedDocumentChecklist).toBeUndefined();
+    expect(storedClaim().documentsYouveUploaded).toBeUndefined();
   });
 });
 
@@ -173,9 +173,9 @@ describe('Is there any other information you want to provide about your reasons 
       'hasOtherReasons.otherReasonsDetail': 'The tenant has damaged the property',
     });
     expect(saved.location).toBe(next('general-application'));
-    expect(storedClaim().otherInformation).toMatchObject({
-      hasOtherReasons: 'YES',
-      otherReasonsDetail: 'The tenant has damaged the property',
+    expect(storedClaim().additionalReasonsForPossession).toEqual({
+      hasReasons: 'YES',
+      reasons: 'The tenant has damaged the property',
     });
     const filled = await page(claimPath('other-reasons'));
     expect(filled.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('The tenant has damaged the property');
@@ -185,15 +185,14 @@ describe('Is there any other information you want to provide about your reasons 
     app = await bootMakeAClaim();
     givenClaim({
       ...ENGLAND_CLAIM,
-      otherInformation: { hasOtherReasons: 'YES', otherReasonsDetail: 'The tenant has damaged the property' },
+      additionalReasonsForPossession: { hasReasons: 'YES', reasons: 'The tenant has damaged the property' },
     });
     const saved = await app.post(claimPath('other-reasons'), {
       hasOtherReasons: 'no',
       'hasOtherReasons.otherReasonsDetail': 'The tenant has damaged the property',
     });
     expect(saved.location).toBe(next('general-application'));
-    expect(storedClaim().otherInformation).toMatchObject({ hasOtherReasons: 'NO' });
-    expect(storedClaim().otherInformation.otherReasonsDetail).toBeUndefined();
+    expect(storedClaim().additionalReasonsForPossession).toEqual({ hasReasons: 'NO' });
   });
 
   it('asks for an answer, and for the details when Yes is selected', async () => {
@@ -207,7 +206,7 @@ describe('Is there any other information you want to provide about your reasons 
     expect(errors(new JSDOM(noDetails.text).window.document)).toEqual([
       'Enter the other information about your reasons for possession',
     ]);
-    expect(storedClaim().otherInformation?.hasOtherReasons).toBeUndefined();
+    expect(storedClaim().additionalReasonsForPossession?.hasReasons).toBeUndefined();
   });
 
   it('accepts 6400 characters and refuses more', async () => {
@@ -257,12 +256,12 @@ describe('General applications', () => {
   it.each([
     ['yes', 'YES'],
     ['no', 'NO'],
-  ])('saves %s and returns to the task list, as the pages after it are not built', async (answer, saved) => {
+  ])('saves %s and goes on to Your Support', async (answer, saved) => {
     app = await bootMakeAClaim();
     givenClaim(ENGLAND_CLAIM);
     const response = await app.post(claimPath('general-application'), { generalApplicationIntent: answer });
-    expect(response.location).toBe(claimPath('task-list'));
-    expect(storedClaim().otherInformation.generalApplicationIntent).toBe(saved);
+    expect(response.location).toBe(next('your-support'));
+    expect(storedClaim().applicationWithClaim).toBe(saved);
   });
 
   it('asks for an answer', async () => {
@@ -272,14 +271,6 @@ describe('General applications', () => {
     expect(errors(new JSDOM(unanswered.text).window.document)).toEqual([
       'Select whether you need to make a general application',
     ]);
-  });
-
-  it('keeps the pages after it unreachable', async () => {
-    app = await bootMakeAClaim();
-    givenClaim(ENGLAND_CLAIM);
-    for (const step of ['your-support', 'equality-and-diversity', 'language-used', 'check-your-answers']) {
-      expect([step, (await app.get(claimPath(step))).status]).not.toEqual([step, 200]);
-    }
   });
 });
 

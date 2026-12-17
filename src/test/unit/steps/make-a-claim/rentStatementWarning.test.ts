@@ -2,6 +2,7 @@ import type { Request } from 'express';
 
 import { flowConfig } from '../../../../main/steps/make-a-claim/flow.config';
 import {
+  forgetStatementStartWhenUnused,
   hasCreatedStatement,
   warnBeforeClearingStatement,
   warnedStepOf,
@@ -28,9 +29,11 @@ function request(
 }
 
 describe('the rent statement deletion warning', () => {
-  const created: CitizenPossessionClaim = { rentArrears: { proofType: 'TABLE', rentHistoryTable: ROWS } };
+  const created: CitizenPossessionClaim = { rentArrears_ProofType: 'TABLE', rentStatement: { rentHistoryTable: ROWS } };
   const fixed: CitizenPossessionClaim = {
-    rentArrears: { ...created.rentArrears, rentFrequency: 'OTHER', rentPaymentPattern: 'FIXED_INTERVALS' },
+    ...created,
+    rentDetails_Frequency: 'OTHER',
+    rentStatement: { ...created.rentStatement, rentPaymentPattern: 'FIXED_INTERVALS' },
   };
   const warnOnProof = warnBeforeClearingStatement('arrears-proof');
   const warnOnPattern = warnBeforeClearingStatement('rent-payment-pattern');
@@ -49,7 +52,9 @@ describe('the rent statement deletion warning', () => {
 
   it('counts a statement as created only when it has a period', () => {
     expect(hasCreatedStatement(created)).toBe(true);
-    expect(hasCreatedStatement({ rentArrears: { proofType: 'TABLE', rentHistoryTable: [] } })).toBe(false);
+    expect(hasCreatedStatement({ rentArrears_ProofType: 'TABLE', rentStatement: { rentHistoryTable: [] } })).toBe(
+      false
+    );
     expect(hasCreatedStatement({})).toBe(false);
   });
 
@@ -71,14 +76,14 @@ describe('the rent statement deletion warning', () => {
     [
       'a statement with no periods',
       warnOnProof,
-      { rentArrears: { proofType: 'TABLE' as const, rentHistoryTable: [] } },
+      { rentArrears_ProofType: 'TABLE' as const, rentStatement: { rentHistoryTable: [] } },
       { proofType: 'UPLOAD_STATEMENT' },
     ],
     ['fixed intervals', warnOnPattern, fixed, { rentPaymentPattern: 'FIXED_INTERVALS' }],
     [
       'an informal arrangement for rent that is not at another frequency',
       warnOnPattern,
-      { rentArrears: { ...created.rentArrears, rentFrequency: 'MONTHLY' as const } },
+      { ...created, rentDetails_Frequency: 'MONTHLY' as const },
       { rentPaymentPattern: 'INFORMAL' },
     ],
     ['a confirmed change', warnOnProof, created, { proofType: 'UPLOAD_STATEMENT', confirmDeleteStatement: 'yes' }],
@@ -104,5 +109,95 @@ describe('the rent statement deletion warning', () => {
       'delete-rent-statement'
     );
     expect(await getNextStep(request(created), 'rent-statement', flowConfig, {})).not.toBe('delete-rent-statement');
+  });
+
+  describe('the remembered rent statement start date', () => {
+    const withSession = (rentStatementPeriods?: Record<string, { statementStart: string }>) =>
+      ({
+        ...request(created),
+        session: { rentStatementPeriods },
+      }) as unknown as Request;
+    const remembered = { '1234': { statementStart: '2026-06-01' }, '5678': { statementStart: '2026-01-01' } };
+    /** The claim is for rent arrears, which is what keeps a statement's start date relevant. */
+    const arrears = { claimDueToRentArrears: 'Yes' } as const;
+    const deleted: CitizenPossessionClaim = { ...arrears, rentArrears_ProofType: 'UPLOAD_STATEMENT' };
+    const tableNoRows: CitizenPossessionClaim = { ...arrears, rentArrears_ProofType: 'TABLE' };
+    const createdArrears: CitizenPossessionClaim = { ...created, ...arrears };
+
+    it('is forgotten for the claim whose created statement the save deletes, and for no other', () => {
+      const req = withSession(remembered);
+      forgetStatementStartWhenUnused(req, createdArrears, deleted);
+      expect(req.session.rentStatementPeriods).toEqual({ '5678': { statementStart: '2026-01-01' } });
+    });
+
+    it('is kept when the statement is kept, as when the claimant goes back and nothing is saved', () => {
+      const req = withSession(remembered);
+      forgetStatementStartWhenUnused(req, createdArrears, createdArrears);
+      expect(req.session.rentStatementPeriods).toEqual(remembered);
+    });
+
+    it('is kept when there was no created statement to delete', () => {
+      const req = withSession(remembered);
+      forgetStatementStartWhenUnused(req, tableNoRows, tableNoRows);
+      expect(req.session.rentStatementPeriods).toEqual(remembered);
+    });
+
+    it('is forgotten with no rows when the claim is no longer proved by a created statement', () => {
+      const req = withSession(remembered);
+      forgetStatementStartWhenUnused(req, tableNoRows, deleted);
+      expect(req.session.rentStatementPeriods).toEqual({ '5678': { statementStart: '2026-01-01' } });
+    });
+
+    it('is forgotten when the grounds stop including rent arrears, which deletes the rent answers', () => {
+      const req = withSession(remembered);
+      const saved: CitizenPossessionClaim = { ...createdArrears, rentDetails_CurrentRent: '100000' };
+      forgetStatementStartWhenUnused(req, saved, { ...saved, claimDueToRentArrears: 'No' });
+      expect(req.session.rentStatementPeriods).toEqual({ '5678': { statementStart: '2026-01-01' } });
+    });
+
+    it('is kept when only the proof type is deleted while arrears are still claimed, as a rent frequency change does', () => {
+      const req = withSession(remembered);
+      forgetStatementStartWhenUnused(
+        req,
+        { ...arrears, rentArrears_ProofType: 'TABLE', rentDetails_CurrentRent: '100000' },
+        { ...arrears, rentDetails_CurrentRent: '100000' }
+      );
+      expect(req.session.rentStatementPeriods).toEqual(remembered);
+    });
+
+    it('is kept when the claim never claimed arrears, as with grounds not yet answered', () => {
+      const req = withSession(remembered);
+      forgetStatementStartWhenUnused(req, { languageUsed: 'ENGLISH' }, { languageUsed: 'WELSH' });
+      expect(req.session.rentStatementPeriods).toEqual(remembered);
+    });
+
+    it('is kept when arrears are not claimed before or after, even with old rent answers or a proof type stored', () => {
+      const req = withSession(remembered);
+      const stale: CitizenPossessionClaim = { rentArrears_ProofType: 'TABLE', rentDetails_CurrentRent: '100000' };
+      forgetStatementStartWhenUnused(req, stale, { ...stale, languageUsed: 'WELSH' });
+      expect(req.session.rentStatementPeriods).toEqual(remembered);
+    });
+
+    it('is forgotten when arrears start to be claimed again, so a stale date is never reused', () => {
+      const req = withSession(remembered);
+      forgetStatementStartWhenUnused(
+        req,
+        { rentDetails_CurrentRent: '100000' },
+        { ...arrears, rentDetails_CurrentRent: '100000' }
+      );
+      expect(req.session.rentStatementPeriods).toEqual({ '5678': { statementStart: '2026-01-01' } });
+    });
+
+    it('is forgotten when the created statement is deleted while arrears are still claimed', () => {
+      const req = withSession(remembered);
+      forgetStatementStartWhenUnused(req, createdArrears, { ...arrears, rentArrears_ProofType: 'TABLE' });
+      expect(req.session.rentStatementPeriods).toEqual({ '5678': { statementStart: '2026-01-01' } });
+    });
+
+    it('does nothing when no date is remembered', () => {
+      const req = withSession(undefined);
+      forgetStatementStartWhenUnused(req, createdArrears, deleted);
+      expect(req.session.rentStatementPeriods).toBeUndefined();
+    });
   });
 });

@@ -112,6 +112,27 @@ describe('paymentSessionService', () => {
     expect(req.session.save).toHaveBeenCalled();
   });
 
+  it('keeps the claim fee it was for with the payment reference of a private landlord claim fee', async () => {
+    const req = createReq({
+      payment: {
+        paymentReference: 'RC-123',
+        serviceRequestReference: 'SR-123',
+        caseReference: '1234567890123456',
+        feeAmountInPence: '40400',
+        successRedirectUrl: '/case/1234567890123456/claim-submitted?status=success',
+      },
+    });
+
+    await retainPaymentReferenceOnly(req);
+
+    expect(req.session.payment).toEqual({
+      paymentReference: 'RC-123',
+      serviceRequestReference: 'SR-123',
+      caseReference: '1234567890123456',
+      feeAmountInPence: '40400',
+    });
+  });
+
   it('clears only payment reference in session state', async () => {
     const req = createReq({
       payment: {
