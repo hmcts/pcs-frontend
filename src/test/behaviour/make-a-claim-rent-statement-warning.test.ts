@@ -166,8 +166,8 @@ describe('warning before a created rent statement is deleted (HDPI-10518)', () =
     it('goes on to the summary page it was reached from once confirmed', async () => {
       app = await bootMakeAClaim();
       givenClaim(withStatement());
-      const { action, body } = await confirmation(warningPath('rent-arrears-claim', 'arrears-cya'));
-      expect((await app.post(action, body)).location).toBe(`${claimPath('other-grounds')}?returnTo=arrears-cya`);
+      const { action, body } = await confirmation(warningPath('rent-arrears-claim', 'tenancy-cya'));
+      expect((await app.post(action, body)).location).toBe(`${claimPath('other-grounds')}?returnTo=tenancy-cya`);
     });
 
     it('does not warn when the claim no longer claims arrears, though the statement still has rows', async () => {
@@ -212,8 +212,8 @@ describe('warning before a created rent statement is deleted (HDPI-10518)', () =
     it('keeps the Change link through the warning', async () => {
       app = await bootMakeAClaim();
       givenClaim(withStatement());
-      const post = await app.post(`${claimPath('rent-arrears-claim')}?returnTo=arrears-cya`, NO);
-      expect(post.location).toBe(warningPath('rent-arrears-claim', 'arrears-cya'));
+      const post = await app.post(`${claimPath('rent-arrears-claim')}?returnTo=tenancy-cya`, NO);
+      expect(post.location).toBe(warningPath('rent-arrears-claim', 'tenancy-cya'));
     });
 
     it('does not warn when there is no created statement, or the answer is Yes', async () => {
