@@ -7,8 +7,9 @@ import * as manageCaseRedirect from '@utils/manageCaseRedirect';
 import {
   ValidationIssue,
   errorSummary,
+  formatCaseTitleAddress,
+  formatConfirmationPanelAddress,
   formatDateTime,
-  formatShortAddress,
   getStepCancelUrl,
   manageCaseDetailsUrl,
   mapXuiValidation,
@@ -202,12 +203,12 @@ describe('xuiUtils', () => {
 
   describe('formatShortAddress', () => {
     it('returns undefined when address is undefined', () => {
-      expect(formatShortAddress(undefined)).toBeUndefined();
+      expect(formatConfirmationPanelAddress(undefined)).toBeUndefined();
     });
 
     it('joins non-empty address parts with comma and space', () => {
       expect(
-        formatShortAddress({
+        formatConfirmationPanelAddress({
           AddressLine1: '1 High Street',
           AddressLine2: '',
           AddressLine3: undefined,
@@ -220,7 +221,7 @@ describe('xuiUtils', () => {
 
     it('should ignore address line 2, address line 3 and country', () => {
       expect(
-        formatShortAddress({
+        formatConfirmationPanelAddress({
           AddressLine1: '1 High Street',
           AddressLine2: '2nd Suburb',
           AddressLine3: '3rd District',
@@ -269,6 +270,39 @@ describe('xuiUtils', () => {
       ['not a date', ''],
     ])('formats dateTime %s', (dateTime, expected) => {
       expect(formatDateTime(dateTime)).toBe(expected);
+    });
+  });
+
+  describe('formatConfirmationPanelAddress', () => {
+    it('returns undefined when address is undefined', () => {
+      expect(formatCaseTitleAddress(undefined)).toBeUndefined();
+    });
+
+    it('shows every address line, town, county and postcode in order, without the country', () => {
+      expect(
+        formatCaseTitleAddress({
+          AddressLine1: '264a',
+          AddressLine2: 'Flat 2',
+          AddressLine3: 'Upper Richmond Road',
+          PostTown: 'London',
+          County: 'Greater London',
+          PostCode: 'SW15 6TQ',
+          Country: 'United Kingdom',
+        })
+      ).toBe('264a, Flat 2, Upper Richmond Road, London, Greater London, SW15 6TQ');
+    });
+
+    it('skips empty parts, so a street in address line 3 still shows', () => {
+      expect(
+        formatCaseTitleAddress({
+          AddressLine1: '264a',
+          AddressLine2: '',
+          AddressLine3: 'Upper Richmond Road',
+          PostTown: 'London',
+          County: undefined,
+          PostCode: 'SW15 6TQ',
+        })
+      ).toBe('264a, Upper Richmond Road, London, SW15 6TQ');
     });
   });
 

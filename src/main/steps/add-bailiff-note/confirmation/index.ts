@@ -7,7 +7,7 @@ import { flowConfig } from '../flow.config';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 import { formatCaseReferenceForDisplay } from '@utils/caseReference';
 import { buildManageCaseDetailsRedirect } from '@utils/manageCaseRedirect';
-import { formatShortAddress } from '@utils/xuiUtils';
+import { formatConfirmationPanelAddress } from '@utils/xuiUtils';
 
 const STEP_NAME = 'confirmation';
 const JOURNEY_NAME = 'addBailiffNote';
@@ -32,7 +32,7 @@ export const step: StepDefinition = createFormStep({
       hideCaseTitle: true,
       confirmationPanelTitle,
       caseReferenceDisplay: `Case number #${formatCaseReferenceForDisplay(caseReference)}`,
-      propertyAddressDisplay: formatShortAddress(caseData?.propertyAddress),
+      confirmationPanelAddressDisplay: formatConfirmationPanelAddress(caseData?.propertyAddress),
       caseName: caseData?.caseNameHmctsInternal,
       caseOverviewUrl,
     };

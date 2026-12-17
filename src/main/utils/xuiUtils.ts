@@ -89,7 +89,20 @@ export function xuiHeaderModel(req: Request, roleAssignments: string[] = []): Re
   return headerModel;
 }
 
-export function formatShortAddress(addr: CcdCaseAddress | undefined): string | undefined {
+/**
+ * The property address as the case title at the top of a decentralised event shows it. Matches the
+ * case title pcs-api builds for Manage Case: every address line, town, county and postcode, without the country.
+ */
+export function formatCaseTitleAddress(addr: CcdCaseAddress | undefined): string | undefined {
+  if (!addr) {
+    return undefined;
+  }
+  return [addr.AddressLine1, addr.AddressLine2, addr.AddressLine3, addr.PostTown, addr.County, addr.PostCode]
+    .filter(Boolean)
+    .join(', ');
+}
+
+export function formatConfirmationPanelAddress(addr: CcdCaseAddress | undefined): string | undefined {
   if (!addr) {
     return undefined;
   }

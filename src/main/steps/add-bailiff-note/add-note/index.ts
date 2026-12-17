@@ -7,7 +7,7 @@ import type { StepDefinition } from '@modules/steps/stepFormData.interface';
 import { ccdCaseService } from '@services/ccdCaseService';
 import { formatCaseReferenceForDisplay } from '@utils/caseReference';
 import { toPartyDisplayNames } from '@utils/partyNameUtils';
-import { formatShortAddress, getStepCancelUrl } from '@utils/xuiUtils';
+import { formatCaseTitleAddress, getStepCancelUrl } from '@utils/xuiUtils';
 
 const STEP_NAME = 'add-note';
 const JOURNEY_NAME = 'addBailiffNote';
@@ -42,7 +42,7 @@ export const step: StepDefinition = createFormStep({
     return {
       pageHeading: 'Add bailiff note',
       caseReferenceDisplay: formatCaseReferenceForDisplay(caseReference),
-      propertyAddressDisplay: formatShortAddress(caseData?.propertyAddress),
+      propertyAddressDisplay: formatCaseTitleAddress(caseData?.propertyAddress),
       caseName: caseData?.caseNameHmctsInternal,
       claimantType: caseData?.claimantType?.value.label,
       claimantNames: toPartyDisplayNames(caseData?.allClaimants || []),
