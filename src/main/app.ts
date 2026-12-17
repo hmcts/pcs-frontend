@@ -27,7 +27,7 @@ const env = process.env.NODE_ENV || 'development';
 const developmentMode = env === 'development';
 
 export const app = express();
-
+//test
 app.locals.ENV = env;
 app.locals.tracking = {
   enabled: config.get<boolean>('tracking.enabled'),
