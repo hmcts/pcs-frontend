@@ -23,7 +23,9 @@ export const step: StepDefinition = createMakeAClaimStep({
   ownBackUrl: true,
   redirectWhen: req =>
     // Bounce back when confirming would delete nothing, and refuse a warning for a claim saved since.
-    hasSupportRequests(readClaim(req)) ? staleDraftRedirect(req) : stepUrlKeepingReturn(req, YOUR_SUPPORT_STEP),
+    hasSupportRequests(readClaim(req))
+      ? staleDraftRedirect(req, YOUR_SUPPORT_STEP)
+      : stepUrlKeepingReturn(req, YOUR_SUPPORT_STEP),
   extendGetContent: req => {
     const t = getTranslationFunction(req);
     const back = stepUrlKeepingReturn(req, YOUR_SUPPORT_STEP);

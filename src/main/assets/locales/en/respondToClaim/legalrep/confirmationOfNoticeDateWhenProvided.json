@@ -3,10 +3,6 @@
   "bulletPointLabel": "Notice details given by {{claimantName}}:",
   "hintText": "When making the claim, {{claimantName}} had to say the date they gave the defendant notice (the date of service).",
   "listItem1": "They served the defendant with a notice seeking possession on {{noticeDate}}",
-  "release12": {
-    "hintText": "When making the claim, {{claimantName}} had to say the date they gave the defendant notice (the date of service).",
-    "listItem1": "They served the defendant with a notice seeking possession on {{noticeDate}}"
-  },
   "methodOfService": {
     "PERSONALLY_HANDED": "the notice was served by personally handing it to or leaving it with {{name}}",
     "PERSONALLY_HANDED_ALT": "the notice was served by personally handing it to or leaving it with someone",
