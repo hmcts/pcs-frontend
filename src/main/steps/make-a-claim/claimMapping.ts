@@ -68,7 +68,6 @@ import {
   RENT_INTERVAL_UNITS,
   RENT_WEEKDAYS,
   type RegulatedGround,
-  type RentArrearsGround,
   type RentFrequency,
   type RentPaymentPattern,
   type RentTableRow,
@@ -1305,23 +1304,30 @@ export const claimMappings: Record<string, StepMapping> = {
           ...checkedValues(body.mandatoryGrounds, [...MANDATORY_GROUNDS_LISTED, OTHER_GROUND] as const),
           ...checkedValues(body.discretionaryGrounds, [...DISCRETIONARY_GROUNDS_LISTED, OTHER_GROUND] as const),
         ].filter((ground, index, all) => all.indexOf(ground) === index);
-        const rentArrears = ticked.filter(isRentArrearsGround) as RentArrearsGround[];
+        const rentArrears = ticked.filter(isRentArrearsGround);
         const listed = ticked.filter(ground => !isRentArrearsGround(ground) && ground !== OTHER_GROUND);
-        if (grounds.hasRentArrearsGrounds === 'YES' && rentArrears.length === 0) {
+        if (rentArrears.length) {
+          grounds.hasRentArrearsGrounds = 'YES';
+          grounds.rentArrearsGrounds = rentArrears;
+        } else if (grounds.hasRentArrearsGrounds === 'YES') {
           grounds.hasRentArrearsGrounds = 'NO';
           delete grounds.rentArrearsGrounds;
         }
-        const keepsRentArrearsApart = grounds.hasRentArrearsGrounds === 'YES';
-        grounds.rentArrearsGrounds = keepsRentArrearsApart ? rentArrears : grounds.rentArrearsGrounds;
-        grounds.otherGrounds = [
-          ...(keepsRentArrearsApart ? [] : rentArrears),
-          ...listed,
-          ...(ticked.includes(OTHER_GROUND) ? [OTHER_GROUND] : []),
-        ] as OtherGround[];
+        grounds.otherGrounds = [...listed, ...(ticked.includes(OTHER_GROUND) ? [OTHER_GROUND] : [])] as OtherGround[];
+        if (rentArrears.length) {
+          grounds.hasOtherGrounds = grounds.otherGrounds.length ? 'YES' : 'NO';
+        } else {
+          delete grounds.hasOtherGrounds;
+        }
         grounds.otherGroundsDetails = ticked.includes(OTHER_GROUND) ? otherGroundsDetailsOf(body) : undefined;
         grounds.groundReasons = (grounds.groundReasons ?? []).filter(
           item => item.value.ground && grounds.otherGrounds?.includes(item.value.ground as OtherGround)
         );
+        if (grounds.hasOtherGrounds === 'NO') {
+          delete grounds.otherGrounds;
+          delete grounds.otherGroundsDetails;
+          delete grounds.groundReasons;
+        }
       });
     },
     isAnswered: claim => otherGroundsAnswered(claim),
