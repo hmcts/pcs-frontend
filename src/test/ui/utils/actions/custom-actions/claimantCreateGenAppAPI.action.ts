@@ -6,6 +6,7 @@ import { createCaseEventTokenApiData } from '../../../data/api-data';
 import { claimantCreateGenAppApiData } from '../../../data/api-data/claimantCreateGenApp.api.data';
 import { getCaseApiData } from '../../../data/api-data/getCase.api.data';
 import { paymentApiData } from '../../../data/api-data/payment.api.data';
+import { withUploadedTestDocuments } from '../../common/uploadDocument.utils';
 import { IAction, actionData, actionRecord } from '../../interfaces';
 
 export class ClaimantCreateGenAppAPIAction implements IAction {
@@ -38,8 +39,9 @@ export class ClaimantCreateGenAppAPIAction implements IAction {
     }
 
     try {
+      const payload = await withUploadedTestDocuments({ ...(providedPayload as Record<string, unknown>) });
       await claimantApi.post(config.claimantCreateGenAppApiEndPoint(), {
-        data: { ...(providedPayload as Record<string, unknown>), xui_genapp_ApplicantPartyId: applicantPartyId },
+        data: { ...(payload as Record<string, unknown>), xui_genapp_ApplicantPartyId: applicantPartyId },
         event: { id: config.claimantCreateGenAppEventName, summary: '', description: '' },
         event_token: eventToken,
         ignore_warning: false,

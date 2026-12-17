@@ -3,13 +3,23 @@ import type { Request } from 'express';
 import { readClaim } from './claimDraft';
 
 import type { SectionConfig } from '@modules/steps/stepFlow.interface';
-import { claimsRentArrears, isWalesClaimData } from '@services/citizenPossessionClaim.interface';
+import {
+  type CitizenPossessionClaim,
+  claimsRentArrears,
+  isWalesClaimData,
+} from '@services/citizenPossessionClaim.interface';
 
 export const MAKE_A_CLAIM_SECTION_GROUPS = [
   { id: 'yourClaim', titleKey: 'taskList.groups.yourClaim' },
   { id: 'provideEvidence', titleKey: 'taskList.groups.provideEvidence' },
   { id: 'reviewAndSubmit', titleKey: 'taskList.groups.reviewAndSubmit' },
 ] as const;
+
+/** Whether a section applies to the claim as saved, for the sections that do not always. */
+export const SECTION_APPLIES = {
+  rentArrears: (claim: CitizenPossessionClaim) => claimsRentArrears(claim),
+  walesDocuments: (claim: CitizenPossessionClaim) => isWalesClaimData(claim),
+} as const satisfies Partial<Record<keyof typeof SECTION_CYAS, (claim: CitizenPossessionClaim) => boolean>>;
 
 export const makeAClaimSections: readonly SectionConfig[] = [
   {
@@ -116,9 +126,10 @@ export const makeAClaimSections: readonly SectionConfig[] = [
       'rent-statement-payment',
       'rent-statement-due',
       'rent-statement-remove-payment',
+      'delete-rent-statement',
       'arrears-cya',
     ],
-    isApplicable: async (req: Request) => claimsRentArrears(readClaim(req)),
+    isApplicable: async (req: Request) => SECTION_APPLIES.rentArrears(readClaim(req)),
   },
   {
     id: 'circumstances',
@@ -152,7 +163,7 @@ export const makeAClaimSections: readonly SectionConfig[] = [
       'eicr-method',
       'wales-documents-cya',
     ],
-    isApplicable: async (req: Request) => isWalesClaimData(readClaim(req)),
+    isApplicable: async (req: Request) => SECTION_APPLIES.walesDocuments(readClaim(req)),
   },
   {
     id: 'uploadDocuments',
@@ -169,6 +180,8 @@ export const makeAClaimSections: readonly SectionConfig[] = [
       'other-reasons',
       'general-application',
       'your-support',
+      'delete-support-requests',
+      'your-support-not-changed',
       'equality-and-diversity',
       'language-used',
       'check-your-answers',

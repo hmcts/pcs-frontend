@@ -9,6 +9,7 @@ import { type TFunction } from 'i18next';
 import { type CcdCaseModel } from '@services/ccdCaseData.model';
 import { type PaymentSessionState } from '@services/paymentSessionService';
 import { type StepContext } from '../main/modules/steps/stepContext';
+import { WarrantReturn } from '@utils/warrantReturn';
 
 export interface UserInfoResponseWithToken extends UserInfoResponse {
   accessToken: string;
@@ -45,9 +46,23 @@ interface CustomSessionData extends SessionData {
   // The case an order was last sent for review on, keyed by case reference, for its confirmation page.
   ordersSentForReview?: Record<string, { caseReference: string; propertyAddress: string; caseName: string }>;
   orderReviews?: Record<string, import('../main/utils/orderReview').OrderReviewSession>;
+  warrantReturn?: Record<string, WarrantReturn>;
+  warrantReturnCaseDetails?: Record<string, { propertyAddressDisplay?: string; caseName?: string }>;
+  warrantReturnConfirmation?: Record<string, Pick<WarrantReturn, 'returnType' | 'evictionOutcome' | 'returnName'>>;
   payment?: PaymentSessionState;
   // The date each private landlord claim's rent statement starts, which the claim has no field for, keyed by case reference.
   rentStatementPeriods?: Record<string, { statementStart: string }>;
+  // Every card payment started for each private landlord claim's fee, oldest first, keyed by case reference, each with
+  // the key its return URL names it by, when it was started, and the GOV.UK Pay internal reference it came back with,
+  // which is what its status is looked up by.
+  claimFeePayments?: Record<
+    string,
+    { paymentReference: string; returnKey?: string; startedAt?: number; internalReference?: string }[]
+  >;
+  // The private landlord claims pcs-api asked to be paid for when they were submitted, keyed by case reference.
+  claimFeesRequired?: Record<string, boolean>;
+  // The last card payment started for an application fee on each case, keyed by case reference.
+  applicationFeePayments?: Record<string, string>;
   // The groups of the other grounds page "Others" was last ticked in, keyed by case reference.
   otherGroundsGroups?: Record<string, string[]>;
   destroy(callback: (err?: Error) => void): void;

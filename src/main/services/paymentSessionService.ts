@@ -5,10 +5,13 @@ export interface PaymentSessionState {
   serviceRequestReference?: string;
   paymentReference?: string;
   feeAmount?: number;
+  feeAmountInPence?: string;
   counterClaimAmountInPence?: string;
   counterClaimType?: string;
   successRedirectUrl?: string;
   failureRedirectUrl?: string;
+  // Where a declined card goes when the journey explains it apart from other failures; otherwise failureRedirectUrl.
+  declinedRedirectUrl?: string;
   pendingRedirectUrl?: string;
   customerReference?: string;
   pbaAccount?: string;
@@ -43,6 +46,10 @@ export async function clearPaymentSessionState(req: Request): Promise<void> {
   await saveSession(req);
 }
 
+/**
+ * Keeps only the payment reference, and for the private landlord claim fee also the fee it was for, which the claim
+ * submitted page falls back to while the case does not show the fee yet.
+ */
 export async function retainPaymentReferenceOnly(req: Request): Promise<void> {
   const paymentReference = req.session.payment?.paymentReference;
 
@@ -51,8 +58,10 @@ export async function retainPaymentReferenceOnly(req: Request): Promise<void> {
     return;
   }
 
+  const { caseReference, serviceRequestReference, feeAmountInPence } = req.session.payment ?? {};
   req.session.payment = {
     paymentReference,
+    ...(feeAmountInPence ? { caseReference, serviceRequestReference, feeAmountInPence } : {}),
   };
   await saveSession(req);
 }

@@ -1,11 +1,14 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 
+import type { CallbackRejectedError } from '../../HttpError';
 import { parseDraftVersion } from '../utils/buildDraftDefendantResponse';
 
 import { answeredClaim, readClaim, saveClaimDraft } from './claimDraft';
 import { claimMappings } from './claimMapping';
 import { MAKE_A_CLAIM_JOURNEY, MAKE_A_CLAIM_ROUTE, flowConfig, taskListPath } from './flow.config';
+import { ADDRESS_PARTS, addressFieldName } from './formValues';
 import { languageToggleFor } from './languageToggle';
+import { forgetStatementStartWhenUnused } from './rentStatementWarning';
 import {
   type ReturnToStep,
   cardsReturningTo,
@@ -29,7 +32,7 @@ export const caseReferenceOf = (req: Request): string => req.res?.locals.validat
 
 export const QUESTION_TEMPLATE = 'make-a-claim/templates/question.njk';
 
-type MakeAClaimStepConfig = Omit<FormBuilderConfig, 'journeyFolder' | 'flowConfig' | 'basePath' | 'stepDir'> & {
+export type MakeAClaimStepConfig = Omit<FormBuilderConfig, 'journeyFolder' | 'flowConfig' | 'basePath' | 'stepDir'> & {
   stepDir?: string;
   /** A page with nothing to answer: one Continue button and no Save for later. */
   interstitial?: boolean;
@@ -125,7 +128,7 @@ function pageTextForErrors(req: Request, formContent: BuiltFormContent): Record<
 }
 
 /** Pages with nothing to answer that a change must still show when it leads to them. */
-const SHOWN_AFTER_CHANGE = new Set(['notice-warning']);
+const SHOWN_AFTER_CHANGE = new Set(['notice-warning', 'you-need-to-apply-for-help-with-your-claim-fee']);
 
 /**
  * Whether a page counts as answered for a return from a change: pages with nothing to answer always do, except a
@@ -198,7 +201,16 @@ export async function saveFromPage(
       throw error;
     }
     onRefused?.();
-    req.res?.redirect(303, draftChangedUrl(req.res.locals.validatedCase?.id ?? ''));
+    req.res?.redirect(
+      303,
+      draftChangedUrl(
+        caseReferenceOf(req),
+        stepNameOfUrl(req.originalUrl ?? req.path ?? ''),
+        // The claim as the other tab left it, when the refusal found it, else as this request loaded it
+        ((error as CallbackRejectedError).storedClaim as CitizenPossessionClaim | undefined) ?? readClaim(req),
+        returnToOf(req)
+      )
+    );
     return false;
   }
 }
@@ -228,16 +240,100 @@ async function confirmSection(req: Request, cya: SectionCya): Promise<void> {
   );
 }
 
-/** Saves a page's answers, withdrawing the confirmation of the summary showing them when they changed. */
+/** Whether a form value gives an answer: non-blank text, a choice, or a date with any of its parts filled in. */
+function isGiven(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    return value.some(isGiven);
+  }
+  if (value && typeof value === 'object') {
+    return Object.values(value).some(isGiven);
+  }
+  return String(value ?? '').trim() !== '';
+}
+
+/** The form's keys for a field: its own, and its parts or conditional details, such as a date's day. */
+function keysOf(form: Record<string, unknown>, fieldName: string): string[] {
+  return Object.keys(form).filter(
+    key => key === fieldName || key.startsWith(`${fieldName}-`) || key.startsWith(`${fieldName}.`)
+  );
+}
+
+/**
+ * The fields Save for later is saving an answer for that the page would refuse, such as a name with an emoji or one
+ * that is too long. Unanswered questions aren't among them: Save for later is for leaving a page part done.
+ */
+function refusedFields(req: Request): string[] {
+  if (req.body?.action !== 'saveForLater') {
+    return [];
+  }
+  const errors = (req.res?.locals.saveForLaterErrors ?? {}) as Record<string, unknown>;
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const htmlOnly = (req.res?.locals.saveForLaterHtmlFields ?? []) as string[];
+  const refused = Object.keys(errors).filter(
+    name => htmlOnly.includes(name) || keysOf(body, name).some(key => isGiven(body[key]))
+  );
+  // An address is one answer in several fields: refuse one part and the saved address is kept whole.
+  const addressPrefixes = new Set(refused.flatMap(name => addressPrefixOf(name) ?? []));
+  const parts = [...addressPrefixes].flatMap(prefix => ADDRESS_PARTS.map(part => addressFieldName(prefix, part)));
+  return [...new Set([...refused, ...parts])];
+}
+
+/** The prefix of an address part's field name, such as `claimant` for `claimant-postcode`. */
+function addressPrefixOf(name: string): string | undefined {
+  const dash = name.lastIndexOf('-');
+  return dash > 0 && (ADDRESS_PARTS as readonly string[]).includes(name.slice(dash + 1))
+    ? name.slice(0, dash)
+    : undefined;
+}
+
+/** The answer that decides whether an address page's address is asked, by page. */
+const ADDRESS_CONTROLLERS: Record<string, string[]> = { 'defendant-address': ['sameAsProperty'] };
+
+/** Puts the saved answers back in the form for the refused fields, so the page's other answers are still saved. */
+function keepSavedAnswers(req: Request, stepName: string, refused: string[], saved: Record<string, unknown>): void {
+  const body = req.body as Record<string, unknown>;
+  for (const name of refused) {
+    keysOf(body, name).forEach(key => delete body[key]);
+    keysOf(saved, name).forEach(key => (body[key] = saved[key]));
+  }
+  // An address with nothing saved to put back in its parts may hang on a choice the page saved instead, such as a
+  // defendant's address being the property's: put that saved choice back, not a new one with no address.
+  const prefixes = new Set(refused.flatMap(name => addressPrefixOf(name) ?? []));
+  const unrestorable = [...prefixes].some(prefix => keysOf(saved, prefix).length === 0);
+  // A choice that needs no address (the address is the property's) stands: the refused parts were hidden by it.
+  const needsNoAddress = ADDRESS_CONTROLLERS[stepName]?.some(key => body[key] === 'yes');
+  if (unrestorable && !needsNoAddress) {
+    // Nor may a new choice stay when none was saved, as on a first visit
+    ADDRESS_CONTROLLERS[stepName]?.forEach(key => delete body[key]);
+    Object.assign(body, saved);
+  }
+}
+
+/**
+ * Saves a page's answers, withdrawing the confirmation of the summary showing them when they changed. Save for later
+ * keeps the saved answer of any field the page would refuse, so nothing the claimant could not continue with is
+ * stored and the section can't be confirmed with it; the page's other answers are saved. A page whose mapping
+ * `refusesItself` decides this in its `fromForm` instead.
+ */
 async function saveAnswers(req: Request, stepName: string, apply: (claim: CitizenPossessionClaim) => void) {
   // The rent statement start date lives in the session, set as the answers are applied; a refused save undoes it.
   const remembered = req.session?.rentStatementPeriods;
-  const claim = answeredClaim(req, apply);
-  await saveFromPage(req, claim, confirmationsAfterSave(readClaim(req), claim, stepName), () => {
+  const mapping = claimMappings[stepName];
+  const refused = mapping?.refusesItself ? [] : refusedFields(req);
+  if (refused.length > 0 && mapping?.toForm) {
+    keepSavedAnswers(req, stepName, refused, mapping.toForm(readClaim(req), req) as Record<string, unknown>);
+  }
+  const claim = answeredClaim(req, refused.length > 0 && !mapping?.toForm ? () => undefined : apply);
+  const saved = readClaim(req);
+  const done = await saveFromPage(req, claim, confirmationsAfterSave(saved, claim, stepName), () => {
     if (req.session) {
       req.session.rentStatementPeriods = remembered;
     }
   });
+  // Only once the save went through: a failed one leaves the statement, and so its start date, as it was.
+  if (done) {
+    forgetStatementStartWhenUnused(req, saved, readClaim(req));
+  }
 }
 
 /**

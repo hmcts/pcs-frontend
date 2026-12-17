@@ -349,6 +349,8 @@ export async function bootApp(
     hearing?: Record<string, unknown> | null;
     /** The case bundle pcs-api gives a judge, once the case has one. */
     caseBundle?: Record<string, unknown>;
+    /** The case's last issued order pcs-api gives, once its document is on the case. */
+    lastOrder?: Record<string, unknown>;
     /** The case's hearings, over the one the order is made at, which the judge can choose to make it at. */
     hearings?: (Record<string, unknown> & { id: number; date: string })[];
     /** The judge pcs-api names the order made by, over the default, or null when it names none. */
@@ -394,6 +396,9 @@ export async function bootApp(
   if (options.caseBundle) {
     envelope.caseContext.caseBundle = options.caseBundle;
   }
+  if (options.lastOrder) {
+    envelope.caseContext.lastOrder = options.lastOrder;
+  }
   if (options.hearing !== undefined) {
     envelope.hearing = options.hearing && { ...envelope.hearing, ...options.hearing };
   }
@@ -428,6 +433,7 @@ export async function bootApp(
     { http: httpService },
     { default: makeOrderRoutes },
     { default: confirmOrderReviewRoutes },
+    { default: recordWarrantReturnRoutes },
     { default: decentralisedEventRoutes },
     { default: docweaveTemplateRoutes },
     { default: clientErrorRoutes },
@@ -438,6 +444,7 @@ export async function bootApp(
     import('../../main/modules/http'),
     import('../../main/routes/makeOrder'),
     import('../../main/routes/confirmOrderReview'),
+    import('../../main/routes/recordWarrantReturn'),
     import('../../main/routes/decentralisedEvent'),
     import('../../main/routes/docweaveTemplates'),
     import('../../main/routes/clientError'),
@@ -467,10 +474,11 @@ export async function bootApp(
     res.locals.csrfToken = 'csrf-test';
     next();
   });
-  app.use(middleware.judgeXuiRedirectMiddleware);
+  app.use(middleware.staffXuiRedirectMiddleware);
   app.param('caseReference', middleware.caseReferenceParamMiddleware);
   makeOrderRoutes(app);
   confirmOrderReviewRoutes(app);
+  recordWarrantReturnRoutes(app);
   decentralisedEventRoutes(app);
   docweaveTemplateRoutes(app);
   clientErrorRoutes(app);

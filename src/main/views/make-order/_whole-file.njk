@@ -1,7 +1,22 @@
-{# The case bundle, every document on the case in one PDF, which pcs-api gives judges only. #}
-{% if caseBundle %}
-  <p class="govuk-body govuk-!-margin-bottom-1">
-    <a class="govuk-link" id="case-bundle-link" href="{{ caseBundle.href }}" target="_blank" rel="noopener noreferrer">Whole file download (opens in new tab)</a>
-  </p>
-  <p class="govuk-hint govuk-!-margin-bottom-4">Every document on the case.{% if caseBundle.updatedDisplay %} Last updated {{ caseBundle.updatedDisplay }}.{% endif %}</p>
+{# The case bundle, every document on the case in one PDF, which pcs-api gives judges only, beside the case's last
+   issued order. #}
+{% if caseBundle or lastOrder %}
+  <div class="pcs-case-files govuk-!-margin-bottom-4">
+    {% if caseBundle %}
+      <div class="pcs-case-files__item">
+        <p class="govuk-body govuk-!-margin-bottom-1">
+          <a class="govuk-link" id="case-bundle-link" href="{{ caseBundle.href }}" target="_blank" rel="noopener noreferrer">Whole file download (opens in new tab)</a>
+        </p>
+        <p class="govuk-hint govuk-!-margin-0">Every document on the case.{% if caseBundle.updatedDisplay %} Last updated {{ caseBundle.updatedDisplay }}.{% endif %}</p>
+      </div>
+    {% endif %}
+    {% if lastOrder %}
+      <div class="pcs-case-files__item">
+        <p class="govuk-body govuk-!-margin-bottom-1">
+          <a class="govuk-link" id="last-order-link" href="{{ lastOrder.href }}" target="_blank" rel="noopener noreferrer">View last order (opens in new tab)</a>
+        </p>
+        <p class="govuk-hint govuk-!-margin-0" id="last-order-hint">{{ lastOrder.text }}</p>
+      </div>
+    {% endif %}
+  </div>
 {% endif %}

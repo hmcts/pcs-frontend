@@ -8,6 +8,7 @@ import { MAX_RENT_PERIODS, rentPeriodsWithinLimit } from '../rentHistory';
 
 import { getTranslationFunction } from '@modules/steps';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
+import { rentTermsOf } from '@services/citizenPossessionClaim.interface';
 import { todayInLondon } from '@utils/formatLocalisedDate';
 
 /**
@@ -17,7 +18,7 @@ import { todayInLondon } from '@utils/formatLocalisedDate';
  */
 function statementStartError(formData: FormBody, req: Request | undefined): string | undefined {
   const statementStart = dateFromBody(formData, 'statementStart');
-  const rentArrears = req ? readClaim(req).rentArrears : undefined;
+  const rentArrears = req ? rentTermsOf(readClaim(req)) : undefined;
   if (!req || !statementStart || !rentArrears?.rentFrequency || !isReadable(rentArrears.rentAmount)) {
     return undefined;
   }

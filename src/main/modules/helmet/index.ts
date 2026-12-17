@@ -1,26 +1,34 @@
+import { randomBytes } from 'crypto';
+import type { ServerResponse } from 'http';
+
 import config from 'config';
 import * as express from 'express';
 import helmet from 'helmet';
 
 const googleAnalyticsDomain = '*.google-analytics.com';
+const googleTagManagerDomain = '*.googletagmanager.com';
 const self = "'self'";
 
-/**
- * The application's security headers, applied before the public routes and the modules so every response has them.
- */
-export function securityHeaders(developmentMode: boolean): express.RequestHandler {
-  // include default helmet functions
-  const scriptSrc = [self, googleAnalyticsDomain];
+export const cspNonceMiddleware: express.RequestHandler = (_req, res, next) => {
+  res.locals.cspNonce = randomBytes(16).toString('base64');
+  next();
+};
+
+const nonceSource = (_req: unknown, res: ServerResponse): string =>
+  `'nonce-${(res as express.Response).locals.cspNonce}'`;
+
+export function securityHeaders(developmentMode: boolean): express.RequestHandler[] {
+  const trackingEnabled = config.get<boolean>('tracking.enabled');
+  const tagManagerSources = trackingEnabled ? [googleTagManagerDomain] : [];
+  const trackingSources = trackingEnabled ? [googleAnalyticsDomain, googleTagManagerDomain] : [];
+
+  const scriptSrc: (string | typeof nonceSource)[] = [self, ...trackingSources, nonceSource];
 
   if (developmentMode) {
-    // Uncaught EvalError: Refused to evaluate a string as JavaScript because 'unsafe-eval'
-    // is not an allowed source of script in the following Content Security Policy directive:
-    // "script-src 'self' *.google-analytics.com 'sha256-GUQ5ad8JK5KmEWmROf3LZd9ge94daqNvd8xy9YS1iDw='".
-    // seems to be related to webpack
+    // webpack's development build evaluates strings as JavaScript. Browsers ignore 'unsafe-inline' when the
+    // policy has a nonce, so inline scripts need the nonce in development too.
     scriptSrc.push("'unsafe-eval'");
     scriptSrc.push("'unsafe-inline'");
-  } else {
-    scriptSrc.push("'sha256-GUQ5ad8JK5KmEWmROf3LZd9ge94daqNvd8xy9YS1iDw='");
   }
 
   const formAction = [self];
@@ -52,20 +60,31 @@ export function securityHeaders(developmentMode: boolean): express.RequestHandle
     formAction.push(cuiRaDomain);
   }
 
-  return helmet({
-    contentSecurityPolicy: {
-      directives: {
-        connectSrc: [self],
-        defaultSrc: ["'none'"],
-        fontSrc: [self, 'data:'],
-        imgSrc: [self, googleAnalyticsDomain],
-        objectSrc: [self],
-        scriptSrc,
-        styleSrc: [self],
-        manifestSrc: [self],
-        formAction,
+  // A form that starts a card payment is answered with a redirect to GOV.UK Pay's payment page.
+  const govPayUrl: string | undefined = config.get('payment.govPayUrl');
+  if (govPayUrl) {
+    formAction.push(new URL(govPayUrl).origin);
+  }
+
+  return [
+    cspNonceMiddleware,
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          connectSrc: trackingEnabled
+            ? [self, googleAnalyticsDomain, googleTagManagerDomain, 'www.google.com']
+            : [self],
+          defaultSrc: ["'none'"],
+          fontSrc: [self, 'data:'],
+          imgSrc: [self, ...trackingSources],
+          objectSrc: [self],
+          scriptSrc,
+          styleSrc: [self, ...tagManagerSources],
+          manifestSrc: [self],
+          formAction,
+        },
       },
-    },
-    referrerPolicy: { policy: 'origin' },
-  });
+      referrerPolicy: { policy: 'origin' },
+    }),
+  ];
 }
