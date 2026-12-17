@@ -2,6 +2,7 @@ import { csrfSync } from 'csrf-sync';
 import { Express, NextFunction, Request, RequestHandler, Response } from 'express';
 
 import { Logger } from '@modules/logger';
+import { safeRedirect303 } from '@utils/safeRedirect';
 
 export class Csrf {
   logger = Logger.getLogger('csrf');
@@ -39,7 +40,8 @@ export class Csrf {
       csrfSynchronisedProtection(req, res, (error?: unknown) => {
         if (error === invalidCsrfTokenError && !req.session?.user && isPagePost(req)) {
           this.logger.info('Form posted after the session ended; opening the page again', { path: req.path });
-          return res.redirect(303, req.originalUrl);
+          // Only ever back to a page on this site: a crafted URL such as //evil.example goes to the home page.
+          return safeRedirect303(res, req.originalUrl);
         }
         next(error);
       });
@@ -69,7 +71,15 @@ export class Csrf {
   }
 }
 
-/** A form posted from a page by the browser, which can be sent back to that page, rather than a script's request. */
+/**
+ * A form the browser posted from a page, which can be sent back to that page, rather than a script's request such as
+ * a file upload. Browsers mark a page's own form posts as navigations; without that header, only a request asking for
+ * HTML counts.
+ */
 function isPagePost(req: Request): boolean {
-  return req.method === 'POST' && !req.xhr && req.accepts(['html', 'json']) === 'html';
+  if (req.method !== 'POST') {
+    return false;
+  }
+  const mode = req.get('sec-fetch-mode');
+  return mode ? mode === 'navigate' : /text\/html/.test(req.get('accept') ?? '');
 }

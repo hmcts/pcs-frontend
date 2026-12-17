@@ -57,8 +57,10 @@ export interface OrderReviewAnswers {
   reviewDates: ReviewDateAnswer[];
   /** Complete once court staff confirm they have done every next step, which issuing the order needs. */
   nextSteps?: 'complete';
-  /** Whether the order ends any part of the case. pcs-api is only told which applications it resolves. */
+  /** Whether the order ends any part of the case. pcs-api is told which parts: the main claim and applications. */
   finalOrder?: 'yes' | 'no';
+  /** Whether court staff say the order finally resolves the main claim, which moves the case to All final orders. */
+  resolvesClaim?: boolean;
   /** The applications, by id, court staff say the order resolves: at first, those the judge's answers dispose of. */
   resolvedApplications?: string[];
   restitutionPermission?: 'yes' | 'no';
@@ -120,7 +122,8 @@ export function startAnswers(order: OrderStart['order']): OrderReviewAnswers {
     disposes(decision) ? [genAppId] : []
   );
   const kind = order.orderType ? claimOutcome(order.orderType, formData).kind : undefined;
-  if (answers.resolvedApplications.length || (kind && ENDS_CLAIM.includes(kind))) {
+  answers.resolvesClaim = !!kind && ENDS_CLAIM.includes(kind);
+  if (answers.resolvedApplications.length || answers.resolvesClaim) {
     answers.finalOrder = 'yes';
   } else if (kind && kind !== 'OTHER') {
     answers.finalOrder = 'no';
@@ -241,6 +244,8 @@ export function validateProceedToIssue(review: OrderReviewSession): ValidationIs
   }
   if (!answers.finalOrder) {
     issues.push({ id: 'final-order', message: 'Select if this order finally resolves any part of the case' });
+  } else if (answers.finalOrder === 'yes' && !answers.resolvesClaim && !answers.resolvedApplications?.length) {
+    issues.push({ id: 'resolved', message: 'Select what this order finally resolves' });
   }
   if (!answers.restitutionPermission) {
     issues.push({
@@ -347,6 +352,7 @@ export function reviewRequest(
       },
       reviewDates,
       nextStepsComplete: answers.nextSteps === 'complete',
+      resolvesClaim: answers.finalOrder === 'yes' && !!answers.resolvesClaim,
       claimOutcome:
         orderType &&
         (issuesFreeForm(review) ? orderDetailsRequest(answers.orderDetails) : claimOutcome(orderType, formData)),

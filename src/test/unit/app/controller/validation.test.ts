@@ -110,7 +110,7 @@ describe('validateForm', () => {
 
       const errors = validateForm(req as Request, emojiFields, {});
 
-      expect(errors.testField).toBe('Test field must not include < or >');
+      expect(errors.testField).toBe('Test field must not include HTML, such as <b>');
       expect(req.body.testField).toBe('<script>alert(1)</script>hello');
     });
 
@@ -121,7 +121,7 @@ describe('validateForm', () => {
 
         const errors = validateForm(req as Request, emojiFields, {});
 
-        expect(errors.testField).toBe('Test field must not include < or >');
+        expect(errors.testField).toBe('Test field must not include HTML, such as <b>');
         expect(req.body.testField).toBe(typed);
       }
     );
@@ -130,10 +130,10 @@ describe('validateForm', () => {
       const req = { body: { testField: 'A<B' }, session: {} } as Partial<Request>;
 
       const errors = validateForm(req as Request, emojiFields, {
-        defaultHtmlNotAllowed: 'Ni ddylai {fieldName} gynnwys < neu >',
+        defaultHtmlNotAllowed: 'Ni ddylai {fieldName} gynnwys HTML, fel <b>',
       });
 
-      expect(errors.testField).toBe('Ni ddylai Test field gynnwys < neu >');
+      expect(errors.testField).toBe('Ni ddylai Test field gynnwys HTML, fel <b>');
     });
 
     it('should keep a "<" that does not start a tag', () => {
@@ -145,17 +145,33 @@ describe('validateForm', () => {
       expect(req.body.testField).toBe('1 bed < 2 beds');
     });
 
-    it('should still save input without its HTML on Save for later, which ignores errors', () => {
+    it('should save input without its HTML on Save for later, and still report it refused', () => {
       const req = {
         body: { testField: '<script>alert(1)</script>hello', action: 'saveForLater' },
         session: {},
       } as Partial<Request>;
 
-      validateForm(req as Request, emojiFields, {});
+      const errors = validateForm(req as Request, emojiFields, {});
 
       expect(req.body.testField).toBe('hello');
+      expect(errors.testField).toBe('Test field must not include HTML, such as <b>');
     });
   });
+
+  it('should name an answer made only of tags as refused on Save for later, though nothing is left of it', () => {
+    const locals: Record<string, unknown> = {};
+    const req = {
+      body: { testField: '<b></b>', action: 'saveForLater' },
+      session: {},
+      res: { locals },
+    } as unknown as Request;
+
+    validateForm(req, [{ name: 'testField', type: 'text' }], {});
+
+    expect(req.body.testField).toBe('');
+    expect(locals.saveForLaterHtmlFields).toEqual(['testField']);
+  });
+
   describe('spaces and invisible characters', () => {
     const nameFields: FormFieldConfig[] = [{ name: 'lastName', type: 'text', required: true, maxLength: 60 }];
 
@@ -187,13 +203,22 @@ describe('validateForm', () => {
       }
     );
 
-    it('should remove invisible characters inside an answer', () => {
-      const req = { body: { lastName: 'Jo\u200D' }, session: {} } as Partial<Request>;
+    it('should remove zero-width spaces inside an answer', () => {
+      const req = { body: { lastName: 'Jo\u200B' }, session: {} } as Partial<Request>;
 
       const errors = validateForm(req as Request, nameFields, {});
 
       expect(errors.lastName).toBeUndefined();
       expect(req.body.lastName).toBe('Jo');
+    });
+
+    it('should keep joiners that are part of how a name is spelled', () => {
+      const req = { body: { lastName: 'می\u200Cخواهم' }, session: {} } as Partial<Request>;
+
+      const errors = validateForm(req as Request, nameFields, {});
+
+      expect(errors.lastName).toBeUndefined();
+      expect(req.body.lastName).toBe('می\u200Cخواهم');
     });
   });
 });

@@ -2,7 +2,11 @@ import type { Request } from 'express';
 import type { TFunction } from 'i18next';
 import _ from 'lodash';
 
-import { stripHtmlTags, withoutInvisibleCharacters } from '../../../steps/utils/fieldValidators';
+import {
+  stripHtmlTags,
+  withoutInvisibleCharacters,
+  withoutMeaninglessCharacters,
+} from '../../../steps/utils/fieldValidators';
 
 import { getNestedFieldName, isOptionSelected } from './conditionalFields';
 import { getDateTranslationKey, validateDateField } from './dateValidation';
@@ -468,30 +472,38 @@ export function validateForm(
         typeof value === 'string' &&
         (field.type === 'character-count' || field.type === 'text' || field.type === 'textarea')
       ) {
-        // Invisible characters and surrounding spaces are not part of an answer: they are removed before the
-        // checks, so they neither count towards the length limit nor make a blank answer look given.
-        const tidied = withoutInvisibleCharacters(value).trim();
+        // Surrounding spaces and characters that never change how text reads are not part of an answer, so they
+        // don't count towards the length limit. An answer of only invisible characters is blank.
+        const trimmed = withoutMeaninglessCharacters(value).trim();
+        const tidied = withoutInvisibleCharacters(trimmed).trim() === '' ? '' : trimmed;
         if (tidied !== value) {
           value = tidied;
           req.body[fieldName] = tidied;
           formData[fieldName] = tidied;
         }
-        // Input that looks like HTML is refused rather than silently changed, so a claimant's answer is never
-        // saved as something other than what they typed. Save for later ignores errors, so it still saves the
-        // answer without the HTML, as before.
+        // Input that looks like HTML is refused rather than silently changed, so an answer is never saved as
+        // something other than what was typed. Save for later ignores errors: it saves the answer without the HTML
+        // for a journey that doesn't act on them, and the error tells one that does that the answer was refused.
         const sanitizedText = stripHtmlTags(tidied);
         if (sanitizedText !== tidied) {
           if (req.body?.action === 'saveForLater') {
             value = sanitizedText;
             req.body[fieldName] = sanitizedText;
             formData[fieldName] = sanitizedText;
-          } else {
-            const htmlNotAllowedMsg = translations?.defaultHtmlNotAllowed?.replace(
-              '{fieldName}',
-              fieldDisplayName(field, fieldName)
-            );
-            errors[fieldName] = htmlNotAllowedMsg || `${fieldDisplayName(field, fieldName)} must not include < or >`;
+            if (sanitizedText.trim() === '' && req.res?.locals) {
+              // Nothing is left of the answer, so a journey that keeps the saved answer can't tell it was typed
+              req.res.locals.saveForLaterHtmlFields = [
+                ...((req.res.locals.saveForLaterHtmlFields as string[] | undefined) ?? []),
+                fieldName,
+              ];
+            }
           }
+          const htmlNotAllowedMsg = translations?.defaultHtmlNotAllowed?.replace(
+            '{fieldName}',
+            fieldDisplayName(field, fieldName)
+          );
+          errors[fieldName] =
+            htmlNotAllowedMsg || `${fieldDisplayName(field, fieldName)} must not include HTML, such as <b>`;
         }
       }
 

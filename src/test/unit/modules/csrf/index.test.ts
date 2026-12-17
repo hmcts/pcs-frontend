@@ -19,6 +19,7 @@ jest.mock('@modules/logger', () => ({
   Logger: {
     getLogger: jest.fn().mockReturnValue({
       info: jest.fn(),
+      warn: jest.fn(),
       error: jest.fn(),
     }),
   },
@@ -97,7 +98,11 @@ describe('Csrf', () => {
   });
 
   describe('a form posted after the session ended (HDPI-10427)', () => {
-    const run = (req: Partial<Request>, failWith?: 'invalid' | Error) => {
+    const run = (
+      req: Partial<Request>,
+      failWith?: 'invalid' | Error,
+      headers: Record<string, string> = { 'sec-fetch-mode': 'navigate' }
+    ) => {
       csrf.enableFor(mockApp);
       const sync = (csrfSync as jest.Mock).mock.results[0].value;
       const error = failWith === 'invalid' ? sync.invalidCsrfTokenError : failWith;
@@ -107,7 +112,7 @@ describe('Csrf', () => {
       const res = { redirect: jest.fn() } as unknown as Response;
       const next = jest.fn();
       mockUse.mock.calls[0][0](
-        { method: 'POST', xhr: false, accepts: () => 'html', path: '/p', originalUrl: '/p?index=1', ...req },
+        { method: 'POST', get: (name: string) => headers[name], path: '/p', originalUrl: '/p?index=1', ...req },
         res,
         next
       );
@@ -121,6 +126,12 @@ describe('Csrf', () => {
       expect(next).not.toHaveBeenCalled();
     });
 
+    it('only sends the user back to a page on this site', () => {
+      const { res } = run({ session: {} as Request['session'], originalUrl: '//evil.example/x' }, 'invalid');
+
+      expect(res.redirect).toHaveBeenCalledWith(303, '/');
+    });
+
     it('still refuses a signed-in user whose token does not match', () => {
       const { res, next, error } = run({ session: { user: {} } as unknown as Request['session'] }, 'invalid');
 
@@ -128,11 +139,22 @@ describe('Csrf', () => {
       expect(next).toHaveBeenCalledWith(error);
     });
 
-    it("still refuses a script's request", () => {
-      const { res, next, error } = run({ session: {} as Request['session'], xhr: true }, 'invalid');
+    it("still refuses a script's request, such as a file upload", () => {
+      const { res, next, error } = run({ session: {} as Request['session'] }, 'invalid', { 'sec-fetch-mode': 'cors' });
 
       expect(res.redirect).not.toHaveBeenCalled();
       expect(next).toHaveBeenCalledWith(error);
+    });
+
+    it('refuses a request without fetch metadata unless it asks for HTML', () => {
+      const session = {} as Request['session'];
+      expect(run({ session }, 'invalid', { accept: '*/*' }).res.redirect).not.toHaveBeenCalled();
+      jest.clearAllMocks();
+      mockUse.mockClear();
+      expect(run({ session }, 'invalid', { accept: 'text/html,*/*' }).res.redirect).toHaveBeenCalledWith(
+        303,
+        '/p?index=1'
+      );
     });
 
     it('passes on any other error', () => {

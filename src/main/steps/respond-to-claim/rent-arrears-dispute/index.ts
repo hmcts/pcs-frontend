@@ -5,7 +5,6 @@ import { currency } from '../../../modules/nunjucks/filters/currency';
 import { getTranslation, getTranslationFunction } from '../../../modules/steps';
 import { fromYesNoNotSureEnum, penceToPounds, poundsToPence, toYesNoNotSureEnum } from '../../utils';
 import { buildDraftDefendantResponse, saveDraftDefendantResponse } from '../../utils/buildDraftDefendantResponse';
-import { isRelease12Enabled } from '../../utils/isRelease12Enabled';
 import { createRespondToClaimFormStep } from '../formStep';
 import { getRentStatementDocumentInfo, resolveStepDocumentId } from '../utils/stepDocumentUtils';
 
@@ -82,8 +81,6 @@ export const step: StepDefinition = createRespondToClaimFormStep({
     const documentId = await resolveStepDocumentId(req, getRentStatementDocumentInfo, 'rentArrearsDispute');
     const rentStatementDocument = documentId ? { id: documentId } : '';
 
-    const release12Enabled = isRelease12Enabled(req);
-
     return {
       insetIntroText,
       insetDetailsText,
@@ -91,7 +88,6 @@ export const step: StepDefinition = createRespondToClaimFormStep({
       rentArrearsAmount,
       rentArrearsAmountCorrection,
       rentStatementDocument,
-      isRelease12Enabled: release12Enabled,
     };
   },
   fields: [

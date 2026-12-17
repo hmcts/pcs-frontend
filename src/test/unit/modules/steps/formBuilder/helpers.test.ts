@@ -1597,7 +1597,7 @@ describe('formBuilder helpers', () => {
 
         const errors = validateForm(req, fields, {});
 
-        expect(errors['tenancyTypeConfirm.correctType']).toBe('Correct type must not include < or >');
+        expect(errors['tenancyTypeConfirm.correctType']).toBe('Correct type must not include HTML, such as <b>');
         expect(req.body['tenancyTypeConfirm.correctType']).toBe('<script>alert(1)</script>hello');
       });
 

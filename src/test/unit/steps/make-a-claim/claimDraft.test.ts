@@ -27,13 +27,13 @@ jest.mock('../../../../main/services/ccdCaseService', () => ({
 const service = ccdCaseService as jest.Mocked<typeof ccdCaseService>;
 const CASE = '1777027600017761';
 
-function request(): Request {
+function request(claim: CitizenPossessionClaim = {}): Request {
   const req = { session: { user: { accessToken: 'token' } } } as unknown as Request;
   req.res = {
     locals: {
       validatedCase: new CcdCaseModel({
         id: CASE,
-        data: { propertyAddress: { AddressLine1: '1' }, citizenPossessionClaim: {} },
+        data: { propertyAddress: { AddressLine1: '1' }, citizenPossessionClaim: claim },
       }),
     },
   } as unknown as Request['res'];
@@ -710,6 +710,36 @@ describe('saveClaimDraft', () => {
     expect(req.res?.locals.validatedCase?.data?.citizenPossessionClaim?.draftVersion).toBe(5);
   });
 
+  it('takes a double click on a page with a controlling answer as done, though normalising drops leftover answers', async () => {
+    const before: CitizenPossessionClaim = {
+      draftVersion: 4,
+      claimant: { clientClaimantType: 'INDIVIDUAL', firstName: 'A', lastName: 'B' },
+    };
+    service.updateDraft.mockRejectedValue(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
+    service.getCaseByIdForEvent.mockResolvedValue({
+      id: CASE,
+      data: { citizenPossessionClaim: { draftVersion: 5, claimant: { clientClaimantType: 'ORGANISATION' } } },
+    });
+    await expect(
+      saveClaimDraft(request(before), {
+        ...before,
+        claimant: { clientClaimantType: 'ORGANISATION', firstName: 'A', lastName: 'B' },
+      } as never)
+    ).resolves.toBeUndefined();
+  });
+
+  it('still refuses a name the page gave for an individual once another tab made the claimant a company', async () => {
+    const stored: CitizenPossessionClaim = { draftVersion: 5, claimant: { clientClaimantType: 'ORGANISATION' } };
+    service.updateDraft.mockRejectedValue(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
+    service.getCaseByIdForEvent.mockResolvedValue({ id: CASE, data: { citizenPossessionClaim: stored } });
+    await expect(
+      saveClaimDraft(request(stored), {
+        ...stored,
+        claimant: { clientClaimantType: 'ORGANISATION', firstName: 'Z', lastName: 'Y' },
+      } as never)
+    ).rejects.toMatchObject({ reasons: ['DRAFT_CHANGED'] });
+  });
+
   it('takes the repeat as done when pcs-api returns the chosen grounds in another order', async () => {
     service.updateDraft.mockRejectedValue(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
     service.getCaseByIdForEvent.mockResolvedValue({
@@ -729,7 +759,10 @@ describe('saveClaimDraft', () => {
     });
     await expect(
       saveClaimDraft(request(), { draftVersion: 4, claimant: { firstName: 'This tab' } })
-    ).rejects.toMatchObject({ reasons: ['DRAFT_CHANGED'] });
+    ).rejects.toMatchObject({
+      reasons: ['DRAFT_CHANGED'],
+      storedClaim: { draftVersion: 5, claimant: { firstName: 'Other tab' } },
+    });
   });
 
   it('passes on any other failure without reading the claim again', async () => {
@@ -740,7 +773,7 @@ describe('saveClaimDraft', () => {
 
   it('refuses a save whose answers the claim saved by another tab drops, though what is left matches (HDPI-10424)', async () => {
     service.updateDraft.mockRejectedValue(new CallbackRejectedError(['DRAFT_CHANGED'], 422));
-    const companyClaim = { claimant: { clientClaimantType: 'ORGANISATION', organisationName: 'Acme' } } as const;
+    const companyClaim = { claimant: { individualOrOrganisation: 'ORGANISATION', organisationName: 'Acme' } } as const;
     service.getCaseByIdForEvent.mockResolvedValue({
       id: CASE,
       data: { citizenPossessionClaim: { draftVersion: 5, ...companyClaim } },
