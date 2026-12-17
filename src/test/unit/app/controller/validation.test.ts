@@ -157,6 +157,21 @@ describe('validateForm', () => {
       expect(errors.testField).toBe('Test field must not include < or >');
     });
   });
+
+  it('should name an answer made only of tags as refused on Save for later, though nothing is left of it', () => {
+    const locals: Record<string, unknown> = {};
+    const req = {
+      body: { testField: '<b></b>', action: 'saveForLater' },
+      session: {},
+      res: { locals },
+    } as unknown as Request;
+
+    validateForm(req, [{ name: 'testField', type: 'text' }], {});
+
+    expect(req.body.testField).toBe('');
+    expect(locals.saveForLaterHtmlFields).toEqual(['testField']);
+  });
+
   describe('spaces and invisible characters', () => {
     const nameFields: FormFieldConfig[] = [{ name: 'lastName', type: 'text', required: true, maxLength: 60 }];
 

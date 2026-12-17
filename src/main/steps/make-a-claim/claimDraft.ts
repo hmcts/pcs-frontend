@@ -541,15 +541,19 @@ function answersOf(claim: CitizenPossessionClaim | undefined): unknown {
 
 /**
  * Whether `after` has lost any answer `before` gives: a field gone, a choice no longer chosen or a collection item
- * removed. Answers normalising works out again, such as whether there are additional defendants, are not losses.
+ * removed. Answers normalising works out again, such as whether there are additional defendants, are not losses, and
+ * nor are answers `before` has just as the claim the request began with `base` did: leftovers of an answer the page
+ * changed, which a repeated save drops again, rather than something the page gave.
  */
-function dropsAnswers(before: unknown, after: unknown): boolean {
-  if (before === undefined) {
+function dropsAnswers(before: unknown, after: unknown, base?: unknown): boolean {
+  if (before === undefined || (base !== undefined && isEqual(before, base))) {
     return false;
   }
   if (after === undefined) {
     return true;
   }
+  const baseOf = (key: string | number): unknown =>
+    Array.isArray(base) || isPlainObject(base) ? (base as Record<string | number, unknown>)[key] : undefined;
   if (Array.isArray(before)) {
     if (!Array.isArray(after)) {
       return true;
@@ -557,10 +561,15 @@ function dropsAnswers(before: unknown, after: unknown): boolean {
     if (before.every(item => typeof item === 'string')) {
       return before.some(item => !after.includes(item));
     }
-    return before.length > after.length || before.some((item, index) => dropsAnswers(item, after[index]));
+    return (
+      before.length > after.length || before.some((item, index) => dropsAnswers(item, after[index], baseOf(index)))
+    );
   }
   if (isPlainObject(before)) {
-    return !isPlainObject(after) || Object.entries(before).some(([key, value]) => dropsAnswers(value, after[key]));
+    return (
+      !isPlainObject(after) ||
+      Object.entries(before).some(([key, value]) => dropsAnswers(value, after[key], baseOf(key)))
+    );
   }
   return false;
 }
@@ -610,7 +619,7 @@ export async function saveClaimDraft(
     // once the claim is "a registered company": what is left can match what is stored without the name being saved.
     if (
       !sameConfirmations ||
-      dropsAnswers(answersOf(claim), answersOf(normalised)) ||
+      dropsAnswers(answersOf(claim), answersOf(normalised), answersOf(readClaim(req))) ||
       !isEqual(answersOf(stored), answersOf(normalised))
     ) {
       error.storedClaim = stored;

@@ -97,6 +97,47 @@ describe('Save for later with an answer the page would refuse (HDPI-10429)', () 
     expect(claimant).toMatchObject({ firstName: 'Joanna', lastName: 'Smith' });
   });
 
+  it('keeps the whole saved address when any part of it is refused, rather than mixing old and new parts', async () => {
+    jest.mocked(saveClaimDraft).mockReset().mockResolvedValue(undefined);
+    createMakeAClaimStep({ stepName: 'claimant-address', fields: [] });
+    const oldAddress = { AddressLine1: '1 Old Road', PostTown: 'Oldtown', PostCode: 'AB1 2CD' };
+    const req = {
+      body: {
+        action: 'saveForLater',
+        'claimant-addressLine1': '2 New Street',
+        'claimant-town': 'Newtown',
+        'claimant-postcode': '<b>AB1</b>',
+      },
+      originalUrl: '/case/1/make-a-claim/claimant-address',
+      res: {
+        locals: {
+          validatedCase: { id: '1', data: { citizenPossessionClaim: { claimant: { address: oldAddress } } } },
+          saveForLaterErrors: { 'claimant-postcode': 'Postcode must not include < or >' },
+        },
+      },
+    } as unknown as Request;
+    await built!.beforeRedirect!(req);
+    expect(jest.mocked(saveClaimDraft).mock.calls[0][1].claimant?.address).toEqual(oldAddress);
+  });
+
+  it('keeps the saved answer when what was typed was only tags, and so is blank once they are removed', async () => {
+    jest.mocked(saveClaimDraft).mockReset().mockResolvedValue(undefined);
+    createMakeAClaimStep({ stepName: 'claimant-name', fields: [] });
+    const req = {
+      body: { action: 'saveForLater', firstName: '', lastName: 'Smith' },
+      originalUrl: '/case/1/make-a-claim/claimant-name',
+      res: {
+        locals: {
+          validatedCase: { id: '1', data: { citizenPossessionClaim: saved } },
+          saveForLaterErrors: { firstName: 'First name must not include < or >' },
+          saveForLaterHtmlFields: ['firstName'],
+        },
+      },
+    } as unknown as Request;
+    await built!.beforeRedirect!(req);
+    expect(jest.mocked(saveClaimDraft).mock.calls[0][1].claimant).toMatchObject({ firstName: 'Jo', lastName: 'Smith' });
+  });
+
   it('counts a blank date as unanswered, so the rest of the page is saved', async () => {
     jest.mocked(saveClaimDraft).mockReset().mockResolvedValue(undefined);
     createMakeAClaimStep({ stepName: 'tenancy-start-date', fields: [] });

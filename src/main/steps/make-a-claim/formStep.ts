@@ -6,6 +6,7 @@ import { parseDraftVersion } from '../utils/buildDraftDefendantResponse';
 import { answeredClaim, readClaim, saveClaimDraft } from './claimDraft';
 import { claimMappings } from './claimMapping';
 import { MAKE_A_CLAIM_JOURNEY, MAKE_A_CLAIM_ROUTE, flowConfig, taskListPath } from './flow.config';
+import { ADDRESS_PARTS } from './formValues';
 import { languageToggleFor } from './languageToggle';
 import { forgetStatementStartWhenUnused } from './rentStatementWarning';
 import {
@@ -266,7 +267,22 @@ function refusedFields(req: Request): string[] {
   }
   const errors = (req.res?.locals.saveForLaterErrors ?? {}) as Record<string, unknown>;
   const body = (req.body ?? {}) as Record<string, unknown>;
-  return Object.keys(errors).filter(name => keysOf(body, name).some(key => isGiven(body[key])));
+  const htmlOnly = (req.res?.locals.saveForLaterHtmlFields ?? []) as string[];
+  const refused = Object.keys(errors).filter(
+    name => htmlOnly.includes(name) || keysOf(body, name).some(key => isGiven(body[key]))
+  );
+  // An address is one answer in several fields: refuse one part and the saved address is kept whole.
+  const addressPrefixes = new Set(refused.flatMap(name => addressPrefixOf(name) ?? []));
+  const parts = Object.keys(body).filter(name => addressPrefixes.has(addressPrefixOf(name) ?? ''));
+  return [...new Set([...refused, ...parts])];
+}
+
+/** The prefix of an address part's field name, such as `claimant` for `claimant-postcode`. */
+function addressPrefixOf(name: string): string | undefined {
+  const dash = name.lastIndexOf('-');
+  return dash > 0 && (ADDRESS_PARTS as readonly string[]).includes(name.slice(dash + 1))
+    ? name.slice(0, dash)
+    : undefined;
 }
 
 /** Puts the saved answers back in the form for the refused fields, so the page's other answers are still saved. */

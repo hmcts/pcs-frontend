@@ -490,6 +490,13 @@ export function validateForm(
             value = sanitizedText;
             req.body[fieldName] = sanitizedText;
             formData[fieldName] = sanitizedText;
+            if (sanitizedText.trim() === '' && req.res?.locals) {
+              // Nothing is left of the answer, so a journey that keeps the saved answer can't tell it was typed
+              req.res.locals.saveForLaterHtmlFields = [
+                ...((req.res.locals.saveForLaterHtmlFields as string[] | undefined) ?? []),
+                fieldName,
+              ];
+            }
           }
           const htmlNotAllowedMsg = translations?.defaultHtmlNotAllowed?.replace(
             '{fieldName}',
