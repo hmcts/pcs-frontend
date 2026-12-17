@@ -7,6 +7,8 @@ import * as manageCaseRedirect from '@utils/manageCaseRedirect';
 import {
   ValidationIssue,
   errorSummary,
+  formatDateTime,
+  formatShortAddress,
   manageCaseDetailsUrl,
   mapXuiValidation,
   refusedXuiEvent,
@@ -220,6 +222,52 @@ describe('xuiUtils', () => {
 
       expect(headerModel.theme.key).toBe('judicial');
       expect(headerModel.title.text).toBe('Judicial Case Manager');
+    });
+  });
+
+  describe('formatDateTime', () => {
+    it.each([
+      ['2026-07-01T13:05:00.000', '1 Jul 2026, 1:05 PM'],
+      ['2026-09-01T13:05:00.000', '1 Sep 2026, 1:05 PM'],
+      ['2026-01-15T13:05:00.000', '15 Jan 2026, 1:05 PM'],
+      ['2026-03-01T00:00:00.000', '1 Mar 2026, 12:00 AM'],
+      ['2026-01-15T12:30:00.000', '15 Jan 2026, 12:30 PM'],
+      [undefined, ''],
+      ['not a date', ''],
+    ])('formats dateTime %s', (dateTime, expected) => {
+      expect(formatDateTime(dateTime)).toBe(expected);
+    });
+  });
+
+  describe('formatShortAddress', () => {
+    it('returns undefined when address is undefined', () => {
+      expect(formatShortAddress(undefined)).toBeUndefined();
+    });
+
+    it('joins non-empty address parts with comma and space', () => {
+      expect(
+        formatShortAddress({
+          AddressLine1: '1 High Street',
+          AddressLine2: '',
+          AddressLine3: undefined,
+          PostTown: 'London',
+          County: '',
+          PostCode: 'E1 1AA',
+        })
+      ).toBe('1 High Street, London, E1 1AA');
+    });
+
+    it('should ignore address line 2, address line 3 and country', () => {
+      expect(
+        formatShortAddress({
+          AddressLine1: '1 High Street',
+          AddressLine2: '2nd Suburb',
+          AddressLine3: '3rd District',
+          PostTown: 'London',
+          County: 'UK',
+          PostCode: 'E1 1AA',
+        })
+      ).toBe('1 High Street, London, E1 1AA');
     });
   });
 });
