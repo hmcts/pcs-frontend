@@ -14,6 +14,7 @@ import {
   isAdditionalDetailsMandatory,
   isAdditionalDetailsMandatoryEvictionUnsuccessful,
   isAdditionalDetailsMandatoryInterim,
+  returnNameLabel,
 } from '@utils/warrantReturn';
 
 describe('warrantReturn', () => {
@@ -283,6 +284,154 @@ describe('warrantReturn', () => {
     });
   });
 
+  describe('returnNameLabel', () => {
+    it.each([
+      [
+        WarrantReturnType.FINAL,
+        EvictionOutcome.SUCCESSFUL,
+        EvictionSuccessfulReturnName.EVICTION_SUCCESSFUL,
+        'Eviction successful',
+      ],
+      [
+        WarrantReturnType.FINAL,
+        EvictionOutcome.UNSUCCESSFUL,
+        EvictionUnsuccessfulReturnName.WARRANT_WITHDRAWN,
+        'Warrant withdrawn',
+      ],
+      [
+        WarrantReturnType.FINAL,
+        EvictionOutcome.UNSUCCESSFUL,
+        EvictionUnsuccessfulReturnName.WARRANT_SUSPENDED,
+        'Warrant suspended by Order',
+      ],
+      [
+        WarrantReturnType.FINAL,
+        EvictionOutcome.UNSUCCESSFUL,
+        EvictionUnsuccessfulReturnName.POSSESSION_ORDER_SET_ASIDE,
+        'Possession Order set aside',
+      ],
+      [
+        WarrantReturnType.FINAL,
+        EvictionOutcome.UNSUCCESSFUL,
+        EvictionUnsuccessfulReturnName.UNABLE_TO_GAIN_ACCESS,
+        'Unable to gain access to the property',
+      ],
+      [
+        WarrantReturnType.FINAL,
+        EvictionOutcome.UNSUCCESSFUL,
+        EvictionUnsuccessfulReturnName.EVICTION_NOT_CONFIRMED,
+        'Claimant did not confirm eviction',
+      ],
+      [
+        WarrantReturnType.FINAL,
+        EvictionOutcome.UNSUCCESSFUL,
+        EvictionUnsuccessfulReturnName.NO_LOCKSMITH,
+        'No locksmith in attendance (Claimant failed to arrange)',
+      ],
+      [
+        WarrantReturnType.FINAL,
+        EvictionOutcome.UNSUCCESSFUL,
+        EvictionUnsuccessfulReturnName.NO_ANIMAL_HANDLER,
+        'No animal handler in attendance (Claimant failed to arrange)',
+      ],
+      [
+        WarrantReturnType.FINAL,
+        EvictionOutcome.UNSUCCESSFUL,
+        EvictionUnsuccessfulReturnName.NO_CLAIMANT_OR_AGENT,
+        'No Claimant or agent in attendance for eviction',
+      ],
+      [
+        WarrantReturnType.FINAL,
+        EvictionOutcome.UNSUCCESSFUL,
+        EvictionUnsuccessfulReturnName.NO_REPLY_TO_ADDITIONAL_INFORMATION_REQUEST,
+        'No reply to request for additional information',
+      ],
+      [
+        WarrantReturnType.FINAL,
+        EvictionOutcome.UNSUCCESSFUL,
+        EvictionUnsuccessfulReturnName.EVICTION_UNSUCCESSFUL_OTHER,
+        'Eviction unsuccessful - other',
+      ],
+      [
+        WarrantReturnType.FINAL,
+        EvictionOutcome.UNSUCCESSFUL,
+        EvictionUnsuccessfulReturnName.WARRANT_EXPIRED,
+        'Warrant expired',
+      ],
+      [
+        WarrantReturnType.FINAL,
+        EvictionOutcome.UNSUCCESSFUL,
+        EvictionUnsuccessfulReturnName.WARRANT_ISSUED_IN_ERROR,
+        'Warrant issued in error',
+      ],
+      [
+        WarrantReturnType.FINAL,
+        EvictionOutcome.CANCELLED,
+        EvictionUnsuccessfulReturnName.WARRANT_WITHDRAWN,
+        'Warrant withdrawn',
+      ],
+      [
+        WarrantReturnType.INTERIM,
+        undefined,
+        InterimReturnName.APPLICATION_UNSUCCESSFUL,
+        'Application unsuccessful & warrant returned to bailiff',
+      ],
+      [
+        WarrantReturnType.INTERIM,
+        undefined,
+        InterimReturnName.ADDITIONAL_INFORMATION_REQUEST,
+        'Request for additional information',
+      ],
+      [
+        WarrantReturnType.INTERIM,
+        undefined,
+        InterimReturnName.NO_ANIMAL_HANDLER,
+        'No animal handler in attendance (Parties unaware of animal)',
+      ],
+      [
+        WarrantReturnType.INTERIM,
+        undefined,
+        InterimReturnName.NO_POLICE_PRESENCE,
+        'No Police presence (Police refused to attend when asked to)',
+      ],
+      [
+        WarrantReturnType.INTERIM,
+        undefined,
+        InterimReturnName.CHILDREN_UNATTENDED,
+        'Children left unattended in property',
+      ],
+      [WarrantReturnType.INTERIM, undefined, InterimReturnName.CROWDS_OR_PROTESTS, 'Crowds or protests'],
+      [WarrantReturnType.INTERIM, undefined, InterimReturnName.OBSTRUCTION_BY_DEFENDANTS, 'Obstruction by Defendants'],
+      [
+        WarrantReturnType.INTERIM,
+        undefined,
+        InterimReturnName.SAFEGUARDING_OR_VULNERABILITY_CONCERNS,
+        'Safeguarding or vulnerability concerns',
+      ],
+      [
+        WarrantReturnType.INTERIM,
+        undefined,
+        InterimReturnName.DEFENDANT_STATES_IN_BREATHING_SPACE,
+        'Defendant states they are in Breathing Space (Standard or Mental Health)',
+      ],
+      [
+        WarrantReturnType.INTERIM,
+        undefined,
+        InterimReturnName.CLAIMANT_ADVISED_DEFENDANT_BREATHING_SPACE,
+        'Claimant advised Defendant in Breathing Space',
+      ],
+      [WarrantReturnType.INTERIM, undefined, InterimReturnName.OTHER_INTERIM_RETURN, 'Other interim return'],
+      [WarrantReturnType.INTERIM, undefined, InterimReturnName.REOPEN_WARRANT, 'Reopen warrant'],
+      [WarrantReturnType.INTERIM, undefined, EvictionSuccessfulReturnName.EVICTION_SUCCESSFUL, ''],
+      [WarrantReturnType.FINAL, EvictionOutcome.SUCCESSFUL, EvictionUnsuccessfulReturnName.WARRANT_WITHDRAWN, ''],
+      [WarrantReturnType.FINAL, EvictionOutcome.UNSUCCESSFUL, EvictionSuccessfulReturnName.EVICTION_SUCCESSFUL, ''],
+      [WarrantReturnType.FINAL, undefined, EvictionUnsuccessfulReturnName.WARRANT_WITHDRAWN, ''],
+      [WarrantReturnType.FINAL, EvictionOutcome.SUCCESSFUL, undefined, ''],
+    ])('labels a %s %s return named %s', (returnType, evictionOutcome, returnName, expected) => {
+      expect(returnNameLabel({ returnType, evictionOutcome, returnName })).toBe(expected);
+    });
+  });
+
   describe('initWarrantReturn', () => {
     const HIDDEN = 'govuk-!-display-none';
     const SECTIONS = ['final-outcome-section', 'eviction-successful', 'eviction-unsuccessful-cancelled', 'interim'];
@@ -310,10 +459,12 @@ describe('warrantReturn', () => {
             <select id="eviction-unsuccessful-return-name">
               ${options(Object.values(EvictionUnsuccessfulReturnName), selected.unsuccessful)}
             </select>
+            ${DATE_PARTS.map(part => `<input id="return-date-final-${part}" value="${dateValue}">`).join('')}
           </div>
         </div>
         <div id="interim" class="govuk-checkboxes__conditional ${HIDDEN}">
           <select id="interim-return-name">${options(Object.values(InterimReturnName), selected.interim)}</select>
+          ${DATE_PARTS.map(part => `<input id="return-date-interim-${part}" value="${dateValue}">`).join('')}
         </div>
         <label id="additional-details-label">Additional details</label>
       `;
@@ -333,6 +484,12 @@ describe('warrantReturn', () => {
 
     const dateValues = (): string[] =>
       DATE_PARTS.map(part => document.querySelector<HTMLInputElement>(`#eviction-date-${part}`)!.value);
+
+    const returnDateValuesFinal = (): string[] =>
+      DATE_PARTS.map(part => document.querySelector<HTMLInputElement>(`#return-date-final-${part}`)!.value);
+
+    const returnDateValuesInterim = (): string[] =>
+      DATE_PARTS.map(part => document.querySelector<HTMLInputElement>(`#return-date-interim-${part}`)!.value);
 
     afterEach(() => {
       document.body.innerHTML = '';
@@ -436,14 +593,35 @@ describe('warrantReturn', () => {
       expect(dateValues()).toEqual(['', '', '', '', '']);
     });
 
-    it('clears the interim return name when the return changes to final', () => {
-      renderPage({ returnType: WarrantReturnType.INTERIM, interim: InterimReturnName.REOPEN_WARRANT });
+    it('clears the interim return name and return date when the return changes to final and successful', () => {
+      renderPage({ returnType: WarrantReturnType.INTERIM, interim: InterimReturnName.REOPEN_WARRANT }, '1');
       initWarrantReturn();
 
       choose('return-type', WarrantReturnType.FINAL);
+      choose('final-outcome', EvictionOutcome.SUCCESSFUL);
 
-      expect(visibleSections()).toEqual(['final-outcome-section']);
+      expect(visibleSections()).toEqual(['final-outcome-section', 'eviction-successful']);
       expect(select('interim-return-name').value).toBe('');
+      expect(returnDateValuesInterim()).toEqual(['', '', '', '', '']);
+    });
+
+    it('clears the return date and return name when the return changes to interim', () => {
+      renderPage(
+        {
+          returnType: WarrantReturnType.FINAL,
+          finalOutcome: EvictionOutcome.UNSUCCESSFUL,
+          unsuccessful: EvictionUnsuccessfulReturnName.EVICTION_NOT_CONFIRMED,
+        },
+        '1'
+      );
+      initWarrantReturn();
+
+      choose('return-type', WarrantReturnType.INTERIM);
+
+      expect(visibleSections()).toEqual(['interim']);
+      expect(select('final-outcome').value).toBe('');
+      expect(select('eviction-unsuccessful-return-name').value).toBe('');
+      expect(returnDateValuesFinal()).toEqual(['', '', '', '', '']);
     });
 
     it('keeps sections hidden and answers clear when the return is unselected', () => {

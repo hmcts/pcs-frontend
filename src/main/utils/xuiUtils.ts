@@ -1,11 +1,13 @@
 import { buildHeaderModel } from '@hmcts-cft/cft-ui-component-lib';
 import config from 'config';
 import type { NextFunction, Request, Response } from 'express';
+import { DateTime } from 'luxon';
 
 import { CallbackRejectedError, HTTPError } from '../HttpError';
 import { linkSignOutToLogout } from '../middleware/xuiUserHeaders';
 import { getUserRoles } from '../steps/utils';
 
+import type { CcdCaseAddress } from '@services/ccdCase.interface';
 import { buildManageCaseDetailsRedirect } from '@utils/manageCaseRedirect';
 
 export interface ValidationIssue {
@@ -64,6 +66,15 @@ export function manageCaseDetailsUrl(caseReference: string): string {
 }
 
 /**
+ * Formats date time in XUI format
+ * @param dateTime user input in UK time
+ */
+export function formatDateTime(dateTime: string | undefined): string {
+  const parsed = dateTime ? DateTime.fromISO(dateTime, { zone: 'Europe/London' }) : undefined;
+  return parsed?.isValid ? parsed.setLocale('en-US').toFormat('d MMM yyyy, h:mm a') : '';
+}
+
+/**
  * XUI's header as it shows it to the user. XUI adds a user's role assignments, such as judge, to their
  * IDAM roles to choose the header; pass the role assignment the page's CCD event is limited to.
  */
@@ -73,4 +84,11 @@ export function xuiHeaderModel(req: Request, roleAssignments: string[] = []): Re
   headerModel.assetsPath = '/assets/ui-component-lib';
   linkSignOutToLogout(headerModel);
   return headerModel;
+}
+
+export function formatShortAddress(addr: CcdCaseAddress | undefined): string | undefined {
+  if (!addr) {
+    return undefined;
+  }
+  return [addr.AddressLine1, addr.PostTown, addr.PostCode].filter(Boolean).join(', ');
 }
