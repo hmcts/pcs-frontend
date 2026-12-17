@@ -1,7 +1,6 @@
 import express, { type NextFunction, type Request, type Response, Router } from 'express';
 import i18next from 'i18next';
 
-import { POSSESSION_PROCESS_GUIDANCE_URL, POSSESSION_PROCESS_PATH } from './possessionProcess';
 import { PREPARE_TO_RESPOND_PATH, prepareToRespondPage } from './prepareToRespond';
 
 /**
@@ -27,11 +26,12 @@ export function publicRouter(publicDir: string): Router {
     }
   });
 
-  // Temporary, so the printed address can be pointed elsewhere without browsers holding on to the old target.
-  router.get(POSSESSION_PROCESS_PATH, (_req: Request, res: Response) => {
-    res.set('X-Robots-Tag', 'noindex');
-    res.redirect(302, POSSESSION_PROCESS_GUIDANCE_URL);
-  });
+  // Printed on hearing notices.
+  router.get('/guidance/possession-process', (_req: Request, res: Response) =>
+    res.redirect(
+      'https://www.gov.uk/government/publications/possession-guidance-for-tenants-in-social-housing/understanding-the-possession-action-process-a-guide-for-social-rented-tenants-in-england-and-wales'
+    )
+  );
 
   // The application's built styles, scripts, fonts and images, so the page renders without the services above.
   router.use(express.static(publicDir));

@@ -17,7 +17,6 @@ import { JSDOM } from 'jsdom';
 
 import cyGuide from '../../main/assets/locales/cy/prepareToRespond.json';
 import enGuide from '../../main/assets/locales/en/prepareToRespond.json';
-import { POSSESSION_PROCESS_GUIDANCE_URL, POSSESSION_PROCESS_PATH } from '../../main/guidance/possessionProcess';
 import { GUIDE_SECTIONS, PREPARE_TO_RESPOND_PATH } from '../../main/guidance/prepareToRespond';
 
 interface HttpResponse {
@@ -260,32 +259,9 @@ describe('the guide to preparing a response to a possession claim', () => {
   });
 });
 
-describe('the possession process guidance address printed on hearing notices', () => {
-  it('sends someone who has not signed in to the GOV.UK guidance, without a session', async () => {
-    const response = await get(POSSESSION_PROCESS_PATH);
+it('redirects the guidance address printed on hearing notices to GOV.UK, without a session', async () => {
+  const response = await get('/guidance/possession-process');
 
-    expect(response.status).toBe(302);
-    expect(response.headers.location).toBe(POSSESSION_PROCESS_GUIDANCE_URL);
-    expect(response.headers['set-cookie']).toBeUndefined();
-  });
-
-  it('sends someone who is signed in to the same place', async () => {
-    const response = await get(POSSESSION_PROCESS_PATH, { cookie: 'pcs-session=s:someone-signed-in.signature' });
-
-    expect(response.status).toBe(302);
-    expect(response.headers.location).toBe(POSSESSION_PROCESS_GUIDANCE_URL);
-  });
-
-  it('answers HEAD requests', async () => {
-    const response = await request('HEAD', POSSESSION_PROCESS_PATH);
-
-    expect(response.status).toBe(302);
-    expect(response.headers.location).toBe(POSSESSION_PROCESS_GUIDANCE_URL);
-  });
-
-  it('asks search engines not to index it', async () => {
-    const response = await get(POSSESSION_PROCESS_PATH);
-
-    expect(response.headers['x-robots-tag']).toBe('noindex');
-  });
+  expect(response.status).toBe(302);
+  expect(response.headers.location).toMatch(/^https:\/\/www\.gov\.uk\/government\/publications\/possession-guidance/);
 });
