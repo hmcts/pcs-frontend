@@ -200,6 +200,28 @@ describe('Save for later with an answer the page would refuse (HDPI-10429)', () 
     expect(req.body['defendant-addressLine1']).toBeUndefined();
   });
 
+  it('keeps no new choice on an address page when nothing at all was saved', async () => {
+    jest.mocked(saveClaimDraft).mockReset().mockResolvedValue(undefined);
+    createMakeAClaimStep({ stepName: 'defendant-address', fields: [] });
+    const req = {
+      body: { action: 'saveForLater', sameAsProperty: 'no', 'defendant-postcode': '<b>AB1</b>', otherAnswer: 'kept' },
+      query: {},
+      originalUrl: '/case/1/make-a-claim/defendant-address',
+      res: {
+        locals: {
+          validatedCase: {
+            id: '1',
+            data: { citizenPossessionClaim: { defendants: [{ id: 'd1', value: { nameKnown: 'YES' } }] } },
+          },
+          saveForLaterErrors: { 'defendant-postcode': 'Postcode must not include < or >' },
+        },
+      },
+    } as unknown as Request;
+    await built!.beforeRedirect!(req);
+    expect(req.body.sameAsProperty).toBeUndefined();
+    expect(req.body.otherAnswer).toBe('kept');
+  });
+
   it('restores a saved address part the page did not post, such as the county', async () => {
     jest.mocked(saveClaimDraft).mockReset().mockResolvedValue(undefined);
     createMakeAClaimStep({ stepName: 'claimant-address', fields: [] });

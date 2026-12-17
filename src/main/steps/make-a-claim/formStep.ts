@@ -286,8 +286,11 @@ function addressPrefixOf(name: string): string | undefined {
     : undefined;
 }
 
+/** The answer that decides whether an address page's address is asked, by page. */
+const ADDRESS_CONTROLLERS: Record<string, string[]> = { 'defendant-address': ['sameAsProperty'] };
+
 /** Puts the saved answers back in the form for the refused fields, so the page's other answers are still saved. */
-function keepSavedAnswers(req: Request, refused: string[], saved: Record<string, unknown>): void {
+function keepSavedAnswers(req: Request, stepName: string, refused: string[], saved: Record<string, unknown>): void {
   const body = req.body as Record<string, unknown>;
   for (const name of refused) {
     keysOf(body, name).forEach(key => delete body[key]);
@@ -298,6 +301,8 @@ function keepSavedAnswers(req: Request, refused: string[], saved: Record<string,
   const prefixes = new Set(refused.flatMap(name => addressPrefixOf(name) ?? []));
   const unrestorable = [...prefixes].some(prefix => keysOf(saved, prefix).length === 0);
   if (unrestorable) {
+    // Nor may a new choice stay when none was saved, as on a first visit
+    ADDRESS_CONTROLLERS[stepName]?.forEach(key => delete body[key]);
     Object.assign(body, saved);
   }
 }
@@ -314,7 +319,7 @@ async function saveAnswers(req: Request, stepName: string, apply: (claim: Citize
   const mapping = claimMappings[stepName];
   const refused = mapping?.refusesItself ? [] : refusedFields(req);
   if (refused.length > 0 && mapping?.toForm) {
-    keepSavedAnswers(req, refused, mapping.toForm(readClaim(req), req) as Record<string, unknown>);
+    keepSavedAnswers(req, stepName, refused, mapping.toForm(readClaim(req), req) as Record<string, unknown>);
   }
   const claim = answeredClaim(req, refused.length > 0 && !mapping?.toForm ? () => undefined : apply);
   const saved = readClaim(req);
