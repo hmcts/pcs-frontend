@@ -7,8 +7,8 @@ import * as manageCaseRedirect from '@utils/manageCaseRedirect';
 import {
   ValidationIssue,
   errorSummary,
+  formatCaseTitleAddress,
   formatDateTime,
-  formatShortAddress,
   manageCaseDetailsUrl,
   mapXuiValidation,
   refusedXuiEvent,
@@ -239,35 +239,36 @@ describe('xuiUtils', () => {
     });
   });
 
-  describe('formatShortAddress', () => {
+  describe('formatCaseTitleAddress', () => {
     it('returns undefined when address is undefined', () => {
-      expect(formatShortAddress(undefined)).toBeUndefined();
+      expect(formatCaseTitleAddress(undefined)).toBeUndefined();
     });
 
-    it('joins non-empty address parts with comma and space', () => {
+    it('shows every address line, town, county and postcode in order, without the country', () => {
       expect(
-        formatShortAddress({
-          AddressLine1: '1 High Street',
+        formatCaseTitleAddress({
+          AddressLine1: '264a',
+          AddressLine2: 'Flat 2',
+          AddressLine3: 'Upper Richmond Road',
+          PostTown: 'London',
+          County: 'Greater London',
+          PostCode: 'SW15 6TQ',
+          Country: 'United Kingdom',
+        })
+      ).toBe('264a, Flat 2, Upper Richmond Road, London, Greater London, SW15 6TQ');
+    });
+
+    it('skips empty parts, so a street in address line 3 still shows', () => {
+      expect(
+        formatCaseTitleAddress({
+          AddressLine1: '264a',
           AddressLine2: '',
-          AddressLine3: undefined,
+          AddressLine3: 'Upper Richmond Road',
           PostTown: 'London',
-          County: '',
-          PostCode: 'E1 1AA',
+          County: undefined,
+          PostCode: 'SW15 6TQ',
         })
-      ).toBe('1 High Street, London, E1 1AA');
-    });
-
-    it('should ignore address line 2, address line 3 and country', () => {
-      expect(
-        formatShortAddress({
-          AddressLine1: '1 High Street',
-          AddressLine2: '2nd Suburb',
-          AddressLine3: '3rd District',
-          PostTown: 'London',
-          County: 'UK',
-          PostCode: 'E1 1AA',
-        })
-      ).toBe('1 High Street, London, E1 1AA');
+      ).toBe('264a, Upper Richmond Road, London, SW15 6TQ');
     });
   });
 });
