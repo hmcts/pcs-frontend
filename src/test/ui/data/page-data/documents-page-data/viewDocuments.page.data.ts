@@ -1,7 +1,7 @@
 const formatCaseNumber = (value: string): string =>
   value
     .replace(/-/g, '')
-    .replace(/(\d{4})(?=\d)/g, '$1 ')
+    .replace(/(\d{4})(?=\d)/g, '$1-')
     .trim();
 
 const formatSubmittedDate = (): string =>

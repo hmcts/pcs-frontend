@@ -4,13 +4,19 @@
 #}
 {% extends "govuk/template.njk" %}
 {% from "govuk/components/header/macro.njk" import govukHeader %}
-{% from "govuk/components/phase-banner/macro.njk" import govukPhaseBanner %}
+{% from "components/pcs-phase-banner.njk" import pcsPhaseBanner %}
 {% from "govuk/components/service-navigation/macro.njk" import govukServiceNavigation %}
 
 {% block head %}
   {{ super() }}
+  {% include "tagmanager/head.njk" %}
   <meta name="robots" content="noindex">
   {% include "webpack/css.njk" %}
+{% endblock %}
+
+{% block bodyStart %}
+  {% include "tagmanager/body.njk" %}
+  {% include "cookies-banner.njk" %}
 {% endblock %}
 
 {% block header %}
@@ -23,17 +29,12 @@
 {% endblock %}
 
 {% block beforeContent %}
-  {{ govukPhaseBanner({
+  {{ pcsPhaseBanner({
     tag: {
       text: t('phase')
     },
     text: phaseBannerText
-  }) }}
-  {% if showLanguageToggle %}
-    <div class="govuk-language-toggle">
-      {{ t('languageToggle') | safe }}
-    </div>
-  {% endif %}
+  }, t('languageToggle') if showLanguageToggle) }}
 {% endblock %}
 
 {% block bodyEnd %}

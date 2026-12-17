@@ -20,7 +20,6 @@ export const priorityDebts = {
   saveAndContinueButton: `Save and continue`,
   saveForLaterButton: `Save for later`,
   backLink: `Back`,
-  cymraegLink: `Cymraeg`,
   errorValidationHeader: `There is a problem`,
   selectIfDefendantHasErrorMessage: `Select if the defendant has any priority debts`,
 };

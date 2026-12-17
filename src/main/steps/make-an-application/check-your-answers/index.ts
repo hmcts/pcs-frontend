@@ -125,7 +125,7 @@ export const step: StepDefinition = createFormStep({
       clientReference: applicationId,
     };
 
-    const makeAnApplicationResponse = await ccdCaseService.submitGeneralApplication(req.session?.user?.accessToken, {
+    const makeAnApplicationResponse = await ccdCaseService.submitGeneralApplication(req.session?.user!.accessToken, {
       id: ccdCase.id,
       data: {
         citizenGenAppRequest,
@@ -141,6 +141,8 @@ export const step: StepDefinition = createFormStep({
 
     if (makeAnApplicationResponse?.state === GenAppState.PENDING_GEN_APP_ISSUED) {
       const paymentSessionState: PaymentSessionState = {
+        // The session holds one payment, so record whose it is: the pay page checks it against the case it's on.
+        caseReference: String(ccdCase.id),
         serviceRequestReference: makeAnApplicationResponse.serviceRequestReference,
         feeAmount: makeAnApplicationResponse.feeAmount,
       };

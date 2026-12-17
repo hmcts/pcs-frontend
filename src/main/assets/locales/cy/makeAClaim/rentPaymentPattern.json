@@ -1,0 +1,14 @@
+{
+  "pageTitle": "cyHow do they pay their rent?",
+  "question": "cyHow do they pay their rent?",
+  "options": {
+    "FIXED_INTERVALS": "cyThey pay rent at fixed intervals",
+    "INFORMAL": "cyWe have an informal arrangement where they pay at different intervals"
+  },
+  "optionHints": {
+    "FIXED_INTERVALS": "cyFor example, every three weeks or every three months"
+  },
+  "errors": {
+    "rentPaymentPattern": "cySelect how they pay their rent"
+  }
+}

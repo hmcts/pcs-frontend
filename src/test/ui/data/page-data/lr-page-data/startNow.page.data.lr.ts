@@ -6,7 +6,6 @@ export const startNow = {
   ifYouNeedSupportParagraph: `If you or the defendant need support to use HMCTS services, like step-free access to a court for the hearing, you can request this after you’ve submitted your response.`,
   startNowButton: `Start now`,
   backLink: `Back`,
-  cymraegLink: `Cymraeg`,
   feedbackLink: `feedback`,
   pageSlug: `start-now`,
 };

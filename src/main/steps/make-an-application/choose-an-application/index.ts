@@ -7,8 +7,10 @@ import { getApplicationId, setApplicationId } from '../session';
 
 import { BuiltFormContent } from '@modules/steps/formBuilder/formFieldConfig.interface';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
+import { ENABLE_DEFENDANT_GENERAL_APPLICATIONS_R2 } from '@utils/featureFlags';
 import { getLaunchDarklyFlag } from '@utils/getLaunchDarklyFlag';
-import { ENABLE_DEFENDANT_GENERAL_APPLICATIONS_R2 } from '@utils/respondToClaimFlags';
+
+const isClaimantOfCaseRequest = (req: Request): boolean => req.res?.locals.claimantOfCase === true;
 
 const isDefendantGeneralApplicationsR2Enabled = (req: Request): Promise<boolean> =>
   getLaunchDarklyFlag(req, ENABLE_DEFENDANT_GENERAL_APPLICATIONS_R2, false);
@@ -72,6 +74,10 @@ export const step: StepDefinition = createFormStep({
   },
   extendGetContent: async (req: Request, formContent: BuiltFormContent) => {
     if (await isDefendantGeneralApplicationsR2Enabled(req)) {
+      // Asking to suspend an eviction is a defendant's application.
+      if (isClaimantOfCaseRequest(req)) {
+        removeSuspendOption(formContent);
+      }
       return { context: 'r2', showPostOnlyNotice: false };
     }
 
@@ -81,7 +87,7 @@ export const step: StepDefinition = createFormStep({
   beforeRedirect: async (req: Request) => {
     if (
       getFormData(req, 'choose-an-application').typeOfApplication === 'SUSPEND' &&
-      !(await isDefendantGeneralApplicationsR2Enabled(req))
+      (isClaimantOfCaseRequest(req) || !(await isDefendantGeneralApplicationsR2Enabled(req)))
     ) {
       throw new Error('Suspend general applications are not enabled');
     }

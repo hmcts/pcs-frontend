@@ -1,0 +1,17 @@
+{
+  "pageTitle": "cyDo you need help paying the claim fee?",
+  "heading": "cyDo you need help paying the claim fee?",
+  "paragraphs": [
+    "cyYou’ll see the claim fee before you pay.",
+    "Efallai y gallwch gael help i dalu’r ffi os ydych chi (os yw un neu fwy o’r canlynol yn berthnasol):"
+  ],
+  "bullets": ["yn cael budd-daliadau penodol", "gyda dim ond ychydig neu dim cynilion", "ar incwm isel"],
+  "question": "cyDo you need help paying the claim fee?",
+  "errors": {
+    "needHelpPayingFee": "Cadarnhewch p’un os oes arnoch angen help i dalu’r ffi"
+  },
+  "options": {
+    "yes": "Rwyf angen help i dalu’r ffi",
+    "no": "Nid wyf angen help i dalu’r ffi"
+  }
+}

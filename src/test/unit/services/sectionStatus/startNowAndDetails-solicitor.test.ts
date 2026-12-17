@@ -5,6 +5,7 @@ jest.mock('../../../../main/modules/steps/i18n', () => ({
 }));
 
 jest.mock('../../../../main/modules/steps/flow', () => ({
+  isStepVisible: jest.requireActual('../../../../main/modules/steps/flow').isStepVisible,
   stepNavigation: { getBackUrl: jest.fn(async () => null), getNextStepUrl: jest.fn(async () => '/next') },
   createStepNavigation: jest.fn(() => ({
     getBackUrl: jest.fn(async () => null),

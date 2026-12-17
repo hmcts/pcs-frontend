@@ -2,29 +2,36 @@ import fs from 'fs';
 import path from 'path';
 
 import { user } from '../data/user-data';
-import { uploadTestDocuments } from '../utils/common/uploadDocument.utils';
 
 /** CNP environment names where IdAM/S2S URLs follow the standard `*.platform.hmcts.net` pattern (matches Jenkins `E2E_TARGET_ENV`). */
 const KNOWN_CNP_ENVIRONMENT_NAMES = new Set(['aat', 'demo', 'perftest', 'ithc']);
 
-/** Derives IdAM / S2S URLs from `ENVIRONMENT` when unset (CNP nightly or local). */
+/**
+ * Derives the public IdAM URLs from `ENVIRONMENT` when unset (CNP nightly or local).
+ */
 export function applyPlaywrightServiceUrls(): void {
   const normalizedCnpEnvironment = (process.env.ENVIRONMENT || '').toLowerCase();
+  const idamEnvironment = KNOWN_CNP_ENVIRONMENT_NAMES.has(normalizedCnpEnvironment) ? normalizedCnpEnvironment : 'aat';
 
-  if (KNOWN_CNP_ENVIRONMENT_NAMES.has(normalizedCnpEnvironment)) {
-    process.env.IDAM_WEB_URL ||= `https://idam-api.${normalizedCnpEnvironment}.platform.hmcts.net`;
-    process.env.IDAM_TESTING_SUPPORT_URL ||= `https://idam-testing-support-api.${normalizedCnpEnvironment}.platform.hmcts.net`;
-    process.env.S2S_URL ||= `http://rpe-service-auth-provider-${normalizedCnpEnvironment}.service.core-compute-${normalizedCnpEnvironment}.internal/testing-support/lease`;
-    process.env.DM_STORE_URL ||= `http://dm-store-${normalizedCnpEnvironment}.service.core-compute-${normalizedCnpEnvironment}.internal`;
-    process.env.CDAM_URL ||= `http://ccd-case-document-am-api-${normalizedCnpEnvironment}.service.core-compute-${normalizedCnpEnvironment}.internal`;
-  } else {
-    process.env.IDAM_WEB_URL ||= 'https://idam-api.aat.platform.hmcts.net';
-    process.env.IDAM_TESTING_SUPPORT_URL ||= 'https://idam-testing-support-api.aat.platform.hmcts.net';
-    process.env.S2S_URL ||=
-      'http://rpe-service-auth-provider-aat.service.core-compute-aat.internal/testing-support/lease';
-    process.env.DM_STORE_URL ||= 'http://dm-store-aat.service.core-compute-aat.internal';
-    process.env.CDAM_URL ||= 'http://ccd-case-document-am-api-aat.service.core-compute-aat.internal';
+  process.env.IDAM_WEB_URL ||= `https://idam-api.${idamEnvironment}.platform.hmcts.net`;
+  process.env.IDAM_TESTING_SUPPORT_URL ||= `https://idam-testing-support-api.${idamEnvironment}.platform.hmcts.net`;
+}
+
+/**
+ * Playwright needs the full S2S `/testing-support/lease` URL. Prefer `S2S_LEASE_URL` so local
+ * `.env` can keep `S2S_URL` as the app base (node-config). Fall back to `S2S_URL` when Jenkins
+ * still injects the lease URL under that name.
+ */
+export function resolvePlaywrightS2sLeaseUrl(): string | undefined {
+  const leaseUrl = process.env.S2S_LEASE_URL?.trim();
+  if (leaseUrl) {
+    return leaseUrl;
   }
+  const s2sUrl = process.env.S2S_URL?.trim();
+  if (s2sUrl?.includes('/testing-support/lease')) {
+    return s2sUrl;
+  }
+  return undefined;
 }
 
 /** Clears PFT lock dir on local runs only (skipped when CI is set). */
@@ -39,11 +46,15 @@ export function clearEmvLocksIfLocal(): void {
 export const getS2SToken = async (): Promise<void> => {
   const { ServiceAuthUtils } = await import('@hmcts/playwright-common');
   applyPlaywrightServiceUrls();
-  if (!process.env.S2S_URL) {
+  const leaseUrl = resolvePlaywrightS2sLeaseUrl();
+  if (!leaseUrl) {
     throw new Error(
-      'S2S_URL is not set (set ENVIRONMENT to aat|demo|perftest|ithc, or export S2S_URL; otherwise AAT defaults apply via applyPlaywrightServiceUrls)'
+      'S2S_LEASE_URL is not set (full S2S /testing-support/lease URL). ' +
+        'Locally keep S2S_URL as the app base and export S2S_LEASE_URL for Playwright; ' +
+        'Jenkins may still set S2S_URL to the lease URL.'
     );
   }
+  process.env.S2S_URL = leaseUrl;
 
   let lastError: unknown;
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -86,7 +97,6 @@ async function globalSetupConfig(): Promise<void> {
   applyPlaywrightServiceUrls();
   await getS2SToken();
   await getAccessToken();
-  await uploadTestDocuments();
 }
 
 export default globalSetupConfig;

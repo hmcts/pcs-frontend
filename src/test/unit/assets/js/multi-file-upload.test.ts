@@ -22,6 +22,10 @@ jest.mock('@ministryofjustice/frontend', () => ({
 }));
 
 jest.mock('@utils/fileExtensionValidation', () => ({
+  getFileExtensionLower: jest.fn((filename: string) => {
+    const i = filename.lastIndexOf('.');
+    return i >= 0 ? filename.slice(i).toLowerCase() : '';
+  }),
   isBlockedExtension: jest.fn((filename: string) => filename.endsWith('.mp4') || filename.endsWith('.mp3')),
   isAllowedExtension: jest.fn(
     (filename: string) =>
@@ -68,6 +72,7 @@ function setupDOM() {
            data-max-file-size-mb="1024"
            data-error-wrong-type="Wrong file type"
            data-error-file-too-large="File too large"
+           data-error-file-empty="File empty or damaged"
            data-error-delete="Delete failed"
            data-error-summary-title="There is a problem"
            data-delete-button-text="Remove">
@@ -100,6 +105,7 @@ function setupDOMWithMediaAndFilenameCaps() {
            data-max-filename-length="255"
            data-error-wrong-type="Wrong file type"
            data-error-file-too-large="File too large"
+           data-error-file-empty="File empty or damaged"
            data-error-file-too-large-media="Image too large"
            data-error-filename-too-long="Filename too long"
            data-error-delete="Delete failed"
@@ -199,6 +205,17 @@ describe('multi-file-upload', () => {
       expect(summary!.textContent).toContain('File too large');
     });
 
+    it('throws for an empty file with the empty-or-damaged message', () => {
+      expect(() => capturedHooks.entryHook(null, { name: 'empty.pdf', size: 0 })).toThrow('empty_file');
+      expect(document.querySelector('.govuk-error-summary')!.textContent).toContain('File empty or damaged');
+    });
+
+    it('lets an empty file through to the server when the page has no empty-file message', () => {
+      document.querySelector('#upload-container')!.removeAttribute('data-error-file-empty');
+      initMultiFileUpload();
+      expect(() => capturedHooks.entryHook(null, { name: 'empty.pdf', size: 0 })).not.toThrow();
+    });
+
     it('allows valid files without error', () => {
       expect(() => capturedHooks.entryHook(null, { name: 'doc.pdf', size: 1024 })).not.toThrow();
     });
@@ -234,6 +251,29 @@ describe('multi-file-upload', () => {
       expect(inlineError.querySelector('.govuk-visually-hidden')!.textContent).toBe('Gwall:');
       expect(inlineError.textContent).toContain('Wrong file type');
       expect(inlineError.textContent).not.toContain('Error:');
+    });
+  });
+
+  describe('entryHook with allowed extensions', () => {
+    beforeEach(() => {
+      setupDOM();
+      getContainer().dataset.allowedExtensions = '.pdf,.docx,.xlsx';
+      getContainer().dataset.maxFileSizeMb = '20';
+      initMultiFileUpload();
+    });
+
+    it.each(['a.pdf', 'a.DOCX', 'a.xlsx'])('allows %s', name => {
+      expect(() => capturedHooks.entryHook(null, { name, size: 1024 })).not.toThrow();
+    });
+
+    it.each(['a.doc', 'a.xlsm', 'a.docm', 'a.csv', 'a.jpg', 'a'])('refuses %s as the wrong type', name => {
+      expect(() => capturedHooks.entryHook(null, { name, size: 1024 })).toThrow('invalid_type');
+      expect(document.querySelector('.govuk-error-summary')!.textContent).toContain('Wrong file type');
+    });
+
+    it('refuses a file over the limit and allows one at it', () => {
+      expect(() => capturedHooks.entryHook(null, { name: 'a.pdf', size: 20 * 1024 * 1024 })).not.toThrow();
+      expect(() => capturedHooks.entryHook(null, { name: 'a.pdf', size: 20 * 1024 * 1024 + 1 })).toThrow('too_large');
     });
   });
 

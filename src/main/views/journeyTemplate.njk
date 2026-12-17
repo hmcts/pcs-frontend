@@ -1,12 +1,18 @@
 {% extends "govuk/template.njk" %}
 {% from "govuk/components/header/macro.njk" import govukHeader %}
-{% from "govuk/components/phase-banner/macro.njk" import govukPhaseBanner %}
+{% from "components/pcs-phase-banner.njk" import pcsPhaseBanner %}
 {% from "govuk/components/back-link/macro.njk" import govukBackLink %}
 {% from "govuk/components/service-navigation/macro.njk" import govukServiceNavigation %}
 
 {% block head %}
   {{super()}}
+  {% include "tagmanager/head.njk" %}
   {% include "webpack/css.njk" %}
+{% endblock %}
+
+{% block bodyStart %}
+  {% include "tagmanager/body.njk" %}
+  {% include "cookies-banner.njk" %}
 {% endblock %}
 
 {% block header %}
@@ -27,17 +33,15 @@
         }
       ],
       navigationLabel: t('navigationLabel', 'Service navigation'),
+      menuButtonText: t('menuButtonText', 'Menu'),
       navigationClasses: "pcs-service-navigation-wrapper"
     }) }}
   {% endblock %}
 
-  <div class="govuk-width-container">
-    {{ govukPhaseBanner({
-      tag: { text: t('phase', 'Alpha') },
-      html: (t('feedback', { pageTrackingUrl: pageTrackingUrl }) | safe)
-    }) }}
-
-  </div>
+  {{ pcsPhaseBanner({
+    tag: { text: t('phase', 'Beta') },
+    html: (t('feedback', { pageTrackingUrl: pageTrackingUrl }) | safe)
+  }, languageToggle or t('languageToggle')) }}
 
   {% if previousStepUrl %}
     {{ govukBackLink({
@@ -45,12 +49,6 @@
       href: previousStepUrl
     }) }}
   {% endif %}
-
-  <div class="govuk-width-container">
-    <div class="govuk-language-toggle">
-      {{ (languageToggle or t('languageToggle') or '') | safe }}
-    </div>
-  </div>
 {% endblock %}
 
 {% block bodyEnd %}

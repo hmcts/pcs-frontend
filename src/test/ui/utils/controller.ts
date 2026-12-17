@@ -10,6 +10,7 @@ import { axe_exclusions } from '../config/axe-exclusions.config';
 import { loadPlaywrightSetupEnvIntoProcess } from '../config/load-playwright-setup-env';
 
 import { TriggerPageFunctionalTestsAction } from './actions/custom-actions';
+import { resolveLdFlagged } from './actions/custom-actions/launchDarkly.action';
 import { actionData, actionRecord, actionTuple, validationData, validationRecord, validationTuple } from './interfaces';
 import { ActionRegistry, ValidationRegistry } from './registry';
 import {
@@ -87,7 +88,14 @@ function getExecutor(): { page: Page } {
 async function detectPageNavigation(): Promise<boolean> {
   const executor = getExecutor();
   const currentUrl = executor.page.url();
-  const testPages = ['start-now', 'choose-an-application', 'start-evidence-upload', 'claims', 'make-order'];
+  const testPages = [
+    'access-your-case',
+    'start-now',
+    'choose-an-application',
+    'start-evidence-upload',
+    'claims',
+    'make-order',
+  ];
   if (!startAxeAudit && testPages.some(page => currentUrl.includes(page))) {
     startAxeAudit = true;
     startFunctionalTests = true;
@@ -111,7 +119,7 @@ function isExternalPage(previousPageUrl: string, currentPageUrl: string): boolea
 }
 
 async function validatePageIfNavigated(action: string): Promise<void> {
-  if (action.includes('click') || action.includes('navigateToUrl')) {
+  if (action.includes('click') || action.includes('navigateToUrl') || /statementoftruth/i.test(action)) {
     const pageNavigated = await detectPageNavigation();
     const executor = getExecutor();
     if (pageNavigated) {
@@ -158,9 +166,11 @@ function isPage(actionResult: unknown): actionResult is Page {
 
 export async function performAction(
   action: string,
-  fieldName?: actionData | actionRecord,
-  value?: actionData | actionRecord
+  flaggedFieldName?: actionData | actionRecord,
+  flaggedValue?: actionData | actionRecord
 ): Promise<void> {
+  const fieldName = await resolveLdFlagged(flaggedFieldName);
+  const value = await resolveLdFlagged(flaggedValue);
   const executor = getExecutor();
   if (action === 'reloadPage') {
     await test.step('reloadPage', async () => {
@@ -174,7 +184,8 @@ export async function performAction(
   let displayFieldName = fieldName;
   let displayValue = value ?? fieldName;
 
-  if (typeof fieldName === 'string' && fieldName.toLowerCase() === 'password' && typeof value === 'string') {
+  // Matches "Password" and hmcts-access's "Enter your password".
+  if (typeof fieldName === 'string' && fieldName.toLowerCase().includes('password') && typeof value === 'string') {
     displayValue = '*'.repeat(value.length);
   } else if (typeof fieldName === 'object' && fieldName !== null && 'password' in fieldName) {
     const obj = fieldName as Record<string, never>;
@@ -204,10 +215,12 @@ export async function performAction(
 
 export async function performValidation(
   validation: string,
-  inputFieldName?: validationData | validationRecord,
-  inputData?: validationData | validationRecord
+  flaggedFieldName?: validationData | validationRecord,
+  flaggedData?: validationData | validationRecord
 ): Promise<void> {
   const executor = getExecutor();
+  const inputFieldName = await resolveLdFlagged(flaggedFieldName);
+  const inputData = await resolveLdFlagged(flaggedData);
 
   const [fieldName, data] =
     inputFieldName === undefined

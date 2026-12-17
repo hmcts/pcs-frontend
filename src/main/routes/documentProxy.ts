@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 
+import { type AxiosError, isAxiosError } from 'axios';
 import { Application, Request, Response } from 'express';
 import multer from 'multer';
 
@@ -10,9 +11,11 @@ import { getUserToken } from '../steps/utils';
 
 import type { DocumentStorage } from '@modules/documents/storage';
 import { Logger } from '@modules/logger';
+import { RedisLockTimeoutError, withRedisLock } from '@modules/redisLock';
 import type { CcdCollectionItem, CcdUploadedDocument } from '@services/ccdCase.interface';
 import { deleteDocument, getDocumentBinary, uploadDocument } from '@services/cdamService';
 import type { CdamDocument } from '@services/documentUpload.interface';
+import { toCaseReference16 } from '@utils/caseReference';
 import {
   UPLOAD_MAX_FILENAME_LENGTH,
   UPLOAD_MAX_FILE_SIZE_BYTES,
@@ -21,6 +24,7 @@ import {
   UPLOAD_MAX_MEDIA_FILE_SIZE_MB,
   UPLOAD_MAX_TOTAL_SIZE_BYTES,
   UPLOAD_MAX_TOTAL_SIZE_MB,
+  type UploadRestriction,
   type UploadValidationError,
   type UploadValidationOptions,
   effectivePerFileByteLimit,
@@ -50,14 +54,14 @@ export function fileFilter(req: Request, file: Express.Multer.File, cb: multer.F
   // Size is unknown at fileFilter time; multer.limits.fileSize enforces the per-file byte cap during streaming.
   const error = validateUploadedFile(
     { originalname: file.originalname, mimetype: file.mimetype, size: 0 },
-    { maxFilenameLength: opts.maxFilenameLength }
+    { maxFilenameLength: opts.maxFilenameLength, restriction: opts.restriction }
   );
   if (error) {
     cb(new UploadValidationFailure(error));
     return;
   }
 
-  const result = validateFileType(file.mimetype, file.originalname);
+  const result = validateFileType(file.mimetype, file.originalname, opts.restriction);
   if (result === 'ok') {
     cb(null, true);
     return;
@@ -88,8 +92,8 @@ function getMulterForLimit(limitBytes: number): ReturnType<typeof multer> {
 
 type ErrorTranslations = ReturnType<typeof getErrorTranslations>;
 
-function translateValidationError(req: Request, error: UploadValidationError): string {
-  const { key, params } = getUploadErrorKey(error);
+function translateValidationError(req: Request, error: UploadValidationError, restriction?: UploadRestriction): string {
+  const { key, params } = getUploadErrorKey(error, restriction);
   return req.t(key, params);
 }
 
@@ -109,6 +113,7 @@ function getErrorTranslations(req: Request) {
     }),
     noFile: t('errors.documentUpload.noFileSelected'),
     uploadFailed: t('errors.documentUpload.uploadFailed'),
+    fileEmptyOrDamaged: t('errors.documentUpload.fileEmptyOrDamaged'),
     deleteFailed: t('errors.documentUpload.fileDeleteFailed'),
     documentNotFound: t('errors.documentUpload.documentUrlRequired'),
     downloadFailed: t('errors.documentUpload.downloadFailed'),
@@ -133,15 +138,17 @@ export function handleMulterError(
   const errors = getErrorTranslations(req);
   if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
     const opts = (req as RequestWithUploadValidation).uploadValidation;
-    const message = translateValidationError(req, {
-      kind: 'file_too_large',
-      maxBytes: effectivePerFileByteLimit(opts),
-    });
+    const message = translateValidationError(
+      req,
+      { kind: 'file_too_large', maxBytes: effectivePerFileByteLimit(opts) },
+      opts?.restriction
+    );
     res.status(400).json({ error: { message } });
     return;
   }
   if (err instanceof UploadValidationFailure) {
-    res.status(400).json({ error: { message: translateValidationError(req, err.validationError) } });
+    const restriction = (req as RequestWithUploadValidation).uploadValidation?.restriction;
+    res.status(400).json({ error: { message: translateValidationError(req, err.validationError, restriction) } });
     return;
   }
   if (err.message === 'FILENAME_TOO_LONG') {
@@ -163,26 +170,27 @@ function uploadCtx(req: Request): { storage: DocumentStorage; uploadValidation?:
   return { storage: step.documentStorage, uploadValidation: step.uploadValidation };
 }
 
-// Per-case in-process mutex. Two concurrent uploads/deletes for the same case
+// Per-case cross-pod mutex. Two concurrent uploads/deletes for the same case
 // can otherwise race on the read-modify-write of the documents collection and
 // silently drop entries. The lock serialises only the cheap append-and-save
 // phase; CDAM uploads run in parallel outside the lock.
-const caseLocks = new Map<string, Promise<void>>();
+const CASE_LOCK_TTL_MS = 30_000;
+// A multi-file upload sends up to ~10 parallel requests whose locked phases (CCD read + draft
+// save, 1-3s each) run back to back, so the last waiter can queue behind the whole batch.
+const CASE_LOCK_WAIT_TIMEOUT_MS = 60_000;
 
-async function withCaseLock<T>(caseId: string, fn: () => Promise<T>): Promise<T> {
-  const previous = caseLocks.get(caseId) ?? Promise.resolve();
-  let release!: () => void;
-  const myTail = previous.then(() => new Promise<void>(resolve => (release = resolve)));
-  caseLocks.set(caseId, myTail);
-  try {
-    await previous;
-    return await fn();
-  } finally {
-    release();
-    if (caseLocks.get(caseId) === myTail) {
-      caseLocks.delete(caseId);
-    }
+function caseLock<T>(req: Request, caseId: string, fn: () => Promise<T>): Promise<T> {
+  const redis = req.app.locals.redisClient;
+  if (!redis) {
+    logger.error('redisClient missing on app.locals; cannot serialise document collection writes');
+    throw new HTTPError('Internal server error', 500);
   }
+  return withRedisLock(
+    redis,
+    `pcs:case-documents:${toCaseReference16(caseId) ?? caseId}`,
+    { ttlMs: CASE_LOCK_TTL_MS, waitTimeoutMs: CASE_LOCK_WAIT_TIMEOUT_MS },
+    fn
+  );
 }
 
 async function saveDraftWithNewDocument(req: Request, entry: CcdCollectionItem<CcdUploadedDocument>): Promise<number> {
@@ -190,30 +198,41 @@ async function saveDraftWithNewDocument(req: Request, entry: CcdCollectionItem<C
   const { storage } = uploadCtx(req);
   const token = getUserToken(req);
 
-  return withCaseLock(caseId, async () => {
-    const existing = await storage.readFresh(req);
-    const newTotalSize = getTotalDocumentSizeBytes(existing) + (entry.value.sizeInBytes ?? 0);
-    if (newTotalSize > UPLOAD_MAX_TOTAL_SIZE_BYTES) {
-      try {
-        await deleteDocument(entry.value.document.document_url, token);
-      } catch (deleteErr) {
-        logger.error('Failed to delete CDAM document after total-size cap rejection', {
-          error: deleteErr instanceof Error ? deleteErr.message : String(deleteErr),
-        });
-      }
-      throw new HTTPError(DOCUMENT_TOTAL_SIZE_EXCEEDED, 400);
+  const deleteOrphanedUpload = async (reason: string): Promise<void> => {
+    try {
+      await deleteDocument(entry.value.document.document_url, token);
+    } catch (deleteErr) {
+      logger.error(`Failed to delete CDAM document after ${reason}`, {
+        error: deleteErr instanceof Error ? deleteErr.message : String(deleteErr),
+      });
     }
-    const updated = [...existing, entry];
-    await storage.save(req, updated);
-    return updated.length - 1;
-  });
+  };
+
+  try {
+    return await caseLock(req, caseId, async () => {
+      const existing = await storage.readFresh(req);
+      const newTotalSize = getTotalDocumentSizeBytes(existing) + (entry.value.sizeInBytes ?? 0);
+      if (newTotalSize > UPLOAD_MAX_TOTAL_SIZE_BYTES) {
+        await deleteOrphanedUpload('total-size cap rejection');
+        throw new HTTPError(DOCUMENT_TOTAL_SIZE_EXCEEDED, 400);
+      }
+      const updated = [...existing, entry];
+      await storage.save(req, updated);
+      return updated.length - 1;
+    });
+  } catch (error) {
+    if (error instanceof RedisLockTimeoutError) {
+      await deleteOrphanedUpload('case lock timeout');
+    }
+    throw error;
+  }
 }
 
 async function removeDraftDocument(req: Request, docId: string): Promise<'removed' | 'stale'> {
   const caseId = req.params.caseReference as string;
   const { storage } = uploadCtx(req);
 
-  return withCaseLock(caseId, async () => {
+  return caseLock(req, caseId, async () => {
     const existing = await storage.readFresh(req);
     const docToDelete = existing.find(d => d.id === docId);
     if (!docToDelete) {
@@ -295,6 +314,34 @@ function validateDocumentIndex(indexParam: string, docs: CcdCollectionItem<CcdUp
   return docIndex;
 }
 
+/** What dm-store says for a file that is empty or not an allowed type (UploadDocumentsCommand's messages). */
+const EMPTY_OR_DAMAGED_REASONS = ['file size is less than allowed limit', 'contains a disallowed file type'];
+
+/**
+ * Whether CDAM failed because the document store refused the file as empty or of a disallowed type. dm-store answers
+ * 422 for every upload validation failure, including a password protected PDF and a file over the size limit, which
+ * need a different message, so the reason is matched. CDAM's controller advice turns the 422 into a 500 whose body
+ * `error` names it ("422 UNPROCESSABLE_ENTITY: <reason>"); a plain 422 carries the reason the same way.
+ */
+type DocumentStoreErrorBody = { error?: unknown; message?: unknown } | string;
+
+/** What CDAM or dm-store said was wrong, from the body's `error` and `message` or a plain text body, cut short for logs. */
+function refusalReasonOf(error: AxiosError): string {
+  const data = error.response?.data as DocumentStoreErrorBody | undefined;
+  const reason = typeof data === 'string' ? data : `${data?.error ?? ''} ${data?.message ?? ''}`;
+  return reason.trim().slice(0, 200);
+}
+
+function isFileEmptyOrDamaged(error: unknown): error is AxiosError<DocumentStoreErrorBody> {
+  if (!isAxiosError(error)) {
+    return false;
+  }
+  const status = error.response?.status;
+  const reason = refusalReasonOf(error).toLowerCase();
+  const refused = status === 422 || (status === 500 && reason.includes('422 unprocessable_entity'));
+  return refused && EMPTY_OR_DAMAGED_REASONS.some(known => reason.includes(known));
+}
+
 export default function documentProxyRoutes(app: Application): void {
   // Document download proxy - browser requests by CCD field index, Express streams from CDAM
   app.get(
@@ -374,6 +421,17 @@ export default function documentProxyRoutes(app: Application): void {
 
         uploadCtx(req);
 
+        // Only make a claim (restricted) uploads get the "empty or damaged" message, whose Welsh text is still a
+        // placeholder; other journeys keep the translated generic message.
+        const emptyOrDamaged = (req as RequestWithUploadValidation).uploadValidation?.restriction
+          ? errors.fileEmptyOrDamaged
+          : errors.uploadFailed;
+
+        // An empty file can never be stored: say so now rather than let the document store refuse it.
+        if (req.file.size === 0) {
+          return res.status(400).json({ error: { message: emptyOrDamaged } });
+        }
+
         // Post-upload validation: catches size checks that fileFilter can't do (size unknown there).
         // Filename + type were already caught in fileFilter; this is a defence-in-depth re-check plus
         // the per-bucket size routing.
@@ -384,11 +442,27 @@ export default function documentProxyRoutes(app: Application): void {
             opts
           );
           if (postUploadError) {
-            return res.status(400).json({ error: { message: translateValidationError(req, postUploadError) } });
+            return res
+              .status(400)
+              .json({ error: { message: translateValidationError(req, postUploadError, opts.restriction) } });
           }
         }
 
-        const cdamDoc = await uploadDocument(req.file, getUserToken(req));
+        let cdamDoc: Awaited<ReturnType<typeof uploadDocument>>;
+        try {
+          cdamDoc = await uploadDocument(req.file, getUserToken(req));
+        } catch (error) {
+          // Retrying the same file cannot help when the document store found it empty or not an allowed type. Any
+          // other failure, including its other 422s (password protected, too large), stays the generic message below.
+          if (isFileEmptyOrDamaged(error)) {
+            logger.warn('The document store refused the uploaded file as empty or damaged', {
+              status: error.response?.status,
+              reason: refusalReasonOf(error),
+            });
+            return res.status(422).json({ error: { message: emptyOrDamaged } });
+          }
+          throw error;
+        }
         const entry = cdamToCcdDocument(cdamDoc);
         const index = await saveDraftWithNewDocument(req, entry);
         return res.json(buildUploadResponse(errors, cdamDoc, entry.id as string, index));
