@@ -263,7 +263,7 @@ describe('the warning before earlier support requests are cleared (HDPI-10597 AC
     const staleVersion = String(storedClaim().draftVersion);
     savedElsewhere();
     const response = await app.post(claimPath('your-support'), { choice: 'skip', draftVersion: staleVersion });
-    expect(response.location).toContain('submitError=DRAFT_CHANGED');
+    expect(response.location).toBe(`${claimPath('check-your-answers')}?submitError=DRAFT_CHANGED`);
   });
 
   it('carries the version through the warning, and refuses a confirmation after another save', async () => {
@@ -276,8 +276,12 @@ describe('the warning before earlier support requests are cleared (HDPI-10597 AC
     const { action, body } = await confirmation(post.location!);
     expect(body.draftVersion).toBe(version);
     savedElsewhere();
-    expect((await app.get(post.location!)).location).toContain('submitError=DRAFT_CHANGED');
-    expect((await app.post(action, body)).location).toContain('submitError=DRAFT_CHANGED');
+    expect((await app.get(post.location!)).location).toBe(
+      `${claimPath('check-your-answers')}?submitError=DRAFT_CHANGED`
+    );
+    expect((await app.post(action, body)).location).toBe(
+      `${claimPath('check-your-answers')}?submitError=DRAFT_CHANGED`
+    );
     expect(storedClaim().supportFlags).toEqual(SUPPORT_FLAGS);
   });
 });
