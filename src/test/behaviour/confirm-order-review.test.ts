@@ -360,6 +360,28 @@ describe('confirm order review', () => {
       );
     });
 
+    it('links the last issued order when pcs-api gives the reviewer one', async () => {
+      app = await bootApp({
+        caseworker: true,
+        order: await awaitingReview(await judgesOrder()),
+        lastOrder: {
+          id: 'c0c0c0c0-0000-4000-8000-000000000003',
+          orderType: 'OUTRIGHT_POSSESSION',
+          state: 'ISSUED',
+          on: '2026-12-03T09:00:00Z',
+          documentId: 'd0d0d0d0-0000-4000-8000-000000000004',
+        },
+      });
+      await openReview(app);
+
+      expect(document.querySelector<HTMLAnchorElement>('#last-order-link')?.href).toContain(
+        `/case/${CASE_REFERENCE}/view-documents/d0d0d0d0-0000-4000-8000-000000000004`
+      );
+      expect(document.querySelector('#last-order-hint')?.textContent).toBe(
+        'Outright possession order issued on 3 December 2026'
+      );
+    });
+
     it("shows the judge's message and their order", async () => {
       app = await caseworkerReviewing(await judgesOrder({ staffMessage: 'Please list for a review in 28 days.' }));
 
