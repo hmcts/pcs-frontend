@@ -124,6 +124,55 @@ describe('warning before a created rent statement is deleted (HDPI-10518)', () =
     expect(storedClaim()).toEqual(before);
   });
 
+  describe('answering No to being owed rent (HDPI-10623)', () => {
+    const NO = { hasRentArrearsGrounds: 'no' };
+
+    it('warns instead of saving the No, and saves nothing', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(withStatement());
+      const before = storedClaim();
+      const response = await app.post(claimPath('rent-arrears-claim'), NO);
+      expect(response.location).toBe(warningPath('rent-arrears-claim'));
+      expect(storedClaim()).toEqual(before);
+    });
+
+    it('deletes the statement, rent and start date and saves the No once the claimant confirms', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(withStatement());
+      const { action, body } = await confirmation(warningPath('rent-arrears-claim'));
+      expect(body).toMatchObject({ hasRentArrearsGrounds: 'no', confirmDeleteStatement: 'yes' });
+      await app.post(action, body);
+      expect(storedClaim().rentStatement?.rentHistoryTable).toBeUndefined();
+      expect(storedClaim().rentDetails_CurrentRent).toBeUndefined();
+    });
+
+    it('leaves the statement and the Yes answer when the claimant goes back', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(withStatement());
+      await app.post(claimPath('rent-arrears-claim'), NO);
+      const back = await document(claimPath('rent-arrears-claim'));
+      expect(back.querySelector<HTMLInputElement>('input[name="hasRentArrearsGrounds"]:checked')?.value).toBe('yes');
+      expect(storedClaim().rentStatement.rentHistoryTable).toHaveLength(2);
+    });
+
+    it('keeps the Change link through the warning', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(withStatement());
+      const post = await app.post(`${claimPath('rent-arrears-claim')}?returnTo=arrears-cya`, NO);
+      expect(post.location).toBe(warningPath('rent-arrears-claim', 'arrears-cya'));
+    });
+
+    it('does not warn when there is no created statement, or the answer is Yes', async () => {
+      app = await bootMakeAClaim();
+      givenClaim(withStatement({}, { rentHistoryTable: [] }));
+      expect((await app.post(claimPath('rent-arrears-claim'), NO)).location).not.toContain('delete-rent-statement');
+      givenClaim(withStatement());
+      expect(
+        (await app.post(claimPath('rent-arrears-claim'), { hasRentArrearsGrounds: 'yes' })).location
+      ).not.toContain('delete-rent-statement');
+    });
+  });
+
   it('shows the warning page with its text, a warning button and a Go back link to the unchanged page', async () => {
     app = await bootMakeAClaim();
     givenClaim(withStatement());
