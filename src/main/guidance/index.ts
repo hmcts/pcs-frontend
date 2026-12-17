@@ -26,6 +26,13 @@ export function publicRouter(publicDir: string): Router {
     }
   });
 
+  // Printed on hearing notices.
+  router.get('/guidance/possession-process', (_req: Request, res: Response) =>
+    res.redirect(
+      'https://www.gov.uk/government/publications/possession-guidance-for-tenants-in-social-housing/understanding-the-possession-action-process-a-guide-for-social-rented-tenants-in-england-and-wales'
+    )
+  );
+
   // The application's built styles, scripts, fonts and images, so the page renders without the services above.
   router.use(express.static(publicDir));
 
