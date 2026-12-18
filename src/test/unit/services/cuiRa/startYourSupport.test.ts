@@ -64,6 +64,7 @@ describe('startYourSupport', () => {
     jest.clearAllMocks();
     (config.get as jest.Mock).mockImplementation((key: string) => configValues[key]);
     (cuiRaService.invokePayload as jest.Mock).mockResolvedValue('https://cui-ra/microsite/xyz');
+    (ccdCaseService.getDefendantSupport as jest.Mock).mockResolvedValue({ partyId: 'party-1' });
     mockGetValidS2SToken.mockResolvedValue('s2s-token-value');
   });
 
@@ -169,12 +170,103 @@ describe('startYourSupport', () => {
     );
   });
 
-  it('does not read party support while the response is still being prepared', async () => {
+  it('reads the party external flags while the response is still being prepared', async () => {
     const { req } = buildReq();
 
     await startYourSupport(req);
 
-    expect(ccdCaseService.getDefendantSupport).not.toHaveBeenCalled();
+    expect(ccdCaseService.getDefendantSupport).toHaveBeenCalledWith('idam-access-token', '1234123412341234');
+  });
+
+  it('sends the party external flags and the draft flags, with the draft winning on the same id', async () => {
+    (ccdCaseService.getDefendantSupport as jest.Mock).mockResolvedValue({
+      partyId: 'party-1',
+      supportFlags: {
+        partyName: 'John Doe',
+        roleOnCase: 'Defendant',
+        details: [
+          {
+            id: 'kept',
+            value: {
+              name: 'Sign language interpreter',
+              flagCode: 'RA0033',
+              path: [{ id: 'p1', value: 'Reasonable adjustment' }],
+            },
+          },
+          {
+            id: 'shared',
+            value: { name: 'Hearing loop', flagCode: 'RA0043', status: 'Active', path: [] },
+          },
+        ],
+      },
+    });
+    const { req } = buildReq({
+      res: {
+        locals: {
+          validatedCase: {
+            id: '1234123412341234',
+            defendantContactDetailsPartyName: 'John Doe',
+            data: {
+              possessionClaimResponse: {
+                defendantFlags: {
+                  partyName: 'John Doe',
+                  roleOnCase: 'Defendant',
+                  details: [
+                    {
+                      id: 'shared',
+                      value: { name: 'Hearing loop', flagCode: 'RA0043', status: 'Inactive', path: [] },
+                    },
+                    {
+                      id: 'draft-only',
+                      value: {
+                        name: 'Braille documents',
+                        flagCode: 'RA0012',
+                        path: [{ id: 'p2', value: 'Reasonable adjustment' }],
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    await startYourSupport(req);
+
+    expect(cuiRaService.invokePayload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          existingFlags: {
+            partyName: 'John Doe',
+            roleOnCase: 'Defendant',
+            details: [
+              {
+                id: 'kept',
+                value: {
+                  name: 'Sign language interpreter',
+                  flagCode: 'RA0033',
+                  path: [{ id: 'p1', name: 'Reasonable adjustment' }],
+                },
+              },
+              {
+                id: 'shared',
+                value: { name: 'Hearing loop', flagCode: 'RA0043', status: 'Inactive', path: [] },
+              },
+              {
+                id: 'draft-only',
+                value: {
+                  name: 'Braille documents',
+                  flagCode: 'RA0012',
+                  path: [{ id: 'p2', name: 'Reasonable adjustment' }],
+                },
+              },
+            ],
+          },
+        }),
+      })
+    );
   });
 
   describe('once the response has been submitted', () => {
