@@ -7,8 +7,10 @@ import * as manageCaseRedirect from '@utils/manageCaseRedirect';
 import {
   ValidationIssue,
   errorSummary,
+  formatCaseTitleAddress,
+  formatConfirmationPanelAddress,
   formatDateTime,
-  formatShortAddress,
+  getStepCancelUrl,
   manageCaseDetailsUrl,
   mapXuiValidation,
   refusedXuiEvent,
@@ -199,6 +201,38 @@ describe('xuiUtils', () => {
     });
   });
 
+  describe('formatShortAddress', () => {
+    it('returns undefined when address is undefined', () => {
+      expect(formatConfirmationPanelAddress(undefined)).toBeUndefined();
+    });
+
+    it('joins non-empty address parts with comma and space', () => {
+      expect(
+        formatConfirmationPanelAddress({
+          AddressLine1: '1 High Street',
+          AddressLine2: '',
+          AddressLine3: undefined,
+          PostTown: 'London',
+          County: '',
+          PostCode: 'E1 1AA',
+        })
+      ).toBe('1 High Street, London, E1 1AA');
+    });
+
+    it('should ignore address line 2, address line 3 and country', () => {
+      expect(
+        formatConfirmationPanelAddress({
+          AddressLine1: '1 High Street',
+          AddressLine2: '2nd Suburb',
+          AddressLine3: '3rd District',
+          PostTown: 'London',
+          County: 'UK',
+          PostCode: 'E1 1AA',
+        })
+      ).toBe('1 High Street, London, E1 1AA');
+    });
+  });
+
   describe('xuiHeaderModel', () => {
     const request = (roles?: unknown): Request =>
       ({ session: roles === undefined ? {} : { user: { roles } } }) as unknown as Request;
@@ -239,35 +273,85 @@ describe('xuiUtils', () => {
     });
   });
 
-  describe('formatShortAddress', () => {
+  describe('formatConfirmationPanelAddress', () => {
     it('returns undefined when address is undefined', () => {
-      expect(formatShortAddress(undefined)).toBeUndefined();
+      expect(formatCaseTitleAddress(undefined)).toBeUndefined();
     });
 
-    it('joins non-empty address parts with comma and space', () => {
+    it('shows every address line, town, county and postcode in order, without the country', () => {
       expect(
-        formatShortAddress({
-          AddressLine1: '1 High Street',
+        formatCaseTitleAddress({
+          AddressLine1: '264a',
+          AddressLine2: 'Flat 2',
+          AddressLine3: 'Upper Richmond Road',
+          PostTown: 'London',
+          County: 'Greater London',
+          PostCode: 'SW15 6TQ',
+          Country: 'United Kingdom',
+        })
+      ).toBe('264a, Flat 2, Upper Richmond Road, London, Greater London, SW15 6TQ');
+    });
+
+    it('skips empty parts, so a street in address line 3 still shows', () => {
+      expect(
+        formatCaseTitleAddress({
+          AddressLine1: '264a',
           AddressLine2: '',
-          AddressLine3: undefined,
+          AddressLine3: 'Upper Richmond Road',
           PostTown: 'London',
-          County: '',
-          PostCode: 'E1 1AA',
+          County: undefined,
+          PostCode: 'SW15 6TQ',
         })
-      ).toBe('1 High Street, London, E1 1AA');
+      ).toBe('264a, Upper Richmond Road, London, SW15 6TQ');
+    });
+  });
+
+  describe('getStepCancelUrl', () => {
+    it('should return null if request URL cannot be parsed', () => {
+      const cancelUrl = getStepCancelUrl({
+        protocol: 'http',
+        host: 'some.host',
+        originalUrl: 'invalid url path',
+      } as unknown as Request);
+
+      expect(cancelUrl).toBe(null);
     });
 
-    it('should ignore address line 2, address line 3 and country', () => {
-      expect(
-        formatShortAddress({
-          AddressLine1: '1 High Street',
-          AddressLine2: '2nd Suburb',
-          AddressLine3: '3rd District',
-          PostTown: 'London',
-          County: 'UK',
-          PostCode: 'E1 1AA',
-        })
-      ).toBe('1 High Street, London, E1 1AA');
+    it('should set the cancel parameter when no query params', () => {
+      const cancelUrl = getStepCancelUrl({
+        protocol: 'http',
+        host: 'some.host',
+        originalUrl: '/some/path',
+      } as unknown as Request);
+
+      expect(cancelUrl).toBe('/some/path?cancel=true');
+    });
+
+    it('should set the cancel parameter when existing query params', () => {
+      const cancelUrl = getStepCancelUrl({
+        protocol: 'http',
+        host: 'some.host',
+        originalUrl: '/some/path?foo=bar',
+      } as unknown as Request);
+
+      const [path, query] = cancelUrl!.split('?');
+
+      expect(path).toBe('/some/path');
+
+      const searchParams = new URLSearchParams(query);
+      expect(searchParams.size).toEqual(2);
+      expect(searchParams.get('foo')).toEqual('bar');
+      expect(searchParams.get('cancel')).toEqual('true');
+    });
+
+    it('should set the cancel parameter when already in query params', () => {
+      const cancelUrl = getStepCancelUrl({
+        protocol: 'http',
+        host: 'some.host',
+        originalUrl: '/some/path?cancel=false',
+      } as unknown as Request);
+
+      expect(cancelUrl).toBe('/some/path?cancel=true');
     });
   });
 });

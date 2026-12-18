@@ -4,10 +4,12 @@ import type { RequestHandler } from 'express';
 import {
   caseReferenceParamMiddleware,
   citizenOnlyStepsAccessMiddleware,
+  featureFlagMiddleware,
   legalRepresentativeSpecificStepsAccessMiddleware,
   oidcMiddleware,
   requireEventAccess,
   respondToClaimFeatureMiddleware,
+  xuiEventCancelMiddleware,
   xuiUserHeaderMiddleware,
 } from '../middleware';
 
@@ -58,21 +60,25 @@ function buildGetMiddleware(
     ? [
         stepContext,
         ...authMiddlewares,
+        xuiEventCancelMiddleware,
         dependencyCheck,
         ...stepMiddleware,
         legalRepresentativeSpecificStepsAccessMiddleware,
         citizenOnlyStepsAccessMiddleware,
         xuiUserHeaderMiddleware,
         featureMiddleware,
+        featureFlagMiddleware,
       ]
     : [
         stepContext,
         ...authMiddlewares,
+        xuiEventCancelMiddleware,
         dependencyCheck,
         legalRepresentativeSpecificStepsAccessMiddleware,
         citizenOnlyStepsAccessMiddleware,
         xuiUserHeaderMiddleware,
         featureMiddleware,
+        featureFlagMiddleware,
       ];
 }
 
@@ -140,6 +146,7 @@ function registerStepRoutes(
       citizenOnlyStepsAccessMiddleware,
       xuiUserHeaderMiddleware,
       featureMiddleware,
+      featureFlagMiddleware,
       (req, res, next) => {
         const resolvedStep = getStepForJourney(journeyName, step.name, req) || step;
         return resolvedStep.postController?.post ? resolvedStep.postController.post(req, res, next) : next();

@@ -7,8 +7,11 @@ import { CallbackRejectedError, HTTPError } from '../HttpError';
 import { linkSignOutToLogout } from '../middleware/xuiUserHeaders';
 import { getUserRoles } from '../steps/utils';
 
-import type { CcdCaseAddress } from '@services/ccdCase.interface';
+import { Logger } from '@modules/logger';
+import { CcdCaseAddress } from '@services/ccdCase.interface';
 import { buildManageCaseDetailsRedirect } from '@utils/manageCaseRedirect';
+
+const logger = Logger.getLogger('xuiUtils');
 
 export interface ValidationIssue {
   id: string;
@@ -86,9 +89,42 @@ export function xuiHeaderModel(req: Request, roleAssignments: string[] = []): Re
   return headerModel;
 }
 
-export function formatShortAddress(addr: CcdCaseAddress | undefined): string | undefined {
+/**
+ * The property address as the case title at the top of a decentralised event shows it. Matches the
+ * case title pcs-api builds for Manage Case: every address line, town, county and postcode, without the country.
+ */
+export function formatCaseTitleAddress(addr: CcdCaseAddress | undefined): string | undefined {
+  if (!addr) {
+    return undefined;
+  }
+  return [addr.AddressLine1, addr.AddressLine2, addr.AddressLine3, addr.PostTown, addr.County, addr.PostCode]
+    .filter(Boolean)
+    .join(', ');
+}
+
+export function formatConfirmationPanelAddress(addr: CcdCaseAddress | undefined): string | undefined {
   if (!addr) {
     return undefined;
   }
   return [addr.AddressLine1, addr.PostTown, addr.PostCode].filter(Boolean).join(', ');
+}
+
+/**
+ * Builds the URL to be used in the Cancel link for decentralised events that
+ * are using the step based journeys.
+ * The request URL has a `cancel` query parameter appended to it, which
+ * will be detected and handled in the xuiEventCancelMiddleware
+ * @param req The current request
+ */
+export function getStepCancelUrl(req: Request): string | null {
+  const fullUrl = `${req.protocol}://${req.host}${req.originalUrl}`;
+  const url = URL.parse(fullUrl);
+
+  if (!url) {
+    logger.warn(`Unable to parse request URL ${fullUrl}`);
+    return null;
+  }
+
+  url.searchParams.set('cancel', 'true');
+  return `${url.pathname}${url.search}`;
 }

@@ -31,8 +31,8 @@ import {
 import {
   ValidationIssue,
   errorSummary,
+  formatCaseTitleAddress,
   formatDateTime,
-  formatShortAddress,
   manageCaseDetailsUrl,
   mapXuiValidation,
   refusedXuiEvent,
@@ -176,7 +176,7 @@ async function caseModel(req: Request, caseReference: string): Promise<CaseModel
   return {
     evictionData: evictionSummary(ccdCase),
     caseReferenceDisplay: formatCaseReferenceForDisplay(caseReference),
-    propertyAddressDisplay: formatShortAddress(ccdCase.propertyAddress),
+    propertyAddressDisplay: formatCaseTitleAddress(ccdCase.propertyAddress),
     caseName: ccdCase.caseNameHmctsInternal,
   };
 }
