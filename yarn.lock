@@ -2647,16 +2647,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/instrumentation-express@npm:0.70.0":
-  version: 0.70.0
-  resolution: "@opentelemetry/instrumentation-express@npm:0.70.0"
+"@opentelemetry/instrumentation-express@npm:0.75.0":
+  version: 0.75.0
+  resolution: "@opentelemetry/instrumentation-express@npm:0.75.0"
   dependencies:
-    "@opentelemetry/core": "npm:^2.9.0"
-    "@opentelemetry/instrumentation": "npm:^0.222.0"
+    "@opentelemetry/core": "npm:^3.0.0"
+    "@opentelemetry/instrumentation": "npm:^0.303.0"
     "@opentelemetry/semantic-conventions": "npm:^1.27.0"
   peerDependencies:
-    "@opentelemetry/api": ^1.3.0
-  checksum: 10/e42bda4a065e4c5fd3ab114446ad5e838dc8d1a43955ec02b1bce62e73fc9d0c56e2066895da92b9a56728a2e5993bdb996cf6aa71ab457a28430c0e51497b3b
+    "@opentelemetry/api": ^1.10.0
+  checksum: 10/77f1e2fb14f62cb160d4ff0a67d11606e023ebeb9fd6510b8cf5db2af1dfde098876ee6be697303b2780a57a18ddaa29463f9942d848bc4ca7b81610bd4c1743
   languageName: node
   linkType: hard
 
@@ -2890,16 +2890,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/instrumentation-redis-4@npm:@opentelemetry/instrumentation-redis@^0.70.0":
-  version: 0.70.0
-  resolution: "@opentelemetry/instrumentation-redis@npm:0.70.0"
+"@opentelemetry/instrumentation-redis-4@npm:@opentelemetry/instrumentation-redis@^0.75.0":
+  version: 0.75.0
+  resolution: "@opentelemetry/instrumentation-redis@npm:0.75.0"
   dependencies:
-    "@opentelemetry/instrumentation": "npm:^0.222.0"
-    "@opentelemetry/redis-common": "npm:^0.38.3"
+    "@opentelemetry/instrumentation": "npm:^0.303.0"
+    "@opentelemetry/redis-common": "npm:^0.39.0"
     "@opentelemetry/semantic-conventions": "npm:^1.27.0"
   peerDependencies:
-    "@opentelemetry/api": ^1.3.0
-  checksum: 10/f19b2e6453b9a5eab346a68236bf5b5d465c1dd08ddbbae2b5fc2e276eea58993ff440aa61156ceb2c199450ada12d03576cd8ee00f8c7985c0fc5944027f4a2
+    "@opentelemetry/api": ^1.10.0
+  checksum: 10/d5eaba3e4f6066e8c6aad54e0a2f74f6da6ed2dcbd5ad47e1e718cd5a8da4f4889efb62e3f81e041eda9e60072f9da0effa8462c34e1658e5add147c0e46b601
   languageName: node
   linkType: hard
 
@@ -3041,6 +3041,13 @@ __metadata:
   version: 0.38.3
   resolution: "@opentelemetry/redis-common@npm:0.38.3"
   checksum: 10/287c955eb20ae939bb6d2a0735410e8f7766d1ed656d61cece2d0536dc216c815ea9df8a41e61f0c021f37df12ea698c581ba146c26be605a3580740a9717764
+  languageName: node
+  linkType: hard
+
+"@opentelemetry/redis-common@npm:^0.39.0":
+  version: 0.39.0
+  resolution: "@opentelemetry/redis-common@npm:0.39.0"
+  checksum: 10/ffd561c3192bd6432844a316282eafda47cb726a6dbe195b931202f9f3e94c69d900cc97a8085802f8deec9170103869ba05b029385460e82c596e6d5c379aec
   languageName: node
   linkType: hard
 
@@ -3310,7 +3317,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/winston-transport@npm:0.31.0, @opentelemetry/winston-transport@npm:^0.31.0":
+"@opentelemetry/winston-transport@npm:0.35.1":
+  version: 0.35.1
+  resolution: "@opentelemetry/winston-transport@npm:0.35.1"
+  dependencies:
+    "@opentelemetry/semantic-conventions": "npm:^1.41.1"
+    winston-transport: "npm:4.*"
+  peerDependencies:
+    "@opentelemetry/api": ^1.10.0
+  checksum: 10/1010c4fd2a758c93b4de0bebdc2141e37da42d6f4f134251ecbc5ad8a1d8600b8b3616bc9d3db018d2fc7d5d725345ee82aa2c0c2508b2607c0f05d3606d95e8
+  languageName: node
+  linkType: hard
+
+"@opentelemetry/winston-transport@npm:^0.31.0":
   version: 0.31.0
   resolution: "@opentelemetry/winston-transport@npm:0.31.0"
   dependencies:
@@ -12035,8 +12054,8 @@ __metadata:
     "@opentelemetry/api": "npm:1.9.1"
     "@opentelemetry/core": "npm:2.11.0"
     "@opentelemetry/instrumentation": "npm:0.222.0"
-    "@opentelemetry/instrumentation-express": "npm:0.70.0"
-    "@opentelemetry/winston-transport": "npm:0.31.0"
+    "@opentelemetry/instrumentation-express": "npm:0.75.0"
+    "@opentelemetry/winston-transport": "npm:0.35.1"
     "@pact-foundation/pact": "npm:17.1.4"
     "@pact-foundation/pact-cli": "npm:18.10.10"
     "@playwright/test": "npm:1.62.1"
