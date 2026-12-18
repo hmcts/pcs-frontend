@@ -235,7 +235,7 @@ describe('the notice you served', () => {
     expect(await taskList()).toContain('About the notice you served Done');
   });
 
-  it('sends the user to the task list from the notice upload once they have said no copy can be uploaded', async () => {
+  it('sends the user back to the question from the notice upload once they have said no copy can be uploaded', async () => {
     app = await bootMakeAClaim();
     givenClaim({
       ...BEFORE_NOTICE,
@@ -249,9 +249,9 @@ describe('the notice you served', () => {
     const continued = await app.post(claimPath('upload-notice'), {});
 
     expect(uploadPage.status).toBe(303);
-    expect(uploadPage.location).toBe(claimPath('task-list'));
+    expect(uploadPage.location).toBe(claimPath('notice-available'));
     expect(continued.status).toBe(303);
-    expect(continued.location).toBe(claimPath('task-list'));
+    expect(continued.location).toBe(claimPath('notice-available'));
     expect(storedClaim()).toMatchObject({
       notice_PrivateLandlordAbleToUploadDocument: 'NO',
       notice_UnableToUploadReason: 'The tenant has the only copy',

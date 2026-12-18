@@ -389,6 +389,8 @@ describe('draft changed elsewhere', () => {
     const page = (step: string) => `/case/${CASE}/make-a-claim/${step}?submitError=DRAFT_CHANGED`;
     expect(draftChangedUrl(CASE, 'claimant-name')).toBe(page('claimant-cya'));
     expect(draftChangedUrl(CASE, 'claimant-cya')).toBe(page('claimant-cya'));
+    expect(draftChangedUrl(CASE, 'tenancy-cya')).toBe(page('tenancy-cya'));
+    expect(draftChangedUrl(CASE, 'language-used')).toBe(page('check-your-answers'));
     expect(draftChangedUrl(CASE, 'defendant-name')).toBe(page('defendant-cya'));
     expect(draftChangedUrl(CASE, 'remove-claimant')).toBe(page('claimant-cya'));
     expect(draftChangedUrl(CASE, 'remove-defendant')).toBe(page('defendant-cya'));
