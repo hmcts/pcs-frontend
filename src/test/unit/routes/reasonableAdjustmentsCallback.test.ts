@@ -58,6 +58,7 @@ jest.mock('@utils/safeRedirect', () => ({
 
 import type { Application, Request, Response } from 'express';
 
+import { CallbackRejectedError } from '../../../main/HttpError';
 import reasonableAdjustmentsCallbackRoutes from '../../../main/routes/reasonableAdjustmentsCallback';
 import { RESPOND_TO_CLAIM_DRAFT_EVENT } from '../../../main/steps/respond-to-claim/draftEvent';
 
@@ -388,6 +389,19 @@ describe('reasonableAdjustmentsCallback routes', () => {
     await getHandler()(buildReq(), res);
 
     expect(mockSafeRedirect303).toHaveBeenCalledWith(res, errorUrl, '/case/123', ['/case']);
+  });
+
+  it('redirects to the error page with the duplicate flag message when draft save is rejected', async () => {
+    const flags = { partyName: 'x', roleOnCase: 'y', details: [{ id: 'd1', value: { flagCode: 'RA0001' } }] };
+    mockGetPayload.mockResolvedValue({ action: 'submit', correlationId: '123', replacementFlags: flags });
+    mockUpdateDraft.mockRejectedValue(
+      new CallbackRejectedError(['More than one of the same flag cannot be added'], 422)
+    );
+    const res = {} as unknown as Response;
+
+    await getHandler()(buildReq(), res);
+
+    expect(mockSafeRedirect303).toHaveBeenCalledWith(res, `${errorUrl}?duplicateFlag=1`, '/case/123', ['/case']);
   });
 
   describe('after the response has been submitted', () => {

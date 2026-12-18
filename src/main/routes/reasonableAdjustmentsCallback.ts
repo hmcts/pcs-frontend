@@ -1,5 +1,6 @@
 import type { Application, Request, Response } from 'express';
 
+import { CallbackRejectedError } from '../HttpError';
 import { citizenOnlyStepsAccessMiddleware } from '../middleware/citizenOnlyStepsAccess';
 import { cuiYourSupportFeatureMiddleware } from '../middleware/cuiYourSupportFeatureMiddleware';
 import { oidcMiddleware } from '../middleware/oidc';
@@ -23,6 +24,7 @@ import { toCcdFlags } from '@services/cuiRa/flagMapping';
 import { safeRedirect303 } from '@utils/safeRedirect';
 
 const logger = Logger.getLogger('reasonableAdjustmentsCallback');
+const DUPLICATE_FLAG_ERROR = 'More than one of the same flag cannot be added';
 
 // Both callback writes send the same defendant slice every other draft save sends (the draft save
 // REPLACES the stored response), normalised the same way, and both record Your Support as complete:
@@ -160,6 +162,9 @@ export default function reasonableAdjustmentsCallbackRoutes(app: Application): v
         return safeRedirect303(res, confirmationUrl, fallback, ['/case']);
       } catch (error) {
         logger.error(`Failed to fetch or persist Your Support payload for id ${payloadId}`, error);
+        if (error instanceof CallbackRejectedError && error.reasons.includes(DUPLICATE_FLAG_ERROR)) {
+          return safeRedirect303(res, `${errorUrl}?duplicateFlag=1`, fallback, ['/case']);
+        }
         return safeRedirect303(res, errorUrl, fallback, ['/case']);
       }
     }

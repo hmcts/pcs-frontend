@@ -10,10 +10,16 @@ import { step } from '../../../../main/steps/respond-to-claim/reasonable-adjustm
 
 describe('reasonable-adjustments-error step', () => {
   const testedStep = step as unknown as {
-    extendGetContent: (req: unknown) => { triageUrl?: string };
+    extendGetContent: (req: unknown) => {
+      triageUrl?: string;
+      pageTitle?: string;
+      heading?: string;
+      paragraph?: string;
+    };
   };
 
-  const reqWith = (origin?: 'dashboard' | 'task-list') => ({
+  const reqWith = (origin?: 'dashboard' | 'task-list', query: Record<string, string> = {}) => ({
+    query,
     session: origin ? { yourSupportReturnTo: { '1234123412341234': origin } } : {},
     res: { locals: { validatedCase: { id: '1234123412341234', data: {} } } },
   });
@@ -30,6 +36,15 @@ describe('reasonable-adjustments-error step', () => {
   it('falls back to the task list before submission when no origin was recorded', () => {
     expect(testedStep.extendGetContent(reqWith())).toEqual({
       triageUrl: '/case/1234123412341234/respond-to-claim/reasonable-adjustments-triage?from=task-list',
+    });
+  });
+
+  it('shows the duplicate flag message when the callback rejected the save', () => {
+    expect(testedStep.extendGetContent(reqWith(undefined, { duplicateFlag: '1' }))).toEqual({
+      triageUrl: '/case/1234123412341234/respond-to-claim/reasonable-adjustments-triage?from=task-list',
+      pageTitle: 'More than one of the same flag cannot be added',
+      heading: 'More than one of the same flag cannot be added',
+      paragraph: '',
     });
   });
 });
