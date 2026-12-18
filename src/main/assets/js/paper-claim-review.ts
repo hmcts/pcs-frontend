@@ -281,9 +281,14 @@ function bindChecked(form: HTMLFormElement, data: ClientData): void {
   const counter = form.querySelector<HTMLElement>('[data-checked-count]');
   const confirmBoxes = (): HTMLInputElement[] =>
     Array.from(form.querySelectorAll<HTMLInputElement>('input[name="checked"]'));
+  const total = form.querySelector<HTMLElement>('[data-confirmable-count]');
   const update = (): void => {
+    const shown = confirmBoxes().filter(box => !box.closest('[hidden]'));
     if (counter) {
-      counter.textContent = String(confirmBoxes().filter(box => box.checked).length);
+      counter.textContent = String(shown.filter(box => box.checked).length);
+    }
+    if (total) {
+      total.textContent = String(shown.length);
     }
   };
 
@@ -303,6 +308,7 @@ function bindChecked(form: HTMLFormElement, data: ClientData): void {
   };
 
   form.addEventListener('input', markEdited);
+  form.addEventListener('change', update);
   form.addEventListener('change', event => {
     if ((event.target as HTMLInputElement).name === 'checked') {
       update();

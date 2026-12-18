@@ -126,6 +126,20 @@ describe('paper claim upload page', () => {
     expect(redirectToMock).toHaveBeenCalledWith('/paper-claim/x/reading');
   });
 
+  it('refuses a file over the size limit without uploading it', async () => {
+    const form = document.getElementById('paper-claim-upload') as HTMLFormElement;
+    form.dataset.maxMb = '1';
+    const input = form.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, 'files', { value: [{ size: 2 * 1024 * 1024 }] });
+
+    await submit();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(document.querySelector('.govuk-error-summary__list')?.textContent).toBe(
+      'The scanned paper claim must be smaller than 1MB'
+    );
+  });
+
   it.each([
     ['an HTML error page', { ok: false, headers: new Headers({ 'content-type': 'text/html' }), json: jest.fn() }],
     ['a response with no content type', { ok: false, headers: new Headers(), json: jest.fn() }],

@@ -305,14 +305,21 @@ describe('reviewViewModel', () => {
     expect(model.documentUrl).toBe(`/paper-claim/${fixture.scanId}/scan.pdf`);
   });
 
-  it('keeps text read from the scan from ending the data script early', () => {
-    const model = reviewViewModel(
-      { ...fixture, fields: [{ ...fixture.fields[0], label: '</script><script>x' }] },
-      formFromAnswers(fixture.answers),
-      []
-    ) as Record<string, string>;
+  it('does not count the daily rent field when the rent is another frequency, which hides it', () => {
+    const form = formFromAnswers(fixture.answers);
+    form.rentFrequency = 'OTHER';
 
-    expect(model.clientData).not.toContain('</script>');
-    expect(JSON.parse(model.clientData).fields[0].label).toBe('</script><script>x');
+    const model = reviewViewModel(fixture, form, []) as ViewModel;
+
+    expect(model.confirmableCount).toBe(8);
+  });
+
+  it('gives the client what it needs to link the form to the scan', () => {
+    const model = reviewViewModel(fixture, formFromAnswers(fixture.answers), []) as {
+      clientData: { fields: unknown[]; claimantTypes: unknown };
+    };
+
+    expect(model.clientData.fields).toHaveLength(fixture.fields.length);
+    expect(model.clientData.claimantTypes).toEqual(fixture.options.claimantTypes);
   });
 });

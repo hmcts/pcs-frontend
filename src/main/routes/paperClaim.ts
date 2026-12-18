@@ -43,6 +43,7 @@ import {
 
 export const MAX_SCAN_BYTES = 100 * 1024 * 1024;
 export const READING_SLOW_AFTER_MS = 60_000;
+export const STALE_SCAN_AGE_MS = 4 * 60 * 60 * 1000;
 const READING_REFRESH_SECONDS = 5;
 const PDF_MAGIC = '%PDF';
 
@@ -118,6 +119,35 @@ function fail(
   next(error);
 }
 
+/** Drops what the session keeps for scans started long ago, leaving those another tab may still be working on. */
+function forgetStaleScans(req: Request): void {
+  const oldest = Date.now() - STALE_SCAN_AGE_MS;
+  const { paperClaimReview, paperClaimReadingStartedAt } = req.session;
+  for (const [scanId, draft] of Object.entries(paperClaimReview ?? {})) {
+    if (draft.savedAt < oldest) {
+      delete paperClaimReview![scanId];
+    }
+  }
+  for (const [scanId, startedAt] of Object.entries(paperClaimReadingStartedAt ?? {})) {
+    if (startedAt < oldest) {
+      delete paperClaimReadingStartedAt![scanId];
+    }
+  }
+}
+
+/** Sends the caseworker to the confirmation when the case has already been created for the scan, as another tab may have. */
+async function redirectIfCreated(req: Request, res: Response, scanId: string): Promise<boolean> {
+  try {
+    if ((await getPaperScan(accessToken(req), scanId)).status === 'CASE_CREATED') {
+      res.redirect(pageUrl('confirmation', scanId));
+      return true;
+    }
+  } catch {
+    // The original error is the one to report.
+  }
+  return false;
+}
+
 /** The review's data, or undefined after sending the caseworker to the page the scan's progress calls for. */
 async function loadReview(req: Request, res: Response, scanId: string): Promise<PaperClaimReviewStart | undefined> {
   try {
@@ -180,8 +210,7 @@ const uploadErrors = {
 
 export default function paperClaimRoutes(app: Application): void {
   app.get(route('upload'), ...journey, (req: Request, res: Response, next: NextFunction) => {
-    delete req.session.paperClaimReview;
-    delete req.session.paperClaimReadingStartedAt;
+    forgetStaleScans(req);
     req.session.save(error =>
       error
         ? next(error)
@@ -329,9 +358,15 @@ export default function paperClaimRoutes(app: Application): void {
         return renderReview(req, res, start, form, checked, refused, 400);
       }
 
-      req.session.paperClaimReview = { ...req.session.paperClaimReview, [scanId]: { form, checked } };
+      req.session.paperClaimReview = {
+        ...req.session.paperClaimReview,
+        [scanId]: { form, checked, savedAt: Date.now() },
+      };
       req.session.save(error => (error ? next(error) : res.redirect(pageUrl('check', scanId))));
     } catch (error) {
+      if (error instanceof HTTPError && error.status === 409 && (await redirectIfCreated(req, res, scanId))) {
+        return;
+      }
       fail(req, res, next, error);
     }
   });
@@ -366,6 +401,9 @@ export default function paperClaimRoutes(app: Application): void {
     try {
       await ccdCaseService.createCaseFromPaper(accessToken(req), scanId);
     } catch (error) {
+      if (await redirectIfCreated(req, res, scanId)) {
+        return;
+      }
       if (error instanceof CallbackRejectedError) {
         try {
           const start = await getPaperScanReview(accessToken(req), scanId);

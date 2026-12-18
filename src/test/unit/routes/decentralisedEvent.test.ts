@@ -279,6 +279,7 @@ describe('decentralisedEvent route', () => {
     it.each([
       ['an event with no create page', 'ext:makeOrder', { expected_sub: 'user-sub' }],
       ['no expected_sub', 'ext:createCaseFromPaper', {}],
+      ['an empty expected_sub', 'ext:createCaseFromPaper', { expected_sub: '' }],
     ])('answers %s as not found', (_name, eventId, query) => {
       const res = response();
 

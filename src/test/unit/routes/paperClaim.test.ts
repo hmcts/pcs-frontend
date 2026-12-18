@@ -5,12 +5,13 @@ jest.mock('@services/ccdCaseService', () => ({
 jest.mock('@services/cdamService', () => ({ uploadDocument: jest.fn() }));
 
 jest.mock('@services/pcsApi', () => {
-  class PaperScanRefusedError extends Error {
+  const { HTTPError } = jest.requireActual('../../../main/HttpError');
+  class PaperScanRefusedError extends HTTPError {
     constructor(
       readonly errors: string[],
-      readonly status: number
+      status: number
     ) {
-      super('refused');
+      super('refused', status);
     }
   }
   return {
@@ -29,7 +30,7 @@ import { CallbackRejectedError, HTTPError } from '../../../main/HttpError';
 import { oidcMiddleware } from '../../../main/middleware';
 import start from '../../fixtures/paperClaimReviewStart.json';
 
-import paperClaimRoutes from '@routes/paperClaim';
+import paperClaimRoutes, { STALE_SCAN_AGE_MS } from '@routes/paperClaim';
 import { ccdCaseService } from '@services/ccdCaseService';
 import { uploadDocument } from '@services/cdamService';
 import * as pcsApi from '@services/pcsApi';
@@ -359,7 +360,7 @@ describe('paperClaimRoutes', () => {
     it('forgets the draft and the reading start when the case is confirmed', async () => {
       api.getPaperScan.mockResolvedValue({ scanId: SCAN, status: 'CASE_CREATED', caseReference: '1797509120257899' });
       const sessionData = session({
-        paperClaimReview: { [SCAN]: { form: {}, checked: [] } },
+        paperClaimReview: { [SCAN]: { form: {}, checked: [], savedAt: Date.now() } },
         paperClaimReadingStartedAt: { [SCAN]: 1 },
       });
 
@@ -369,16 +370,21 @@ describe('paperClaimRoutes', () => {
       expect(sessionData.paperClaimReadingStartedAt).not.toHaveProperty(SCAN);
     });
 
-    it('drops abandoned drafts when a new upload is started', async () => {
+    it('drops drafts and reading timers older than the cleanup age when a new upload is started, and keeps the rest', async () => {
+      const old = Date.now() - STALE_SCAN_AGE_MS - 1;
+      const other = '9f1e8c3a-7b2f-4a96-8e0d-3c4f9a1b6e27';
       const sessionData = session({
-        paperClaimReview: { [SCAN]: { form: {}, checked: [] } },
-        paperClaimReadingStartedAt: { [SCAN]: 1 },
+        paperClaimReview: {
+          [SCAN]: { form: {}, checked: [], savedAt: old },
+          [other]: { form: {}, checked: ['A'], savedAt: Date.now() },
+        },
+        paperClaimReadingStartedAt: { [SCAN]: old, [other]: Date.now() },
       });
 
       await run('get', `${base}/upload`, request(sessionData));
 
-      expect(sessionData.paperClaimReview).toBeUndefined();
-      expect(sessionData.paperClaimReadingStartedAt).toBeUndefined();
+      expect(Object.keys(sessionData.paperClaimReview ?? {})).toEqual([other]);
+      expect(Object.keys(sessionData.paperClaimReadingStartedAt ?? {})).toEqual([other]);
     });
   });
 
@@ -443,6 +449,16 @@ describe('paperClaimRoutes', () => {
     });
 
     describe('continue', () => {
+      it('goes to the confirmation when pcs-api says the case was already created', async () => {
+        api.savePaperScanAnswers.mockRejectedValue(new Refused(['The case has already been created.'], 409));
+        api.getPaperScan.mockResolvedValue({ scanId: SCAN, status: 'CASE_CREATED', caseReference: '1797509120257899' });
+
+        const { res } = await run('post', at('/review'), request(session(), validBody()));
+
+        expect(res.redirect).toHaveBeenCalledWith(at('/confirmation'));
+        expect(res.render).not.toHaveBeenCalled();
+      });
+
       it('shows the errors and what was typed when the answers are not valid, without saving', async () => {
         const { res } = await run('post', at('/review'), request(session(), { ...validBody(), claimantName: '' }));
 
@@ -537,7 +553,7 @@ describe('paperClaimRoutes', () => {
 
     it('creates the case and goes to the confirmation', async () => {
       createCaseFromPaper.mockResolvedValue({ id: '1797509120257899', data: {} });
-      const sessionData = session({ paperClaimReview: { [SCAN]: { form: {}, checked: [] } } });
+      const sessionData = session({ paperClaimReview: { [SCAN]: { form: {}, checked: [], savedAt: Date.now() } } });
 
       const { res } = await run('post', at('/check'), request(sessionData, { action: 'continue' }));
 
@@ -560,6 +576,16 @@ describe('paperClaimRoutes', () => {
         { text: 'The postcode is not in England or Wales.', href: '#paper-claim-review-form' },
       ]);
       expect(model.answerRows.length).toBeGreaterThan(5);
+    });
+
+    it('goes to the confirmation when the case was already created, rather than showing an error', async () => {
+      createCaseFromPaper.mockRejectedValue(new CallbackRejectedError(['This scan has already been used.'], 422));
+      api.getPaperScan.mockResolvedValue({ scanId: SCAN, status: 'CASE_CREATED', caseReference: '1797509120257899' });
+
+      const { res } = await run('post', at('/check'), request(session(), { action: 'continue' }));
+
+      expect(res.redirect).toHaveBeenCalledWith(at('/confirmation'));
+      expect(res.render).not.toHaveBeenCalled();
     });
 
     it('passes on other failures', async () => {
@@ -601,7 +627,7 @@ describe('paperClaimRoutes', () => {
   });
 
   it('clears what was entered and returns to Manage Case when cancelled', async () => {
-    const sessionData = session({ paperClaimReview: { [SCAN]: { form: {}, checked: [] } } });
+    const sessionData = session({ paperClaimReview: { [SCAN]: { form: {}, checked: [], savedAt: Date.now() } } });
 
     const { res } = await run('get', at('/cancel'), request(sessionData));
 

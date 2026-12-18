@@ -105,6 +105,12 @@ export function initPaperClaimUpload(): void {
 
   form.addEventListener('submit', event => {
     event.preventDefault();
+    const maxMb = Number(form.dataset.maxMb);
+    const file = form.querySelector<HTMLInputElement>('input[type="file"]')?.files?.[0];
+    if (file && maxMb > 0 && file.size > maxMb * 1024 * 1024) {
+      showErrors(errors, [`The scanned paper claim must be smaller than ${maxMb}MB`]);
+      return;
+    }
     const csrf = form.querySelector<HTMLInputElement>('input[name="_csrf"]')?.value ?? '';
     button.disabled = true;
     button.setAttribute('aria-disabled', 'true');

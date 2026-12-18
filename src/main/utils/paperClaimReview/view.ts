@@ -105,14 +105,6 @@ const COUNTRIES: Option[] = [
   { value: 'WALES', label: 'Wales' },
 ];
 
-/** The text in a script element of type application/json, with nothing in it that could end the element early. */
-export function jsonForScript(value: unknown): string {
-  return JSON.stringify(value)
-    .replace(/</g, '\\u003c')
-    .replace(/\u2028/g, '\\u2028')
-    .replace(/\u2029/g, '\\u2029');
-}
-
 export interface DefendantView {
   index: number | string;
   nameKnown: RadioItem[];
@@ -140,7 +132,12 @@ export function reviewViewModel(
   const { options } = start;
   const country = form.legislativeCountry;
   const claimantOptions = claimantOptionsFor(country, options.claimantTypes);
-  const counts = checkedCount(start.fields, checked);
+  const byRow = fieldsByRow(start.fields, checked);
+  const hiddenKeys = form.rentFrequency === 'OTHER' ? byRow.dailyRate.map(field => field.key) : [];
+  const counts = checkedCount(
+    start.fields.filter(field => !hiddenKeys.includes(field.key)),
+    checked
+  );
 
   return {
     answers: form,
@@ -150,20 +147,18 @@ export function reviewViewModel(
     calculatedDailyCharge: calculateDailyCharge(form.rentAmount, form.rentFrequency, options.dailyRentDivisors),
     extraction: start.extraction,
     failed: start.extraction.status === 'FAILED',
-    fieldsByRow: fieldsByRow(start.fields, checked),
+    fieldsByRow: byRow,
     checkedCount: counts.checked,
     confirmableCount: counts.total,
     countryItems: radios(COUNTRIES, country),
     claimantTypeItems: select(claimantOptions, form.claimantType),
     tenancyTypeItems: select(options.tenancyTypes, form.tenancyType),
     walesTypeItems: select(options.walesOccupationTypes, form.tenancyWalesType),
-    showEnglandTenancy: country !== 'WALES',
-    showWalesTenancy: country !== 'ENGLAND',
     frequencyItems: radios(options.rentFrequencies, form.rentFrequency),
     perDayCorrectItems: yesNoItems(form.perDayCorrect),
     defendants: form.defendants.map(defendantView),
     defendantTemplate: defendantView(blankDefendant(), '__INDEX__'),
-    clientData: jsonForScript({
+    clientData: {
       documentUrl: scanDocumentUrl(start),
       pages: start.scan.pages,
       fields: start.fields.map(({ key, label, outcome, regions, answers }) => ({
@@ -175,7 +170,7 @@ export function reviewViewModel(
       })),
       divisors: options.dailyRentDivisors,
       claimantTypes: options.claimantTypes,
-    }),
+    },
   };
 }
 

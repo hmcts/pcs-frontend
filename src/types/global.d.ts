@@ -51,7 +51,7 @@ interface CustomSessionData extends SessionData {
   // A scanned paper claim being reviewed, keyed by scan id: the form and the fields ticked as checked.
   paperClaimReview?: Record<
     string,
-    { form: import('../main/utils/paperClaimReview/form').FormAnswers; checked: string[] }
+    { form: import('../main/utils/paperClaimReview/form').FormAnswers; checked: string[]; savedAt: number }
   >;
   // When each scan's reading page was first shown, to say when it is taking longer than usual.
   paperClaimReadingStartedAt?: Record<string, number>;

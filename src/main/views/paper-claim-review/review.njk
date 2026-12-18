@@ -110,7 +110,7 @@
 
         <h2 class="govuk-heading-m">Tenancy</h2>
         <div class="pcs-row" data-row="tenancyType">
-          <div data-show-when="legislativeCountry!=WALES"{% if not showEnglandTenancy %} hidden{% endif %}>
+          <div data-show-when="legislativeCountry!=WALES">
             {{ govukSelect({
               id: "tenancy-type", name: "tenancy-type",
               label: { text: "Tenancy type", classes: "govuk-label--s" },
@@ -125,7 +125,7 @@
               }) }}
             </div>
           </div>
-          <div data-show-when="legislativeCountry!=ENGLAND"{% if not showWalesTenancy %} hidden{% endif %}>
+          <div data-show-when="legislativeCountry!=ENGLAND">
             {{ govukSelect({
               id: "tenancy-walesType", name: "tenancy-walesType",
               label: { text: "Occupation contract type", classes: "govuk-label--s" },
@@ -252,5 +252,5 @@
     </div>
   </div>
 
-  <script type="application/json" id="paper-claim-review-data">{{ clientData | safe }}</script>
+  <script type="application/json" id="paper-claim-review-data">{{ clientData | jsonScript | safe }}</script>
 {% endblock %}
