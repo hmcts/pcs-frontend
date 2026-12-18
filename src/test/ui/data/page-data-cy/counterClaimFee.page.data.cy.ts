@@ -1,11 +1,13 @@
 export const counterClaimFee = {
   mainHeader: `Ffi gwrth-hawliad`,
-  helpWithCourtFeesHeader: `Help gyda ffioedd llys`,
-  youMayBeAbleParagraph: `Efallai y gallwch gael help i dalu'r ffi os ydych chi (os yw un neu fwy o’r canlynol yn berthnasol):`,
+  basedOnInformationParagraph: (fee: number | string) =>
+    `Yn seiliedig ar yr wybodaeth a ddarparwyd, bydd yn costio £${fee} i wneud eich gwrth-hawliad.`,
+  helpWithCourtFeesHeader: `Help i dalu ffioedd llys`,
+  youMayBeAbleParagraph: `Efallai y gallwch gael help i dalu’r ffi os ydych chi (os yw un neu fwy o’r canlynol yn berthnasol):`,
   areOnBenefitList: `yn cael budd-daliadau penodol`,
   haveLittleList: `gyda dim ond ychydig neu dim cynilion`,
   haveLowIncomeList: `ar incwm isel`,
-  doYouNeedHelpPayingCounterClaimQuestion: `Ydych chi angen help i dalu'r ffi gwrth-hawliad?`,
+  doYouNeedHelpPayingCounterClaimQuestion: `Ydych chi angen help i dalu’r ffi gwrth-hawliad?`,
   backLink: `Yn ôl`,
   iNeedHelpRadioOption: `Rwyf angen help i dalu’r ffi`,
   iDoNotNeedHelpRadioOption: `Nid wyf angen help i dalu’r ffi`,

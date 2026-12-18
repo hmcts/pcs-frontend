@@ -4,7 +4,7 @@ jest.mock('@utils/getLaunchDarklyFlag', () => ({
   getLaunchDarklyFlag: jest.fn(),
 }));
 
-import { ENABLE_UNCATEGORISED_DOCUMENTS, RELEASE_1_2_ENABLED } from '@utils/featureFlags';
+import { ENABLE_UNCATEGORISED_DOCUMENTS } from '@utils/featureFlags';
 import { getLaunchDarklyFlag } from '@utils/getLaunchDarklyFlag';
 import { isUncategorisedDocumentsEnabled } from '@utils/isUncategorisedDocumentsEnabled';
 
@@ -17,34 +17,17 @@ describe('isUncategorisedDocumentsEnabled', () => {
     jest.clearAllMocks();
   });
 
-  it('evaluates both the release flag and the journey flag', async () => {
+  it('is enabled when the journey flag is on', async () => {
     mockGetLaunchDarklyFlag.mockResolvedValue(true);
 
     const req = makeReq();
     const result = await isUncategorisedDocumentsEnabled(req);
 
     expect(result).toBe(true);
-    expect(mockGetLaunchDarklyFlag).toHaveBeenCalledWith(req, RELEASE_1_2_ENABLED, false);
     expect(mockGetLaunchDarklyFlag).toHaveBeenCalledWith(req, ENABLE_UNCATEGORISED_DOCUMENTS, false);
   });
 
-  it('is disabled when the release flag is off', async () => {
-    mockGetLaunchDarklyFlag.mockImplementation(async (_req, flagName) => flagName === ENABLE_UNCATEGORISED_DOCUMENTS);
-
-    const result = await isUncategorisedDocumentsEnabled(makeReq());
-
-    expect(result).toBe(false);
-  });
-
   it('is disabled when the journey flag is off', async () => {
-    mockGetLaunchDarklyFlag.mockImplementation(async (_req, flagName) => flagName === RELEASE_1_2_ENABLED);
-
-    const result = await isUncategorisedDocumentsEnabled(makeReq());
-
-    expect(result).toBe(false);
-  });
-
-  it('is disabled when both flags are off', async () => {
     mockGetLaunchDarklyFlag.mockResolvedValue(false);
 
     const result = await isUncategorisedDocumentsEnabled(makeReq());

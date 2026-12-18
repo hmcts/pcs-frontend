@@ -13,12 +13,15 @@
 
 {% block head %}
   {{super()}}
+  {% include "tagmanager/head.njk" %}
   {% include "webpack/css.njk" %}
 {% endblock %}
 
 {% block bodyStart %}
   {# Start inert container wrapper for all page content #}
   <div class="govuk-modal-dialogue-inert-container">
+  {% include "tagmanager/body.njk" %}
+  {% include "cookies-banner.njk" %}
 {% endblock %}
 
 {% block header %}
@@ -39,6 +42,7 @@
         }
       ],
       navigationLabel: t('navigationLabel', 'Service navigation'),
+      menuButtonText: t('menuButtonText', 'Menu'),
       navigationClasses: "pcs-service-navigation-wrapper"
     }) }}
   {% endblock %}
@@ -58,7 +62,7 @@
 {% endblock %}
 
 {% block footer %}
-  {{ pcsFooter(isLegalRepresentative, footerModel) }}
+  {{ pcsFooter(isLegalRepresentative, footerModel, t('footerContentLicence')) }}
 {% endblock %}
 
 {% block bodyEnd %}
@@ -67,7 +71,7 @@
 
   {# Timeout modal - outside inert container #}
   {% include "components/timeout-modal.njk" %}
-  
+
   {# Run JavaScript at end of the <body>, to avoid blocking the initial render. #}
   {% include "webpack/js.njk" %}
 {% endblock %}

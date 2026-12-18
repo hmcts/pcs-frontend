@@ -139,8 +139,11 @@ await performValidationGroup(
 - PCS_API_CHANGE_ID
 - DATA_STORE_URL_BASE
 - PCS_API_URL
+- S2S_LEASE_URL (the S2S `/testing-support/lease` URL; preferred locally so `.env` `S2S_URL` stays the app base)
+- S2S_URL (accepted when it already contains `/testing-support/lease`, e.g. Jenkins smoke/functional injection)
+- CDAM_URL
 
-For **Jenkins nightly**, pick `E2E_TARGET_ENV` (`aat`, `demo`, `perftest`, or `ithc`). That drives Azure Key Vault `pcs-<env>`, `ENVIRONMENT` for Playwright, `TEST_URL`, and internal `PCS_API_URL` / `DATA_STORE_URL_BASE`. IdAM and S2S URLs are derived in `global-setup.config.ts` from `ENVIRONMENT`.
+For **Jenkins nightly**, pick `E2E_TARGET_ENV` (`aat`, `demo`, `perftest`, or `ithc`). That drives Azure Key Vault `pcs-<env>`, `ENVIRONMENT` for Playwright, `TEST_URL`, and internal `PCS_API_URL` / `DATA_STORE_URL_BASE` / `CDAM_URL` / `S2S_LEASE_URL` (and legacy `S2S_URL` lease injection). Only the public IdAM URLs are derived in `global-setup.config.ts` from `ENVIRONMENT`; internal service URLs are never defaulted in the repo.
 
 ```bash
 yarn test:functional

@@ -513,31 +513,13 @@ describe('ccdCaseService', () => {
     });
   });
 
-  describe('submitCase', () => {
-    it('throws HTTPError if case id is missing', async () => {
-      await expect(ccdCaseService.submitCase(accessToken, { id: '', data: {} })).rejects.toThrow(HTTPError);
-      await expect(ccdCaseService.submitCase(accessToken, { id: '', data: {} })).rejects.toThrow(
-        'Cannot SUBMIT Case, CCD Case Not found'
-      );
-    });
-  });
-
-  describe('submitResponseToClaim', () => {
-    it('throws HTTPError if case id is missing', async () => {
-      await expect(ccdCaseService.submitResponseToClaim(accessToken, { id: '', data: {} })).rejects.toThrow(HTTPError);
-      await expect(ccdCaseService.submitResponseToClaim(accessToken, { id: '', data: {} })).rejects.toThrow(
-        'Cannot Submit Response to Case, CCD Case Not found'
-      );
-    });
-  });
-
   describe('submitGeneralApplication', () => {
     it('throws HTTPError if case id is missing', async () => {
       await expect(ccdCaseService.submitGeneralApplication(accessToken, { id: '', data: {} })).rejects.toThrow(
         HTTPError
       );
       await expect(ccdCaseService.submitGeneralApplication(accessToken, { id: '', data: {} })).rejects.toThrow(
-        'Cannot submit general application, case ID not specified'
+        'Invalid case reference format'
       );
     });
 
@@ -585,8 +567,6 @@ describe('ccdCaseService', () => {
           },
           event: {
             id: 'makeAnApplication',
-            summary: 'Citizen makeAnApplication summary',
-            description: 'Citizen makeAnApplication description',
           },
           event_token: eventToken,
           ignore_warning: false,
@@ -1017,5 +997,72 @@ describe('updateCase', () => {
     );
 
     expect(result).toEqual({ id: caseId, data: mockData });
+  });
+
+  describe('searchOwnCases', () => {
+    it('searches every state, newest first, with a size cap, using the citizen’s own token', async () => {
+      mockPost.mockResolvedValue({
+        data: { total: 2, cases: [{ id: 1111222233334444, state: 'CASE_ISSUED' }, { id: '2222333344445555' }] },
+      });
+
+      const result = await ccdCaseService.searchOwnCases(accessToken);
+
+      expect(result).toEqual(['1111222233334444', '2222333344445555']);
+      expect(mockPost).toHaveBeenCalledWith(
+        `${mockUrl}/searchCases?ctid=PCS`,
+        { query: { match_all: {} }, sort: [{ created_date: { order: 'desc' } }], size: 100 },
+        expect.objectContaining({ headers: expect.objectContaining({ Authorization: `Bearer ${accessToken}` }) })
+      );
+    });
+
+    it('is empty when the search finds nothing', async () => {
+      mockPost.mockResolvedValue({ data: {} });
+      expect(await ccdCaseService.searchOwnCases(accessToken)).toEqual([]);
+    });
+
+    it('fails when the search fails', async () => {
+      mockPost.mockRejectedValue({ message: 'boom', response: { status: 500 } });
+      await expect(ccdCaseService.searchOwnCases(accessToken)).rejects.toBeDefined();
+    });
+  });
+
+  describe('filterCasesCreatedBy', () => {
+    const other = '6543210987654321';
+
+    it('asks CCD for the user’s own roles on the cases and keeps those with [CREATOR], in the order given', async () => {
+      mockPost.mockResolvedValue({
+        data: {
+          case_users: [
+            { case_id: caseId, user_id: 'user-1', case_role: '[CREATOR]' },
+            { case_id: other, user_id: 'user-1', case_role: '[DEFENDANT]' },
+          ],
+        },
+      });
+
+      expect(await ccdCaseService.filterCasesCreatedBy(accessToken, 'user-1', [other, caseId])).toEqual([caseId]);
+      expect(mockPost).toHaveBeenCalledWith(
+        `${mockUrl}/case-users/search`,
+        { case_ids: [other, caseId], user_ids: ['user-1'] },
+        expect.objectContaining({ headers: expect.objectContaining({ Authorization: `Bearer ${accessToken}` }) })
+      );
+    });
+
+    it('ignores a [CREATOR] assignment that belongs to another user', async () => {
+      mockPost.mockResolvedValue({
+        data: { case_users: [{ case_id: caseId, user_id: 'user-2', case_role: '[CREATOR]' }] },
+      });
+      expect(await ccdCaseService.filterCasesCreatedBy(accessToken, 'user-1', [caseId])).toEqual([]);
+    });
+
+    it('is empty without asking CCD when there are no cases or no user', async () => {
+      expect(await ccdCaseService.filterCasesCreatedBy(accessToken, 'user-1', [])).toEqual([]);
+      expect(await ccdCaseService.filterCasesCreatedBy(accessToken, '', [caseId])).toEqual([]);
+      expect(mockPost).not.toHaveBeenCalled();
+    });
+
+    it('fails when CCD refuses', async () => {
+      mockPost.mockRejectedValue({ message: 'forbidden', response: { status: 403 } });
+      await expect(ccdCaseService.filterCasesCreatedBy(accessToken, 'user-1', [caseId])).rejects.toBeDefined();
+    });
   });
 });

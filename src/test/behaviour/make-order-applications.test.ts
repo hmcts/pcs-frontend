@@ -22,6 +22,14 @@ const TASK_PAGE = `${PAGE}?genAppId=gen-app-1`;
 /** What the first application's answers start with. */
 const P = 'app-gen-app-1';
 /** The case bundle pcs-api gives a judge. */
+const LAST_ORDER = {
+  id: 'c0c0c0c0-0000-4000-8000-000000000003',
+  orderType: 'ADJOURNMENT',
+  state: 'ISSUED',
+  on: '2026-11-17T10:15:00Z',
+  documentId: 'd0d0d0d0-0000-4000-8000-000000000004',
+};
+
 const CASE_BUNDLE = {
   id: 'b0b0b0b0-0000-4000-8000-000000000002',
   fileName: '1234-case-bundle.pdf',
@@ -90,6 +98,33 @@ describe('make an order: deciding applications', () => {
     expect(link?.textContent).toBe('Whole file download (opens in new tab)');
     expect(link?.target).toBe('_blank');
     expect(document.body.textContent).toContain('Last updated 7 October 2026 at 11:24pm');
+  });
+
+  it('links the last issued order beside the whole file download, with its type and when it was issued', async () => {
+    app = await bootApp({ caseBundle: CASE_BUNDLE });
+    await openPage((await app.get(PAGE)).text);
+    expect(document.querySelector('#last-order-link')).toBeNull();
+    await app.close();
+
+    app = await bootApp({ caseBundle: CASE_BUNDLE, lastOrder: LAST_ORDER });
+    await openPage((await app.get(PAGE)).text);
+
+    const link = document.querySelector<HTMLAnchorElement>('#last-order-link');
+    expect(link?.href).toContain(`/case/${CASE_REFERENCE}/view-documents/${LAST_ORDER.documentId}`);
+    expect(link?.textContent).toBe('View last order (opens in new tab)');
+    expect(link?.target).toBe('_blank');
+    expect(document.querySelector('#last-order-hint')?.textContent).toBe(
+      'Adjournment order issued on 17 November 2026'
+    );
+    expect(link?.closest('.pcs-case-files')?.querySelector('#case-bundle-link')).not.toBeNull();
+  });
+
+  it('links the last issued order when the judge is not given the whole file', async () => {
+    app = await bootApp({ lastOrder: LAST_ORDER });
+    await openPage((await app.get(PAGE)).text);
+
+    expect(document.querySelector('#case-bundle-link')).toBeNull();
+    expect(document.querySelector('#last-order-link')).not.toBeNull();
   });
 
   describe('at a hearing', () => {
@@ -161,6 +196,7 @@ describe('make an order: deciding applications', () => {
       check('claim-order', 'yes');
       selectTab('tab-adjournment');
       check('adj-type', 'generally');
+      uncheck('adj-gen-current-rent', 'yes');
       check('app-gen-app-2-decision', 'dismiss');
 
       const text = page.documentText();
@@ -185,6 +221,7 @@ describe('make an order: deciding applications', () => {
       check('claim-order', 'yes');
       selectTab('tab-adjournment');
       check('adj-type', 'generally');
+      uncheck('adj-gen-current-rent', 'yes');
       expect(ordered(page.documentText())).toEqual([
         'IT IS ORDERED THAT:',
         'The claim is adjourned generally with liberty to restore by application by any party on notice to all other parties.',
@@ -324,8 +361,8 @@ describe('make an order: deciding applications', () => {
       check(`${P}-list-directions`, 'defence');
       typeDate(`${P}-list-defence-date`, '20', '10', '2026');
       expect(ordered(page.orderText()).slice(1)).toEqual([
-        "The Defendant's application dated 1 October 2026 shall be listed for a hearing on notice to all parties on 2 November 2026 at 10:30am with a time estimate of 30 minutes.",
-        'The Defendant must submit a defence to the Court and all other parties by 4pm on 20 October 2026.',
+        "The Defendant's application dated 1 October 2026 shall be listed for a hearing on notice to all parties on 2 November 2026 at 10:30am with a time estimate of 30 minutes. The hearing will be in person.",
+        'The Defendant must, by 4pm on 20 October 2026, submit to the Court a defence.',
       ]);
     });
   });
@@ -358,8 +395,11 @@ describe('make an order: deciding applications', () => {
       type(`${P}-adjourn-specific-time`, '10:30');
       type(`${P}-adjourn-time-estimate-minutes`, '30');
       expect(ordered(page.orderText()).slice(1)).toEqual([
-        'The hearing is adjourned to 2 November 2026 at 10:30am with a time estimate of 30 minutes.',
+        'The hearing is adjourned to 2 November 2026 at 10:30am with a time estimate of 30 minutes. The hearing will be in person.',
       ]);
+      check(`${P}-adjourn-format`, 'video');
+      expect(page.orderText()).toContain('The hearing will be by video.');
+      check(`${P}-adjourn-format`, 'in-person');
       expect((await app.post(TASK_PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
       const [submitted] = submittedOrders() as { order: Record<string, unknown> }[];
       expect(submitted.order.applicationDecisions).toEqual([{ genAppId: 'gen-app-1', decision: 'DISPOSED' }]);
@@ -433,7 +473,7 @@ describe('make an order: deciding applications', () => {
 
       typeDate(`${P}-list-hearing-date-next-list`, '2', '11', '2026');
       expect(ordered(correctedPage.orderText()).slice(1)).toEqual([
-        "The Defendant's application dated 1 October 2026 shall be listed for a hearing without notice to the other parties on the next available possession list after 2 November 2026 with a time estimate of 30 minutes. Further details of the hearing will be provided by the Court.",
+        "The Defendant's application dated 1 October 2026 shall be listed for a hearing without notice to the other parties on the next available possession list after 2 November 2026 with a time estimate of 30 minutes. The hearing will be in person. Further details of the hearing will be provided by the Court.",
       ]);
     });
   });
@@ -461,7 +501,7 @@ describe('make an order: deciding applications', () => {
       expect(conditions.hidden).toBe(false);
       const rejected = await app.post(WARRANT_PAGE, page.body('SUBMIT_FOR_REVIEW'));
       expect(rejected.text).toContain('Enter valid arrears');
-      expect(rejected.text).toContain('Select a one-off payment or instalments');
+      expect(rejected.text).toContain('Select a one-off payment or regular payments');
 
       type(`${W}-suspension-arrears`, '850');
       check(`${W}-suspension-payment-terms`, 'instalments');
@@ -472,8 +512,8 @@ describe('make an order: deciding applications', () => {
         'UPON the Court considering the papers without a hearing',
         "AND UPON considering the Second Defendant's application dated 9 October 2026",
         'IT IS ORDERED THAT:',
-        'Enforcement of the possession order is suspended on condition that the Defendants pay (i) the rent as it falls due plus (ii) the arrears of £850.00 by payments of £25.00 to the Claimant every week, the first instalment to be paid on or before 6 November 2026.',
-        'Payment of the above instalments made to the Claimant shall be applied first to any arrears prior to any order for costs.',
+        'Enforcement of the possession order is suspended on condition that the Defendants pay (i) the rent as it falls due plus (ii) the arrears of £850.00 by payments of £25.00 to the Claimant every week, the first payment to be made on or before 6 November 2026.',
+        'The above payments made to the Claimant shall be applied first to any arrears prior to any order for costs.',
       ]);
       expect((await app.post(WARRANT_PAGE, page.body('SUBMIT_FOR_REVIEW'))).status).toBe(302);
     });

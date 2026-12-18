@@ -27,6 +27,8 @@ describe('cyaShowing', () => {
     ['claimant-circumstances', 'situation-cya'],
     ['claimant-cya', 'claimant-cya'],
     ['remove-defendant', 'defendant-cya'],
+    ['additional-claimant-phone', 'claimant-cya'],
+    ['remove-claimant', 'claimant-cya'],
   ])('puts %s on %s', (stepName, cya) => {
     expect(cyaShowing(stepName)).toBe(cya);
   });
@@ -56,15 +58,15 @@ describe('confirmingCya', () => {
 describe('confirmationsAfterSave', () => {
   const saved: CitizenPossessionClaim = {
     confirmedSections: ['claimant-cya', 'tenancy-cya', 'notice-cya'],
-    claimant: { individualOrOrganisation: 'INDIVIDUAL', firstName: 'Billy' },
-    tenancy: { tenancyType: 'ASSURED' },
+    claimant: { clientClaimantType: 'INDIVIDUAL', firstName: 'Billy' },
+    tenancy_PrivateLandlordTypeOfTenancyLicence: 'ASSURED_TENANCY',
   };
 
   it('withdraws the confirmation of the summary showing a changed answer', () => {
     expect(
       confirmationsAfterSave(
         saved,
-        { ...saved, claimant: { individualOrOrganisation: 'ORGANISATION' } },
+        { ...saved, claimant: { clientClaimantType: 'ORGANISATION' } },
         'individual-or-organisation'
       )
     ).toEqual(['tenancy-cya', 'notice-cya']);
@@ -102,6 +104,7 @@ describe('makeAClaimSectionConfirmation', () => {
       'notice',
       'rentArrears',
       'circumstances',
+      'walesDocuments',
     ]);
     expect(makeAClaimSectionConfirmation.confirmationCompletes).toBe(false);
   });
