@@ -49,6 +49,7 @@ interface CustomSessionData extends SessionData {
   warrantReturn?: Record<string, WarrantReturn>;
   warrantReturnCaseDetails?: Record<string, { propertyAddressDisplay?: string; caseName?: string }>;
   warrantReturnConfirmation?: Record<string, Pick<WarrantReturn, 'returnType' | 'evictionOutcome' | 'returnName'>>;
+  scheduleEvictions?: Record<string, import('../main/utils/scheduleEviction').ScheduleEvictionSession>;
   payment?: PaymentSessionState;
   // The date each private landlord claim's rent statement starts, which the claim has no field for, keyed by case reference.
   rentStatementPeriods?: Record<string, { statementStart: string }>;

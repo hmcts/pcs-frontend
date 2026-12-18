@@ -1,7 +1,7 @@
-{% macro dateInput(id, label, hint, values = {}, errorMessage = undefined) %}
+{% macro dateInput(id, label, hint, values = {}, errorMessage = undefined, legendClasses = undefined) %}
 <div class="govuk-form-group{% if errorMessage %} govuk-form-group--error{% endif %}">
 <fieldset class="govuk-fieldset" role="group" aria-describedby="{{ id }}-hint{% if errorMessage %} {{ id }}-error{% endif %}">
-    <legend class="govuk-fieldset__legend">
+<legend class="govuk-fieldset__legend{%if legendClasses %} {{legendClasses}}{% endif %}">
       {{ label }}
     </legend>
     <div id="{{ id }}-hint" class="govuk-hint">
