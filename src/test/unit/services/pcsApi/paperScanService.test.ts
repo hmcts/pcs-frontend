@@ -22,6 +22,16 @@ const auth = { Authorization: 'Bearer token', 'Content-Type': 'application/json'
 describe('paperScanService', () => {
   beforeEach(() => jest.clearAllMocks());
 
+  it('leaves a 401 to the http module, which retries a rotated S2S token', async () => {
+    mockHttp.get.mockResolvedValue({ status: 200, data: {} });
+    await getPaperScan('token', SCAN);
+
+    const { validateStatus } = mockHttp.get.mock.calls[0][1];
+
+    expect(validateStatus(401)).toBe(false);
+    expect([200, 400, 404, 409, 500].every(status => validateStatus(status))).toBe(true);
+  });
+
   describe('createPaperScan', () => {
     const document = {
       url: 'http://cdam/documents/1',

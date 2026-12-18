@@ -64,6 +64,8 @@ export const ADDRESS_PARTS = [
 const POSTCODE = /^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/;
 const FIXED_FREQUENCIES: readonly string[] = ['WEEKLY', 'FORTNIGHTLY', 'MONTHLY'];
 const OTHER = 'OTHER';
+const EARLIEST_TENANCY_YEAR = 1900;
+export const OTHER_FREQUENCY_MAX_LENGTH = 60;
 const ADD_DEFENDANT = 'add-defendant';
 const REMOVE_DEFENDANT = /^remove-defendant-(\d+)$/;
 
@@ -253,6 +255,10 @@ function startDate(form: FormAnswers, issues: ValidationIssue[]): string | null 
     issues.push({ id: id('day'), message: 'The tenancy start date must be a real date, like 1 3 2019' });
     return null;
   }
+  if (Number(year) < EARLIEST_TENANCY_YEAR) {
+    issues.push({ id: id('year'), message: `The tenancy start year must be ${EARLIEST_TENANCY_YEAR} or later` });
+    return null;
+  }
   const date = DateTime.fromObject({ day: Number(day), month: Number(month), year: Number(year) });
   if (!date.isValid) {
     issues.push({ id: id('day'), message: 'The tenancy start date must be a real date, like 1 3 2019' });
@@ -368,6 +374,11 @@ export function validateForm(form: FormAnswers, options: PaperClaimReviewOptions
   if (frequency === OTHER) {
     if (!form.rentOtherFrequency) {
       issues.push({ id: 'rent-otherFrequency', message: 'Enter how often the rent is paid' });
+    } else if (form.rentOtherFrequency.length > OTHER_FREQUENCY_MAX_LENGTH) {
+      issues.push({
+        id: 'rent-otherFrequency',
+        message: `How often the rent is paid must be ${OTHER_FREQUENCY_MAX_LENGTH} characters or fewer`,
+      });
     } else {
       otherFrequency = form.rentOtherFrequency;
     }

@@ -277,6 +277,20 @@ describe('decentralisedEvent route', () => {
     });
 
     it.each([
+      ['another jurisdiction', 'CIVIL', 'PCS'],
+      ['another case type', 'PCS', 'NFD'],
+    ])('answers a create for %s as not found', (_name, jurisdiction, caseType) => {
+      const res = response();
+      const req = request('ext:createCaseFromPaper', { expected_sub: 'user-sub' });
+      req.params = { jurisdiction, caseType, eventId: 'ext:createCaseFromPaper' };
+
+      handlerFor()(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(404);
+      expect(res.redirect).not.toHaveBeenCalled();
+    });
+
+    it.each([
       ['an event with no create page', 'ext:makeOrder', { expected_sub: 'user-sub' }],
       ['no expected_sub', 'ext:createCaseFromPaper', {}],
       ['an empty expected_sub', 'ext:createCaseFromPaper', { expected_sub: '' }],

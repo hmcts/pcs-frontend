@@ -322,6 +322,7 @@ function bindChecked(form: HTMLFormElement, data: ClientData): void {
     update();
   };
 
+  update();
   form.addEventListener('input', markEdited);
   form.addEventListener('change', update);
   form.addEventListener('change', event => {

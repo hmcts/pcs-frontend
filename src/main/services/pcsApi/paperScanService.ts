@@ -23,6 +23,9 @@ export class PaperScanRefusedError extends HTTPError {
 
 export type SaveAnswersResult = { valid: true } | { valid: false; errors: string[] };
 
+/** Lets every status but 401 through to be read, so the http module handles a 401 (a rotated S2S token is retried). */
+const notUnauthorised = (status: number): boolean => status !== 401;
+
 function paperScansUrl(scanId?: string): string {
   const base = `${config.get<string>('api.url')}/paper-scans`;
   if (scanId === undefined) {
@@ -58,7 +61,7 @@ export async function createPaperScan(accessToken: string, document: PaperScanDo
   const response = await http.post<{ scanId: string }>(
     paperScansUrl(),
     { document },
-    { headers: headers(accessToken), validateStatus: () => true }
+    { headers: headers(accessToken), validateStatus: notUnauthorised }
   );
   if (response.status !== 201 || !response.data?.scanId) {
     throw failure(response.status, response.data, 'create paper scan');
@@ -69,7 +72,7 @@ export async function createPaperScan(accessToken: string, document: PaperScanDo
 export async function getPaperScan(accessToken: string, scanId: string): Promise<PaperScanState> {
   const response = await http.get<PaperScanState>(paperScansUrl(scanId), {
     headers: headers(accessToken),
-    validateStatus: () => true,
+    validateStatus: notUnauthorised,
   });
   if (response.status !== 200) {
     throw failure(response.status, response.data, 'get paper scan');
@@ -80,7 +83,7 @@ export async function getPaperScan(accessToken: string, scanId: string): Promise
 export async function getPaperScanReview(accessToken: string, scanId: string): Promise<PaperClaimReviewStart> {
   const response = await http.get<PaperClaimReviewStart>(`${paperScansUrl(scanId)}/review`, {
     headers: headers(accessToken),
-    validateStatus: () => true,
+    validateStatus: notUnauthorised,
   });
   if (response.status !== 200) {
     throw failure(response.status, response.data, 'get paper scan review');
@@ -95,7 +98,7 @@ export async function savePaperScanAnswers(
 ): Promise<SaveAnswersResult> {
   const response = await http.put(`${paperScansUrl(scanId)}/answers`, answers, {
     headers: headers(accessToken),
-    validateStatus: () => true,
+    validateStatus: notUnauthorised,
   });
   if (response.status === 200) {
     return { valid: true };
@@ -114,7 +117,7 @@ export async function getPaperScanDocument(
   const response = await http.get(`${paperScansUrl(scanId)}/document`, {
     headers: { Authorization: `Bearer ${accessToken}` },
     responseType: 'stream',
-    validateStatus: () => true,
+    validateStatus: notUnauthorised,
   });
   if (response.status !== 200) {
     (response.data as NodeJS.ReadableStream | undefined)?.resume?.();

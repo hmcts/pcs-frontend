@@ -150,3 +150,25 @@ describe('placeFrequencyStatuses', () => {
     expect(slotOf(form)).toBe('fixed');
   });
 });
+
+describe('the checked counter', () => {
+  it('counts only the boxes that are shown, from the start', () => {
+    document.body.innerHTML = `<form id="paper-claim-review-details">
+      <p><span data-checked-count>0</span> of <span data-confirmable-count>3</span> checked</p>
+      <input type="checkbox" name="checked" value="A" checked>
+      <input type="checkbox" name="checked" value="B">
+      <div hidden><input type="checkbox" name="checked" value="C" checked></div></form>
+      <div id="scan-viewer"><div role="toolbar" hidden></div><div data-scan-stage><div data-scan-sheet>
+      <canvas data-scan-canvas></canvas><svg data-scan-overlay></svg></div></div><p data-scan-status></p></div>
+      <script type="application/json" id="paper-claim-review-data">
+        {"documentUrl":"/scan.pdf","pages":[],"fields":[],"divisors":{},"claimantTypes":{"ENGLAND":[],"WALES":[]}}
+      </script>`;
+
+    const { initPaperClaimReview } = require('../../../../main/assets/js/paper-claim-review');
+
+    initPaperClaimReview();
+
+    expect(document.querySelector('[data-checked-count]')?.textContent).toBe('1');
+    expect(document.querySelector('[data-confirmable-count]')?.textContent).toBe('2');
+  });
+});

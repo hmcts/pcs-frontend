@@ -1,6 +1,7 @@
 import config from 'config';
 import { Application, Request, Response, Router } from 'express';
 
+import { CASE_TYPE, JURISDICTION } from '../constants';
 import { oidcMiddleware } from '../middleware';
 
 import { Logger } from '@modules/logger';
@@ -29,8 +30,6 @@ function handedOverQuery(eventId: unknown, query: Request['query']): string {
   }
   return handedOver.toString();
 }
-
-const CASE_CREATE_SEGMENT = /^[A-Za-z0-9_-]{1,40}$/;
 
 /**
  * Whether the signed-in user is the one XUI handed over. Without an expected_sub the request is answered as not found;
@@ -99,8 +98,8 @@ export default function decentralisedEventRoutes(app: Application): void {
     if (
       typeof jurisdiction !== 'string' ||
       typeof caseType !== 'string' ||
-      !CASE_CREATE_SEGMENT.test(jurisdiction) ||
-      !CASE_CREATE_SEGMENT.test(caseType) ||
+      jurisdiction !== JURISDICTION ||
+      caseType !== CASE_TYPE ||
       !config.has('decentralisedCaseCreateRoutes.' + eventId)
     ) {
       logger.error('Unsupported case create redirect attempted', { jurisdiction, caseType, eventId });

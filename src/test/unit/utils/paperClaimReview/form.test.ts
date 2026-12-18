@@ -223,6 +223,24 @@ describe('validateForm', () => {
     expect(issueIds(form)[0]).toMatch(/^tenancy-startDate-/);
   });
 
+  it('rejects a tenancy start year before 1900', () => {
+    const form = validForm();
+    form.startDate = { day: '1', month: '3', year: '1899' };
+    expect(issueIds(form)).toEqual(['tenancy-startDate-year']);
+  });
+
+  it('limits how often the rent is paid to 60 characters', () => {
+    const form = validForm();
+    form.rentFrequency = 'OTHER';
+    form.perDayCorrect = '';
+    form.rentDailyCharge = '23.21';
+    form.rentOtherFrequency = 'x'.repeat(61);
+    expect(issueIds(form)).toEqual(['rent-otherFrequency']);
+
+    form.rentOtherFrequency = 'x'.repeat(60);
+    expect(issueIds(form)).toEqual([]);
+  });
+
   it('accepts no tenancy start date', () => {
     const form = validForm();
     form.startDate = { day: '', month: '', year: '' };
