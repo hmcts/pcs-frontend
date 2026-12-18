@@ -12,6 +12,7 @@ import { formatCaseReferenceForDisplay } from './caseReference';
 import { formatAddress } from '@utils/makeOrderFormat';
 import type { MakeOrderType } from '@utils/makeOrderValidation';
 import { buildManageCaseDetailsRedirect } from '@utils/manageCaseRedirect';
+import { formatCaseTitleAddress } from '@utils/xuiUtils';
 
 export type FormData = Record<string, unknown>;
 
@@ -184,7 +185,7 @@ export function confirmationHeader(caseReference: string, caseContext: OrderCase
 export function caseHeader(caseContext: OrderCaseContext): Record<string, string> {
   return {
     caseReferenceDisplay: formatCaseReferenceForDisplay(String(caseContext.caseReference)),
-    propertyAddressDisplay: formatAddress(caseContext.propertyAddress),
+    propertyAddressDisplay: formatCaseTitleAddress(caseContext.propertyAddress) ?? '',
     caseName: caseContext.caseName,
   };
 }
