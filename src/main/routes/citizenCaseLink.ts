@@ -167,8 +167,8 @@ export default function citizenCaseLinkRoutes(app: Application): void {
         throw new HTTPError('Too many access code attempts', 429, result.retryAfter);
       }
 
-      // 'unknown' is pcs-api failing or refusing the call, not a verdict on what the user entered.
-      if (result.error !== 'unknown') {
+      // Only a rejection of what the user entered counts. 'unknown' (pcs-api failing) does not.
+      if (['not_found', 'mismatch', 'already_used', 'expired'].includes(result.error)) {
         markAccessCodeRejected(res);
       }
 
