@@ -11,7 +11,12 @@
   <p class="govuk-body govuk-!-font-size-24 govuk-!-margin-bottom-1">
     Property address: {{ params.propertyAddress }}
   </p>
+  {% if params.featureFlags.bailiffManagementEnabled %}
   <p class="govuk-body govuk-!-font-size-24 pcs-case-title__name">
     {{ params.caseName }}
   </p>
+  {% endif %}
+
+  <hr class="govuk-section-break govuk-section-break--m govuk-section-break--visible govuk-!-margin-bottom-7">
+
 {% endmacro %}

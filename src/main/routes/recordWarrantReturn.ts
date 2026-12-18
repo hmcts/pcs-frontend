@@ -5,7 +5,7 @@ import { DateTime } from 'luxon';
 
 import { CallbackRejectedError } from '../HttpError';
 import { RECORD_WARRANT_RETURN_ROUTE } from '../constants/caseRoutes';
-import { oidcMiddleware } from '../middleware';
+import { featureFlagMiddleware, oidcMiddleware } from '../middleware';
 
 import { CcdCaseData } from '@services/ccdCase.interface';
 import { ccdCaseService } from '@services/ccdCaseService';
@@ -113,7 +113,7 @@ function caseReferenceOf(req: Request): string {
   return req.params.caseReference as string;
 }
 
-const journey = [oidcMiddleware];
+const journey = [oidcMiddleware, featureFlagMiddleware];
 
 function pageModel(req: Request, issues: ValidationIssue[] = []): Record<string, unknown> {
   const caseReference = caseReferenceOf(req);

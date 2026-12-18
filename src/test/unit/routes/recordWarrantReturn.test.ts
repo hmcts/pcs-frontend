@@ -19,6 +19,7 @@ import { Application } from 'express';
 
 import { CallbackRejectedError, HTTPError } from '../../../main/HttpError';
 import { oidcMiddleware } from '../../../main/middleware';
+import { featureFlagMiddleware } from '../../../main/middleware/featureFlagMiddleware';
 
 import recordWarrantReturnRoutes, { checkYourAnswersRows } from '@routes/recordWarrantReturn';
 import { ccdCaseService } from '@services/ccdCaseService';
@@ -48,7 +49,7 @@ describe('recordWarrantReturnRoutes', () => {
       throw new Error(`No handler registered for ${path}`);
     }
 
-    return call[2] as RouteHandler;
+    return call[3] as RouteHandler;
   };
 
   const postHandler = (path: string): RouteHandler => {
@@ -58,7 +59,7 @@ describe('recordWarrantReturnRoutes', () => {
       throw new Error(`No handler registered for ${path}`);
     }
 
-    return call[2] as RouteHandler;
+    return call[3] as RouteHandler;
   };
 
   const basePath = '/case/:caseReference/record-warrant-return';
@@ -83,14 +84,14 @@ describe('recordWarrantReturnRoutes', () => {
       ['confirmation', `${basePath}/confirmed`],
       ['cancel', `${basePath}/cancel`],
     ])('registers the %s GET route', (_name, path) => {
-      expect(app.get).toHaveBeenCalledWith(path, oidcMiddleware, expect.any(Function));
+      expect(app.get).toHaveBeenCalledWith(path, oidcMiddleware, featureFlagMiddleware, expect.any(Function));
     });
 
     it.each([
       ['warrant return', basePath],
       ['check your answers', `${basePath}/check-your-answers`],
     ])('registers the %s POST route', (_name, path) => {
-      expect(app.post).toHaveBeenCalledWith(path, oidcMiddleware, expect.any(Function));
+      expect(app.post).toHaveBeenCalledWith(path, oidcMiddleware, featureFlagMiddleware, expect.any(Function));
     });
   });
 
@@ -113,7 +114,7 @@ describe('recordWarrantReturnRoutes', () => {
         },
         eventToken: 'event-token',
       });
-      const res = { render: jest.fn() };
+      const res = { render: jest.fn(), locals: {} };
       const session = {
         user: { accessToken: 'token' },
         warrantReturnCaseDetails: { '456': { propertyAddressDisplay: '2 Low Road', caseName: 'Other case' } },
@@ -189,7 +190,7 @@ describe('recordWarrantReturnRoutes', () => {
 
     it('leaves the case details blank when CCD returns none', async () => {
       mockStartCaseEvent.mockReturnValueOnce({ data: {}, eventToken: 'event-token' });
-      const res = { render: jest.fn() };
+      const res = { render: jest.fn(), locals: {} };
 
       await getHandler(basePath)(
         {
@@ -217,7 +218,7 @@ describe('recordWarrantReturnRoutes', () => {
     });
 
     const get = async () => {
-      const res = { status: jest.fn().mockReturnThis(), render: jest.fn(), send: jest.fn() };
+      const res = { status: jest.fn().mockReturnThis(), render: jest.fn(), send: jest.fn(), locals: {} };
       const next = jest.fn();
       await getHandler(basePath)(
         { params: { caseReference: '123' }, session: { user: { accessToken: 'token' } } } as unknown as Request,
@@ -249,7 +250,7 @@ describe('recordWarrantReturnRoutes', () => {
 
     it('passes a failure to save the session to the error handler', async () => {
       const failure = new Error('Redis is down');
-      const res = { render: jest.fn() };
+      const res = { render: jest.fn(), locals: {} };
       const next = jest.fn();
 
       await getHandler(basePath)(
@@ -278,7 +279,7 @@ describe('recordWarrantReturnRoutes', () => {
     };
 
     it('loads the check your answers page from the session', async () => {
-      const res = { render: jest.fn() };
+      const res = { render: jest.fn(), locals: {} };
 
       await getHandler(path)(
         {
@@ -877,7 +878,7 @@ describe('recordWarrantReturnRoutes', () => {
       session: Record<string, unknown>,
       save = jest.fn((callback: (error?: Error) => void) => callback())
     ) => {
-      const res = { render: jest.fn(), redirect: jest.fn() };
+      const res = { render: jest.fn(), redirect: jest.fn(), locals: {} };
       const next = jest.fn();
       const req = {
         params: { caseReference },
@@ -1090,7 +1091,7 @@ describe('recordWarrantReturnRoutes', () => {
         },
       ],
     ])('shows the answers saved in the session for %s', async (_name, saved, answers) => {
-      const res = { render: jest.fn() };
+      const res = { render: jest.fn(), locals: {} };
 
       await getHandler(basePath)(
         {

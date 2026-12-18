@@ -4,7 +4,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { DateTime } from 'luxon';
 
 import { CallbackRejectedError, HTTPError } from '../HttpError';
-import { linkSignOutToLogout } from '../middleware';
+import { linkSignOutToLogout } from '../middleware/xuiUserHeaders';
 import { getUserRoles } from '../steps/utils';
 
 import type { CcdCaseAddress } from '@services/ccdCase.interface';

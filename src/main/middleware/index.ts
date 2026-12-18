@@ -15,3 +15,4 @@ export * from './formBody';
 export * from './citizenOnlyStepsAccess';
 export * from './analyticsConsent';
 export * from './makeAClaimFeature';
+export * from './featureFlagMiddleware';
