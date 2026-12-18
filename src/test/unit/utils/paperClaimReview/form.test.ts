@@ -186,6 +186,21 @@ describe('grounds', () => {
     ]);
   });
 
+  it('does not ask for a ground while no set can be shown, so the fields that decide the set are asked first', () => {
+    const form = validForm();
+    form.grounds = [];
+    form.claimantType = '';
+    expect(issueIds(form)).toEqual(['claimantType']);
+
+    form.claimantType = 'PRIVATE_LANDLORD';
+    form.tenancyType = '';
+    expect(issueIds(form)).toEqual(['tenancy-type']);
+
+    form.tenancyType = 'ASSURED_TENANCY';
+    form.legislativeCountry = '';
+    expect(issueIds(form)).toEqual(['legislativeCountry']);
+  });
+
   it('refuses a ground that is not in the set for the country, tenancy and claimant', () => {
     const form = validForm();
     form.grounds = ['SECURE_RENT_ARREARS'];
@@ -300,7 +315,6 @@ describe('validateForm', () => {
       'propertyAddress-addressLine1',
       'claimant-lastName',
       'claimantType',
-      'grounds',
       'dailyRate-perDayCorrect',
     ]);
   });

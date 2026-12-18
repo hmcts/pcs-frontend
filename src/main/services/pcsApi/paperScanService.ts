@@ -23,7 +23,11 @@ export class PaperScanRefusedError extends HTTPError {
 
 export type SaveAnswersResult = { valid: true } | { valid: false; errors: string[] };
 
-/** Lets every status but 401 through to be read, so the http module handles a 401 (a rotated S2S token is retried). */
+/**
+ * Lets every status but 401 through to be read. A 401 is left to the http module, which, as these calls carry the
+ * caseworker's own Authorization header, rejects it as an expired sign-in so they sign in again; it only retries a
+ * rotated S2S token for calls without one.
+ */
 const notUnauthorised = (status: number): boolean => status !== 401;
 
 function paperScansUrl(scanId?: string): string {

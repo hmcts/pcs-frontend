@@ -1,6 +1,6 @@
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 
-import { groundsFor, groundsToTick, groupGrounds } from '@utils/paperClaimReview/grounds';
+import { groundsFor, groupGrounds } from '@utils/paperClaimReview/grounds';
 import {
   answerPathForName,
   claimantOptionsFor,
@@ -426,7 +426,13 @@ function bindRepeated(form: HTMLFormElement, repeated: RepeatedGroup): void {
   });
 }
 
-/** Shows the grounds that apply to the claim, keeping the ticks that still apply when they change. */
+/**
+ * What the caseworker has ticked or unticked for each ground the form has shown, kept while no set applies or a
+ * different one does. A ground never shown before starts as the scan ticked it.
+ */
+const knownGrounds = new WeakMap<HTMLFormElement, Map<string, boolean>>();
+
+/** Shows the grounds that apply to the claim, keeping the caseworker's choices when the set changes. */
 export function refreshGrounds(form: HTMLFormElement, data: Pick<ClientData, 'groundSets' | 'groundSetFor'>): void {
   const container = form.querySelector<HTMLElement>('[data-grounds]');
   const chosenMarker = form.querySelector<HTMLInputElement>('[data-grounds-chosen]');
@@ -446,16 +452,16 @@ export function refreshGrounds(form: HTMLFormElement, data: Pick<ClientData, 'gr
     Array.from(container.querySelectorAll<HTMLInputElement>('input[name="grounds"]'));
   const shown = boxes().map(box => box.value);
 
+  const known = knownGrounds.get(form) ?? new Map<string, boolean>();
+  knownGrounds.set(form, known);
+  boxes().forEach(box => known.set(box.value, box.checked));
+
   if (!set) {
     container.replaceChildren();
   } else if (set.map(ground => ground.value).join('|') !== shown.join('|')) {
-    const ticked = groundsToTick(
-      set,
-      boxes()
-        .filter(box => box.checked)
-        .map(box => box.value),
-      !chosenMarker.disabled
-    );
+    const ticked = set
+      .filter(ground => known.get(ground.value) ?? ground.preselected ?? false)
+      .map(ground => ground.value);
     container.replaceChildren(...groundGroupElements(set, ticked));
   }
   chosenMarker.disabled = !set;
@@ -517,17 +523,17 @@ export function initPaperClaimReview(): void {
     refreshGrounds(form, data);
   };
   refresh();
-  form.addEventListener('change', refresh);
+  form.addEventListener('change', event => {
+    if ((event.target as HTMLInputElement).name === 'legislativeCountry') {
+      repopulateClaimantTypes(form, data.claimantTypes);
+    }
+    refresh();
+  });
   form.addEventListener('input', refresh);
   bindChecked(form, data);
   bindDailyCharge(form, data);
   bindRepeated(form, DEFENDANTS);
   bindRepeated(form, CLAIMANTS);
-  form.addEventListener('change', event => {
-    if ((event.target as HTMLInputElement).name === 'legislativeCountry') {
-      repopulateClaimantTypes(form, data.claimantTypes);
-    }
-  });
 
   const viewer = new ScanViewer(viewerRoot, data);
 

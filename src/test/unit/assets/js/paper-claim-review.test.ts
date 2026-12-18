@@ -260,6 +260,65 @@ describe('grounds and additional claimants', () => {
     expect(boxes(form)).toEqual(['S', 'OTHER*']);
   });
 
+  it('keeps what the caseworker unticked while no set applies, and when it comes back', () => {
+    const form = page();
+    choose(form, 'ASSURED_TENANCY');
+    refreshGrounds(form, data);
+    form.querySelector<HTMLInputElement>('[value="A"]')!.checked = false;
+
+    choose(form, '');
+    refreshGrounds(form, data);
+    expect(boxes(form)).toEqual([]);
+
+    choose(form, 'ASSURED_TENANCY');
+    refreshGrounds(form, data);
+    expect(boxes(form)).toEqual(['A', 'OTHER']);
+  });
+
+  it('keeps what the caseworker ticked across a set that does not have the ground', () => {
+    const form = page();
+    choose(form, 'ASSURED_TENANCY');
+    refreshGrounds(form, data);
+    form.querySelector<HTMLInputElement>('[value="OTHER"]')!.checked = true;
+
+    choose(form, 'SECURE_TENANCY');
+    refreshGrounds(form, data);
+    choose(form, 'ASSURED_TENANCY');
+    refreshGrounds(form, data);
+
+    expect(boxes(form)).toEqual(['A*', 'OTHER*']);
+  });
+
+  it('works out the grounds from the claimant type of the new country, not the old one', () => {
+    document.body.innerHTML = `<form id="paper-claim-review-details">
+      <input type="radio" name="legislativeCountry" value="ENGLAND" checked>
+      <input type="radio" name="legislativeCountry" value="WALES">
+      <select name="tenancy-type"><option value=""></option></select>
+      <select name="tenancy-walesType"><option value=""></option><option value="STANDARD_CONTRACT" selected>s</option></select>
+      <select name="claimantType"><option value=""></option><option value="PRIVATE_LANDLORD">p</option><option value="PROVIDER" selected>x</option></select>
+      <p data-grounds-hint hidden>Choose</p>
+      <input type="hidden" name="grounds-chosen" value="YES" data-grounds-chosen>
+      <div data-grounds><input type="checkbox" name="grounds" value="W" checked></div>
+      <div data-grounds-description></div></form>
+      <div id="scan-viewer"><div role="toolbar" hidden></div><div data-scan-stage><div data-scan-sheet>
+      <canvas data-scan-canvas></canvas><svg data-scan-overlay></svg></div></div><p data-scan-status></p></div>
+      <script type="application/json" id="paper-claim-review-data">
+        {"documentUrl":"/scan.pdf","pages":[],"fields":[],"divisors":{},
+         "claimantTypes":{"ENGLAND":[{"value":"PRIVATE_LANDLORD","label":"p"},{"value":"PROVIDER","label":"x"}],"WALES":[{"value":"PRIVATE_LANDLORD","label":"p"}]},
+         "groundSets":{"W":[{"value":"W","label":"W","group":"G"}]},
+         "groundSetFor":{"WALES.STANDARD_CONTRACT.OTHER":"W"}}
+      </script>`;
+    initReview();
+    const wales = document.querySelector<HTMLInputElement>('input[value="WALES"]')!;
+
+    wales.checked = true;
+    wales.dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect(document.querySelector<HTMLSelectElement>('[name="claimantType"]')!.value).toBe('');
+    expect(document.querySelectorAll('input[name="grounds"]')).toHaveLength(0);
+    expect(document.querySelector<HTMLElement>('[data-grounds-hint]')!.hidden).toBe(false);
+  });
+
   it('adds and removes additional claimants, numbering them from 2', async () => {
     document.body.innerHTML = `<form id="paper-claim-review-details">
       <div data-claimants>

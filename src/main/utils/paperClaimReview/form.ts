@@ -548,10 +548,6 @@ function groundsAnswers(
   claimantTypeValid: boolean,
   issues: ValidationIssue[]
 ): { grounds: string[]; otherGroundDescription?: string } {
-  if (form.grounds.length === 0) {
-    issues.push({ id: 'grounds', message: 'Select at least one ground for possession.' });
-    return { grounds: [] };
-  }
   const tenancyChosen = Boolean(tenancy.type ?? tenancy.walesType);
   const set =
     country && tenancyChosen && claimantTypeValid
@@ -564,6 +560,10 @@ function groundsAnswers(
       : undefined;
   if (!set) {
     return { grounds: form.grounds };
+  }
+  if (form.grounds.length === 0) {
+    issues.push({ id: 'grounds', message: 'Select at least one ground for possession.' });
+    return { grounds: [] };
   }
   if (form.grounds.some(ground => !set.some(option => option.value === ground))) {
     issues.push({

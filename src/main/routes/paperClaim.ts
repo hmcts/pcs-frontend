@@ -1,6 +1,7 @@
 import { pipeline } from 'stream';
 
 import { buildFooterModel } from '@hmcts-cft/cft-ui-component-lib';
+import { isAxiosError } from 'axios';
 import config from 'config';
 import { Application, NextFunction, Request, RequestHandler, Response } from 'express';
 import multer from 'multer';
@@ -209,6 +210,7 @@ const uploadErrors = {
   none: 'Select the scanned paper claim',
   notPdf: 'The scanned paper claim must be a PDF',
   tooBig: `The scanned paper claim must be smaller than ${MAX_SCAN_BYTES / 1024 / 1024}MB`,
+  failed: 'The scan could not be uploaded. Try again.',
   noAccess: 'You do not have access to create cases from paper. Ask your team leader for access.',
 } as const;
 
@@ -244,8 +246,20 @@ export default function paperClaimRoutes(app: Application): void {
         return void res.status(400).json({ errors: [uploadErrors.notPdf] });
       }
 
+      let document: Awaited<ReturnType<typeof uploadDocument>>;
       try {
-        const document = await uploadDocument(file, accessToken(req));
+        document = await uploadDocument(file, accessToken(req));
+      } catch (error) {
+        const refused = isAxiosError(error) && error.response?.status === 403;
+        logger.warn('CDAM refused or failed the scan upload', {
+          status: isAxiosError(error) ? error.response?.status : undefined,
+        });
+        return void res
+          .status(refused ? 403 : 502)
+          .json({ errors: [refused ? uploadErrors.noAccess : uploadErrors.failed] });
+      }
+
+      try {
         const scanId = await createPaperScan(accessToken(req), {
           url: document.document_url,
           binaryUrl: document.document_binary_url,
