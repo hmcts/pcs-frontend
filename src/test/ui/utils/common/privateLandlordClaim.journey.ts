@@ -4,7 +4,7 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { formatCaseReferenceForDisplay } from '../../../../main/utils/caseReference';
 import { ENABLE_CUI_YOUR_SUPPORT } from '../../../../main/utils/cuiYourSupportFlags';
-import { ENABLE_CUI_PCQ, RELEASE_1_3_ENABLED } from '../../../../main/utils/featureFlags';
+import { ENABLE_CUI_PCQ } from '../../../../main/utils/featureFlags';
 import { viewDocuments } from '../../data/page-data/documents-page-data/viewDocuments.page.data';
 import { paymentDetails } from '../../data/page-data/paymentDetails.page.data';
 import { getLdFlag } from '../actions/custom-actions/launchDarkly.action';
@@ -524,7 +524,7 @@ export async function answerFinalQuestions(page: Page): Promise<void> {
 async function skipEqualityQuestions(page: Page): Promise<void> {
   const equality = page.getByRole('heading', { level: 1, name: 'Equality and diversity questions' });
   const language = page.getByRole('heading', { level: 1, name: 'Which language did you use to complete this claim?' });
-  const pcqOn = (await getLdFlag(RELEASE_1_3_ENABLED)) && (await getLdFlag(ENABLE_CUI_PCQ));
+  const pcqOn = await getLdFlag(ENABLE_CUI_PCQ);
   if (!pcqOn) {
     await expect(language).toBeVisible();
     await expect(equality).toHaveCount(0);
