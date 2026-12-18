@@ -24,6 +24,7 @@ import {
 import { formatCaseReferenceForDisplay } from '@utils/caseReference';
 import {
   type FormAnswers,
+  applyClaimantAction,
   applyDefendantAction,
   checkedFromBody,
   formFromAnswers,
@@ -350,7 +351,7 @@ export default function paperClaimRoutes(app: Application): void {
       if (!start) {
         return;
       }
-      if (applyDefendantAction(form, req.body?.action)) {
+      if (applyDefendantAction(form, req.body?.action) || applyClaimantAction(form, req.body?.action)) {
         return renderReview(req, res, start, form, checked);
       }
 

@@ -3,8 +3,10 @@ import type { Option, PaperClaimReviewOptions, ScanField, ScanPage, ScanRegion }
 const ANSWER_ROOTS = [
   'propertyAddress',
   'legislativeCountry',
-  'claimantName',
+  'claimant',
+  'additionalClaimants',
   'claimantType',
+  'grounds',
   'defendants',
   'tenancy',
   'rent',

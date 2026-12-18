@@ -1,6 +1,7 @@
 import start from '../../../fixtures/paperClaimReviewStart.json';
 
 import {
+  applyClaimantAction,
   applyDefendantAction,
   checkedFromBody,
   formFromAnswers,
@@ -24,6 +25,8 @@ const { options } = fixture;
 function validForm(): FormAnswers {
   const form = formFromAnswers(fixture.answers);
   form.claimantType = 'PRIVATE_LANDLORD';
+  form.grounds = ['ASSURED_GROUND_12'];
+  form.groundsChosen = true;
   form.perDayCorrect = 'YES';
   return form;
 }
@@ -89,6 +92,155 @@ describe('applyDefendantAction', () => {
   });
 });
 
+const messages = (form: FormAnswers): string[] => validateForm(form, options).issues.map(issue => issue.message);
+
+describe('claimants', () => {
+  it('fills the form from the claimant and the additional claimants', () => {
+    const form = formFromAnswers(fixture.answers);
+
+    expect(form.claimant).toEqual({ type: 'PERSON', firstName: 'Priya', lastName: 'Raman', organisationName: '' });
+    expect(form.additionalClaimants).toEqual([
+      { type: 'PERSON', firstName: 'Dev', lastName: 'Raman', organisationName: '' },
+    ]);
+  });
+
+  it('reads the claimants from the posted controls', () => {
+    const form = formFromBody({
+      'claimant-type': 'ORGANISATION',
+      'claimant-organisationName': ' Acacia Homes Ltd ',
+      'additionalClaimants-0-type': 'PERSON',
+      'additionalClaimants-0-firstName': 'Dev',
+      'additionalClaimants-1-type': 'nonsense',
+    });
+
+    expect(form.claimant).toMatchObject({ type: 'ORGANISATION', organisationName: 'Acacia Homes Ltd' });
+    expect(form.additionalClaimants.map(c => c.type)).toEqual(['PERSON', '']);
+  });
+
+  it('adds and removes additional claimants', () => {
+    const form = validForm();
+
+    expect(applyClaimantAction(form, 'add-claimant')).toBe(true);
+    expect(form.additionalClaimants).toHaveLength(2);
+    expect(applyClaimantAction(form, 'remove-claimant-0')).toBe(true);
+    expect(form.additionalClaimants.map(c => c.firstName)).toEqual(['']);
+    expect(applyClaimantAction(form, 'continue')).toBe(false);
+  });
+
+  it('sends only the names of the chosen kind, and no additional claimants when there are none', () => {
+    const form = validForm();
+    form.claimant = {
+      type: 'ORGANISATION',
+      firstName: 'left over',
+      lastName: 'left over',
+      organisationName: 'Acacia Homes Ltd',
+    };
+    form.additionalClaimants = [];
+
+    const { request } = validateForm(form, options);
+
+    expect(request?.claimant).toEqual({ type: 'ORGANISATION', organisationName: 'Acacia Homes Ltd' });
+    expect(request).not.toHaveProperty('additionalClaimants');
+  });
+
+  it('asks for the kind and names, numbering the additional claimants from 2', () => {
+    const form = validForm();
+    form.claimant = { type: '', firstName: '', lastName: '', organisationName: '' };
+    form.additionalClaimants = [
+      { type: '', firstName: '', lastName: '', organisationName: '' },
+      { type: 'PERSON', firstName: 'Dev', lastName: '', organisationName: '' },
+      { type: 'ORGANISATION', firstName: '', lastName: '', organisationName: '' },
+    ];
+
+    expect(validateForm(form, options).issues).toEqual([
+      { id: 'claimant-type', message: 'Say whether the claimant is a person or an organisation.' },
+      { id: 'additionalClaimants-0-type', message: 'Say whether claimant 2 is a person or an organisation.' },
+      { id: 'additionalClaimants-1-lastName', message: 'Enter the first and last name of claimant 3.' },
+      {
+        id: 'additionalClaimants-2-organisationName',
+        message: 'Enter the name of the organisation that is claimant 4.',
+      },
+    ]);
+  });
+
+  it('limits names to 60 characters', () => {
+    const form = validForm();
+    form.claimant = { type: 'PERSON', firstName: 'x'.repeat(61), lastName: 'Raman', organisationName: '' };
+    form.additionalClaimants = [
+      { type: 'ORGANISATION', firstName: '', lastName: '', organisationName: 'y'.repeat(61) },
+    ];
+
+    expect(messages(form)).toEqual([
+      'The first and last name of the claimant must be 60 characters or fewer.',
+      'The name of the organisation that is claimant 2 must be 60 characters or fewer.',
+    ]);
+  });
+});
+
+describe('grounds', () => {
+  it('asks for at least one', () => {
+    const form = validForm();
+    form.grounds = [];
+    expect(validateForm(form, options).issues).toEqual([
+      { id: 'grounds', message: 'Select at least one ground for possession.' },
+    ]);
+  });
+
+  it('refuses a ground that is not in the set for the country, tenancy and claimant', () => {
+    const form = validForm();
+    form.grounds = ['SECURE_RENT_ARREARS'];
+    expect(messages(form)).toEqual([
+      'Select the grounds for possession from the list for this type of tenancy or contract.',
+    ]);
+  });
+
+  it('does not check the set until the tenancy type and claimant type are valid, so those errors come first', () => {
+    const form = validForm();
+    form.tenancyType = '';
+    form.grounds = ['SECURE_RENT_ARREARS'];
+    expect(issueIds(form)).toEqual(['tenancy-type']);
+
+    const other = validForm();
+    other.claimantType = 'COMMUNITY_LANDLORD';
+    other.grounds = ['SECURE_RENT_ARREARS'];
+    expect(issueIds(other)).toEqual(['claimantType']);
+  });
+
+  it('needs details of the other ground, up to 500 characters, and sends them only then', () => {
+    const form = validForm();
+    form.grounds = ['ASSURED_OTHER'];
+    expect(validateForm(form, options).issues).toEqual([
+      { id: 'grounds-otherDescription', message: 'Give details of the other ground for possession.' },
+    ]);
+
+    form.otherGroundDescription = 'x'.repeat(501);
+    expect(messages(form)).toEqual(['The details of the other ground for possession must be 500 characters or fewer.']);
+
+    form.otherGroundDescription = 'Sub-letting without consent';
+    expect(validateForm(form, options).request).toMatchObject({
+      grounds: ['ASSURED_OTHER'],
+      otherGroundDescription: 'Sub-letting without consent',
+    });
+
+    const unrelated = validForm();
+    unrelated.otherGroundDescription = 'left over';
+    expect(validateForm(unrelated, options).request).not.toHaveProperty('otherGroundDescription');
+  });
+
+  it('reads the ticked grounds from the posted controls', () => {
+    expect(formFromBody({ grounds: 'A', 'grounds-chosen': 'YES' })).toMatchObject({
+      grounds: ['A'],
+      groundsChosen: true,
+    });
+    expect(formFromBody({ grounds: ['A', 'B'], 'grounds-otherDescription': ' details ' })).toMatchObject({
+      grounds: ['A', 'B'],
+      groundsChosen: false,
+      otherGroundDescription: 'details',
+    });
+    expect(formFromBody({}).grounds).toEqual([]);
+  });
+});
+
 describe('validateForm', () => {
   it('builds the request from a complete form, matching the contract', () => {
     const { issues, request } = validateForm(validForm(), options);
@@ -104,8 +256,10 @@ describe('validateForm', () => {
         postCode: 'M21 9TB',
       },
       legislativeCountry: 'ENGLAND',
-      claimantName: 'Priya Raman and Dev Raman',
+      claimant: { type: 'PERSON', firstName: 'Priya', lastName: 'Raman' },
+      additionalClaimants: [{ type: 'PERSON', firstName: 'Dev', lastName: 'Raman' }],
       claimantType: 'PRIVATE_LANDLORD',
+      grounds: ['ASSURED_GROUND_12'],
       defendants: [
         {
           nameKnown: true,
@@ -140,12 +294,13 @@ describe('validateForm', () => {
   it('asks for what is missing', () => {
     const form = formFromAnswers(fixture.answers);
     form.propertyAddress.addressLine1 = '';
-    form.claimantName = '';
+    form.claimant.lastName = '';
 
     expect(issueIds(form)).toEqual([
       'propertyAddress-addressLine1',
-      'claimantName',
+      'claimant-lastName',
       'claimantType',
+      'grounds',
       'dailyRate-perDayCorrect',
     ]);
   });
@@ -286,13 +441,15 @@ describe('validateForm', () => {
 describe('summaryRows', () => {
   it('lists the answers with labels, escaping what was typed', () => {
     const form = validForm();
-    form.claimantName = '<b>Priya</b>';
+    form.claimant.firstName = '<b>Priya</b>';
     form.perDayCorrect = 'NO';
     const request = validateForm(form, options).request!;
 
     const rows = Object.fromEntries(summaryRows(request, options).map(row => [row.key, row.html]));
 
-    expect(rows['Claimant name']).toBe('&lt;b&gt;Priya&lt;/b&gt;');
+    expect(rows['Claimant']).toBe('&lt;b&gt;Priya&lt;/b&gt; Raman<br>Person');
+    expect(rows['Claimant 2']).toBe('Dev Raman<br>Person');
+    expect(rows['Grounds for possession']).toBe('Ground 12 - breach of the tenancy');
     expect(rows['Claimant type']).toBe('Private landlord');
     expect(rows['Property address']).toContain('14 Acacia Avenue<br>Chorlton');
     expect(rows['Tenancy type']).toBe('Assured tenancy');
@@ -301,6 +458,66 @@ describe('summaryRows', () => {
     expect(rows['Calculated daily charge']).toBe('£21.35');
     expect(rows['Daily rent used']).toBe('£21.37 (corrected)');
     expect(rows['Total arrears']).toBe('Not given');
+  });
+});
+
+describe('reviewViewModel grounds', () => {
+  const grounds = (form: FormAnswers): { shown: boolean; ticked: string[]; headings: string[] } => {
+    const model = reviewViewModel(fixture, form, []) as unknown as {
+      groundsShown: boolean;
+      groundGroups: { heading: string; items: { value: string; checked: boolean; id: string }[] }[];
+    };
+    return {
+      shown: model.groundsShown,
+      ticked: model.groundGroups.flatMap(group => group.items.filter(item => item.checked).map(item => item.value)),
+      headings: model.groundGroups.map(group => group.heading),
+    };
+  };
+
+  it('shows no grounds until the country, tenancy type and claimant type are chosen', () => {
+    expect(grounds(formFromAnswers(fixture.answers))).toEqual({ shown: false, ticked: [], headings: [] });
+  });
+
+  it('shows the set for the claim under its headings, with what the scan ticked pre-selected', () => {
+    const form = formFromAnswers(fixture.answers);
+    form.claimantType = 'PRIVATE_LANDLORD';
+
+    expect(grounds(form)).toEqual({
+      shown: true,
+      ticked: ['ASSURED_GROUND_12'],
+      headings: ['Mandatory grounds', 'Discretionary grounds', 'Other grounds'],
+    });
+  });
+
+  it("leaves the caseworker's ticks alone once they have chosen, keeping those that still apply", () => {
+    const form = formFromAnswers(fixture.answers);
+    form.claimantType = 'PRIVATE_LANDLORD';
+    form.groundsChosen = true;
+    form.grounds = ['ASSURED_GROUND_8', 'SECURE_RENT_ARREARS'];
+
+    expect(grounds(form).ticked).toEqual(['ASSURED_GROUND_8']);
+
+    form.grounds = [];
+    expect(grounds(form).ticked).toEqual([]);
+  });
+
+  it('uses the set for the Welsh contract type', () => {
+    const form = formFromAnswers(fixture.answers);
+    form.legislativeCountry = 'WALES';
+    form.tenancyWalesType = 'STANDARD_CONTRACT';
+    form.claimantType = 'COMMUNITY_LANDLORD';
+
+    expect(grounds(form).ticked).toEqual(['WALES_BREACH_157']);
+  });
+
+  it('puts the grounds field beside the grounds, as ticked on the form', () => {
+    const model = reviewViewModel(fixture, formFromAnswers(fixture.answers), []) as ViewModel;
+
+    expect(model.fieldsByRow.grounds.map(field => field.key)).toEqual(['POSSESSION_GROUNDS']);
+    expect(model.fieldsByRow.grounds[0]).toMatchObject({
+      readAsLabel: 'Ticked on the form',
+      readAs: 'Rent arrears; Other breach of tenancy, page 2',
+    });
   });
 });
 
@@ -315,8 +532,8 @@ describe('reviewViewModel', () => {
       tagText: 'Check this',
       readAs: '14 Acacia Avenue, Chorlton, Manchester, Greater Manchester, M219TB, page 9',
     });
-    expect(model.fieldsByRow.claimantName[0]).toMatchObject({ checked: true, confidence: '97% confident' });
-    expect(model.confirmableCount).toBe(9);
+    expect(model.fieldsByRow.claimant[0]).toMatchObject({ checked: true, confidence: '97% confident' });
+    expect(model.confirmableCount).toBe(10);
     expect(model.checkedCount).toBe(1);
     expect(model.calculatedDailyCharge).toBe('21.35');
     expect(model.scanPages[8]).toEqual({ number: 9, label: 'N119 9' });
@@ -334,8 +551,8 @@ describe('reviewViewModel', () => {
     expect(fixed.fieldsByRow.rentDailyCharge).toEqual([]);
     expect(other.fieldsByRow.dailyRate).toEqual([]);
     expect(other.fieldsByRow.rentDailyCharge.map(f => f.key)).toEqual(['DAILY_RENT']);
-    expect(fixed.confirmableCount).toBe(9);
-    expect(other.confirmableCount).toBe(9);
+    expect(fixed.confirmableCount).toBe(10);
+    expect(other.confirmableCount).toBe(10);
   });
 
   it('gives the client what it needs to link the form to the scan', () => {

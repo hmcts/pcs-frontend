@@ -177,7 +177,7 @@
     },
     {
       "key": "CLAIMANT_NAME",
-      "label": "Claimant name",
+      "label": "Claimant names",
       "formLabel": "Name of claimant (including any reference)",
       "text": "Priya Raman and Dev Raman",
       "confidence": 0.972,
@@ -188,7 +188,7 @@
           "polygon": [0.549, 0.177, 0.944, 0.177, 0.944, 0.227, 0.549, 0.227]
         }
       ],
-      "answers": ["claimantName"]
+      "answers": ["claimant", "additionalClaimants"]
     },
     {
       "key": "CLAIMANT_TYPE",
@@ -211,6 +211,24 @@
         }
       ],
       "answers": ["defendants"]
+    },
+    {
+      "key": "POSSESSION_GROUNDS",
+      "label": "Grounds for possession",
+      "text": "Rent arrears; Other breach of tenancy",
+      "confidence": 0.884,
+      "outcome": "LOW_CONFIDENCE",
+      "regions": [
+        {
+          "page": 2,
+          "polygon": [0.094, 0.302, 0.121, 0.302, 0.121, 0.314, 0.094, 0.314]
+        },
+        {
+          "page": 2,
+          "polygon": [0.094, 0.331, 0.121, 0.331, 0.121, 0.343, 0.094, 0.343]
+        }
+      ],
+      "answers": ["grounds"]
     },
     {
       "key": "TENANCY_TYPE",
@@ -305,7 +323,6 @@
       "postCode": "M21 9TB"
     },
     "legislativeCountry": "ENGLAND",
-    "claimantName": "Priya Raman and Dev Raman",
     "defendants": [
       {
         "nameKnown": true,
@@ -333,7 +350,19 @@
     "dailyRate": {
       "onForm": "21.37",
       "amended": "21.37"
-    }
+    },
+    "claimant": {
+      "type": "PERSON",
+      "firstName": "Priya",
+      "lastName": "Raman"
+    },
+    "additionalClaimants": [
+      {
+        "type": "PERSON",
+        "firstName": "Dev",
+        "lastName": "Raman"
+      }
+    ]
   },
   "options": {
     "claimantTypes": {
@@ -436,6 +465,97 @@
       "WEEKLY": 7,
       "FORTNIGHTLY": 14,
       "MONTHLY": 30.44
+    },
+    "claimantKinds": [
+      {
+        "value": "PERSON",
+        "label": "A person"
+      },
+      {
+        "value": "ORGANISATION",
+        "label": "An organisation"
+      }
+    ],
+    "groundSets": {
+      "ASSURED_PRIVATE_LANDLORD": [
+        {
+          "value": "ASSURED_GROUND_1",
+          "label": "Ground 1 - landlord or family member wants to live there",
+          "group": "Mandatory grounds"
+        },
+        {
+          "value": "ASSURED_GROUND_1A",
+          "label": "Ground 1A - landlord wants to sell",
+          "group": "Mandatory grounds"
+        },
+        {
+          "value": "ASSURED_GROUND_8",
+          "label": "Ground 8 - serious rent arrears",
+          "group": "Mandatory grounds",
+          "rentArrears": true
+        },
+        {
+          "value": "ASSURED_GROUND_10",
+          "label": "Ground 10 - some rent arrears",
+          "group": "Discretionary grounds",
+          "rentArrears": true
+        },
+        {
+          "value": "ASSURED_GROUND_12",
+          "label": "Ground 12 - breach of the tenancy",
+          "group": "Discretionary grounds",
+          "preselected": true
+        },
+        {
+          "value": "ASSURED_OTHER",
+          "label": "Other",
+          "group": "Other grounds",
+          "needsDescription": true
+        }
+      ],
+      "SECURE_OR_FLEXIBLE": [
+        {
+          "value": "SECURE_RENT_ARREARS",
+          "label": "Rent arrears (ground 1)",
+          "group": "Discretionary grounds",
+          "rentArrears": true,
+          "preselected": true
+        },
+        {
+          "value": "SECURE_BREACH",
+          "label": "Breach of the tenancy (ground 1)",
+          "group": "Discretionary grounds",
+          "preselected": true
+        },
+        {
+          "value": "SECURE_OTHER",
+          "label": "Other",
+          "group": "Other grounds",
+          "needsDescription": true
+        }
+      ],
+      "WALES_STANDARD": [
+        {
+          "value": "WALES_RENT_ARREARS_SERIOUS",
+          "label": "Serious rent arrears (section 181)",
+          "group": "Mandatory grounds",
+          "rentArrears": true
+        },
+        {
+          "value": "WALES_BREACH_157",
+          "label": "Other breach of contract (section 157)",
+          "group": "Discretionary grounds",
+          "preselected": true
+        }
+      ]
+    },
+    "groundSetFor": {
+      "ENGLAND.ASSURED_TENANCY.PRIVATE_LANDLORD": "ASSURED_PRIVATE_LANDLORD",
+      "ENGLAND.ASSURED_TENANCY.OTHER": "ASSURED_PRIVATE_LANDLORD",
+      "ENGLAND.SECURE_TENANCY.PRIVATE_LANDLORD": "SECURE_OR_FLEXIBLE",
+      "ENGLAND.SECURE_TENANCY.OTHER": "SECURE_OR_FLEXIBLE",
+      "WALES.STANDARD_CONTRACT.PRIVATE_LANDLORD": "WALES_STANDARD",
+      "WALES.STANDARD_CONTRACT.OTHER": "WALES_STANDARD"
     }
   }
 }

@@ -2,6 +2,8 @@ export type ScanOutcome = 'EXTRACTED' | 'LOW_CONFIDENCE' | 'UNREADABLE' | 'MISSI
 
 export type LegislativeCountry = 'ENGLAND' | 'WALES';
 
+export type ClaimantKind = 'PERSON' | 'ORGANISATION';
+
 export type RentFrequency = 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'OTHER';
 
 export interface PaperClaimAddress {
@@ -43,17 +45,27 @@ export interface PaperClaimDailyRate {
   amended?: string | null;
 }
 
+export interface PaperClaimClaimant {
+  type?: ClaimantKind | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  organisationName?: string | null;
+}
+
 /** The body the review event is submitted with: the claim as the caseworker confirmed or corrected it. */
 export interface PaperClaimReviewRequest {
   propertyAddress: PaperClaimAddress;
   legislativeCountry?: LegislativeCountry | null;
-  claimantName?: string | null;
+  claimant?: PaperClaimClaimant | null;
+  additionalClaimants?: PaperClaimClaimant[] | null;
   claimantType?: string | null;
   defendants: PaperClaimDefendant[];
   tenancy: PaperClaimTenancy;
   rent: PaperClaimRent;
   dailyRate: PaperClaimDailyRate;
   arrearsTotal?: string | null;
+  grounds?: string[] | null;
+  otherGroundDescription?: string | null;
 }
 
 export interface ScanPage {
@@ -87,7 +99,21 @@ export interface Option {
   label: string;
 }
 
+export interface GroundOption {
+  value: string;
+  label: string;
+  group: string;
+  rentArrears?: boolean;
+  needsDescription?: boolean;
+  /** Ticked on this scan in a way that unambiguously means this ground. */
+  preselected?: boolean;
+}
+
 export interface PaperClaimReviewOptions {
+  claimantKinds: Option[];
+  groundSets: Record<string, GroundOption[]>;
+  /** The ground set to show, by `<COUNTRY>.<TENANCY>.<CLAIMANT>`. */
+  groundSetFor: Record<string, string>;
   claimantTypes: Record<LegislativeCountry, Option[]>;
   tenancyTypes: Option[];
   walesOccupationTypes: Option[];

@@ -2,7 +2,12 @@
  * @jest-environment jsdom
  */
 
-import { placeFrequencyStatuses, repopulateClaimantTypes } from '../../../../main/assets/js/paper-claim-review';
+import {
+  initPaperClaimReview as initReview,
+  placeFrequencyStatuses,
+  refreshGrounds,
+  repopulateClaimantTypes,
+} from '../../../../main/assets/js/paper-claim-review';
 
 const claimantTypes = {
   ENGLAND: [
@@ -170,5 +175,125 @@ describe('the checked counter', () => {
 
     expect(document.querySelector('[data-checked-count]')?.textContent).toBe('1');
     expect(document.querySelector('[data-confirmable-count]')?.textContent).toBe('2');
+  });
+});
+
+describe('grounds and additional claimants', () => {
+  const data = {
+    groundSets: {
+      ASSURED: [
+        { value: 'A', label: 'Ground A', group: 'Mandatory grounds', preselected: true },
+        { value: 'OTHER', label: 'Other', group: 'Other grounds', needsDescription: true },
+      ],
+      SECURE: [
+        { value: 'S', label: 'Ground S', group: 'Discretionary grounds' },
+        { value: 'OTHER', label: 'Other', group: 'Other grounds', needsDescription: true },
+      ],
+    },
+    groundSetFor: {
+      'ENGLAND.ASSURED_TENANCY.PRIVATE_LANDLORD': 'ASSURED',
+      'ENGLAND.SECURE_TENANCY.PRIVATE_LANDLORD': 'SECURE',
+    },
+  };
+
+  const page = (): HTMLFormElement => {
+    document.body.innerHTML = `<form id="f">
+      <input type="radio" name="legislativeCountry" value="ENGLAND" checked>
+      <select name="tenancy-type"><option value=""></option><option value="ASSURED_TENANCY">a</option><option value="SECURE_TENANCY">s</option></select>
+      <select name="tenancy-walesType"><option value=""></option></select>
+      <select name="claimantType"><option value=""></option><option value="PRIVATE_LANDLORD">p</option></select>
+      <p data-grounds-hint>Choose</p>
+      <input type="hidden" name="grounds-chosen" value="YES" data-grounds-chosen disabled>
+      <div data-grounds></div>
+      <div data-grounds-description hidden></div></form>`;
+    return document.getElementById('f') as HTMLFormElement;
+  };
+  const choose = (form: HTMLFormElement, tenancy: string, claimant = 'PRIVATE_LANDLORD'): void => {
+    form.querySelector<HTMLSelectElement>('[name="tenancy-type"]')!.value = tenancy;
+    form.querySelector<HTMLSelectElement>('[name="claimantType"]')!.value = claimant;
+  };
+  const boxes = (form: HTMLFormElement): string[] =>
+    Array.from(form.querySelectorAll<HTMLInputElement>('input[name="grounds"]')).map(
+      box => `${box.value}${box.checked ? '*' : ''}`
+    );
+
+  it('shows the hint and no grounds until the tenancy and claimant types are chosen', () => {
+    const form = page();
+
+    refreshGrounds(form, data);
+
+    expect(boxes(form)).toEqual([]);
+    expect(form.querySelector<HTMLElement>('[data-grounds-hint]')!.hidden).toBe(false);
+    expect(form.querySelector<HTMLInputElement>('[data-grounds-chosen]')!.disabled).toBe(true);
+  });
+
+  it("shows the set with the scan's ticks, with the same ids the server gives, and reveals the description for Other", () => {
+    const form = page();
+    choose(form, 'ASSURED_TENANCY');
+
+    refreshGrounds(form, data);
+
+    expect(boxes(form)).toEqual(['A*', 'OTHER']);
+    expect(Array.from(form.querySelectorAll('input[name="grounds"]')).map(box => box.id)).toEqual([
+      'grounds',
+      'grounds-2',
+    ]);
+    expect(form.querySelector('legend')?.textContent).toBe('Mandatory grounds');
+    expect(form.querySelector<HTMLElement>('[data-grounds-hint]')!.hidden).toBe(true);
+    expect(form.querySelector<HTMLElement>('[data-grounds-description]')!.hidden).toBe(true);
+
+    form.querySelector<HTMLInputElement>('[value="OTHER"]')!.checked = true;
+    refreshGrounds(form, data);
+    expect(form.querySelector<HTMLElement>('[data-grounds-description]')!.hidden).toBe(false);
+  });
+
+  it('keeps the ticks that still apply when the tenancy type changes, and does not pre-select again', () => {
+    const form = page();
+    choose(form, 'ASSURED_TENANCY');
+    refreshGrounds(form, data);
+    form.querySelector<HTMLInputElement>('[value="OTHER"]')!.checked = true;
+    form.querySelector<HTMLInputElement>('[value="A"]')!.checked = false;
+
+    choose(form, 'SECURE_TENANCY');
+    refreshGrounds(form, data);
+
+    expect(boxes(form)).toEqual(['S', 'OTHER*']);
+  });
+
+  it('adds and removes additional claimants, numbering them from 2', async () => {
+    document.body.innerHTML = `<form id="paper-claim-review-details">
+      <div data-claimants>
+        <div data-claimant><h3><span data-claimant-number>2</span></h3>
+          <input type="radio" name="additionalClaimants-0-type" id="additionalClaimants-0-type" value="PERSON" checked>
+          <div data-show-when="additionalClaimants-0-type=PERSON"></div>
+          <button type="submit" value="remove-claimant-0" data-remove-claimant>Remove</button></div></div>
+      <button type="submit" data-add-claimant>Add</button></form>
+      <template id="claimant-template"><div data-claimant><h3><span data-claimant-number></span></h3>
+        <input type="radio" name="additionalClaimants-__INDEX__-type" id="additionalClaimants-__INDEX__-type" value="PERSON">
+        <div data-show-when="additionalClaimants-__INDEX__-type=PERSON"></div>
+        <button type="submit" value="remove-claimant-__INDEX__" data-remove-claimant>Remove</button></div></template>
+      <div id="scan-viewer"><div role="toolbar" hidden></div><div data-scan-stage><div data-scan-sheet>
+      <canvas data-scan-canvas></canvas><svg data-scan-overlay></svg></div></div><p data-scan-status></p></div>
+      <script type="application/json" id="paper-claim-review-data">
+        {"documentUrl":"/scan.pdf","pages":[],"fields":[],"divisors":{},"claimantTypes":{"ENGLAND":[],"WALES":[]},"groundSets":{},"groundSetFor":{}}
+      </script>`;
+    initReview();
+    const names = (): string[] =>
+      Array.from(document.querySelectorAll<HTMLInputElement>('[data-claimant] input')).map(input => input.name);
+    const numbers = (): string[] =>
+      Array.from(document.querySelectorAll('[data-claimant-number]')).map(number => number.textContent ?? '');
+
+    document.querySelector<HTMLButtonElement>('[data-add-claimant]')!.click();
+    expect(names()).toEqual(['additionalClaimants-0-type', 'additionalClaimants-1-type']);
+    expect(numbers()).toEqual(['2', '3']);
+
+    document.querySelector<HTMLButtonElement>('[data-remove-claimant]')!.click();
+    expect(names()).toEqual(['additionalClaimants-0-type']);
+    expect(document.querySelector<HTMLElement>('[data-remove-claimant]')!.getAttribute('value')).toBe(
+      'remove-claimant-0'
+    );
+    expect(document.querySelector('[data-show-when]')!.getAttribute('data-show-when')).toBe(
+      'additionalClaimants-0-type=PERSON'
+    );
   });
 });

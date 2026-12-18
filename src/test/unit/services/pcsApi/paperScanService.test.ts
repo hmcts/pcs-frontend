@@ -104,7 +104,7 @@ describe('paperScanService', () => {
   });
 
   describe('savePaperScanAnswers', () => {
-    const answers = { claimantName: 'Priya Raman' } as PaperClaimReviewRequest;
+    const answers = { claimantType: 'PRIVATE_LANDLORD' } as PaperClaimReviewRequest;
 
     it('puts the answers and reports them saved', async () => {
       mockHttp.put.mockResolvedValue({ status: 200, data: {} });

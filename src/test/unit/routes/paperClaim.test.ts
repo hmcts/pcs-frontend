@@ -63,8 +63,12 @@ function validBody(): Record<string, string> {
     'propertyAddress-county': 'Greater Manchester',
     'propertyAddress-postCode': 'M219TB',
     legislativeCountry: 'ENGLAND',
-    claimantName: 'Priya Raman and Dev Raman',
+    'claimant-type': 'PERSON',
+    'claimant-firstName': 'Priya',
+    'claimant-lastName': 'Raman',
     claimantType: 'PRIVATE_LANDLORD',
+    grounds: 'ASSURED_GROUND_12',
+    'grounds-chosen': 'YES',
     'defendants-0-nameKnown': 'YES',
     'defendants-0-firstName': 'Tomasz',
     'defendants-0-lastName': 'Kowalski',
@@ -398,15 +402,15 @@ describe('paperClaimRoutes', () => {
       expect(model).toMatchObject({
         failed: false,
         documentUrl: at('/scan.pdf'),
-        confirmableCount: 9,
+        confirmableCount: 10,
         cancelUrl: at('/cancel'),
       });
-      expect(model.answers.claimantName).toBe('Priya Raman and Dev Raman');
+      expect(model.answers.claimant.firstName).toBe('Priya');
     });
 
     it('shows what the caseworker had entered, from the session', async () => {
       const form = formFromAnswers(fixture.answers);
-      form.claimantName = 'Changed';
+      form.claimant.firstName = 'Changed';
 
       const { res } = await run(
         'get',
@@ -415,7 +419,7 @@ describe('paperClaimRoutes', () => {
       );
 
       expect(res.render.mock.calls[0][1]).toMatchObject({ checkedCount: 1 });
-      expect(res.render.mock.calls[0][1].answers.claimantName).toBe('Changed');
+      expect(res.render.mock.calls[0][1].answers.claimant.firstName).toBe('Changed');
     });
 
     it('goes to the reading page while the scan is still being read', async () => {
@@ -469,11 +473,15 @@ describe('paperClaimRoutes', () => {
       });
 
       it('shows the errors and what was typed when the answers are not valid, without saving', async () => {
-        const { res } = await run('post', at('/review'), request(session(), { ...validBody(), claimantName: '' }));
+        const { res } = await run(
+          'post',
+          at('/review'),
+          request(session(), { ...validBody(), 'claimant-firstName': '' })
+        );
 
         expect(res.status).toHaveBeenCalledWith(400);
         const model = res.render.mock.calls[0][1];
-        expect(model.errorSummary.errorList.map((e: { href: string }) => e.href)).toEqual(['#claimantName']);
+        expect(model.errorSummary.errorList.map((e: { href: string }) => e.href)).toEqual(['#claimant-firstName']);
         expect(api.savePaperScanAnswers).not.toHaveBeenCalled();
       });
 
@@ -511,15 +519,39 @@ describe('paperClaimRoutes', () => {
         expect(model.errorSummary.errorList).toEqual([
           { text: 'The postcode is not in England or Wales.', href: '#paper-claim-review-form' },
         ]);
-        expect(model.answers.claimantName).toBe('Priya Raman and Dev Raman');
+        expect(model.answers.claimant.firstName).toBe('Priya');
         expect(res.redirect).not.toHaveBeenCalled();
+      });
+
+      it('adds a claimant without validating or saving', async () => {
+        const { res } = await run(
+          'post',
+          at('/review'),
+          request(session(), { ...validBody(), 'claimant-firstName': '', action: 'add-claimant' })
+        );
+
+        expect(res.render.mock.calls[0][1].answers.additionalClaimants).toHaveLength(1);
+        expect(api.savePaperScanAnswers).not.toHaveBeenCalled();
+      });
+
+      it('shows the grounds error and sends nothing when no ground is ticked', async () => {
+        const body = { ...validBody() } as Record<string, string>;
+        delete body.grounds;
+
+        const { res } = await run('post', at('/review'), request(session(), body));
+
+        expect(res.status).toHaveBeenCalledWith(400);
+        expect(res.render.mock.calls[0][1].errorSummary.errorList).toEqual([
+          { text: 'Select at least one ground for possession.', href: '#grounds' },
+        ]);
+        expect(api.savePaperScanAnswers).not.toHaveBeenCalled();
       });
 
       it('adds a defendant without validating or saving', async () => {
         const { res } = await run(
           'post',
           at('/review'),
-          request(session(), { ...validBody(), claimantName: '', action: 'add-defendant' })
+          request(session(), { ...validBody(), 'claimant-firstName': '', action: 'add-defendant' })
         );
 
         expect(res.render.mock.calls[0][1].answers.defendants).toHaveLength(2);

@@ -1,5 +1,6 @@
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 
+import { groundsFor, groundsToTick, groupGrounds } from '@utils/paperClaimReview/grounds';
 import {
   answerPathForName,
   claimantOptionsFor,
@@ -10,7 +11,7 @@ import {
   regionTop,
 } from '@utils/paperClaimReview/linking';
 import { calculateDailyCharge } from '@utils/paperClaimReview/money';
-import type { PaperClaimReviewStart, ScanField, ScanPage } from '@utils/paperClaimReview/types';
+import type { GroundOption, PaperClaimReviewStart, ScanField, ScanPage } from '@utils/paperClaimReview/types';
 
 const PDFJS_BASE = '/pdfjs';
 const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
@@ -22,6 +23,8 @@ interface ClientData {
   fields: ScanField[];
   divisors: PaperClaimReviewStart['options']['dailyRentDivisors'];
   claimantTypes: PaperClaimReviewStart['options']['claimantTypes'];
+  groundSets: PaperClaimReviewStart['options']['groundSets'];
+  groundSetFor: PaperClaimReviewStart['options']['groundSetFor'];
 }
 
 function readData(): ClientData | undefined {
@@ -61,22 +64,65 @@ export function placeFrequencyStatuses(form: HTMLFormElement): void {
   });
 }
 
-function renumberDefendants(container: HTMLElement): void {
-  container.querySelectorAll<HTMLElement>('[data-defendant]').forEach((group, index) => {
+interface RepeatedGroup {
+  /** The attribute marking each group, and the container they sit in. */
+  group: string;
+  container: string;
+  template: string;
+  /** What the group's control names start with, as in `defendants-0-firstName`. */
+  prefix: string;
+  add: string;
+  remove: string;
+  removeValue: string;
+  number: string;
+  /** The number shown for the first group: claimant 2 is the first additional claimant. */
+  firstNumber: number;
+}
+
+const DEFENDANTS: RepeatedGroup = {
+  group: 'data-defendant',
+  container: 'data-defendants',
+  template: 'defendant-template',
+  prefix: 'defendants',
+  add: 'data-add-defendant',
+  remove: 'data-remove-defendant',
+  removeValue: 'remove-defendant',
+  number: 'data-defendant-number',
+  firstNumber: 1,
+};
+
+const CLAIMANTS: RepeatedGroup = {
+  group: 'data-claimant',
+  container: 'data-claimants',
+  template: 'claimant-template',
+  prefix: 'additionalClaimants',
+  add: 'data-add-claimant',
+  remove: 'data-remove-claimant',
+  removeValue: 'remove-claimant',
+  number: 'data-claimant-number',
+  firstNumber: 2,
+};
+
+function renumber(container: HTMLElement, repeated: RepeatedGroup): void {
+  const controlName = new RegExp(`${repeated.prefix}-\\d+-`, 'g');
+  const removeValue = new RegExp(`^${repeated.removeValue}-\\d+$`);
+  container.querySelectorAll<HTMLElement>(`[${repeated.group}]`).forEach((group, index) => {
     const elements = [group, ...Array.from(group.querySelectorAll<HTMLElement>('*'))];
     for (const element of elements) {
       for (const attribute of ['id', 'name', 'for', 'data-show-when', 'aria-describedby']) {
         const value = element.getAttribute(attribute);
-        if (value && /defendants-\d+-/.test(value)) {
-          element.setAttribute(attribute, value.replace(/defendants-\d+-/g, `defendants-${index}-`));
+        if (value && controlName.test(value)) {
+          controlName.lastIndex = 0;
+          element.setAttribute(attribute, value.replace(controlName, `${repeated.prefix}-${index}-`));
         }
+        controlName.lastIndex = 0;
       }
-      if (element.getAttribute('value')?.match(/^remove-defendant-\d+$/)) {
-        element.setAttribute('value', `remove-defendant-${index}`);
+      if (removeValue.test(element.getAttribute('value') ?? '')) {
+        element.setAttribute('value', `${repeated.removeValue}-${index}`);
       }
     }
-    group.querySelectorAll('[data-defendant-number]').forEach(number => {
-      number.textContent = String(index + 1);
+    group.querySelectorAll(`[${repeated.number}]`).forEach(number => {
+      number.textContent = String(index + repeated.firstNumber);
     });
   });
 }
@@ -351,31 +397,109 @@ function bindDailyCharge(form: HTMLFormElement, data: ClientData): void {
   form.addEventListener('change', update);
 }
 
-function bindDefendants(form: HTMLFormElement): void {
-  const container = form.querySelector<HTMLElement>('[data-defendants]');
-  const template = document.getElementById('defendant-template') as HTMLTemplateElement | null;
+/** Adds and removes the groups of questions that repeat, such as each defendant. */
+function bindRepeated(form: HTMLFormElement, repeated: RepeatedGroup): void {
+  const container = form.querySelector<HTMLElement>(`[${repeated.container}]`);
+  const template = document.getElementById(repeated.template) as HTMLTemplateElement | null;
   if (!container || !template) {
     return;
   }
 
   form.addEventListener('click', event => {
     const target = event.target as HTMLElement;
-    const remove = target.closest<HTMLElement>('[data-remove-defendant]');
+    const remove = target.closest<HTMLElement>(`[${repeated.remove}]`);
     if (remove) {
       event.preventDefault();
-      remove.closest('[data-defendant]')?.remove();
-      renumberDefendants(container);
+      remove.closest(`[${repeated.group}]`)?.remove();
+      renumber(container, repeated);
       applyConditions(form);
       return;
     }
-    if (target.closest('[data-add-defendant]')) {
+    if (target.closest(`[${repeated.add}]`)) {
       event.preventDefault();
-      const count = container.querySelectorAll('[data-defendant]').length;
+      const count = container.querySelectorAll(`[${repeated.group}]`).length;
       container.insertAdjacentHTML('beforeend', template.innerHTML.replace(/__INDEX__/g, String(count)));
-      renumberDefendants(container);
+      renumber(container, repeated);
       applyConditions(form);
-      container.querySelector<HTMLElement>('[data-defendant]:last-of-type input')?.focus();
+      container.querySelector<HTMLElement>(`[${repeated.group}]:last-of-type input`)?.focus();
     }
+  });
+}
+
+/** Shows the grounds that apply to the claim, keeping the ticks that still apply when they change. */
+export function refreshGrounds(form: HTMLFormElement, data: Pick<ClientData, 'groundSets' | 'groundSetFor'>): void {
+  const container = form.querySelector<HTMLElement>('[data-grounds]');
+  const chosenMarker = form.querySelector<HTMLInputElement>('[data-grounds-chosen]');
+  const hint = form.querySelector<HTMLElement>('[data-grounds-hint]');
+  const description = form.querySelector<HTMLElement>('[data-grounds-description]');
+  if (!container || !chosenMarker) {
+    return;
+  }
+
+  const set = groundsFor(data, {
+    country: controlValue(form, 'legislativeCountry'),
+    tenancyType: controlValue(form, 'tenancy-type'),
+    tenancyWalesType: controlValue(form, 'tenancy-walesType'),
+    claimantType: controlValue(form, 'claimantType'),
+  });
+  const boxes = (): HTMLInputElement[] =>
+    Array.from(container.querySelectorAll<HTMLInputElement>('input[name="grounds"]'));
+  const shown = boxes().map(box => box.value);
+
+  if (!set) {
+    container.replaceChildren();
+  } else if (set.map(ground => ground.value).join('|') !== shown.join('|')) {
+    const ticked = groundsToTick(
+      set,
+      boxes()
+        .filter(box => box.checked)
+        .map(box => box.value),
+      !chosenMarker.disabled
+    );
+    container.replaceChildren(...groundGroupElements(set, ticked));
+  }
+  chosenMarker.disabled = !set;
+  if (hint) {
+    hint.hidden = Boolean(set);
+  }
+  if (description) {
+    description.hidden = !boxes().some(box => box.checked && box.hasAttribute('data-needs-description'));
+  }
+}
+
+function groundGroupElements(set: readonly GroundOption[], ticked: readonly string[]): HTMLElement[] {
+  let position = 0;
+  return groupGrounds(set).map(group => {
+    const fieldset = document.createElement('fieldset');
+    fieldset.className = 'govuk-fieldset govuk-!-margin-bottom-4';
+    const legend = document.createElement('legend');
+    legend.className = 'govuk-fieldset__legend govuk-fieldset__legend--s';
+    legend.textContent = group.heading;
+    const boxes = document.createElement('div');
+    boxes.className = 'govuk-checkboxes govuk-checkboxes--small';
+    for (const ground of group.grounds) {
+      const id = position++ === 0 ? 'grounds' : `grounds-${position}`;
+      const item = document.createElement('div');
+      item.className = 'govuk-checkboxes__item';
+      const input = document.createElement('input');
+      input.className = 'govuk-checkboxes__input';
+      input.id = id;
+      input.name = 'grounds';
+      input.type = 'checkbox';
+      input.value = ground.value;
+      input.checked = ticked.includes(ground.value);
+      if (ground.needsDescription) {
+        input.setAttribute('data-needs-description', '');
+      }
+      const label = document.createElement('label');
+      label.className = 'govuk-label govuk-checkboxes__label';
+      label.htmlFor = id;
+      label.textContent = ground.label;
+      item.append(input, label);
+      boxes.append(item);
+    }
+    fieldset.append(legend, boxes);
+    return fieldset;
   });
 }
 
@@ -390,13 +514,15 @@ export function initPaperClaimReview(): void {
   const refresh = (): void => {
     placeFrequencyStatuses(form);
     applyConditions(form);
+    refreshGrounds(form, data);
   };
   refresh();
   form.addEventListener('change', refresh);
   form.addEventListener('input', refresh);
   bindChecked(form, data);
   bindDailyCharge(form, data);
-  bindDefendants(form);
+  bindRepeated(form, DEFENDANTS);
+  bindRepeated(form, CLAIMANTS);
   form.addEventListener('change', event => {
     if ((event.target as HTMLInputElement).name === 'legislativeCountry') {
       repopulateClaimantTypes(form, data.claimantTypes);

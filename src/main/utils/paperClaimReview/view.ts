@@ -1,6 +1,7 @@
 import { PAPER_CLAIM_ROUTE } from '../../constants/caseRoutes';
 
-import { type FormAnswers, type YesNo, blankDefendant } from './form';
+import { type ClaimantForm, type FormAnswers, type YesNo, blankClaimant, blankDefendant } from './form';
+import { groundsFor, groundsToTick, groupGrounds } from './grounds';
 import { checkedCount, claimantOptionsFor, formatConfidence, isConfirmable, pageLabel, pathsRelated } from './linking';
 import { calculateDailyCharge } from './money';
 import type { Option, PaperClaimReviewStart, ScanField } from './types';
@@ -14,6 +15,7 @@ export interface FieldView {
   tagClass: string | null;
   confidence: string;
   readAs: string | null;
+  readAsLabel: string;
   confirmable: boolean;
   checked: boolean;
   followsFrequency: boolean;
@@ -36,7 +38,7 @@ const DAILY_CHARGE_ANSWER = 'rent.dailyCharge';
 const ROWS: readonly { id: string; paths: readonly string[] }[] = [
   { id: 'propertyAddress', paths: ['propertyAddress'] },
   { id: 'legislativeCountry', paths: ['legislativeCountry'] },
-  { id: 'claimantName', paths: ['claimantName'] },
+  { id: 'claimant', paths: ['claimant', 'additionalClaimants'] },
   { id: 'claimantType', paths: ['claimantType'] },
   { id: 'defendants', paths: ['defendants'] },
   {
@@ -44,6 +46,7 @@ const ROWS: readonly { id: string; paths: readonly string[] }[] = [
     paths: ['tenancy.type', 'tenancy.otherTypeDetails', 'tenancy.walesType', 'tenancy.walesOtherTypeDetails'],
   },
   { id: 'tenancyStartDate', paths: ['tenancy.startDate'] },
+  { id: 'grounds', paths: ['grounds'] },
   { id: 'rentFrequency', paths: ['rent.frequency', 'rent.otherFrequency'] },
   { id: 'rentAmount', paths: ['rent.amount', 'rent.dailyCharge'] },
   { id: 'dailyRate', paths: ['dailyRate'] },
@@ -69,6 +72,7 @@ function fieldView(field: ScanField, checked: readonly string[]): FieldView {
     tagClass: tag?.classes ?? null,
     confidence: field.outcome === 'EXTRACTED' ? formatConfidence(field.confidence) : '',
     readAs,
+    readAsLabel: field.answers.includes('grounds') ? 'Ticked on the form' : 'Read as',
     confirmable: isConfirmable(field),
     checked: checked.includes(field.key),
     followsFrequency: field.answers.includes(DAILY_CHARGE_ANSWER),
@@ -120,6 +124,24 @@ const COUNTRIES: Option[] = [
   { value: 'WALES', label: 'Wales' },
 ];
 
+export interface ClaimantView {
+  index: number | string;
+  kindItems: RadioItem[];
+  values: ClaimantForm;
+}
+
+function claimantView(kinds: readonly Option[], values: ClaimantForm, index: number | string): ClaimantView {
+  return { index, kindItems: radios(kinds, values.type), values };
+}
+
+export interface GroundItem {
+  id: string;
+  value: string;
+  text: string;
+  checked: boolean;
+  needsDescription: boolean;
+}
+
 export interface DefendantView {
   index: number | string;
   nameKnown: RadioItem[];
@@ -149,6 +171,24 @@ export function reviewViewModel(
   const claimantOptions = claimantOptionsFor(country, options.claimantTypes);
   const byRow = fieldsByRow(start.fields, checked, form.rentFrequency);
   const counts = checkedCount(start.fields, checked);
+  const groundSet = groundsFor(options, {
+    country,
+    tenancyType: form.tenancyType,
+    tenancyWalesType: form.tenancyWalesType,
+    claimantType: form.claimantType,
+  });
+  const ticked = groundSet ? groundsToTick(groundSet, form.grounds, form.groundsChosen) : [];
+  let position = 0;
+  const groundGroups = groupGrounds(groundSet ?? []).map(group => ({
+    heading: group.heading,
+    items: group.grounds.map((ground): GroundItem => ({
+      id: position++ === 0 ? 'grounds' : `grounds-${position}`,
+      value: ground.value,
+      text: ground.label,
+      checked: ticked.includes(ground.value),
+      needsDescription: Boolean(ground.needsDescription),
+    })),
+  }));
 
   return {
     answers: form,
@@ -167,6 +207,13 @@ export function reviewViewModel(
     walesTypeItems: select(options.walesOccupationTypes, form.tenancyWalesType),
     frequencyItems: radios(options.rentFrequencies, form.rentFrequency),
     perDayCorrectItems: yesNoItems(form.perDayCorrect),
+    claimant: claimantView(options.claimantKinds, form.claimant, 'claimant'),
+    additionalClaimants: form.additionalClaimants.map((claimant, index) =>
+      claimantView(options.claimantKinds, claimant, index)
+    ),
+    claimantTemplate: claimantView(options.claimantKinds, blankClaimant(), '__INDEX__'),
+    groundsShown: Boolean(groundSet),
+    groundGroups,
     defendants: form.defendants.map(defendantView),
     defendantTemplate: defendantView(blankDefendant(), '__INDEX__'),
     clientData: {
@@ -181,6 +228,8 @@ export function reviewViewModel(
       })),
       divisors: options.dailyRentDivisors,
       claimantTypes: options.claimantTypes,
+      groundSets: options.groundSets,
+      groundSetFor: options.groundSetFor,
     },
   };
 }

@@ -4,9 +4,10 @@
 {% from "govuk/components/input/macro.njk" import govukInput %}
 {% from "govuk/components/radios/macro.njk" import govukRadios %}
 {% from "govuk/components/select/macro.njk" import govukSelect %}
+{% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
 {% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
 {% from "macros/csrf.njk" import csrfProtection %}
-{% from "paper-claim-review/_macros.njk" import fieldStatus, addressInputs, yesNo, defendantGroup %}
+{% from "paper-claim-review/_macros.njk" import fieldStatus, addressInputs, yesNo, defendantGroup, claimantGroup, groundsList %}
 {% from "govuk/components/date-input/macro.njk" import govukDateInput %}
 
 {% set pageHeading = "Check the claim against the scan" %}
@@ -79,13 +80,15 @@
         </div>
 
         <h2 class="govuk-heading-m">Claimant</h2>
-        <div class="pcs-row" data-row="claimantName">
-          {{ govukInput({
-            id: "claimantName", name: "claimantName", value: answers.claimantName,
-            label: { text: "Claimant name", classes: "govuk-label--s" }, autocomplete: "off",
-            errorMessage: validationErrors["claimantName"]
-          }) }}
-          {{ fieldStatus(fieldsByRow.claimantName) }}
+        <div class="pcs-row" data-row="claimant">
+          {{ claimantGroup(claimant, validationErrors, "first") }}
+          <div id="additionalClaimants" data-claimants>
+            {% for additional in additionalClaimants %}
+              {{ claimantGroup(additional, validationErrors, "additional") }}
+            {% endfor %}
+          </div>
+          {{ fieldStatus(fieldsByRow.claimant) }}
+          <button type="submit" id="add-claimant" name="action" value="add-claimant" class="govuk-button govuk-button--secondary" data-add-claimant>Add another claimant</button>
         </div>
         <div class="pcs-row" data-row="claimantType">
           {{ govukSelect({
@@ -157,6 +160,32 @@
             ]
           }) }}
           {{ fieldStatus(fieldsByRow.tenancyStartDate) }}
+        </div>
+
+        <h2 class="govuk-heading-m">Grounds for possession</h2>
+        <div class="pcs-row" data-row="grounds">
+          <div class="govuk-form-group{% if validationErrors["grounds"] %} govuk-form-group--error{% endif %}" id="grounds-group">
+            <fieldset class="govuk-fieldset" aria-describedby="grounds-hint">
+              <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Select all the grounds the claimant is relying on</legend>
+              {% if validationErrors["grounds"] %}
+                <p class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ validationErrors["grounds"].text }}</p>
+              {% endif %}
+              <p id="grounds-hint" class="govuk-hint" data-grounds-hint{% if groundsShown %} hidden{% endif %}>Choose the country, the tenancy or contract type and the claimant type to see the grounds.</p>
+              <input type="hidden" name="grounds-chosen" value="YES" data-grounds-chosen{% if not groundsShown %} disabled{% endif %}>
+              <div id="grounds-list" data-grounds>
+                {{ groundsList(groundGroups, validationErrors) }}
+              </div>
+            </fieldset>
+          </div>
+          <div data-grounds-description>
+            {{ govukCharacterCount({
+              id: "grounds-otherDescription", name: "grounds-otherDescription", value: answers.otherGroundDescription,
+              maxlength: 500, rows: 3,
+              label: { text: "Give details of the other ground", classes: "govuk-label--s" },
+              errorMessage: validationErrors["grounds-otherDescription"]
+            }) }}
+          </div>
+          {{ fieldStatus(fieldsByRow.grounds) }}
         </div>
 
         <h2 class="govuk-heading-m">Rent</h2>
@@ -246,6 +275,10 @@
           <a class="govuk-link" href="{{ cancelUrl }}">Cancel</a>
         </div>
       </form>
+
+      <template id="claimant-template">
+        {{ claimantGroup(claimantTemplate, {}, "additional") }}
+      </template>
 
       <template id="defendant-template">
         {{ defendantGroup(defendantTemplate, {}) }}
