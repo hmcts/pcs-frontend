@@ -59,9 +59,6 @@ export default function decentralisedEventRoutes(app: Application): void {
   router.get('/:caseReference/event/:eventId', (req: Request, res: Response) => {
     const rawCaseReference = req.params.caseReference;
     const eventId = req.params.eventId;
-    const rawExpectedSub = req.query.expected_sub;
-    const expectedSub = typeof rawExpectedSub === 'string' ? rawExpectedSub : undefined;
-
     const caseReference = typeof rawCaseReference === 'string' ? sanitiseCaseReference(rawCaseReference) : null;
     if (!caseReference) {
       logger.error('Invalid case reference format', { caseReference: rawCaseReference });
@@ -73,27 +70,13 @@ export default function decentralisedEventRoutes(app: Application): void {
       return res.status(404).send('Not Found');
     }
 
-    if (!expectedSub) {
+    if (typeof req.query.expected_sub !== 'string' || !req.query.expected_sub) {
       logger.warn('Missing expected_sub in decentralised event request', { caseReference, eventId });
       return res.status(404).send('Not found');
     }
 
-    const user = req.session?.user;
-    const isUserMatch = [user?.sub, user?.uid, user?.id, user?.email].includes(expectedSub);
-
-    if (!isUserMatch) {
-      logger.warn('User IDAM subject mismatch (expected_sub), forcing re-authentication', {
-        caseReference,
-      });
-      if (!req.session.returnTo) {
-        req.session.returnTo = req.originalUrl;
-      }
-      const authSessionKeys = ['user', 'ccdCase', 'codeVerifier', 'nonce'] as const;
-      for (const key of authSessionKeys) {
-        delete req.session[key];
-      }
-
-      return res.redirect('/login');
+    if (!isExpectedUser(req, res)) {
+      return;
     }
 
     logger.info('Decentralised event validation successful, redirecting to CUI', {

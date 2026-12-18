@@ -1,7 +1,7 @@
 import { PAPER_CLAIM_ROUTE } from '../../constants/caseRoutes';
 
-import { type FormAnswers, type YesNo } from './form';
-import { checkedCount, formatConfidence, isConfirmable, pageLabel, pathsRelated } from './linking';
+import { type FormAnswers, type YesNo, blankDefendant } from './form';
+import { checkedCount, claimantOptionsFor, formatConfidence, isConfirmable, pageLabel, pathsRelated } from './linking';
 import { calculateDailyCharge } from './money';
 import type { Option, PaperClaimReviewStart, ScanField } from './types';
 
@@ -139,12 +139,7 @@ export function reviewViewModel(
 ): Record<string, unknown> {
   const { options } = start;
   const country = form.legislativeCountry;
-  const claimantOptions =
-    country === 'ENGLAND' || country === 'WALES'
-      ? options.claimantTypes[country]
-      : [...options.claimantTypes.ENGLAND, ...options.claimantTypes.WALES].filter(
-          (option, index, all) => all.findIndex(other => other.value === option.value) === index
-        );
+  const claimantOptions = claimantOptionsFor(country, options.claimantTypes);
   const counts = checkedCount(start.fields, checked);
 
   return {
@@ -167,17 +162,7 @@ export function reviewViewModel(
     frequencyItems: radios(options.rentFrequencies, form.rentFrequency),
     perDayCorrectItems: yesNoItems(form.perDayCorrect),
     defendants: form.defendants.map(defendantView),
-    defendantTemplate: defendantView(
-      {
-        nameKnown: '',
-        firstName: '',
-        lastName: '',
-        addressKnown: '',
-        addressSameAsProperty: '',
-        correspondenceAddress: emptyAddress(),
-      },
-      '__INDEX__'
-    ),
+    defendantTemplate: defendantView(blankDefendant(), '__INDEX__'),
     clientData: jsonForScript({
       documentUrl: scanDocumentUrl(start),
       pages: start.scan.pages,
@@ -196,8 +181,4 @@ export function reviewViewModel(
 
 function scanDocumentUrl(start: PaperClaimReviewStart): string {
   return `${PAPER_CLAIM_ROUTE}/${encodeURIComponent(start.scanId)}/scan.pdf`;
-}
-
-function emptyAddress(): FormAnswers['propertyAddress'] {
-  return { addressLine1: '', addressLine2: '', addressLine3: '', postTown: '', county: '', postCode: '' };
 }

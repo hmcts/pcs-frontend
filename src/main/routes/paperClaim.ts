@@ -1,3 +1,5 @@
+import { pipeline } from 'stream';
+
 import { buildFooterModel } from '@hmcts-cft/cft-ui-component-lib';
 import config from 'config';
 import { Application, NextFunction, Request, RequestHandler, Response } from 'express';
@@ -66,7 +68,10 @@ const NOT_FOUND = 'Not Found';
 const requireStaff: RequestHandler = (req, res, next) =>
   isStaffUser(req) ? next() : void res.status(404).send(NOT_FOUND);
 
-const journey = [oidcMiddleware, requireStaff];
+const requireScanId: RequestHandler = (req, res, next) =>
+  req.params.scanId === undefined || sanitiseUUID(req.params.scanId) ? next() : void res.status(404).send(NOT_FOUND);
+
+const journey = [oidcMiddleware, requireStaff, requireScanId];
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_SCAN_BYTES, files: 1 } });
 
@@ -170,12 +175,18 @@ const uploadErrors = {
   none: 'Select the scanned paper claim',
   notPdf: 'The scanned paper claim must be a PDF',
   tooBig: `The scanned paper claim must be smaller than ${MAX_SCAN_BYTES / 1024 / 1024}MB`,
-  failed: 'The scan could not be uploaded. Try again',
+  failed: 'The scan could not be uploaded. Try again.',
 } as const;
 
 export default function paperClaimRoutes(app: Application): void {
-  app.get(route('upload'), ...journey, (req: Request, res: Response) => {
-    res.render('paper-claim-review/upload', { ...pageModel(req), maxMb: MAX_SCAN_BYTES / 1024 / 1024 });
+  app.get(route('upload'), ...journey, (req: Request, res: Response, next: NextFunction) => {
+    delete req.session.paperClaimReview;
+    delete req.session.paperClaimReadingStartedAt;
+    req.session.save(error =>
+      error
+        ? next(error)
+        : res.render('paper-claim-review/upload', { ...pageModel(req), maxMb: MAX_SCAN_BYTES / 1024 / 1024 })
+    );
   });
 
   app.post(
@@ -222,11 +233,14 @@ export default function paperClaimRoutes(app: Application): void {
     const scanId = scanIdOf(req);
     try {
       const state = await getPaperScan(accessToken(req), scanId);
-      if (state.status === 'CASE_CREATED') {
-        return res.redirect(pageUrl('confirmation', scanId));
-      }
-      if (state.status === 'EXTRACTED' || state.status === 'FAILED' || state.status === 'ANSWERS_SAVED') {
-        return res.redirect(pageUrl('review', scanId));
+      if (
+        state.status === 'CASE_CREATED' ||
+        state.status === 'EXTRACTED' ||
+        state.status === 'FAILED' ||
+        state.status === 'ANSWERS_SAVED'
+      ) {
+        delete req.session.paperClaimReadingStartedAt?.[scanId];
+        return res.redirect(pageUrl(state.status === 'CASE_CREATED' ? 'confirmation' : 'review', scanId));
       }
 
       const startedAt = req.session.paperClaimReadingStartedAt?.[scanId] ?? Date.now();
@@ -239,6 +253,7 @@ export default function paperClaimRoutes(app: Application): void {
               ...pageModel(req),
               statusUrl: pageUrl('status', scanId),
               nextUrl: pageUrl('review', scanId),
+              uploadUrl: pageUrl('upload'),
               elapsedMs,
               slow: elapsedMs >= READING_SLOW_AFTER_MS,
               refreshSeconds: READING_REFRESH_SECONDS,
@@ -266,10 +281,11 @@ export default function paperClaimRoutes(app: Application): void {
       if (document.contentLength) {
         res.setHeader('Content-Length', document.contentLength);
       }
-      document.stream.on('error', () =>
-        res.headersSent ? res.destroy() : next(new HTTPError('Failed to stream scan', 502))
-      );
-      document.stream.pipe(res);
+      pipeline(document.stream, res, error => {
+        if (error && !res.headersSent) {
+          next(new HTTPError('Failed to stream scan', 502));
+        }
+      });
     } catch (error) {
       fail(req, res, next, error);
     }
@@ -373,6 +389,8 @@ export default function paperClaimRoutes(app: Application): void {
       if (state.status !== 'CASE_CREATED' || !state.caseReference) {
         return res.redirect(pageUrl('review', scanId));
       }
+      delete req.session.paperClaimReview?.[scanId];
+      delete req.session.paperClaimReadingStartedAt?.[scanId];
       res.render('paper-claim-review/confirmation', {
         ...pageModel(req),
         title: 'Case created',

@@ -2,6 +2,14 @@ import { redirectTo } from './navigate';
 
 const POLL_MS = 2000;
 const SLOW_AFTER_MS = 60_000;
+const MAX_FAILURES_IN_A_ROW = 5;
+const UPLOAD_FAILED = 'The scan could not be uploaded. Try again.';
+class UploadRefused extends Error {
+  constructor(readonly errors: string[]) {
+    super('The upload was refused');
+  }
+}
+
 const FINISHED = ['EXTRACTED', 'FAILED', 'ANSWERS_SAVED', 'CASE_CREATED'];
 
 /** Polls the scan until it has been read, then opens the review. */
@@ -14,18 +22,39 @@ export function initPaperClaimReading(): void {
   const startedAt = Date.now() - Number(root.dataset.elapsedMs ?? 0);
   const slow = root.querySelector<HTMLElement>('[data-reading-slow]');
 
+  const stalled = root.querySelector<HTMLElement>('[data-reading-stalled]');
+  let failures = 0;
+
+  const stop = (): void => {
+    if (slow) {
+      slow.hidden = true;
+    }
+    if (stalled) {
+      stalled.hidden = false;
+    }
+  };
+
   const poll = async (): Promise<void> => {
     try {
       const response = await fetch(statusUrl, { headers: { Accept: 'application/json' } });
+      if (response.status === 404 || response.status === 401 || response.status === 403 || response.redirected) {
+        return stop();
+      }
       if (response.ok) {
+        failures = 0;
         const { status } = (await response.json()) as { status: string };
         if (FINISHED.includes(status)) {
           redirectTo(nextUrl);
           return;
         }
+      } else {
+        failures += 1;
       }
     } catch {
-      // The next poll tries again.
+      failures += 1;
+    }
+    if (failures >= MAX_FAILURES_IN_A_ROW) {
+      return stop();
     }
     if (slow && Date.now() - startedAt >= SLOW_AFTER_MS) {
       slow.hidden = false;
@@ -85,16 +114,16 @@ export function initPaperClaimUpload(): void {
       headers: { 'x-csrf-token': csrf, Accept: 'application/json' },
     })
       .then(async response => {
-        const body = (await response.json()) as { next?: string; errors?: string[] };
+        const isJson = response.headers.get('content-type')?.includes('application/json');
+        const body = isJson ? ((await response.json()) as { next?: string; errors?: string[] }) : {};
         if (response.ok && body.next) {
           redirectTo(body.next);
           return;
         }
-        throw new Error(body.errors?.join('\n') ?? 'failed');
+        throw new UploadRefused(body.errors ?? []);
       })
-      .catch((error: Error) => {
-        const messages =
-          error.message === 'failed' ? ['The scan could not be uploaded. Try again'] : error.message.split('\n');
+      .catch((error: unknown) => {
+        const messages = error instanceof UploadRefused && error.errors.length > 0 ? error.errors : [UPLOAD_FAILED];
         showErrors(errors, messages);
         button.disabled = false;
         button.removeAttribute('aria-disabled');

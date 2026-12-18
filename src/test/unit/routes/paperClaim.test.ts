@@ -38,6 +38,11 @@ import type { PaperClaimReviewRequest, PaperClaimReviewStart } from '@utils/pape
 
 type RouteHandler = (req: Request, res: Response, next: jest.Mock) => Promise<void> | void;
 
+const nodeStream = require('stream');
+const pipeline: jest.SpyInstance<void, unknown[]> = jest
+  .spyOn(nodeStream, 'pipeline')
+  .mockImplementation(() => undefined);
+
 const api = pcsApi as unknown as Record<string, jest.Mock> & {
   PaperScanRefusedError: new (errors: string[], status: number) => Error;
 };
@@ -141,7 +146,13 @@ describe('paperClaimRoutes', () => {
     '/:scanId/confirmation',
     '/:scanId/cancel',
   ])('registers GET %s behind sign in', path => {
-    expect(app.get).toHaveBeenCalledWith(`${base}${path}`, oidcMiddleware, expect.any(Function), expect.any(Function));
+    expect(app.get).toHaveBeenCalledWith(
+      `${base}${path}`,
+      oidcMiddleware,
+      expect.any(Function),
+      expect.any(Function),
+      expect.any(Function)
+    );
   });
 
   it('keeps the pages to staff', () => {
@@ -284,8 +295,8 @@ describe('paperClaimRoutes', () => {
   });
 
   describe('scan', () => {
-    it('streams the PDF from pcs-api inline', async () => {
-      const stream = { on: jest.fn(), pipe: jest.fn() };
+    it('streams the PDF from pcs-api inline, ending the upstream stream if the browser goes', async () => {
+      const stream = {};
       api.getPaperScanDocument.mockResolvedValue({ stream, contentType: 'application/pdf', contentLength: '99' });
 
       const { res } = await run('get', at('/scan.pdf'), request(session()));
@@ -293,7 +304,81 @@ describe('paperClaimRoutes', () => {
       expect(api.getPaperScanDocument).toHaveBeenCalledWith('token', SCAN);
       expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'application/pdf');
       expect(res.setHeader).toHaveBeenCalledWith('Content-Disposition', expect.stringContaining('inline'));
-      expect(stream.pipe).toHaveBeenCalledWith(res);
+      expect(pipeline).toHaveBeenCalledWith(stream, res, expect.any(Function));
+    });
+
+    it('answers a stream that fails before sending anything with a bad gateway error', async () => {
+      api.getPaperScanDocument.mockResolvedValue({ stream: {}, contentType: 'application/pdf' });
+      const { next } = await run('get', at('/scan.pdf'), request(session()));
+
+      (pipeline.mock.calls[0][2] as (error: Error) => void)(new Error('upstream'));
+
+      expect(next).toHaveBeenCalledWith(expect.objectContaining({ status: 502 }));
+    });
+
+    it('says nothing more once the PDF has started to be sent', async () => {
+      api.getPaperScanDocument.mockResolvedValue({ stream: {}, contentType: 'application/pdf' });
+      const res = Object.assign(response(), { headersSent: true });
+      const { next } = await run('get', at('/scan.pdf'), request(session()), res);
+
+      (pipeline.mock.calls[0][2] as (error: Error) => void)(new Error('browser went'));
+
+      expect(next).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('scan ids', () => {
+    it.each([
+      ['get', '/:scanId/reading'],
+      ['get', '/:scanId/review'],
+      ['post', '/:scanId/check'],
+      ['post', '/:scanId/review'],
+    ] as const)('answers %s %s with an id that is not a UUID as not found before calling anything', (method, page) => {
+      const call = (app[method] as jest.Mock).mock.calls.find(([routePath]) => routePath === `${base}${page}`);
+      const guard = call[3] as RouteHandler;
+      const res = response();
+      const next = jest.fn();
+
+      guard(request(session(), {}, { params: { scanId: '../cases' } }), res as unknown as Response, next);
+
+      expect(res.status).toHaveBeenCalledWith(404);
+      expect(next).not.toHaveBeenCalled();
+      expect(createCaseFromPaper).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('session tidy-up', () => {
+    it('forgets the reading start once the scan has been read', async () => {
+      const sessionData = session({ paperClaimReadingStartedAt: { [SCAN]: Date.now() - 5000 } });
+
+      await run('get', at('/reading'), request(sessionData));
+
+      expect(sessionData.paperClaimReadingStartedAt).not.toHaveProperty(SCAN);
+    });
+
+    it('forgets the draft and the reading start when the case is confirmed', async () => {
+      api.getPaperScan.mockResolvedValue({ scanId: SCAN, status: 'CASE_CREATED', caseReference: '1797509120257899' });
+      const sessionData = session({
+        paperClaimReview: { [SCAN]: { form: {}, checked: [] } },
+        paperClaimReadingStartedAt: { [SCAN]: 1 },
+      });
+
+      await run('get', at('/confirmation'), request(sessionData));
+
+      expect(sessionData.paperClaimReview).not.toHaveProperty(SCAN);
+      expect(sessionData.paperClaimReadingStartedAt).not.toHaveProperty(SCAN);
+    });
+
+    it('drops abandoned drafts when a new upload is started', async () => {
+      const sessionData = session({
+        paperClaimReview: { [SCAN]: { form: {}, checked: [] } },
+        paperClaimReadingStartedAt: { [SCAN]: 1 },
+      });
+
+      await run('get', `${base}/upload`, request(sessionData));
+
+      expect(sessionData.paperClaimReview).toBeUndefined();
+      expect(sessionData.paperClaimReadingStartedAt).toBeUndefined();
     });
   });
 

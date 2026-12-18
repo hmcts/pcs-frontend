@@ -2,6 +2,7 @@ import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 
 import {
   answerPathForName,
+  claimantOptionsFor,
   fieldsForPath,
   isConfirmable,
   pathsRelated,
@@ -20,6 +21,7 @@ interface ClientData {
   pages: ScanPage[];
   fields: ScanField[];
   divisors: PaperClaimReviewStart['options']['dailyRentDivisors'];
+  claimantTypes: PaperClaimReviewStart['options']['claimantTypes'];
 }
 
 function readData(): ClientData | undefined {
@@ -64,12 +66,32 @@ function renumberDefendants(container: HTMLElement): void {
   });
 }
 
+/** Offers the claimant types of the chosen country, keeping the chosen type if it still applies. */
+export function repopulateClaimantTypes(form: HTMLFormElement, claimantTypes: ClientData['claimantTypes']): void {
+  const select = form.querySelector<HTMLSelectElement>('select[name="claimantType"]');
+  if (!select) {
+    return;
+  }
+  const chosen = select.value;
+  const placeholder = select.options[0];
+  const options = claimantOptionsFor(controlValue(form, 'legislativeCountry'), claimantTypes).map(option => {
+    const element = document.createElement('option');
+    element.value = option.value;
+    element.textContent = option.label;
+    return element;
+  });
+  select.replaceChildren(...(placeholder?.value === '' ? [placeholder] : []), ...options);
+  select.value = options.some(option => option.value === chosen) ? chosen : '';
+}
+
 class ScanViewer {
   private doc?: PDFDocumentProxy;
   private pageNumber = 1;
   private zoomIndex = ZOOM_STEPS.indexOf(1);
   private activeField?: string;
   private renderTask?: RenderTask;
+  private generation = 0;
+  private queue: Promise<void> = Promise.resolve();
   private ready: Promise<void>;
 
   private readonly stage: HTMLElement;
@@ -168,12 +190,22 @@ class ScanViewer {
     this.stage.scrollTo({ top: Math.max(0, top - this.stage.clientHeight / 3) });
   }
 
-  private async render(): Promise<void> {
-    if (!this.doc) {
+  /** Renders one at a time, so that of two quick requests only the last is drawn, with its overlay and zoom label. */
+  private render(): Promise<void> {
+    const generation = ++this.generation;
+    this.renderTask?.cancel();
+    this.queue = this.queue.then(() => this.draw(generation)).catch(() => undefined);
+    return this.queue;
+  }
+
+  private async draw(generation: number): Promise<void> {
+    if (!this.doc || generation !== this.generation) {
       return;
     }
-    this.renderTask?.cancel();
     const page = await this.doc.getPage(this.pageNumber);
+    if (generation !== this.generation) {
+      return;
+    }
     const natural = page.getViewport({ scale: 1 });
     const available = Math.max(200, this.stage.clientWidth - 24);
     const scale = (available / natural.width) * ZOOM_STEPS[this.zoomIndex];
@@ -195,6 +227,9 @@ class ScanViewer {
     try {
       await this.renderTask.promise;
     } catch {
+      return;
+    }
+    if (generation !== this.generation) {
       return;
     }
 
@@ -336,6 +371,11 @@ export function initPaperClaimReview(): void {
   bindChecked(form, data);
   bindDailyCharge(form, data);
   bindDefendants(form);
+  form.addEventListener('change', event => {
+    if ((event.target as HTMLInputElement).name === 'legislativeCountry') {
+      repopulateClaimantTypes(form, data.claimantTypes);
+    }
+  });
 
   const viewer = new ScanViewer(viewerRoot, data);
 

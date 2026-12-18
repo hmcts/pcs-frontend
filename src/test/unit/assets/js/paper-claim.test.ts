@@ -54,6 +54,35 @@ describe('paper claim reading page', () => {
     expect(redirectToMock).toHaveBeenCalledWith('/paper-claim/x/review');
   });
 
+  it('stops and offers to start again when the scan is not found', async () => {
+    document.body.innerHTML = `<div id="paper-claim-reading" data-status-url="/s" data-next-url="/n" data-elapsed-ms="0">
+      <p data-reading-slow hidden></p><p data-reading-stalled hidden></p></div>`;
+    fetchMock.mockResolvedValue({ ok: false, status: 404 });
+
+    initPaperClaimReading();
+    await jest.advanceTimersByTimeAsync(2000);
+    await flush();
+    await jest.advanceTimersByTimeAsync(10000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(document.querySelector<HTMLElement>('[data-reading-stalled]')?.hidden).toBe(false);
+  });
+
+  it('stops after five failures in a row', async () => {
+    document.body.innerHTML = `<div id="paper-claim-reading" data-status-url="/s" data-next-url="/n" data-elapsed-ms="0">
+      <p data-reading-slow hidden></p><p data-reading-stalled hidden></p></div>`;
+    fetchMock.mockResolvedValue({ ok: false, status: 502 });
+
+    initPaperClaimReading();
+    for (let i = 0; i < 8; i++) {
+      await jest.advanceTimersByTimeAsync(2000);
+      await flush();
+    }
+
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(document.querySelector<HTMLElement>('[data-reading-stalled]')?.hidden).toBe(false);
+  });
+
   it('says it is taking longer than usual after a minute and keeps polling through errors', async () => {
     fetchMock.mockRejectedValue(new Error('offline'));
 
@@ -85,7 +114,11 @@ describe('paper claim upload page', () => {
   };
 
   it('uploads with the CSRF token and goes to the reading page', async () => {
-    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ next: '/paper-claim/x/reading' }) });
+    fetchMock.mockResolvedValue({
+      ok: true,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => ({ next: '/paper-claim/x/reading' }),
+    });
 
     await submit();
 
@@ -93,9 +126,34 @@ describe('paper claim upload page', () => {
     expect(redirectToMock).toHaveBeenCalledWith('/paper-claim/x/reading');
   });
 
+  it.each([
+    ['an HTML error page', { ok: false, headers: new Headers({ 'content-type': 'text/html' }), json: jest.fn() }],
+    ['a response with no content type', { ok: false, headers: new Headers(), json: jest.fn() }],
+  ])('shows the general message for %s without reading it as JSON', async (_name, response) => {
+    fetchMock.mockResolvedValue(response);
+
+    await submit();
+
+    expect(response.json).not.toHaveBeenCalled();
+    expect(document.querySelector('.govuk-error-summary__list')?.textContent).toBe(
+      'The scan could not be uploaded. Try again.'
+    );
+  });
+
+  it('shows the general message when the request itself fails', async () => {
+    fetchMock.mockRejectedValue(new TypeError('network'));
+
+    await submit();
+
+    expect(document.querySelector('.govuk-error-summary__list')?.textContent).toBe(
+      'The scan could not be uploaded. Try again.'
+    );
+  });
+
   it('shows the errors in an error summary and lets the caseworker try again', async () => {
     fetchMock.mockResolvedValue({
       ok: false,
+      headers: new Headers({ 'content-type': 'application/json; charset=utf-8' }),
       json: async () => ({ errors: ['The scanned paper claim must be a PDF'] }),
     });
 

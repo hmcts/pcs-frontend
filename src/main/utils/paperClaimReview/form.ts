@@ -67,7 +67,7 @@ const OTHER = 'OTHER';
 const ADD_DEFENDANT = 'add-defendant';
 const REMOVE_DEFENDANT = /^remove-defendant-(\d+)$/;
 
-const blankAddress = (): PaperClaimAddress => ({
+export const blankAddress = (): PaperClaimAddress => ({
   addressLine1: '',
   addressLine2: '',
   addressLine3: '',

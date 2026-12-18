@@ -1,4 +1,4 @@
-import type { ScanField, ScanPage, ScanRegion } from './types';
+import type { Option, PaperClaimReviewOptions, ScanField, ScanPage, ScanRegion } from './types';
 
 const ANSWER_ROOTS = [
   'propertyAddress',
@@ -69,4 +69,14 @@ export function checkedCount(
 ): { checked: number; total: number } {
   const confirmable = fields.filter(isConfirmable);
   return { checked: confirmable.filter(field => checked.includes(field.key)).length, total: confirmable.length };
+}
+
+/** The claimant types to offer for a country, or those of both countries, each once, while it is not chosen. */
+export function claimantOptionsFor(country: string, claimantTypes: PaperClaimReviewOptions['claimantTypes']): Option[] {
+  if (country === 'ENGLAND' || country === 'WALES') {
+    return claimantTypes[country];
+  }
+  return [...claimantTypes.ENGLAND, ...claimantTypes.WALES].filter(
+    (option, index, all) => all.findIndex(other => other.value === option.value) === index
+  );
 }
