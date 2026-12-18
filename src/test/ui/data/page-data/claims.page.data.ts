@@ -4,5 +4,6 @@ export const claims = {
   provideSomeDetailsLink: `provide some details to access it (opens in new tab)`,
   claimsMadeAgainstYouSubHeader: `Claims made against you`,
   noClaimsAgainstYouDynamicParagraph: `There are no claims against you.`,
+  noClaimsMadeDynamicParagraph: `You have not made any claims.`,
   viewClaimDynamicLink: `View claim`,
 };
