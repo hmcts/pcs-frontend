@@ -17,8 +17,8 @@
   "hintText": "Rhywfaint o destun awgrymog dewisol yma (deiliad lle)",
   "options": {
     "suspend": {
-      "label": "Ask the court to suspend (stop or delay) the eviction",
-      "hint": "You can ask the court to ‘suspend the eviction’. This means stopping or delaying the eviction."
+      "label": "Gwneud cais i atal (stopio neu ohirio) y troi allan",
+      "hint": "Gallwch ofyn i’r llys ’atal y troi allan’.  Mae hyn yn golygu atal neu ohirio’r troi allan."
     },
     "adjourn": {
       "label": "Gofyn i ohirio’r gwrandawiad (ei symud i amser neu ddyddiad diweddarach)",
