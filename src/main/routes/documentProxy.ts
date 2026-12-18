@@ -4,7 +4,7 @@ import { type AxiosError, isAxiosError } from 'axios';
 import { Application, Request, Response } from 'express';
 import multer from 'multer';
 
-import { HTTPError } from '../HttpError';
+import { HTTPError, UploadNotAskedError } from '../HttpError';
 import { oidcMiddleware } from '../middleware';
 import { findStep, getUserVariant } from '../steps';
 import { getUserToken } from '../steps/utils';
@@ -113,6 +113,7 @@ function getErrorTranslations(req: Request) {
     }),
     noFile: t('errors.documentUpload.noFileSelected'),
     uploadFailed: t('errors.documentUpload.uploadFailed'),
+    uploadNotAsked: t('errors.documentUpload.uploadNotAsked'),
     fileEmptyOrDamaged: t('errors.documentUpload.fileEmptyOrDamaged'),
     deleteFailed: t('errors.documentUpload.fileDeleteFailed'),
     documentNotFound: t('errors.documentUpload.documentUrlRequired'),
@@ -223,6 +224,9 @@ async function saveDraftWithNewDocument(req: Request, entry: CcdCollectionItem<C
   } catch (error) {
     if (error instanceof RedisLockTimeoutError) {
       await deleteOrphanedUpload('case lock timeout');
+    }
+    if (error instanceof UploadNotAskedError) {
+      await deleteOrphanedUpload('the page no longer applying');
     }
     throw error;
   }
@@ -469,6 +473,9 @@ export default function documentProxyRoutes(app: Application): void {
       } catch (error) {
         if (error instanceof HTTPError && error.status === 404) {
           return res.status(404).json({ error: { message: errors.documentNotFound } });
+        }
+        if (error instanceof UploadNotAskedError) {
+          return res.status(error.status).json({ error: { message: errors.uploadNotAsked } });
         }
         if (error instanceof HTTPError && error.status === 400 && error.message === DOCUMENT_TOTAL_SIZE_EXCEEDED) {
           return res.status(400).json({ error: { message: errors.totalTooLarge } });
