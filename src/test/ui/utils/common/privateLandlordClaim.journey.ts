@@ -518,8 +518,8 @@ export async function answerFinalQuestions(page: Page): Promise<void> {
 }
 
 /**
- * The equality questions are offered only when both PCQ flags are on and the PCQ service is up, which the flags cannot
- * say, so with both on either page may follow; with either off the language question must.
+ * The equality questions are offered only when cui-pcq-enabled is on and the PCQ service is up, which the flag cannot
+ * say, so with it on either page may follow; with it off the language question must.
  */
 async function skipEqualityQuestions(page: Page): Promise<void> {
   const equality = page.getByRole('heading', { level: 1, name: 'Equality and diversity questions' });
