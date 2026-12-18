@@ -13,6 +13,7 @@
       <div id="paper-claim-reading" data-status-url="{{ statusUrl }}" data-next-url="{{ nextUrl }}" data-elapsed-ms="{{ elapsedMs }}" data-slow-after-ms="{{ slowAfterMs }}">
         <p class="govuk-body">The claim details are being read from the scan. This usually takes under a minute.</p>
         <p class="govuk-body" data-reading-slow role="status"{% if not slow %} hidden{% endif %}>This is taking longer than usual. Keep this page open.</p>
+        <p class="govuk-body" data-reading-expired role="alert" hidden>The scan has expired. <a class="govuk-link" href="{{ uploadUrl }}">Upload it again</a>.</p>
         <p class="govuk-body" data-reading-stalled role="alert" hidden>The page could not check on the scan. <a class="govuk-link" href="{{ nextUrl }}">Try again</a>, or <a class="govuk-link" href="{{ uploadUrl }}">upload the scan again</a>.</p>
         <p class="govuk-body">This page updates by itself and opens the claim when it is ready.</p>
       </div>

@@ -285,6 +285,20 @@ describe('paperClaimRoutes', () => {
       expect(res.redirect).toHaveBeenCalledWith(at(`/${page}`));
     });
 
+    it('shows the expired page, with the way to upload again, rather than redirecting', async () => {
+      api.getPaperScan.mockResolvedValue({ scanId: SCAN, status: 'EXPIRED' });
+      const sessionData = session({ paperClaimReadingStartedAt: { [SCAN]: 1 } });
+
+      const { res } = await run('get', at('/reading'), request(sessionData));
+
+      expect(res.status).toHaveBeenCalledWith(410);
+      const [template, model] = res.render.mock.calls[0];
+      expect(template).toBe('paper-claim-review/expired');
+      expect(model).toMatchObject({ uploadUrl: `${base}/upload`, message: 'The scan has expired. Upload it again.' });
+      expect(res.redirect).not.toHaveBeenCalled();
+      expect(sessionData.paperClaimReadingStartedAt).not.toHaveProperty(SCAN);
+    });
+
     it('answers the poll with the status', async () => {
       const { res } = await run('get', at('/status'), request(session()));
 
@@ -442,6 +456,17 @@ describe('paperClaimRoutes', () => {
       expect(res.redirect).toHaveBeenCalledWith(at('/reading'));
     });
 
+    it('shows the expired page when the review is refused because the scan expired', async () => {
+      api.getPaperScanReview.mockRejectedValue(new Refused(['The scan has expired. Upload it again.'], 409));
+      api.getPaperScan.mockResolvedValue({ scanId: SCAN, status: 'EXPIRED' });
+
+      const { res } = await run('get', at('/review'), request(session()));
+
+      expect(res.status).toHaveBeenCalledWith(410);
+      expect(res.render.mock.calls[0][0]).toBe('paper-claim-review/expired');
+      expect(res.redirect).not.toHaveBeenCalled();
+    });
+
     it('treats any 409 as the scan having moved on', async () => {
       api.getPaperScanReview.mockRejectedValue(new HTTPError('Conflict', 409));
       api.getPaperScan.mockResolvedValue({ scanId: SCAN, status: 'EXTRACTION_SUBMITTED' });
@@ -473,6 +498,16 @@ describe('paperClaimRoutes', () => {
     });
 
     describe('continue', () => {
+      it('shows the expired page when pcs-api refuses the answers because the scan expired', async () => {
+        api.savePaperScanAnswers.mockRejectedValue(new Refused(['The scan has expired. Upload it again.'], 409));
+        api.getPaperScan.mockResolvedValue({ scanId: SCAN, status: 'EXPIRED' });
+
+        const { res } = await run('post', at('/review'), request(session(), validBody()));
+
+        expect(res.status).toHaveBeenCalledWith(410);
+        expect(res.render.mock.calls[0][0]).toBe('paper-claim-review/expired');
+      });
+
       it('goes to the confirmation when pcs-api says the case was already created', async () => {
         api.savePaperScanAnswers.mockRejectedValue(new Refused(['The case has already been created.'], 409));
         api.getPaperScan.mockResolvedValue({ scanId: SCAN, status: 'CASE_CREATED', caseReference: '1797509120257899' });
@@ -603,6 +638,26 @@ describe('paperClaimRoutes', () => {
         key: { text: 'Property address' },
         actions: { items: [{ href: `${at('/review')}#propertyAddress-addressLine1`, text: 'Change' }] },
       });
+    });
+
+    it('shows the expired page rather than check your answers', async () => {
+      api.getPaperScan.mockResolvedValue({ scanId: SCAN, status: 'EXPIRED' });
+
+      const { res } = await run('get', at('/check'), request(session()));
+
+      expect(res.status).toHaveBeenCalledWith(410);
+      expect(res.render.mock.calls[0][0]).toBe('paper-claim-review/expired');
+      expect(api.getPaperScanReview).not.toHaveBeenCalled();
+    });
+
+    it('shows the expired page when the case is refused because the scan expired', async () => {
+      createCaseFromPaper.mockRejectedValue(new CallbackRejectedError(['The scan has expired. Upload it again.'], 422));
+      api.getPaperScan.mockResolvedValue({ scanId: SCAN, status: 'EXPIRED' });
+
+      const { res } = await run('post', at('/check'), request(session(), { action: 'continue' }));
+
+      expect(res.status).toHaveBeenCalledWith(410);
+      expect(res.render.mock.calls[0][0]).toBe('paper-claim-review/expired');
     });
 
     it('sends the caseworker to the review when nothing is saved', async () => {

@@ -52,6 +52,7 @@ const PDF_MAGIC = '%PDF';
 
 const logger = Logger.getLogger('paperClaim');
 
+const SCAN_EXPIRED = 'The scan has expired. Upload it again.';
 const GROUNDS_CHANGED =
   'The grounds for possession have changed with your answers. Check the grounds below, then continue.';
 
@@ -150,11 +151,28 @@ function forgetStaleScans(req: Request): void {
   }
 }
 
-/** Sends the caseworker to the confirmation when the case has already been created for the scan, as another tab may have. */
-async function redirectIfCreated(req: Request, res: Response, scanId: string): Promise<boolean> {
+/** Says the scan has expired, with the way to upload it again. */
+function showExpired(req: Request, res: Response): void {
+  res.status(410).render('paper-claim-review/expired', {
+    ...pageModel(req),
+    uploadUrl: pageUrl('upload'),
+    message: SCAN_EXPIRED,
+  });
+}
+
+/**
+ * After a refusal, sends the caseworker where the scan has moved on to: the confirmation when the case has been
+ * created, as another tab may have, or the expired page. Returns false, leaving the original error to report, if not.
+ */
+async function showWhereScanMovedOn(req: Request, res: Response, scanId: string): Promise<boolean> {
   try {
-    if ((await getPaperScan(accessToken(req), scanId)).status === 'CASE_CREATED') {
+    const { status } = await getPaperScan(accessToken(req), scanId);
+    if (status === 'CASE_CREATED') {
       res.redirect(pageUrl('confirmation', scanId));
+      return true;
+    }
+    if (status === 'EXPIRED') {
+      showExpired(req, res);
       return true;
     }
   } catch {
@@ -170,6 +188,10 @@ async function loadReview(req: Request, res: Response, scanId: string): Promise<
   } catch (error) {
     if (error instanceof HTTPError && error.status === 409) {
       const state = await getPaperScan(accessToken(req), scanId);
+      if (state.status === 'EXPIRED') {
+        showExpired(req, res);
+        return undefined;
+      }
       res.redirect(pageUrl(state.status === 'CASE_CREATED' ? 'confirmation' : 'reading', scanId));
       return undefined;
     }
@@ -302,6 +324,10 @@ export default function paperClaimRoutes(app: Application): void {
     const scanId = scanIdOf(req);
     try {
       const state = await getPaperScan(accessToken(req), scanId);
+      if (state.status === 'EXPIRED') {
+        delete req.session.paperClaimReadingStartedAt?.[scanId];
+        return showExpired(req, res);
+      }
       if (
         state.status === 'CASE_CREATED' ||
         state.status === 'EXTRACTED' ||
@@ -412,7 +438,7 @@ export default function paperClaimRoutes(app: Application): void {
       };
       req.session.save(error => (error ? next(error) : res.redirect(pageUrl('check', scanId))));
     } catch (error) {
-      if (error instanceof HTTPError && error.status === 409 && (await redirectIfCreated(req, res, scanId))) {
+      if (error instanceof HTTPError && error.status === 409 && (await showWhereScanMovedOn(req, res, scanId))) {
         return;
       }
       fail(req, res, next, error);
@@ -425,6 +451,9 @@ export default function paperClaimRoutes(app: Application): void {
       const state = await getPaperScan(accessToken(req), scanId);
       if (state.status === 'CASE_CREATED') {
         return res.redirect(pageUrl('confirmation', scanId));
+      }
+      if (state.status === 'EXPIRED') {
+        return showExpired(req, res);
       }
       if (state.status !== 'ANSWERS_SAVED') {
         return res.redirect(pageUrl('review', scanId));
@@ -449,7 +478,7 @@ export default function paperClaimRoutes(app: Application): void {
     try {
       await ccdCaseService.createCaseFromPaper(accessToken(req), scanId);
     } catch (error) {
-      if (await redirectIfCreated(req, res, scanId)) {
+      if (await showWhereScanMovedOn(req, res, scanId)) {
         return;
       }
       if (error instanceof CallbackRejectedError) {

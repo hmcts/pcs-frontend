@@ -139,7 +139,13 @@ export interface PaperClaimReviewStart {
 }
 
 export type PaperScanStatus =
-  'AWAITING_EXTRACTION' | 'EXTRACTION_SUBMITTED' | 'EXTRACTED' | 'FAILED' | 'ANSWERS_SAVED' | 'CASE_CREATED';
+  | 'AWAITING_EXTRACTION'
+  | 'EXTRACTION_SUBMITTED'
+  | 'EXTRACTED'
+  | 'FAILED'
+  | 'ANSWERS_SAVED'
+  | 'CASE_CREATED'
+  | 'EXPIRED';
 
 export interface PaperScanState {
   scanId: string;

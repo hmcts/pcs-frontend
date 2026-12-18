@@ -52,6 +52,12 @@ describe('paperScanService', () => {
       );
     });
 
+    it('takes the existing scan id pcs-api returns, with a 200, when the same document is registered again', async () => {
+      mockHttp.post.mockResolvedValue({ status: 200, data: { scanId: SCAN } });
+
+      await expect(createPaperScan('token', document)).resolves.toBe(SCAN);
+    });
+
     it('fails with pcs-api sentences when it refuses', async () => {
       mockHttp.post.mockResolvedValue({ status: 400, data: { errors: ['No document'] } });
 

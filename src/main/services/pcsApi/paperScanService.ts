@@ -67,7 +67,7 @@ export async function createPaperScan(accessToken: string, document: PaperScanDo
     { document },
     { headers: headers(accessToken), validateStatus: notUnauthorised }
   );
-  if (response.status !== 201 || !response.data?.scanId) {
+  if ((response.status !== 201 && response.status !== 200) || !response.data?.scanId) {
     throw failure(response.status, response.data, 'create paper scan');
   }
   return response.data.scanId;

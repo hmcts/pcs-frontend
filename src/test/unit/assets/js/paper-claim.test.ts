@@ -68,6 +68,21 @@ describe('paper claim reading page', () => {
     expect(document.querySelector<HTMLElement>('[data-reading-stalled]')?.hidden).toBe(false);
   });
 
+  it('stops on an expired scan and offers to upload it again, without looping', async () => {
+    document.body.innerHTML = `<div id="paper-claim-reading" data-status-url="/s" data-next-url="/n" data-elapsed-ms="0" data-slow-after-ms="60000">
+      <p data-reading-slow hidden></p><p data-reading-expired hidden></p></div>`;
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ status: 'EXPIRED' }) });
+
+    initPaperClaimReading();
+    await jest.advanceTimersByTimeAsync(2000);
+    await flush();
+    await jest.advanceTimersByTimeAsync(10000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(redirectToMock).not.toHaveBeenCalled();
+    expect(document.querySelector<HTMLElement>('[data-reading-expired]')?.hidden).toBe(false);
+  });
+
   it('stops after five failures in a row', async () => {
     document.body.innerHTML = `<div id="paper-claim-reading" data-status-url="/s" data-next-url="/n" data-elapsed-ms="0" data-slow-after-ms="60000">
       <p data-reading-slow hidden></p><p data-reading-stalled hidden></p></div>`;

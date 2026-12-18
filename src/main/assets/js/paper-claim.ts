@@ -25,6 +25,8 @@ export function initPaperClaimReading(): void {
   const stalled = root.querySelector<HTMLElement>('[data-reading-stalled]');
   let failures = 0;
 
+  const expired = root.querySelector<HTMLElement>('[data-reading-expired]');
+
   const stop = (): void => {
     if (slow) {
       slow.hidden = true;
@@ -43,6 +45,15 @@ export function initPaperClaimReading(): void {
       if (response.ok) {
         failures = 0;
         const { status } = (await response.json()) as { status: string };
+        if (status === 'EXPIRED') {
+          if (slow) {
+            slow.hidden = true;
+          }
+          if (expired) {
+            expired.hidden = false;
+          }
+          return;
+        }
         if (FINISHED.includes(status)) {
           redirectTo(nextUrl);
           return;
