@@ -1,5 +1,6 @@
 import type { Application, Request, Response } from 'express';
 
+import { HTTPError } from '../HttpError';
 import { accessCodeRateLimit, markAccessCodeRejected } from '../middleware/accessCodeRateLimit';
 import { oidcMiddleware } from '../middleware/oidc';
 
@@ -161,7 +162,13 @@ export default function citizenCaseLinkRoutes(app: Application): void {
         return safeRedirect303(res, `/case/${caseId}/dashboard`, '/', ['/case']);
       }
 
-      if (result.error === 'not_found' || result.error === 'mismatch') {
+      // pcs-api's own attempt limit: show the same lockout page as ours and don't count it.
+      if (result.error === 'too_many_attempts') {
+        throw new HTTPError('Too many access code attempts', 429, result.retryAfter);
+      }
+
+      // 'unknown' is pcs-api failing or refusing the call, not a verdict on what the user entered.
+      if (result.error !== 'unknown') {
         markAccessCodeRejected(res);
       }
 
@@ -170,6 +177,9 @@ export default function citizenCaseLinkRoutes(app: Application): void {
       logger.warn(`Access code validation failed for case ${caseId}: ${result.error}`);
       return renderForm(res, { errors, claimNumber, accessCode });
     } catch (err) {
+      if (err instanceof HTTPError && err.status === 429) {
+        throw err;
+      }
       logger.error(`Failed to validate access code for case ${caseId}:`, err);
       errors.claimNumber = { text: errorText('claimNotFound') };
       return renderForm(res, { errors, claimNumber, accessCode });

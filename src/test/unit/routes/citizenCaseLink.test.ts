@@ -308,19 +308,24 @@ describe('citizenCaseLink routes', () => {
       expect(limiter).toBe(mockAccessCodeRateLimiter);
     });
 
-    it.each(['not_found', 'mismatch'])('counts an attempt pcs-api turns down as %s', async error => {
-      mockValidateAccessCode.mockResolvedValueOnce({ valid: false, error });
+    it.each(['not_found', 'expired', 'already_used', 'mismatch'])(
+      'counts an attempt pcs-api turns down as %s',
+      async error => {
+        mockValidateAccessCode.mockResolvedValueOnce({ valid: false, error });
 
-      const res = await post({ claimNumber: '1234567890123456', accessCode: 'ABCD12345678' });
+        const res = await post({ claimNumber: '1234567890123456', accessCode: 'ABCD12345678' });
 
-      expect(mockMarkAccessCodeRejected).toHaveBeenCalledWith(res);
-    });
+        expect(mockMarkAccessCodeRejected).toHaveBeenCalledWith(res);
+      }
+    );
 
-    it('does not count an attempt with an access code that has already been used', async () => {
-      mockValidateAccessCode.mockResolvedValueOnce({ valid: false, error: 'already_used' });
+    it('shows the lockout page, without counting the attempt, when pcs-api has reached its own limit', async () => {
+      mockValidateAccessCode.mockResolvedValueOnce({ valid: false, error: 'too_many_attempts', retryAfter: '600' });
 
-      await post({ claimNumber: '1234567890123456', accessCode: 'ABCD12345678' });
-
+      await expect(post({ claimNumber: '1234567890123456', accessCode: 'ABCD12345678' })).rejects.toMatchObject({
+        status: 429,
+        retryAfter: '600',
+      });
       expect(mockMarkAccessCodeRejected).not.toHaveBeenCalled();
     });
 
