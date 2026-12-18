@@ -844,7 +844,8 @@ export function isExcludedClaim(claim: CitizenPossessionClaim): boolean {
 /**
  * Whether the claim is for rent arrears, which asks for the rent arrears details and proof: the rent arrears ground of
  * an excluded or "Other" tenancy, or Yes to the rent arrears question. Grounds 10 and 11 chosen on the grounds list
- * without it do not make it one, as in the legal rep journey.
+ * without it do not make it one. This differs from the legal rep journey, whose routing
+ * (AssuredTenancyRentSectionRoutingPolicy) treats Grounds 8, 10 and 11 as rent arrears grounds.
  */
 export function claimsRentArrears(claim: CitizenPossessionClaim, grounds: CitizenGrounds = groundsOf(claim)): boolean {
   if (isOtherTenancyClaim(claim)) {
