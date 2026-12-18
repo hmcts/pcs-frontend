@@ -7,7 +7,7 @@
 #}
 {% macro fieldStatus(fields) %}
   {% for field in fields %}
-    <div class="pcs-field-status" data-field="{{ field.key }}">
+    <div class="pcs-field-status" data-field="{{ field.key }}"{% if field.followsFrequency %} data-follows-frequency{% endif %}>
       <p class="govuk-body-s pcs-field-status__line">
         {% if field.tagText %}<strong class="govuk-tag {{ field.tagClass }}">{{ field.tagText }}</strong>{% endif %}
         <span class="pcs-field-status__label">{{ field.label }}</span>

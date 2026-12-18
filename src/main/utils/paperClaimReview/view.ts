@@ -16,6 +16,7 @@ export interface FieldView {
   readAs: string | null;
   confirmable: boolean;
   checked: boolean;
+  followsFrequency: boolean;
 }
 
 export interface SelectItem {
@@ -29,6 +30,8 @@ export interface RadioItem {
   text: string;
   checked: boolean;
 }
+
+const DAILY_CHARGE_ANSWER = 'rent.dailyCharge';
 
 const ROWS: readonly { id: string; paths: readonly string[] }[] = [
   { id: 'propertyAddress', paths: ['propertyAddress'] },
@@ -68,12 +71,20 @@ function fieldView(field: ScanField, checked: readonly string[]): FieldView {
     readAs,
     confirmable: isConfirmable(field),
     checked: checked.includes(field.key),
+    followsFrequency: field.answers.includes(DAILY_CHARGE_ANSWER),
   };
 }
 
-/** The fields to show under each row of the form, by row id; those with no row come last under `other`. */
-function fieldsByRow(fields: readonly ScanField[], checked: readonly string[]): Record<string, FieldView[]> {
-  const byRow: Record<string, FieldView[]> = { other: [] };
+/**
+ * The fields to show under each row of the form, by row id; those with no row come last under `other`. The daily rate
+ * is shown with the daily charge input instead of the daily rate row while the rent is another frequency.
+ */
+function fieldsByRow(
+  fields: readonly ScanField[],
+  checked: readonly string[],
+  rentFrequency: string
+): Record<string, FieldView[]> {
+  const byRow: Record<string, FieldView[]> = { other: [], rentDailyCharge: [] };
   for (const row of ROWS) {
     byRow[row.id] = [];
   }
@@ -84,7 +95,11 @@ function fieldsByRow(fields: readonly ScanField[], checked: readonly string[]): 
       (best, candidate) => (matches(candidate) > (best ? matches(best) : 0) ? candidate : best),
       undefined
     );
-    byRow[row?.id ?? 'other'].push(fieldView(field, checked));
+    const rowId =
+      row?.id === 'dailyRate' && rentFrequency === 'OTHER' && field.answers.includes(DAILY_CHARGE_ANSWER)
+        ? 'rentDailyCharge'
+        : (row?.id ?? 'other');
+    byRow[rowId].push(fieldView(field, checked));
   }
   return byRow;
 }
@@ -132,12 +147,8 @@ export function reviewViewModel(
   const { options } = start;
   const country = form.legislativeCountry;
   const claimantOptions = claimantOptionsFor(country, options.claimantTypes);
-  const byRow = fieldsByRow(start.fields, checked);
-  const hiddenKeys = form.rentFrequency === 'OTHER' ? byRow.dailyRate.map(field => field.key) : [];
-  const counts = checkedCount(
-    start.fields.filter(field => !hiddenKeys.includes(field.key)),
-    checked
-  );
+  const byRow = fieldsByRow(start.fields, checked, form.rentFrequency);
+  const counts = checkedCount(start.fields, checked);
 
   return {
     answers: form,

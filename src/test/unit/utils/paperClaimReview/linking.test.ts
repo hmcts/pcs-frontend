@@ -71,6 +71,7 @@ describe('fieldsForPath and checkedCount', () => {
 describe('scan helpers', () => {
   it('labels pages with their form', () => {
     expect(pageLabel({ number: 9, form: 'N119', width: 1, height: 1, unit: 'inch' })).toBe('N119 9');
+    expect(pageLabel({ number: 3, form: 'OTHER', width: 1, height: 1, unit: 'inch' })).toBe('Page 3');
     expect(pageLabel({ number: 2, form: null, width: 1, height: 1, unit: 'inch' })).toBe('Page 2');
   });
 

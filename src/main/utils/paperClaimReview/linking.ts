@@ -38,11 +38,7 @@ export function isConfirmable(field: ScanField): boolean {
 }
 
 export function pageLabel(page: ScanPage): string {
-  return page.form ? `${page.form} ${page.number}` : `Page ${page.number}`;
-}
-
-export function firstRegion(field: ScanField): ScanRegion | undefined {
-  return field.regions[0];
+  return page.form && page.form !== 'OTHER' ? `${page.form} ${page.number}` : `Page ${page.number}`;
 }
 
 export function polygonPoints(region: ScanRegion): string {

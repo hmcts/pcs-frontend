@@ -427,6 +427,15 @@ describe('paperClaimRoutes', () => {
       expect(res.redirect).toHaveBeenCalledWith(at('/reading'));
     });
 
+    it('treats any 409 as the scan having moved on', async () => {
+      api.getPaperScanReview.mockRejectedValue(new HTTPError('Conflict', 409));
+      api.getPaperScan.mockResolvedValue({ scanId: SCAN, status: 'EXTRACTION_SUBMITTED' });
+
+      const { res } = await run('get', at('/review'), request(session()));
+
+      expect(res.redirect).toHaveBeenCalledWith(at('/reading'));
+    });
+
     it('goes to the confirmation once the case is created', async () => {
       api.getPaperScanReview.mockRejectedValue(new Refused(['Already created.'], 409));
       api.getPaperScan.mockResolvedValue({ scanId: SCAN, status: 'CASE_CREATED', caseReference: '1797509120257899' });
@@ -586,6 +595,21 @@ describe('paperClaimRoutes', () => {
 
       expect(res.redirect).toHaveBeenCalledWith(at('/confirmation'));
       expect(res.render).not.toHaveBeenCalled();
+    });
+
+    it('still shows the reasons the case was refused when the answers cannot be listed', async () => {
+      createCaseFromPaper.mockRejectedValue(
+        new CallbackRejectedError(['The postcode is not in England or Wales.'], 422)
+      );
+      api.getPaperScanReview.mockRejectedValue(new HTTPError('boom', 502));
+
+      const { res, next } = await run('post', at('/check'), request(session(), { action: 'continue' }));
+
+      expect(next).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(422);
+      const model = res.render.mock.calls[0][1];
+      expect(model.errorSummary.errorList[0].text).toBe('The postcode is not in England or Wales.');
+      expect(model.answerRows).toEqual([]);
     });
 
     it('passes on other failures', async () => {

@@ -10,6 +10,7 @@ import { PAPER_CLAIM_ROUTE } from '../constants/caseRoutes';
 import { oidcMiddleware } from '../middleware';
 import { isStaffUser } from '../steps/utils';
 
+import { Logger } from '@modules/logger';
 import { ccdCaseService } from '@services/ccdCaseService';
 import { uploadDocument } from '@services/cdamService';
 import {
@@ -46,6 +47,8 @@ export const READING_SLOW_AFTER_MS = 60_000;
 export const STALE_SCAN_AGE_MS = 4 * 60 * 60 * 1000;
 const READING_REFRESH_SECONDS = 5;
 const PDF_MAGIC = '%PDF';
+
+const logger = Logger.getLogger('paperClaim');
 
 const PAGES = {
   upload: '/upload',
@@ -153,7 +156,7 @@ async function loadReview(req: Request, res: Response, scanId: string): Promise<
   try {
     return await getPaperScanReview(accessToken(req), scanId);
   } catch (error) {
-    if (error instanceof PaperScanRefusedError && error.status === 409) {
+    if (error instanceof HTTPError && error.status === 409) {
       const state = await getPaperScan(accessToken(req), scanId);
       res.redirect(pageUrl(state.status === 'CASE_CREATED' ? 'confirmation' : 'reading', scanId));
       return undefined;
@@ -205,7 +208,7 @@ const uploadErrors = {
   none: 'Select the scanned paper claim',
   notPdf: 'The scanned paper claim must be a PDF',
   tooBig: `The scanned paper claim must be smaller than ${MAX_SCAN_BYTES / 1024 / 1024}MB`,
-  failed: 'The scan could not be uploaded. Try again.',
+  noAccess: 'You do not have access to create cases from paper. Ask your team leader for access.',
 } as const;
 
 export default function paperClaimRoutes(app: Application): void {
@@ -253,6 +256,9 @@ export default function paperClaimRoutes(app: Application): void {
         if (error instanceof PaperScanRefusedError) {
           return void res.status(error.status).json({ errors: error.errors });
         }
+        if (error instanceof HTTPError && error.status === 403) {
+          return void res.status(403).json({ errors: [uploadErrors.noAccess] });
+        }
         next(error);
       }
     }
@@ -285,6 +291,7 @@ export default function paperClaimRoutes(app: Application): void {
               uploadUrl: pageUrl('upload'),
               elapsedMs,
               slow: elapsedMs >= READING_SLOW_AFTER_MS,
+              slowAfterMs: READING_SLOW_AFTER_MS,
               refreshSeconds: READING_REFRESH_SECONDS,
             })
       );
@@ -409,7 +416,10 @@ export default function paperClaimRoutes(app: Application): void {
           const start = await getPaperScanReview(accessToken(req), scanId);
           answerRowsForPage = answerRows(scanId, summaryRows(start.answers, start.options));
         } catch (reviewError) {
-          return fail(req, res, next, reviewError);
+          logger.error('Could not list the answers beside the refusal to create the case', {
+            scanId,
+            error: reviewError instanceof Error ? reviewError.message : String(reviewError),
+          });
         }
         return fail(req, res, next, error, 'check-your-answers', { answerRows: answerRowsForPage });
       }

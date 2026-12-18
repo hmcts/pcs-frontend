@@ -46,6 +46,21 @@ export function applyConditions(form: HTMLFormElement): void {
   });
 }
 
+/** Shows the daily rate's status and Confirm with the daily charge input for another frequency, and with the daily rate otherwise. */
+export function placeFrequencyStatuses(form: HTMLFormElement): void {
+  const slot = form.querySelector<HTMLElement>(
+    `[data-status-slot="${controlValue(form, 'rent-frequency') === 'OTHER' ? 'other' : 'fixed'}"]`
+  );
+  if (!slot) {
+    return;
+  }
+  form.querySelectorAll<HTMLElement>('[data-follows-frequency]').forEach(status => {
+    if (status.parentElement !== slot) {
+      slot.append(status);
+    }
+  });
+}
+
 function renumberDefendants(container: HTMLElement): void {
   container.querySelectorAll<HTMLElement>('[data-defendant]').forEach((group, index) => {
     const elements = [group, ...Array.from(group.querySelectorAll<HTMLElement>('*'))];
@@ -371,9 +386,13 @@ export function initPaperClaimReview(): void {
     return;
   }
 
-  applyConditions(form);
-  form.addEventListener('change', () => applyConditions(form));
-  form.addEventListener('input', () => applyConditions(form));
+  const refresh = (): void => {
+    placeFrequencyStatuses(form);
+    applyConditions(form);
+  };
+  refresh();
+  form.addEventListener('change', refresh);
+  form.addEventListener('input', refresh);
   bindChecked(form, data);
   bindDailyCharge(form, data);
   bindDefendants(form);

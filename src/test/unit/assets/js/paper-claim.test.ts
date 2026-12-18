@@ -21,7 +21,7 @@ describe('paper claim reading page', () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     global.fetch = fetchMock;
-    document.body.innerHTML = `<div id="paper-claim-reading" data-status-url="/paper-claim/x/status" data-next-url="/paper-claim/x/review" data-elapsed-ms="59000">
+    document.body.innerHTML = `<div id="paper-claim-reading" data-status-url="/paper-claim/x/status" data-next-url="/paper-claim/x/review" data-elapsed-ms="59000" data-slow-after-ms="60000">
       <p data-reading-slow hidden>Taking longer</p></div>`;
   });
 
@@ -55,7 +55,7 @@ describe('paper claim reading page', () => {
   });
 
   it('stops and offers to start again when the scan is not found', async () => {
-    document.body.innerHTML = `<div id="paper-claim-reading" data-status-url="/s" data-next-url="/n" data-elapsed-ms="0">
+    document.body.innerHTML = `<div id="paper-claim-reading" data-status-url="/s" data-next-url="/n" data-elapsed-ms="0" data-slow-after-ms="60000">
       <p data-reading-slow hidden></p><p data-reading-stalled hidden></p></div>`;
     fetchMock.mockResolvedValue({ ok: false, status: 404 });
 
@@ -69,7 +69,7 @@ describe('paper claim reading page', () => {
   });
 
   it('stops after five failures in a row', async () => {
-    document.body.innerHTML = `<div id="paper-claim-reading" data-status-url="/s" data-next-url="/n" data-elapsed-ms="0">
+    document.body.innerHTML = `<div id="paper-claim-reading" data-status-url="/s" data-next-url="/n" data-elapsed-ms="0" data-slow-after-ms="60000">
       <p data-reading-slow hidden></p><p data-reading-stalled hidden></p></div>`;
     fetchMock.mockResolvedValue({ ok: false, status: 502 });
 

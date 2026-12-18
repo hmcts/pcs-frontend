@@ -1,7 +1,6 @@
 import { redirectTo } from './navigate';
 
 const POLL_MS = 2000;
-const SLOW_AFTER_MS = 60_000;
 const MAX_FAILURES_IN_A_ROW = 5;
 const UPLOAD_FAILED = 'The scan could not be uploaded. Try again.';
 class UploadRefused extends Error {
@@ -19,6 +18,7 @@ export function initPaperClaimReading(): void {
     return;
   }
   const { statusUrl, nextUrl } = root.dataset;
+  const slowAfterMs = Number(root.dataset.slowAfterMs);
   const startedAt = Date.now() - Number(root.dataset.elapsedMs ?? 0);
   const slow = root.querySelector<HTMLElement>('[data-reading-slow]');
 
@@ -56,7 +56,7 @@ export function initPaperClaimReading(): void {
     if (failures >= MAX_FAILURES_IN_A_ROW) {
       return stop();
     }
-    if (slow && Date.now() - startedAt >= SLOW_AFTER_MS) {
+    if (slow && Date.now() - startedAt >= slowAfterMs) {
       slow.hidden = false;
     }
     window.setTimeout(() => void poll(), POLL_MS);

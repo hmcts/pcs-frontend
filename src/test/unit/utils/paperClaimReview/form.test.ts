@@ -305,13 +305,19 @@ describe('reviewViewModel', () => {
     expect(model.documentUrl).toBe(`/paper-claim/${fixture.scanId}/scan.pdf`);
   });
 
-  it('does not count the daily rent field when the rent is another frequency, which hides it', () => {
+  it('shows the daily rate with the daily charge input for another rent frequency, and counts it either way', () => {
     const form = formFromAnswers(fixture.answers);
+
+    const fixed = reviewViewModel(fixture, form, []) as ViewModel;
     form.rentFrequency = 'OTHER';
+    const other = reviewViewModel(fixture, form, []) as ViewModel;
 
-    const model = reviewViewModel(fixture, form, []) as ViewModel;
-
-    expect(model.confirmableCount).toBe(8);
+    expect(fixed.fieldsByRow.dailyRate.map(f => f.key)).toEqual(['DAILY_RENT']);
+    expect(fixed.fieldsByRow.rentDailyCharge).toEqual([]);
+    expect(other.fieldsByRow.dailyRate).toEqual([]);
+    expect(other.fieldsByRow.rentDailyCharge.map(f => f.key)).toEqual(['DAILY_RENT']);
+    expect(fixed.confirmableCount).toBe(9);
+    expect(other.confirmableCount).toBe(9);
   });
 
   it('gives the client what it needs to link the form to the scan', () => {

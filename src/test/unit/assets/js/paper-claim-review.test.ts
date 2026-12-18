@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 
-import { repopulateClaimantTypes } from '../../../../main/assets/js/paper-claim-review';
+import { placeFrequencyStatuses, repopulateClaimantTypes } from '../../../../main/assets/js/paper-claim-review';
 
 const claimantTypes = {
   ENGLAND: [
@@ -124,5 +124,29 @@ describe('scan viewer renders', () => {
     expect(state.overlapped).toBe(false);
     expect(state.drawn).toHaveLength(1);
     expect(document.querySelector('[data-scan-zoom-level]')?.textContent).toBe('150%');
+  });
+});
+
+describe('placeFrequencyStatuses', () => {
+  const setUpStatuses = (frequency: string): HTMLFormElement => {
+    document.body.innerHTML = `<form>
+      <input type="radio" name="rent-frequency" value="MONTHLY"${frequency === 'MONTHLY' ? ' checked' : ''}>
+      <input type="radio" name="rent-frequency" value="OTHER"${frequency === 'OTHER' ? ' checked' : ''}>
+      <div data-status-slot="other"></div>
+      <div data-status-slot="fixed"><div data-follows-frequency data-field="DAILY_RENT"></div></div></form>`;
+    return document.querySelector('form')!;
+  };
+  const slotOf = (form: HTMLFormElement): string | undefined =>
+    form.querySelector<HTMLElement>('[data-follows-frequency]')?.parentElement?.dataset.statusSlot;
+
+  it('moves the daily rate status to the daily charge input for another frequency and back', () => {
+    const form = setUpStatuses('OTHER');
+
+    placeFrequencyStatuses(form);
+    expect(slotOf(form)).toBe('other');
+
+    form.querySelector<HTMLInputElement>('input[value="MONTHLY"]')!.checked = true;
+    placeFrequencyStatuses(form);
+    expect(slotOf(form)).toBe('fixed');
   });
 });

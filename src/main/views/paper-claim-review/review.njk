@@ -48,7 +48,7 @@
     </section>
 
     <div class="pcs-review__form">
-      <form method="post" action="{{ formAction }}" novalidate id="paper-claim-review-details" data-divisors>
+      <form method="post" action="{{ formAction }}" novalidate id="paper-claim-review-details">
         {{ csrfProtection(csrfToken) }}
         <button type="submit" name="action" value="continue" class="govuk-visually-hidden" tabindex="-1" aria-hidden="true">Continue</button>
 
@@ -192,6 +192,7 @@
               prefix: { text: "£" }, classes: "govuk-input--width-10", inputmode: "decimal", autocomplete: "off",
               errorMessage: validationErrors["rent-dailyCharge"]
             }) }}
+            <div data-status-slot="other">{{ fieldStatus(fieldsByRow.rentDailyCharge) }}</div>
           </div>
           {{ fieldStatus(fieldsByRow.rentAmount) }}
         </div>
@@ -220,7 +221,7 @@
               errorMessage: validationErrors["dailyRate-amended"]
             }) }}
           </div>
-          {{ fieldStatus(fieldsByRow.dailyRate) }}
+          <div data-status-slot="fixed">{{ fieldStatus(fieldsByRow.dailyRate) }}</div>
         </div>
 
         <h2 class="govuk-heading-m">Total arrears</h2>
