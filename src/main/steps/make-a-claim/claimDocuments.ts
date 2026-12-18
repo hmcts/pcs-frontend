@@ -1,10 +1,10 @@
 import type { Request } from 'express';
 import { cloneDeep } from 'lodash';
 
-import { HTTPError } from '../../HttpError';
+import { HTTPError, UploadNotAskedError } from '../../HttpError';
 import { getUserToken } from '../utils/userRole';
 
-import { MAKE_A_CLAIM_EVENT_ID, readClaim, saveClaimDraftForCase } from './claimDraft';
+import { MAKE_A_CLAIM_EVENT_ID, normaliseClaim, readClaim, saveClaimDraftForCase } from './claimDraft';
 import { confirmationsAfterSave } from './sectionConfirmation';
 
 import type { DocumentStorage } from '@modules/documents/storage';
@@ -13,7 +13,7 @@ import type { CcdCollectionItem, CcdUploadedDocument } from '@services/ccdCase.i
 import { ccdCaseService } from '@services/ccdCaseService';
 import type { CitizenPossessionClaim, ClaimDocuments } from '@services/citizenPossessionClaim.interface';
 import { toCaseReference16 } from '@utils/caseReference';
-import { type UploadRestriction, bytesToMb } from '@utils/documentUploadValidation';
+import { EXTENSION_MIME_TYPES, type UploadRestriction, bytesToMb } from '@utils/documentUploadValidation';
 
 async function freshClaim(req: Request): Promise<{ caseId: string; claim: CitizenPossessionClaim }> {
   const caseId = toCaseReference16(req.params.caseReference);
@@ -34,6 +34,32 @@ function toUploadedDocuments(documents: ClaimDocuments | undefined): UploadedDoc
 /** Uploaded documents as the claim keeps them: CCD `Document` items. */
 function toClaimDocuments(documents: UploadedDocuments): ClaimDocuments {
   return documents.map(item => ({ id: item.id ?? null, value: item.value.document })) as ClaimDocuments;
+}
+
+/** A stand-in document, used only to ask whether the claim would keep documents where an upload page puts them. */
+const PROBE_DOCUMENTS: ClaimDocuments = [
+  { value: { document_url: 'probe', document_binary_url: 'probe', document_filename: 'probe' } },
+];
+
+/**
+ * Whether an upload page still applies to the claim: whether a document put where the page keeps them would survive
+ * the clean-up every save goes through. It does not once an earlier answer makes the page unreachable, for example
+ * "No" to "Can you upload a copy of the notice?", which the save would then drop.
+ */
+export function uploadPageApplies(
+  claim: CitizenPossessionClaim,
+  get: (claim: CitizenPossessionClaim) => ClaimDocuments | undefined,
+  set: (claim: CitizenPossessionClaim, documents: ClaimDocuments) => void
+): boolean {
+  const probe = cloneDeep(claim);
+  set(probe, PROBE_DOCUMENTS);
+  return (get(normaliseClaim(probe))?.length ?? 0) > 0;
+}
+
+/** Whether saving these documents would add one the claim doesn't already hold, as an upload does and a delete doesn't. */
+function addsDocument(documents: UploadedDocuments, saved: ClaimDocuments | undefined): boolean {
+  const savedUrls = new Set((saved ?? []).map(item => item.value.document_url));
+  return documents.some(item => !savedUrls.has(item.value.document.document_url));
 }
 
 /**
@@ -58,6 +84,11 @@ export function claimDocumentStorage(
 
     async save(req: Request, documents: UploadedDocuments): Promise<void> {
       const { caseId, claim: saved } = await freshClaim(req);
+      if (addsDocument(documents, get(saved)) && !uploadPageApplies(saved, get, set)) {
+        // Saving would report the upload as done and then drop it: the page no longer applies to the claim.
+        // A delete adds nothing, so it always goes through, even when other files remain.
+        throw new UploadNotAskedError();
+      }
       const claim = cloneDeep(saved);
       set(claim, toClaimDocuments(documents));
       claim.confirmedSections = confirmationsAfterSave(saved, claim, stepName);
@@ -66,16 +97,22 @@ export function claimDocumentStorage(
   };
 }
 
-/** What every make-a-claim upload takes: the other formats the general allowlist accepts can carry macros. */
+/**
+ * Extensions on the document store's list that make a claim refuses:
+ * - the binary Office formats (.doc, .xls, .ppt, their templates and the .xla and .ppa add-ins), which can carry
+ *   macros, unlike their OOXML counterparts
+ * - .xlsb, which dm-store refuses anyway: its MIME whitelist (DM_MULTIPART_WHITELIST) has no entry for its type
+ */
+const REFUSED_EXTENSIONS = new Set(['.doc', '.dot', '.xls', '.xlt', '.xla', '.xlsb', '.ppt', '.pot', '.pps', '.ppa']);
+
+/**
+ * What every make-a-claim upload takes: the document store's allowlist, derived from the shared extension-to-MIME
+ * map so the two cannot drift, less the refused extensions, at 20MB a file.
+ */
 export const MAKE_A_CLAIM_UPLOAD: UploadRestriction = {
-  types: [
-    { extension: '.pdf', mimeType: 'application/pdf' },
-    {
-      extension: '.docx',
-      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    },
-    { extension: '.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
-  ],
+  types: Object.entries(EXTENSION_MIME_TYPES)
+    .filter(([extension]) => !REFUSED_EXTENSIONS.has(extension))
+    .map(([extension, mimeType]) => ({ extension, mimeType })),
   maxBytes: 20 * 1024 * 1024,
   wrongTypeKey: 'errors.documentUpload.restrictedFileType',
   tooLargeKey: 'errors.documentUpload.restrictedFileTooLarge',

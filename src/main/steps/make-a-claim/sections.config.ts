@@ -3,13 +3,23 @@ import type { Request } from 'express';
 import { readClaim } from './claimDraft';
 
 import type { SectionConfig } from '@modules/steps/stepFlow.interface';
-import { claimsRentArrears } from '@services/citizenPossessionClaim.interface';
+import {
+  type CitizenPossessionClaim,
+  claimsRentArrears,
+  isWalesClaimData,
+} from '@services/citizenPossessionClaim.interface';
 
 export const MAKE_A_CLAIM_SECTION_GROUPS = [
   { id: 'yourClaim', titleKey: 'taskList.groups.yourClaim' },
   { id: 'provideEvidence', titleKey: 'taskList.groups.provideEvidence' },
   { id: 'reviewAndSubmit', titleKey: 'taskList.groups.reviewAndSubmit' },
 ] as const;
+
+/** Whether a section applies to the claim as saved, for the sections that do not always. */
+export const SECTION_APPLIES = {
+  rentArrears: (claim: CitizenPossessionClaim) => claimsRentArrears(claim),
+  walesDocuments: (claim: CitizenPossessionClaim) => isWalesClaimData(claim),
+} as const satisfies Partial<Record<keyof typeof SECTION_CYAS, (claim: CitizenPossessionClaim) => boolean>>;
 
 export const makeAClaimSections: readonly SectionConfig[] = [
   {
@@ -56,13 +66,12 @@ export const makeAClaimSections: readonly SectionConfig[] = [
       'occupation-contract-start-date',
       'occupation-contract-agreement',
       'upload-occupation-contract',
-      'mandatory-documents',
-      'epc-available',
-      'upload-epc',
-      'gas-safety-available',
-      'upload-gas-safety',
-      'eicr-available',
-      'upload-eicr',
+      'written-terms-served',
+      'written-terms-method',
+      'written-terms-available',
+      'upload-written-terms',
+      'rent-smart-wales',
+      'licensed-agent',
       'excluded-grounds-claim',
       'excluded-grounds',
       'excluded-reason',
@@ -84,8 +93,11 @@ export const makeAClaimSections: readonly SectionConfig[] = [
     steps: [
       'notice-details',
       'notice-served',
+      'notice-warning',
       'notice-type',
+      'wales-notice-type',
       'notice-method',
+      'arrears-at-notice',
       'notice-available',
       'upload-notice',
       'notice-cya',
@@ -101,7 +113,6 @@ export const makeAClaimSections: readonly SectionConfig[] = [
       'rent-frequency',
       'rent-payment-pattern',
       'current-arrears',
-      'arrears-at-notice',
       'money-judgment',
       'recovery-steps',
       'rent-summary',
@@ -115,9 +126,10 @@ export const makeAClaimSections: readonly SectionConfig[] = [
       'rent-statement-payment',
       'rent-statement-due',
       'rent-statement-remove-payment',
+      'delete-rent-statement',
       'arrears-cya',
     ],
-    isApplicable: async (req: Request) => claimsRentArrears(readClaim(req)),
+    isApplicable: async (req: Request) => SECTION_APPLIES.rentArrears(readClaim(req)),
   },
   {
     id: 'circumstances',
@@ -126,10 +138,38 @@ export const makeAClaimSections: readonly SectionConfig[] = [
     steps: ['circumstances', 'defendant-circumstances', 'claimant-circumstances', 'situation-cya'],
   },
   {
+    // Wales only, after the circumstances as the design orders it: deposit, HMO, then the mandatory documents
+    id: 'walesDocuments',
+    groupId: 'yourClaim',
+    titleKey: 'taskList.sections.walesDocuments',
+    steps: [
+      'deposit-received',
+      'deposit-protected',
+      'hmo',
+      'hmo-licence-available',
+      'upload-hmo-licence',
+      'mandatory-documents',
+      'epc-available',
+      'upload-epc',
+      'epc-served',
+      'epc-method',
+      'gas-safety-available',
+      'upload-gas-safety',
+      'gas-safety-served',
+      'gas-safety-method',
+      'eicr-available',
+      'upload-eicr',
+      'eicr-served',
+      'eicr-method',
+      'wales-documents-cya',
+    ],
+    isApplicable: async (req: Request) => SECTION_APPLIES.walesDocuments(readClaim(req)),
+  },
+  {
     id: 'uploadDocuments',
     groupId: 'provideEvidence',
     titleKey: 'taskList.sections.uploadDocuments',
-    steps: ['upload-other-documents'],
+    steps: ['upload-other-documents', 'uploaded-documents'],
   },
   {
     id: 'checkAndSubmit',
@@ -140,6 +180,8 @@ export const makeAClaimSections: readonly SectionConfig[] = [
       'other-reasons',
       'general-application',
       'your-support',
+      'delete-support-requests',
+      'your-support-not-changed',
       'equality-and-diversity',
       'language-used',
       'check-your-answers',
@@ -151,6 +193,7 @@ export const makeAClaimSections: readonly SectionConfig[] = [
       'notice',
       'rentArrears',
       'circumstances',
+      'walesDocuments',
       'uploadDocuments',
     ],
   },
@@ -164,6 +207,7 @@ export const SECTION_CYAS = {
   notice: 'notice-cya',
   rentArrears: 'arrears-cya',
   circumstances: 'situation-cya',
+  walesDocuments: 'wales-documents-cya',
 } as const satisfies Partial<Record<string, string>>;
 
 export type SectionCya = (typeof SECTION_CYAS)[keyof typeof SECTION_CYAS];

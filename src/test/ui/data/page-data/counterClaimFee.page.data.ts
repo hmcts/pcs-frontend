@@ -1,5 +1,7 @@
 export const counterClaimFee = {
   mainHeader: `Counterclaim fee`,
+  basedOnInformationParagraph: (fee: number | string) =>
+    `Based on the information provided, it will cost £${fee} to make your counterclaim.`,
   helpWithCourtFeesHeader: `Help with court fees`,
   youMayBeAbleParagraph: `You may be able to get help paying the fee if you (one or more of the following):`,
   areOnBenefitList: `are on certain benefits`,

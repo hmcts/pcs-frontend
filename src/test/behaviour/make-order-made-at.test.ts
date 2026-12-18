@@ -42,6 +42,73 @@ describe('make an order: choosing when it is made', () => {
   let app: TestApp;
   afterEach(() => app.close());
 
+  it('lists the orders already made at a hearing, warns when it is chosen, and still makes a further order there', async () => {
+    const issued = {
+      id: 'order-1',
+      orderType: 'OUTRIGHT_POSSESSION',
+      state: 'ISSUED',
+      on: '2026-12-03T10:15:00Z',
+      documentId: '6f1c2a4e-1d2b-4c3d-9e8f-0a1b2c3d4e5f',
+    };
+    const inReview = {
+      id: 'order-2',
+      orderType: 'FREE_FORM',
+      state: 'SUBMITTED_FOR_REVIEW',
+      on: '2026-12-05T09:00:00Z',
+    };
+    app = await bootApp({ hearings: [{ ...LATER_HEARING, orders: [issued, inReview] }] });
+    const page = await openPage((await app.get(PAGE)).text);
+
+    // Hearings with no order look as they did; this one lists its orders under it.
+    expect(document.querySelector('#made-at-2-item-hint')).toBeNull();
+    expect(
+      control('#made-at-3-item-hint')
+        .innerHTML.split('<br>')
+        .map(line => line.trim())
+    ).toEqual([
+      'Outright possession order issued on 3 December 2026',
+      'Free form order sent for review on 5 December 2026',
+    ]);
+    const warning = control('#conditional-made-at-3');
+    expect(warning.textContent).toContain(
+      '2 orders have already been made at this hearing. If you carry on, this will be a further order made at the same hearing.'
+    );
+    // Only an issued order has a document to open.
+    expect(
+      [...warning.querySelectorAll<HTMLAnchorElement>('a')].map(link => [link.textContent, link.getAttribute('href')])
+    ).toEqual([
+      [
+        'View the outright possession order issued on 3 December 2026 (opens in new tab)',
+        `/case/${CASE_REFERENCE}/view-documents/${issued.documentId}`,
+      ],
+    ]);
+
+    // The judge can still make a further order there.
+    check('made-at', '2');
+    recordAttendance();
+    expect((await app.post(PAGE, page.body('SAVE_DRAFT'))).status).toBe(302);
+    expect(submittedOrders().at(-1)?.hearing).toMatchObject({ id: 2 });
+  });
+
+  it('does not list the order the judge is changing among those already made at its hearing', async () => {
+    const returned = {
+      id: 'returned-1',
+      orderType: 'ADJOURNMENT',
+      state: 'RETURNED_TO_JUDGE',
+      on: '2026-12-03T10:15:00Z',
+    };
+    app = await bootApp({
+      order: { id: 'returned-1', queryFromCaseworker: 'Which hearing?' },
+      hearing: { id: 1, date: '2026-10-13T10:00:00', orders: [returned] },
+      hearings: [LATER_HEARING],
+    });
+    await openPage((await app.get(PAGE)).text);
+
+    expect(control('[name="made-at"][value="1"]').checked).toBe(true);
+    expect(document.querySelector('#made-at-2-item-hint')).toBeNull();
+    expect(document.querySelector('#conditional-made-at-2')).toBeNull();
+  });
+
   it('saves as box work without asking when the case has no hearings', async () => {
     app = await bootApp({ hearing: null, hearings: [] });
     const page = await openPage((await app.get(PAGE)).text);

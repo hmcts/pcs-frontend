@@ -7,6 +7,8 @@
   "languageToggle": "<a href=\"?lang=cy\" class=\"govuk-link language\">Cymraeg</a>",
   "logout": "Sign out",
   "navigationLabel": "Service navigation",
+  "menuButtonText": "Menu",
+  "footerContentLicence": "All content is available under the <a class=\"govuk-footer__link\" href=\"https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/\" rel=\"license\">Open Government Licence v3.0</a>, except where otherwise stated",
   "supportAndContactInformation": "Support and contact information",
   "contactUsForHelp": "Contact us for help",
   "contactUsForHelpText": "If you need help using this service, contact us.",
@@ -53,6 +55,7 @@
     "defaultInvalid": "Invalid format",
     "defaultMaxLength": "Must be {max} characters or less",
     "defaultSpecialCharacter": "{fieldName} must only include letters a to z, and special characters such as hyphens, spaces and apostrophes",
+    "defaultHtmlNotAllowed": "{fieldName} must not include HTML, such as <b>",
     "chooseOption": "Choose an option",
     "email": {
       "required": "Enter an email address",
@@ -77,13 +80,15 @@
     "documentUpload": {
       "wrongFileTypeDocStore": "The selected file must be a DOC/DOT/DOCX/DOTX, XLS/XLT/XLA/XLSX/XLTX/XLSB, PPT/POT/PPS/PPA/PPTX/POTX/PPSX, PDF, TXT/RTF/CSV, JPG/JPEG, PNG, BMP, TIF/TIFF",
       "fileTooLargeDocStore": "File you have uploaded is too big. Document files must be less than {{maxSize}}.",
-      "restrictedFileType": "The selected file must be a PDF, DOCX or XLSX",
+      "restrictedFileType": "The selected file must be a DOCX/DOTX, XLSX/XLTX, PPTX/POTX/PPSX, PDF, TXT/RTF/CSV, JPG/JPEG, PNG, BMP, TIF/TIFF",
+      "fileEmptyOrDamaged": "The selected file is empty or damaged. Check the file and upload it again.",
       "restrictedFileTooLarge": "The selected file must be smaller than {{maxSize}}",
       "fileTooLargeMedia": "File you have uploaded is too big. Image files must be smaller than {{maxSize}}.",
       "fileTotalTooLargeDocStore": "The selected files must be smaller than {{maxSize}}. Delete one or more files or reduce the file sizes.",
       "filenameTooLong": "The file name must be {{maxLength}} characters or fewer",
       "noFileSelected": "Select a file to upload",
       "uploadFailed": "The selected file could not be uploaded – try again",
+      "uploadNotAsked": "Your claim was changed in another tab or window. Go back and check your answer",
       "fileDeleteFailed": "The file could not be removed – try again",
       "documentUrlRequired": "Select a file to remove",
       "uploadSuccess": "{{filename}} has been uploaded",
@@ -223,5 +228,21 @@
     "oneFound": "1 address found",
     "manyFound": "{count} addresses found",
     "noneFound": "No addresses found"
+  },
+  "cookieBanner": {
+    "serviceName": "Possession Claims Service",
+    "title": "Cookies on {{serviceName}}",
+    "message": {
+      "base": "We use some essential cookies to make this service work. We’d also like to use analytics cookies so we can understand how you use the service and make improvements.",
+      "accept": "You’ve accepted analytics cookies.",
+      "reject": "You’ve rejected analytics cookies.",
+      "changeSettings": "You can <a class=\"govuk-link\" href=\"/cookies\">change your cookie settings</a> at any time."
+    },
+    "buttons": {
+      "accept": "Accept analytics cookies",
+      "reject": "Reject analytics cookies",
+      "viewCookies": "View cookies",
+      "hide": "Hide this message"
+    }
   }
 }

@@ -46,7 +46,7 @@ export function normalizeValueData(value: unknown): string {
 
 // Removes a trailing "(optional)" suffix while keeping any ending question mark.
 export function stripOptionalSuffix(question: string): string {
-  return question.replace(/\s*\(optional\)(\?)?\s*$/i, '$1').trim();
+  return question.replace(/\s*\((?:optional|dewisol)\)(\?)?\s*$/i, '$1').trim();
 }
 
 // Removes bracketed helper text when it appears at the end of a label.

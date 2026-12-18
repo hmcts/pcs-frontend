@@ -1,0 +1,14 @@
+{
+  "pageTitle": "cyCan you upload a copy of the written terms of the occupation contract?",
+  "question": "cyCan you upload a copy of the written terms of the occupation contract?",
+  "labels": {
+    "noWrittenTermsReason": "cyTell us why you do not have a copy"
+  },
+  "errors": {
+    "writtenTermsAvailable": "cySelect whether you can upload a copy of the written terms",
+    "noWrittenTermsReason": "cyTell us why you do not have a copy of the written terms"
+  },
+  "fieldNames": {
+    "noWrittenTermsReason": "cyYour reason for not having a copy of the written terms"
+  }
+}

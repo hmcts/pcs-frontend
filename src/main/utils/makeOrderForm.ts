@@ -21,6 +21,7 @@ import {
 } from '@utils/makeOrderValidation';
 import type {
   FormData,
+  MadeOrder,
   OrderApplication,
   OrderCaseBundle,
   OrderCaseContext,
@@ -322,19 +323,98 @@ export function madeAt(start: OrderStart, hearing: OrderHearing | null): OrderSt
   return { ...start, hearing, otherHearings: hearingChoices(start).filter(choice => choice !== hearing) };
 }
 
+/** What each kind of order is called where the page lists the orders already made at a hearing. */
+const MADE_ORDER_NAMES: Record<string, string> = {
+  OUTRIGHT_POSSESSION: 'Outright possession order',
+  SUSPENDED_POSSESSION: 'Suspended possession order',
+  ADJOURNMENT: 'Adjournment order',
+  STRIKE_OUT_DISMISSAL: 'Strike out or dismissal order',
+  FREE_FORM: 'Free form order',
+  NO_ORDER_ON_CLAIM: 'Order on applications',
+};
+
+/** Where a made order is, as the page says it. */
+const MADE_ORDER_STATES: Record<MadeOrder['state'], string> = {
+  SUBMITTED_FOR_REVIEW: 'sent for review',
+  RETURNED_TO_JUDGE: 'returned to its judge',
+  ISSUED: 'issued',
+};
+
+/** A made order as the page names it, such as "Outright possession order issued on 3 December 2026". */
+function madeOrderText(order: MadeOrder): string {
+  const name = MADE_ORDER_NAMES[order.orderType ?? ''] ?? 'Order';
+  return `${name} ${MADE_ORDER_STATES[order.state]} on ${displayDate(order.on)}`;
+}
+
+/** The case's last issued order as the order pages link it: "Adjournment order issued on 17 November 2026". */
+export function lastOrderModel(
+  order: MadeOrder | null | undefined,
+  caseReference: number
+): { href: string; text: string } | undefined {
+  return order?.documentId
+    ? {
+        href: `/case/${caseReference}/view-documents/${encodeURIComponent(order.documentId)}`,
+        text: madeOrderText(order),
+      }
+    : undefined;
+}
+
+/** The orders already made at the hearing, other than the one the judge is changing, earliest first. */
+function ordersMadeAt(start: OrderStart, hearingId: number): MadeOrder[] {
+  return (start.caseContext.hearings.find(hearing => hearing.id === hearingId)?.orders ?? []).filter(
+    order => order.id !== start.order.id
+  );
+}
+
+/**
+ * Under a hearing that already has orders: a warning, shown when the judge chooses it, that this one is a further
+ * order there, with a link to each issued order's document.
+ */
+function furtherOrderHtml(orders: MadeOrder[], caseReference: number): string {
+  const warning =
+    orders.length === 1
+      ? 'An order has already been made at this hearing.'
+      : `${orders.length} orders have already been made at this hearing.`;
+  const links = orders
+    .filter(order => order.documentId)
+    .map(
+      order =>
+        `<li><a class="govuk-link" href="/case/${caseReference}/view-documents/${encodeURIComponent(
+          order.documentId!
+        )}" target="_blank" rel="noopener noreferrer">View the ${escapeHtml(
+          madeOrderText(order).replace(/^\w/, first => first.toLowerCase())
+        )} (opens in new tab)</a></li>`
+    )
+    .join('');
+  return (
+    '<div class="govuk-warning-text govuk-!-margin-bottom-2"><span class="govuk-warning-text__icon" aria-hidden="true">!</span>' +
+    '<strong class="govuk-warning-text__text"><span class="govuk-visually-hidden">Warning</span>' +
+    `${warning} If you carry on, this will be a further order made at the same hearing.</strong></div>` +
+    (links ? `<ul class="govuk-list">${links}</ul>` : '')
+  );
+}
+
 /**
  * The judge's choice of when the order is made: without a hearing, or at one of the case's hearings, whatever task or
- * link brought them to it, with the one the order is now made at chosen.
+ * link brought them to it, with the one the order is now made at chosen. A hearing that already has orders lists
+ * them, and warns when chosen that this one is a further order there.
  */
 export function madeAtModel(start: OrderStart): Record<string, unknown> {
   const current = madeAtValue(start.hearing);
   return {
     madeAtItems: [
       { value: WITHOUT_HEARING, text: 'Without a hearing (box work)' },
-      ...hearingChoices(start).map(option => ({
-        value: String(option.id),
-        text: `At the hearing on ${hearingTime(option.date)}`,
-      })),
+      ...hearingChoices(start).map(option => {
+        const made = ordersMadeAt(start, option.id);
+        return {
+          value: String(option.id),
+          text: `At the hearing on ${hearingTime(option.date)}`,
+          ...(made.length && {
+            hint: { html: made.map(order => escapeHtml(madeOrderText(order))).join('<br>') },
+            conditional: { html: furtherOrderHtml(made, start.caseContext.caseReference) },
+          }),
+        };
+      }),
     ].map(item => ({ ...item, checked: item.value === current })),
   };
 }
@@ -480,6 +560,11 @@ export function orderFormModel(start: OrderStart, submission?: OrderFormSubmissi
     : hearing
       ? DEFAULT_ORDER_TYPE
       : WITHOUT_HEARING_ORDER_TYPE;
+  const withoutHearingNotice = !applications.length
+    ? 'own-initiative'
+    : applications.every(({ enforcementSuspension }) => enforcementSuspension)
+      ? 'none'
+      : 'without-notice';
   return {
     draft,
     draftOrderType: submission?.orderType ?? order.orderType ?? defaultOrderType,
@@ -505,14 +590,10 @@ export function orderFormModel(start: OrderStart, submission?: OrderFormSubmissi
     upcomingHearings: upcomingHearings(start, listedAtHearings(draft)),
     orderContext: orderContext(start, draft),
     // As the judges agreed: neither at a hearing or on applications to suspend enforcement, which are ordinarily on
-    // notice; without notice on other applications; otherwise the court's own initiative.
-    orderNoticeDefault: hearing
-      ? 'none'
-      : !applications.length
-        ? 'own-initiative'
-        : applications.every(({ enforcementSuspension }) => enforcementSuspension)
-          ? 'none'
-          : 'without-notice',
+    // notice; without notice on other applications; otherwise the court's own initiative. The page moves an answer
+    // the judge hasn't given themselves to the one for when they say the order is made (see make-order.ts).
+    orderNoticeDefault: hearing ? 'none' : withoutHearingNotice,
+    orderNoticeDefaultWithoutHearing: withoutHearingNotice,
     // A date to apply by is a working day, as are the page's quick dates for it.
     applyByDefault: daysFromToday(APPLY_BY_DAYS, DateTime.now(), start.bankHolidays),
     // A draft with no wording has nothing to add to the order.
@@ -526,5 +607,6 @@ export function orderFormModel(start: OrderStart, submission?: OrderFormSubmissi
       })),
     hearingRecords: recording.map(choice => hearingModel(choice, choice === hearing)),
     caseBundle: caseContext.caseBundle ? caseBundleModel(caseContext.caseBundle, caseContext.caseReference) : undefined,
+    lastOrder: lastOrderModel(caseContext.lastOrder, caseContext.caseReference),
   };
 }

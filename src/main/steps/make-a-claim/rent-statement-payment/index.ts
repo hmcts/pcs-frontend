@@ -20,6 +20,7 @@ import { returnToOf } from '../returnTo';
 import { getTranslationFunction } from '@modules/steps';
 import { getStepUrl } from '@modules/steps/flow';
 import type { StepDefinition } from '@modules/steps/stepFormData.interface';
+import { rentTermsOf } from '@services/citizenPossessionClaim.interface';
 
 const ADD_ANOTHER = 'addAnotherPayment';
 
@@ -34,7 +35,7 @@ const isChange = (req?: Request): boolean => req !== undefined && rentStatementR
 function periodDates(req: Request): { periodStart: string; periodEnd: string } {
   const claim = readClaim(req);
   const period = rentPaymentPeriodOf(req, claim);
-  const end = rentPeriodEnd(period?.periodStart, claim.rentArrears ?? {});
+  const end = rentPeriodEnd(period?.periodStart, rentTermsOf(claim));
   return { periodStart: formatClaimDate(period?.periodStart, req), periodEnd: formatClaimDate(end, req) };
 }
 

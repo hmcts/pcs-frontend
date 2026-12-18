@@ -89,11 +89,10 @@ describe('confirmation-of-notice-given step', () => {
   });
 
   describe('extendGetContent', () => {
-    it('returns noticeDocument and isRelease12Enabled when present in caseData', async () => {
+    it('returns noticeDocument when present in caseData', async () => {
       const { req } = createBaseReqRes();
       req.res = {
         locals: {
-          release12Enabled: true,
           validatedCase: {
             id: '123',
             data: {
@@ -114,7 +113,6 @@ describe('confirmation-of-notice-given step', () => {
       expect(content).toEqual(
         expect.objectContaining({
           noticeDocument: expect.objectContaining({ id: 'notice-doc-123' }),
-          isRelease12Enabled: true,
         })
       );
     });
