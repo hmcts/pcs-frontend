@@ -234,4 +234,36 @@ describe('the notice you served', () => {
     await app.post(claimPath('notice-cya'), {});
     expect(await taskList()).toContain('About the notice you served Done');
   });
+
+  it('sends the user to the task list from the notice upload once they have said no copy can be uploaded', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({
+      ...BEFORE_NOTICE,
+      ...SERVED_NOTICE,
+      notice_PrivateLandlordAbleToUploadDocument: 'NO',
+      notice_UnableToUploadReason: 'The tenant has the only copy',
+      notice_Documents: undefined,
+    });
+
+    const uploadPage = await app.get(claimPath('upload-notice'));
+    const continued = await app.post(claimPath('upload-notice'), {});
+
+    expect(uploadPage.status).toBe(303);
+    expect(uploadPage.location).toBe(claimPath('task-list'));
+    expect(continued.status).toBe(303);
+    expect(continued.location).toBe(claimPath('task-list'));
+    expect(storedClaim()).toMatchObject({
+      notice_PrivateLandlordAbleToUploadDocument: 'NO',
+      notice_UnableToUploadReason: 'The tenant has the only copy',
+    });
+  });
+
+  it('still shows the notice upload while a copy can be uploaded', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...BEFORE_NOTICE, ...SERVED_NOTICE });
+
+    const uploadPage = await app.get(claimPath('upload-notice'));
+
+    expect(uploadPage.status).toBe(200);
+  });
 });

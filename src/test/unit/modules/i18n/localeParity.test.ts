@@ -346,6 +346,9 @@ const UNTRANSLATED_ALLOWLIST = new Set([
   'makeAnApplication/chooseAnApplication.json::caption_r2',
   'makeAnApplication/chooseAnApplication.json::heading_r2',
   'makeAnApplication/chooseAnApplication.json::errors.typeOfApplication_r2',
+
+  // An upload from a page the claim no longer asks for (HDPI-10495), awaiting the Welsh Language Unit
+  'common.json::errors.documentUpload.uploadNotAsked',
 ]);
 
 /**

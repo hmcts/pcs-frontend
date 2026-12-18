@@ -1,10 +1,10 @@
 import type { Request } from 'express';
 import { cloneDeep } from 'lodash';
 
-import { HTTPError } from '../../HttpError';
+import { HTTPError, UploadNotAskedError } from '../../HttpError';
 import { getUserToken } from '../utils/userRole';
 
-import { MAKE_A_CLAIM_EVENT_ID, readClaim, saveClaimDraftForCase } from './claimDraft';
+import { MAKE_A_CLAIM_EVENT_ID, normaliseClaim, readClaim, saveClaimDraftForCase } from './claimDraft';
 import { confirmationsAfterSave } from './sectionConfirmation';
 
 import type { DocumentStorage } from '@modules/documents/storage';
@@ -36,6 +36,32 @@ function toClaimDocuments(documents: UploadedDocuments): ClaimDocuments {
   return documents.map(item => ({ id: item.id ?? null, value: item.value.document })) as ClaimDocuments;
 }
 
+/** A stand-in document, used only to ask whether the claim would keep documents where an upload page puts them. */
+const PROBE_DOCUMENTS: ClaimDocuments = [
+  { value: { document_url: 'probe', document_binary_url: 'probe', document_filename: 'probe' } },
+];
+
+/**
+ * Whether an upload page still applies to the claim: whether a document put where the page keeps them would survive
+ * the clean-up every save goes through. It does not once an earlier answer makes the page unreachable, for example
+ * "No" to "Can you upload a copy of the notice?", which the save would then drop.
+ */
+export function uploadPageApplies(
+  claim: CitizenPossessionClaim,
+  get: (claim: CitizenPossessionClaim) => ClaimDocuments | undefined,
+  set: (claim: CitizenPossessionClaim, documents: ClaimDocuments) => void
+): boolean {
+  const probe = cloneDeep(claim);
+  set(probe, PROBE_DOCUMENTS);
+  return (get(normaliseClaim(probe))?.length ?? 0) > 0;
+}
+
+/** Whether saving these documents would add one the claim doesn't already hold, as an upload does and a delete doesn't. */
+function addsDocument(documents: UploadedDocuments, saved: ClaimDocuments | undefined): boolean {
+  const savedUrls = new Set((saved ?? []).map(item => item.value.document_url));
+  return documents.some(item => !savedUrls.has(item.value.document.document_url));
+}
+
 /**
  * Where an upload page keeps its documents in the claim. Uploads and deletes arrive outside the journey's
  * event start, so each save reads the claim afresh and saves it whole: saving only the documents would wipe
@@ -58,6 +84,11 @@ export function claimDocumentStorage(
 
     async save(req: Request, documents: UploadedDocuments): Promise<void> {
       const { caseId, claim: saved } = await freshClaim(req);
+      if (addsDocument(documents, get(saved)) && !uploadPageApplies(saved, get, set)) {
+        // Saving would report the upload as done and then drop it: the page no longer applies to the claim.
+        // A delete adds nothing, so it always goes through, even when other files remain.
+        throw new UploadNotAskedError();
+      }
       const claim = cloneDeep(saved);
       set(claim, toClaimDocuments(documents));
       claim.confirmedSections = confirmationsAfterSave(saved, claim, stepName);
