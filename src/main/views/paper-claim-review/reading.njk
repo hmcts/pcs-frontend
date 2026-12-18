@@ -1,0 +1,20 @@
+{% extends "paper-claim-review/_layout.njk" %}
+
+{% set pageHeading = "The scan is being read" %}
+
+{% block head %}
+  {{ super() }}
+  <noscript><meta http-equiv="refresh" content="{{ refreshSeconds }}"></noscript>
+{% endblock %}
+
+{% block page %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <div id="paper-claim-reading" data-status-url="{{ statusUrl }}" data-next-url="{{ nextUrl }}" data-elapsed-ms="{{ elapsedMs }}">
+        <p class="govuk-body">The claim details are being read from the scan. This usually takes under a minute.</p>
+        <p class="govuk-body" data-reading-slow role="status"{% if not slow %} hidden{% endif %}>This is taking longer than usual. Keep this page open.</p>
+        <p class="govuk-body">This page updates by itself and opens the claim when it is ready.</p>
+      </div>
+    </div>
+  </div>
+{% endblock %}

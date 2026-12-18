@@ -168,5 +168,8 @@
     "ext:makeOrder": "/case/:caseReference/make-order",
     "ext:confirmOrderReview": "/case/:caseReference/confirm-order-review",
     "ext:recordWarrantReturn": "/case/:caseReference/record-warrant-return"
+  },
+  "decentralisedCaseCreateRoutes": {
+    "ext:createCaseFromPaper": "/paper-claim/upload"
   }
 }

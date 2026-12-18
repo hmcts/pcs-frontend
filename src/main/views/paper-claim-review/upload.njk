@@ -1,0 +1,35 @@
+{% extends "paper-claim-review/_layout.njk" %}
+
+{% from "govuk/components/file-upload/macro.njk" import govukFileUpload %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "macros/csrf.njk" import csrfProtection %}
+
+{% set pageHeading = "Upload the scanned paper claim" %}
+
+{% block page %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <div id="paper-claim-upload-errors" role="alert" tabindex="-1"></div>
+
+      <form method="post" action="{{ formAction }}" enctype="multipart/form-data" novalidate id="paper-claim-upload" data-max-mb="{{ maxMb }}">
+        {{ csrfProtection(csrfToken) }}
+        {{ govukFileUpload({
+          id: "scan",
+          name: "scan",
+          label: { text: "Scanned N5 and N119 as one PDF", classes: "govuk-label--s" },
+          hint: { text: "The PDF must be smaller than " ~ maxMb ~ "MB. The claim details are read from the scan and you check them before the case is created." },
+          attributes: { accept: "application/pdf,.pdf" }
+        }) }}
+
+        <noscript>
+          <p class="govuk-body">JavaScript is needed to upload the scan.</p>
+        </noscript>
+
+        <div class="govuk-button-group">
+          {{ govukButton({ text: "Upload scan", preventDoubleClick: true, attributes: { id: "paper-claim-upload-button" } }) }}
+          <a class="govuk-link" href="{{ cancelUrl }}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

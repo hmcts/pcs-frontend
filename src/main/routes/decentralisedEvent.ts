@@ -30,6 +30,27 @@ function handedOverQuery(eventId: unknown, query: Request['query']): string {
   return handedOver.toString();
 }
 
+const CASE_CREATE_SEGMENT = /^[A-Za-z0-9_-]{1,40}$/;
+
+/** Whether the signed-in user is the one XUI handed over; if not, they sign in again and come back. */
+function isExpectedUser(req: Request, res: Response): boolean {
+  const rawExpectedSub = req.query.expected_sub;
+  const expectedSub = typeof rawExpectedSub === 'string' ? rawExpectedSub : undefined;
+  const user = req.session?.user;
+  if ([user?.sub, user?.uid, user?.id, user?.email].includes(expectedSub)) {
+    return true;
+  }
+  logger.warn('User IDAM subject mismatch (expected_sub), forcing re-authentication');
+  if (!req.session.returnTo) {
+    req.session.returnTo = req.originalUrl;
+  }
+  for (const key of ['user', 'ccdCase', 'codeVerifier', 'nonce'] as const) {
+    delete req.session[key];
+  }
+  res.redirect('/login');
+  return false;
+}
+
 export default function decentralisedEventRoutes(app: Application): void {
   const router = Router({ mergeParams: true });
 
@@ -85,6 +106,28 @@ export default function decentralisedEventRoutes(app: Application): void {
       .replace(':caseReference', caseReference);
     const query = handedOverQuery(eventId, req.query);
     return safeRedirect303(res, query ? `${redirectRoute}?${query}` : redirectRoute);
+  });
+
+  router.get('/case-create/:jurisdiction/:caseType/:eventId', (req: Request, res: Response) => {
+    const { jurisdiction, caseType, eventId } = req.params;
+    if (
+      typeof jurisdiction !== 'string' ||
+      typeof caseType !== 'string' ||
+      !CASE_CREATE_SEGMENT.test(jurisdiction) ||
+      !CASE_CREATE_SEGMENT.test(caseType) ||
+      !config.has('decentralisedCaseCreateRoutes.' + eventId)
+    ) {
+      logger.error('Unsupported case create redirect attempted', { jurisdiction, caseType, eventId });
+      return res.status(404).send('Not Found');
+    }
+    if (typeof req.query.expected_sub !== 'string') {
+      logger.warn('Missing expected_sub in decentralised case create request', { eventId });
+      return res.status(404).send('Not found');
+    }
+    if (!isExpectedUser(req, res)) {
+      return;
+    }
+    return safeRedirect303(res, config.get<string>('decentralisedCaseCreateRoutes.' + eventId));
   });
 
   // Mount at /cases

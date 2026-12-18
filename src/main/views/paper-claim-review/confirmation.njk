@@ -1,0 +1,17 @@
+{% extends "xui-layout.njk" %}
+
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "macros/xuiConfirmationPanel.njk" import xuiConfirmationPanel %}
+
+{% set pageHeading = title %}
+
+{% block content %}
+  <span class="govuk-caption-l">Create case from paper</span>
+
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {{ xuiConfirmationPanel({ title: title, bodyLines: bodyLines }) }}
+      {{ govukButton({ text: "Close and return to case summary", href: closeUrl }) }}
+    </div>
+  </div>
+{% endblock %}

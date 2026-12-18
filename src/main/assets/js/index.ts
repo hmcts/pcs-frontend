@@ -29,6 +29,19 @@ if (document.querySelector('#make-order-form')) {
     void import(/* webpackChunkName: "make-order" */ './make-order').then(({ initOrderReview }) => initOrderReview());
   }
 }
+if (document.querySelector('#paper-claim-upload, #paper-claim-reading')) {
+  void import(/* webpackChunkName: "paper-claim" */ './paper-claim').then(
+    ({ initPaperClaimReading, initPaperClaimUpload }) => {
+      initPaperClaimUpload();
+      initPaperClaimReading();
+    }
+  );
+}
+if (document.querySelector('#paper-claim-review')) {
+  void import(/* webpackChunkName: "paper-claim-review" */ './paper-claim-review').then(({ initPaperClaimReview }) =>
+    initPaperClaimReview()
+  );
+}
 initPostcodeSelection();
 initPostcodeLookup();
 initSessionTimeout();
