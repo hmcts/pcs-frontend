@@ -43,6 +43,13 @@
         }) }}
       {% endif %}
 
+      {% if caseworkerQuery %}
+        <section class="govuk-inset-text" id="caseworker-query" aria-labelledby="caseworker-query-heading">
+          <h2 class="govuk-heading-s govuk-!-margin-bottom-2" id="caseworker-query-heading">Your query to the Judge</h2>
+          <p class="govuk-body pcs-preserve-lines govuk-!-margin-bottom-0">{{ caseworkerQuery }}</p>
+        </section>
+      {% endif %}
+
       {% if staffMessage %}
         <section class="govuk-inset-text" id="judge-message" aria-labelledby="judge-message-heading">
           <h2 class="govuk-heading-s govuk-!-margin-bottom-2" id="judge-message-heading">Message from the Judge</h2>

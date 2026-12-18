@@ -1,6 +1,6 @@
 import { parseSnapshot, renderHtml } from '@hmcts-cft/docweave';
 
-import { hearingTime, noticeRequestLabel } from '@utils/makeOrderForm';
+import { QUERY_ANSWERS, hearingTime, noticeRequestLabel } from '@utils/makeOrderForm';
 import { NOTICE_DATE_PREFIXES, formatDate, parseDate } from '@utils/makeOrderFormat';
 import { type MoneyJudgmentsAnswers, judgmentsFromOrder, moneyJudgmentsRequest } from '@utils/moneyJudgments';
 import type { FormData, OrderApplication, OrderStart } from '@utils/orderCase';
@@ -183,8 +183,16 @@ export function ticked(value: unknown): boolean {
   return list(value).includes('yes');
 }
 
-// The judge's staff message, as the make order form holds it.
+/**
+ * The judge's message for court staff, as the make order form holds it: their answer to the query a returned order
+ * came back with, and any reply, or else the staff message they chose to send.
+ */
 export function staffMessage(formData: FormData): string | undefined {
+  const answer = QUERY_ANSWERS.find(option => option.value === list(formData['query-answer'])[0]);
+  if (answer) {
+    const reply = String(formData['query-reply'] ?? '').trim();
+    return reply ? `${answer.forStaff}\n\n${reply}` : answer.forStaff;
+  }
   const message = String(formData['staff-message-text'] ?? '').trim();
   return ticked(formData['staff-message']) && message ? message : undefined;
 }
