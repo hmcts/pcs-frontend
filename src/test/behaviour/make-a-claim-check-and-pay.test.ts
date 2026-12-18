@@ -250,7 +250,7 @@ describe('submitting the claim', () => {
   });
 
   describe('the equality card on the final check your answers page', () => {
-    const FLAGS = { 'release-1.3-enabled': true, 'cui-pcq-enabled': true };
+    const FLAGS = { 'cui-pcq-enabled': true };
     const equalityCard = async (equality?: Record<string, unknown>) => {
       givenClaim({ ...COMPLETE_CLAIM, ...equality });
       const document = new JSDOM((await app.get(claimPath('check-your-answers'))).text).window.document;

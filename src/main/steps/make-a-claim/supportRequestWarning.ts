@@ -50,7 +50,7 @@ export function warnBeforeClearingSupport(req: Request): string | undefined {
     return undefined;
   }
   // An out-of-date page is refused as its save would be, rather than shown a warning for a fresh claim.
-  const stale = staleDraftRedirect(req);
+  const stale = staleDraftRedirect(req, YOUR_SUPPORT_STEP);
   if (stale) {
     return stale;
   }

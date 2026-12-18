@@ -68,7 +68,6 @@ import {
   RENT_INTERVAL_UNITS,
   RENT_WEEKDAYS,
   type RegulatedGround,
-  type RentArrearsGround,
   type RentFrequency,
   type RentPaymentPattern,
   type RentTableRow,
@@ -217,6 +216,12 @@ interface StepMapping {
   toForm?: (claim: CitizenPossessionClaim, req: Request) => FormBody;
   fromForm?: (claim: CitizenPossessionClaim, body: FormBody, req: Request) => void;
   isAnswered?: (claim: CitizenPossessionClaim, req: Request) => boolean;
+  /**
+   * The page's `fromForm` decides what Save for later keeps of answers the page would refuse, for a page whose
+   * answers only make sense together, such as a rent statement row's amount and date. Otherwise the saved answer of
+   * each refused field is kept and the page's other answers are saved.
+   */
+  refusesItself?: boolean;
   /** For a page asked once for each of several items, the query naming the first item not yet answered. */
   unansweredQuery?: (claim: CitizenPossessionClaim) => string | undefined;
 }
@@ -1285,23 +1290,32 @@ export const claimMappings: Record<string, StepMapping> = {
           ...checkedValues(body.mandatoryGrounds, [...MANDATORY_GROUNDS_LISTED, OTHER_GROUND] as const),
           ...checkedValues(body.discretionaryGrounds, [...DISCRETIONARY_GROUNDS_LISTED, OTHER_GROUND] as const),
         ].filter((ground, index, all) => all.indexOf(ground) === index);
-        const rentArrears = ticked.filter(isRentArrearsGround) as RentArrearsGround[];
+        const rentArrears = ticked.filter(isRentArrearsGround);
         const listed = ticked.filter(ground => !isRentArrearsGround(ground) && ground !== OTHER_GROUND);
-        if (grounds.hasRentArrearsGrounds === 'YES' && rentArrears.length === 0) {
+        if (rentArrears.length) {
+          grounds.hasRentArrearsGrounds = 'YES';
+          grounds.rentArrearsGrounds = rentArrears;
+        } else if (grounds.hasRentArrearsGrounds === 'YES') {
           grounds.hasRentArrearsGrounds = 'NO';
           delete grounds.rentArrearsGrounds;
         }
-        const keepsRentArrearsApart = grounds.hasRentArrearsGrounds === 'YES';
-        grounds.rentArrearsGrounds = keepsRentArrearsApart ? rentArrears : grounds.rentArrearsGrounds;
-        grounds.otherGrounds = [
-          ...(keepsRentArrearsApart ? [] : rentArrears),
-          ...listed,
-          ...(ticked.includes(OTHER_GROUND) ? [OTHER_GROUND] : []),
-        ] as OtherGround[];
+        grounds.otherGrounds = [...listed, ...(ticked.includes(OTHER_GROUND) ? [OTHER_GROUND] : [])] as OtherGround[];
+        if (!rentArrears.length) {
+          delete grounds.hasOtherGrounds;
+        } else if (grounds.otherGrounds.length) {
+          grounds.hasOtherGrounds = 'YES';
+        } else if (!isSaveForLater(body)) {
+          grounds.hasOtherGrounds = 'NO';
+        }
         grounds.otherGroundsDetails = ticked.includes(OTHER_GROUND) ? otherGroundsDetailsOf(body) : undefined;
         grounds.groundReasons = (grounds.groundReasons ?? []).filter(
           item => item.value.ground && grounds.otherGrounds?.includes(item.value.ground as OtherGround)
         );
+        if (grounds.hasOtherGrounds === 'NO') {
+          delete grounds.otherGrounds;
+          delete grounds.otherGroundsDetails;
+          delete grounds.groundReasons;
+        }
       });
     },
     isAnswered: claim => otherGroundsAnswered(claim),
@@ -1652,6 +1666,7 @@ export const claimMappings: Record<string, StepMapping> = {
   },
 
   'statement-period': {
+    refusesItself: true,
     toForm: (claim, req) => ({ statementStart: toDateParts(rentStatementRange(claim, req)?.statementStart) }),
     fromForm: (claim, body, req) => {
       const statementStart = dateFromBody(body, 'statementStart');
@@ -1699,6 +1714,7 @@ export const claimMappings: Record<string, StepMapping> = {
   },
 
   'rent-statement-payment': {
+    refusesItself: true,
     toForm: (claim, req) => {
       const row = claim.rentStatement?.rentHistoryTable?.[rentStatementRowOf(req, claim) ?? -1]?.value;
       return row ? { datePaid: toDateParts(row.datePaid), amountPaid: penceToPounds(row.amountPaid) } : {};
@@ -1734,6 +1750,7 @@ export const claimMappings: Record<string, StepMapping> = {
   },
 
   'rent-statement-due': {
+    refusesItself: true,
     toForm: (claim, req) => {
       const period = rentPaymentPeriodOf(req, claim);
       return period ? { amountDue: penceToPounds(period.amountDue), dateDue: toDateParts(period.dateDue) } : {};

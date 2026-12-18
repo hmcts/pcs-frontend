@@ -26,6 +26,8 @@ interface StatementDeletingAnswer {
 /** The answers that clear a created rent statement, by the page they are given on. */
 const STATEMENT_DELETING_ANSWERS: Record<string, StatementDeletingAnswer> = {
   'arrears-proof': { field: 'proofType', value: 'UPLOAD_STATEMENT', clears: () => true },
+  // Saying no rent is owed removes every rent answer, so only a claim that still claims arrears has anything to lose.
+  'rent-arrears-claim': { field: 'hasRentArrearsGrounds', value: 'no', clears: claim => claimsRentArrears(claim) },
   'rent-payment-pattern': {
     field: 'rentPaymentPattern',
     value: 'INFORMAL',
@@ -66,10 +68,10 @@ const shownVersionOf = (req: Request): number | undefined => {
 };
 
 /** Where to send a request made from a page that is out of date with the saved claim, as a refused save would. */
-export function staleDraftRedirect(req: Request): string | undefined {
+export function staleDraftRedirect(req: Request, stepName: string): string | undefined {
   const shown = shownVersionOf(req);
   return shown !== undefined && shown !== parseDraftVersion(readClaim(req).draftVersion)
-    ? draftChangedUrl(req.res?.locals.validatedCase?.id ?? '')
+    ? draftChangedUrl(req.res?.locals.validatedCase?.id ?? '', stepName, readClaim(req), returnToOf(req))
     : undefined;
 }
 
@@ -101,7 +103,7 @@ export function warnBeforeClearingStatement(stepName: string): (req: Request) =>
       return undefined;
     }
     // An out-of-date page is refused as its save would be, rather than shown a warning for a fresh claim.
-    const stale = staleDraftRedirect(req);
+    const stale = staleDraftRedirect(req, stepName);
     if (stale) {
       return stale;
     }
