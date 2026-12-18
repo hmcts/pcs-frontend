@@ -3,7 +3,7 @@
  */
 
 import { redirectTo } from '../../../../main/assets/js/navigate';
-import { initPaperClaimReading, initPaperClaimUpload } from '../../../../main/assets/js/paper-claim';
+import { formatElapsed, initPaperClaimReading, initPaperClaimUpload } from '../../../../main/assets/js/paper-claim';
 
 jest.mock('../../../../main/assets/js/navigate', () => ({ redirectTo: jest.fn() }));
 
@@ -16,13 +16,45 @@ const flush = async (): Promise<void> => {
   }
 };
 
+const readingDom = (elapsedMs = 0, expectedSeconds = 30, live = ''): void => {
+  document.body.innerHTML = `<div id="paper-claim-reading" data-status-url="/paper-claim/x/status" data-next-url="/paper-claim/x/review"
+    data-elapsed-ms="${elapsedMs}" data-expected-seconds="${expectedSeconds}"
+    data-slow-text="Taking longer than usual" data-done-text="The scan has been read">
+    <p data-reading-expected>It usually takes about ${expectedSeconds} seconds.</p>
+    <p data-reading-timer hidden>This has taken <span data-reading-elapsed></span></p>
+    <div data-reading-bar></div>
+    <div role="status"><p data-reading-live>${live}</p></div>
+    <p data-reading-expired hidden></p><p data-reading-stalled hidden></p></div>`;
+};
+
+const q = (selector: string): HTMLElement => document.querySelector<HTMLElement>(selector)!;
+
+const matchMedia = (reduced: boolean): void => {
+  window.matchMedia = jest.fn().mockReturnValue({ matches: reduced, addEventListener: jest.fn() });
+};
+
+describe('formatElapsed', () => {
+  it.each([
+    [0, '0 seconds'],
+    [1, '1 second'],
+    [12, '12 seconds'],
+    [59.9, '59 seconds'],
+    [60, '1 minute'],
+    [65, '1 minute 5 seconds'],
+    [121, '2 minutes 1 second'],
+    [-3, '0 seconds'],
+  ])('writes %s seconds as "%s"', (seconds, text) => {
+    expect(formatElapsed(seconds)).toBe(text);
+  });
+});
+
 describe('paper claim reading page', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     global.fetch = fetchMock;
-    document.body.innerHTML = `<div id="paper-claim-reading" data-status-url="/paper-claim/x/status" data-next-url="/paper-claim/x/review" data-elapsed-ms="59000" data-slow-after-ms="60000">
-      <p data-reading-slow hidden>Taking longer</p></div>`;
+    matchMedia(false);
+    readingDom();
   });
 
   afterEach(() => jest.useRealTimers());
@@ -44,19 +76,91 @@ describe('paper claim reading page', () => {
     expect(redirectToMock).toHaveBeenCalledWith('/paper-claim/x/review');
   });
 
-  it('opens the review when the scan could not be read', async () => {
+  it('shows how long it has taken, ticking each second, outside the live region', async () => {
+    readingDom(12_000);
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ status: 'EXTRACTION_SUBMITTED' }) });
+
+    initPaperClaimReading();
+
+    expect(q('[data-reading-timer]').hidden).toBe(false);
+    expect(q('[data-reading-elapsed]').textContent).toBe('12 seconds');
+    expect(q('[data-reading-timer]').closest('[role="status"]')).toBeNull();
+    await jest.advanceTimersByTimeAsync(3000);
+    expect(q('[data-reading-elapsed]').textContent).toBe('15 seconds');
+  });
+
+  it('reads minutes and seconds past a minute', () => {
+    readingDom(65_000, 90);
+
+    initPaperClaimReading();
+
+    expect(q('[data-reading-elapsed]').textContent).toBe('1 minute 5 seconds');
+  });
+
+  it('swaps what it usually takes for the longer than usual wording at the expected time, announcing it once', async () => {
+    readingDom(28_000);
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ status: 'EXTRACTION_SUBMITTED' }) });
+
+    initPaperClaimReading();
+    expect(q('[data-reading-expected]').hidden).toBe(false);
+    expect(q('[data-reading-live]').textContent).toBe('');
+
+    await jest.advanceTimersByTimeAsync(2000);
+
+    expect(q('[data-reading-expected]').hidden).toBe(true);
+    expect(q('[data-reading-live]').textContent).toBe('Taking longer than usual');
+    expect(q('[data-reading-live]').closest('[role="status"]')).not.toBeNull();
+  });
+
+  it('does not announce the longer wording again when the page was already past the expected time', () => {
+    readingDom(40_000, 30, 'Taking longer than usual');
+
+    initPaperClaimReading();
+
+    expect(q('[data-reading-expected]').hidden).toBe(true);
+    expect(q('[data-reading-live]').textContent).toBe('Taking longer than usual');
+  });
+
+  it('announces that it is done, and stops the timer', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ status: 'FAILED' }) });
 
     initPaperClaimReading();
     await jest.advanceTimersByTimeAsync(2000);
     await flush();
+    const shown = q('[data-reading-elapsed]').textContent;
+    await jest.advanceTimersByTimeAsync(5000);
 
+    expect(q('[data-reading-live]').textContent).toBe('The scan has been read');
     expect(redirectToMock).toHaveBeenCalledWith('/paper-claim/x/review');
+    expect(q('[data-reading-elapsed]').textContent).toBe(shown);
+  });
+
+  it.each([
+    ['asks for less motion', true, true],
+    ['has no preference', false, false],
+  ])('keeps the bar %s', (_name, reduced, still) => {
+    matchMedia(reduced);
+
+    initPaperClaimReading();
+
+    expect(q('[data-reading-bar]').classList.contains('pcs-reading__bar--still')).toBe(still);
+  });
+
+  it('follows a change to the motion preference', () => {
+    const media = { matches: false, addEventListener: jest.fn() };
+    window.matchMedia = jest.fn().mockReturnValue(media);
+
+    initPaperClaimReading();
+    const change = media.addEventListener.mock.calls[0][1] as () => void;
+    expect(q('[data-reading-bar]').classList.contains('pcs-reading__bar--still')).toBe(false);
+
+    media.matches = true;
+    change();
+
+    expect(q('[data-reading-bar]').classList.contains('pcs-reading__bar--still')).toBe(true);
   });
 
   it('stops and offers to start again when the scan is not found', async () => {
-    document.body.innerHTML = `<div id="paper-claim-reading" data-status-url="/s" data-next-url="/n" data-elapsed-ms="0" data-slow-after-ms="60000">
-      <p data-reading-slow hidden></p><p data-reading-stalled hidden></p></div>`;
     fetchMock.mockResolvedValue({ ok: false, status: 404 });
 
     initPaperClaimReading();
@@ -65,12 +169,11 @@ describe('paper claim reading page', () => {
     await jest.advanceTimersByTimeAsync(10000);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(document.querySelector<HTMLElement>('[data-reading-stalled]')?.hidden).toBe(false);
+    expect(q('[data-reading-stalled]').hidden).toBe(false);
+    expect(q('[data-reading-live]').textContent).toBe('');
   });
 
   it('stops on an expired scan and offers to upload it again, without looping', async () => {
-    document.body.innerHTML = `<div id="paper-claim-reading" data-status-url="/s" data-next-url="/n" data-elapsed-ms="0" data-slow-after-ms="60000">
-      <p data-reading-slow hidden></p><p data-reading-expired hidden></p></div>`;
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ status: 'EXPIRED' }) });
 
     initPaperClaimReading();
@@ -80,12 +183,10 @@ describe('paper claim reading page', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(redirectToMock).not.toHaveBeenCalled();
-    expect(document.querySelector<HTMLElement>('[data-reading-expired]')?.hidden).toBe(false);
+    expect(q('[data-reading-expired]').hidden).toBe(false);
   });
 
   it('stops after five failures in a row', async () => {
-    document.body.innerHTML = `<div id="paper-claim-reading" data-status-url="/s" data-next-url="/n" data-elapsed-ms="0" data-slow-after-ms="60000">
-      <p data-reading-slow hidden></p><p data-reading-stalled hidden></p></div>`;
     fetchMock.mockResolvedValue({ ok: false, status: 502 });
 
     initPaperClaimReading();
@@ -95,18 +196,17 @@ describe('paper claim reading page', () => {
     }
 
     expect(fetchMock).toHaveBeenCalledTimes(5);
-    expect(document.querySelector<HTMLElement>('[data-reading-stalled]')?.hidden).toBe(false);
+    expect(q('[data-reading-stalled]').hidden).toBe(false);
   });
 
-  it('says it is taking longer than usual after a minute and keeps polling through errors', async () => {
+  it('keeps polling through errors', async () => {
     fetchMock.mockRejectedValue(new Error('offline'));
 
     initPaperClaimReading();
     await jest.advanceTimersByTimeAsync(2000);
     await flush();
-
-    expect(document.querySelector<HTMLElement>('[data-reading-slow]')?.hidden).toBe(false);
     await jest.advanceTimersByTimeAsync(2000);
+
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

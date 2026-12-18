@@ -45,7 +45,6 @@ import {
 } from '@utils/xuiUtils';
 
 export const MAX_SCAN_BYTES = 100 * 1024 * 1024;
-export const READING_SLOW_AFTER_MS = 60_000;
 export const STALE_SCAN_AGE_MS = 4 * 60 * 60 * 1000;
 const READING_REFRESH_SECONDS = 5;
 const PDF_MAGIC = '%PDF';
@@ -340,7 +339,9 @@ export default function paperClaimRoutes(app: Application): void {
 
       const startedAt = req.session.paperClaimReadingStartedAt?.[scanId] ?? Date.now();
       req.session.paperClaimReadingStartedAt = { ...req.session.paperClaimReadingStartedAt, [scanId]: startedAt };
-      const elapsedMs = Date.now() - startedAt;
+      const registeredAt = state.createdAt ? Date.parse(state.createdAt) : Number.NaN;
+      const elapsedMs = Math.max(0, Date.now() - (Number.isNaN(registeredAt) ? startedAt : registeredAt));
+      const expectedReadSeconds = config.get<number>('paperClaim.expectedReadSeconds');
       req.session.save(saveError =>
         saveError
           ? next(saveError)
@@ -350,8 +351,8 @@ export default function paperClaimRoutes(app: Application): void {
               nextUrl: pageUrl('review', scanId),
               uploadUrl: pageUrl('upload'),
               elapsedMs,
-              slow: elapsedMs >= READING_SLOW_AFTER_MS,
-              slowAfterMs: READING_SLOW_AFTER_MS,
+              slow: elapsedMs >= expectedReadSeconds * 1000,
+              expectedReadSeconds,
               refreshSeconds: READING_REFRESH_SECONDS,
             })
       );

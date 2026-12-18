@@ -152,6 +152,8 @@ export interface PaperScanState {
   status: PaperScanStatus;
   failureReason?: string | null;
   caseReference?: string | null;
+  /** When the scan was registered, if pcs-api says. */
+  createdAt?: string | null;
 }
 
 /** The scan document as CDAM stored it, which pcs-api attaches to the case when it is created. */

@@ -11,25 +11,85 @@ class UploadRefused extends Error {
 
 const FINISHED = ['EXTRACTED', 'FAILED', 'ANSWERS_SAVED', 'CASE_CREATED'];
 
-/** Polls the scan until it has been read, then opens the review. */
+const TICK_MS = 1000;
+
+const plural = (count: number, unit: string): string => `${count} ${unit}${count === 1 ? '' : 's'}`;
+
+/** How long the scan has been read for, such as "12 seconds" or "1 minute 5 seconds". */
+export function formatElapsed(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  if (minutes === 0) {
+    return plural(rest, 'second');
+  }
+  return rest === 0 ? plural(minutes, 'minute') : `${plural(minutes, 'minute')} ${plural(rest, 'second')}`;
+}
+
+/**
+ * Shows how long the scan has been read for and polls it until it has, then opens the review. Only the changes that
+ * matter are announced: going past the expected time, and being done. The timer itself is not in the live region.
+ */
 export function initPaperClaimReading(): void {
   const root = document.getElementById('paper-claim-reading');
   if (!root?.dataset.statusUrl || !root.dataset.nextUrl) {
     return;
   }
   const { statusUrl, nextUrl } = root.dataset;
-  const slowAfterMs = Number(root.dataset.slowAfterMs);
+  const expectedMs = Number(root.dataset.expectedSeconds) * 1000;
   const startedAt = Date.now() - Number(root.dataset.elapsedMs ?? 0);
-  const slow = root.querySelector<HTMLElement>('[data-reading-slow]');
-
+  const live = root.querySelector<HTMLElement>('[data-reading-live]');
+  const expectedText = root.querySelector<HTMLElement>('[data-reading-expected]');
+  const timer = root.querySelector<HTMLElement>('[data-reading-timer]');
+  const elapsed = root.querySelector<HTMLElement>('[data-reading-elapsed]');
+  const bar = root.querySelector<HTMLElement>('[data-reading-bar]');
   const stalled = root.querySelector<HTMLElement>('[data-reading-stalled]');
-  let failures = 0;
-
   const expired = root.querySelector<HTMLElement>('[data-reading-expired]');
+  let failures = 0;
+  let announcedSlow = false;
+
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const showMotion = (): void => {
+    bar?.classList.toggle('pcs-reading__bar--still', Boolean(reducedMotion?.matches));
+  };
+  showMotion();
+  reducedMotion?.addEventListener?.('change', showMotion);
+
+  const tick = (): void => {
+    const ms = Date.now() - startedAt;
+    if (elapsed) {
+      elapsed.textContent = formatElapsed(ms / 1000);
+    }
+    if (ms >= expectedMs) {
+      if (expectedText) {
+        expectedText.hidden = true;
+      }
+      if (!announcedSlow) {
+        announcedSlow = true;
+        if (live) {
+          live.textContent = root.dataset.slowText ?? '';
+        }
+      }
+    }
+  };
+  if (timer) {
+    timer.hidden = false;
+  }
+  announcedSlow = Boolean(live?.textContent?.trim());
+  tick();
+  const ticker = window.setInterval(tick, TICK_MS);
+
+  const finish = (): void => {
+    window.clearInterval(ticker);
+    if (bar) {
+      bar.hidden = true;
+    }
+  };
 
   const stop = (): void => {
-    if (slow) {
-      slow.hidden = true;
+    finish();
+    if (live) {
+      live.textContent = '';
     }
     if (stalled) {
       stalled.hidden = false;
@@ -46,8 +106,9 @@ export function initPaperClaimReading(): void {
         failures = 0;
         const { status } = (await response.json()) as { status: string };
         if (status === 'EXPIRED') {
-          if (slow) {
-            slow.hidden = true;
+          finish();
+          if (live) {
+            live.textContent = '';
           }
           if (expired) {
             expired.hidden = false;
@@ -55,6 +116,10 @@ export function initPaperClaimReading(): void {
           return;
         }
         if (FINISHED.includes(status)) {
+          finish();
+          if (live) {
+            live.textContent = root.dataset.doneText ?? '';
+          }
           redirectTo(nextUrl);
           return;
         }
@@ -66,9 +131,6 @@ export function initPaperClaimReading(): void {
     }
     if (failures >= MAX_FAILURES_IN_A_ROW) {
       return stop();
-    }
-    if (slow && Date.now() - startedAt >= slowAfterMs) {
-      slow.hidden = false;
     }
     window.setTimeout(() => void poll(), POLL_MS);
   };

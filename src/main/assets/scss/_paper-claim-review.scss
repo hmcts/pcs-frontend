@@ -172,3 +172,49 @@ $pcs-review-region-active-colour: govuk-colour('orange');
 .pcs-review [hidden] {
   display: none !important;
 }
+
+// A slim bar with a short section sliding along it shows the scan is being read, without saying how far it has got.
+.pcs-reading__bar {
+  position: relative;
+  height: 6px;
+  margin-bottom: govuk-spacing(4);
+  overflow: hidden;
+  background: $govuk-border-colour;
+}
+
+.pcs-reading__bar-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 30%;
+  background: $govuk-link-colour;
+  animation: pcs-reading-slide 2.4s ease-in-out infinite;
+}
+
+@keyframes pcs-reading-slide {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(340%);
+  }
+}
+
+// No movement for people who ask for less: the bar is still, and the text says what is happening.
+@mixin pcs-reading-still {
+  .pcs-reading__bar-fill {
+    width: 100%;
+    animation: none;
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @include pcs-reading-still;
+}
+
+.pcs-reading__bar--still {
+  @include pcs-reading-still;
+}

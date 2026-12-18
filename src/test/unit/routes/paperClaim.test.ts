@@ -255,13 +255,33 @@ describe('paperClaimRoutes', () => {
 
       const [template, model] = res.render.mock.calls[0];
       expect(template).toBe('paper-claim-review/reading');
-      expect(model).toMatchObject({ statusUrl: at('/status'), nextUrl: at('/review'), slow: false });
+      expect(model).toMatchObject({
+        statusUrl: at('/status'),
+        nextUrl: at('/review'),
+        slow: false,
+        expectedReadSeconds: 30,
+      });
       expect(
         (sessionData as { paperClaimReadingStartedAt: Record<string, number> }).paperClaimReadingStartedAt[SCAN]
       ).toBeLessThanOrEqual(Date.now());
     });
 
-    it('says it is taking longer than usual after 60 seconds', async () => {
+    it('starts the timer from when pcs-api says the scan was registered, rather than from the page being opened', async () => {
+      api.getPaperScan.mockResolvedValue({
+        scanId: SCAN,
+        status: 'EXTRACTION_SUBMITTED',
+        createdAt: new Date(Date.now() - 20_000).toISOString(),
+      });
+
+      const { res } = await run('get', at('/reading'), request(session()));
+
+      const model = res.render.mock.calls[0][1];
+      expect(model.elapsedMs).toBeGreaterThanOrEqual(20_000);
+      expect(model.elapsedMs).toBeLessThan(25_000);
+      expect(model.slow).toBe(false);
+    });
+
+    it('says it is taking longer than usual once past the expected time', async () => {
       api.getPaperScan.mockResolvedValue({ scanId: SCAN, status: 'AWAITING_EXTRACTION' });
 
       const { res } = await run(

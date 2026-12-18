@@ -136,6 +136,9 @@
   "xui": {
     "uri": "https://manage-case.aat.platform.hmcts.net"
   },
+  "paperClaim": {
+    "expectedReadSeconds": 30
+  },
   "cdam": {
     "url": "http://localhost:4455"
   },
