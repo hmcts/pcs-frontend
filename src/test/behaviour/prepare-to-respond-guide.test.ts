@@ -258,3 +258,10 @@ describe('the guide to preparing a response to a possession claim', () => {
     expect(page.body.textContent).not.toContain(enGuide.intro);
   });
 });
+
+it('redirects the guidance address printed on hearing notices to GOV.UK, without a session', async () => {
+  const response = await get('/guidance/possession-process');
+
+  expect(response.status).toBe(302);
+  expect(response.headers.location).toMatch(/^https:\/\/www\.gov\.uk\/government\/publications\/possession-guidance/);
+});
