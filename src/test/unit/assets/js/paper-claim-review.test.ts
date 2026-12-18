@@ -260,6 +260,29 @@ describe('grounds and additional claimants', () => {
     expect(boxes(form)).toEqual(['S', 'OTHER*']);
   });
 
+  it('says there are no grounds, rather than to choose, once everything that decides the set is chosen', () => {
+    const form = page();
+    form.insertAdjacentHTML(
+      'beforeend',
+      '<p data-grounds-none hidden>None</p><input type="hidden" data-grounds-set disabled>'
+    );
+    choose(form, 'SECURE_TENANCY', 'PRIVATE_LANDLORD');
+    form
+      .querySelector<HTMLSelectElement>('[name="tenancy-type"]')!
+      .insertAdjacentHTML('beforeend', '<option value="DEMOTED">d</option>');
+    form.querySelector<HTMLSelectElement>('[name="tenancy-type"]')!.value = 'DEMOTED';
+
+    refreshGrounds(form, data);
+
+    expect(form.querySelector<HTMLElement>('[data-grounds-none]')!.hidden).toBe(false);
+    expect(form.querySelector<HTMLElement>('[data-grounds-hint]')!.hidden).toBe(true);
+
+    choose(form, 'ASSURED_TENANCY');
+    refreshGrounds(form, data);
+    expect(form.querySelector<HTMLElement>('[data-grounds-none]')!.hidden).toBe(true);
+    expect(form.querySelector<HTMLInputElement>('[data-grounds-set]')!.value).toBe('ASSURED');
+  });
+
   it('keeps what the caseworker unticked while no set applies, and when it comes back', () => {
     const form = page();
     choose(form, 'ASSURED_TENANCY');

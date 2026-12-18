@@ -120,6 +120,10 @@ export function initPaperClaimUpload(): void {
       headers: { 'x-csrf-token': csrf, Accept: 'application/json' },
     })
       .then(async response => {
+        if (response.status === 401) {
+          redirectTo(window.location.href);
+          return;
+        }
         const isJson = response.headers.get('content-type')?.includes('application/json');
         const body = isJson ? ((await response.json()) as { next?: string; errors?: string[] }) : {};
         if (response.ok && body.next) {

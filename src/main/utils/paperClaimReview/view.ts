@@ -1,7 +1,7 @@
 import { PAPER_CLAIM_ROUTE } from '../../constants/caseRoutes';
 
 import { type ClaimantForm, type FormAnswers, type YesNo, blankClaimant, blankDefendant } from './form';
-import { groundsFor, groundsToTick, groupGrounds } from './grounds';
+import { groundSetNameFor, groundsFor, groundsQuestionAnswered, groundsToTick, groupGrounds } from './grounds';
 import { checkedCount, claimantOptionsFor, formatConfidence, isConfirmable, pageLabel, pathsRelated } from './linking';
 import { calculateDailyCharge } from './money';
 import type { Option, PaperClaimReviewStart, ScanField } from './types';
@@ -171,12 +171,13 @@ export function reviewViewModel(
   const claimantOptions = claimantOptionsFor(country, options.claimantTypes);
   const byRow = fieldsByRow(start.fields, checked, form.rentFrequency);
   const counts = checkedCount(start.fields, checked);
-  const groundSet = groundsFor(options, {
+  const groundsQuestion = {
     country,
     tenancyType: form.tenancyType,
     tenancyWalesType: form.tenancyWalesType,
     claimantType: form.claimantType,
-  });
+  };
+  const groundSet = groundsFor(options, groundsQuestion);
   const ticked = groundSet ? groundsToTick(groundSet, form.grounds, form.groundsChosen) : [];
   let position = 0;
   const groundGroups = groupGrounds(groundSet ?? []).map(group => ({
@@ -213,6 +214,8 @@ export function reviewViewModel(
     ),
     claimantTemplate: claimantView(options.claimantKinds, blankClaimant(), '__INDEX__'),
     groundsShown: Boolean(groundSet),
+    groundSetName: groundSetNameFor(options, groundsQuestion) ?? '',
+    groundsNoSet: groundsQuestionAnswered(groundsQuestion) && !groundSet,
     groundGroups,
     defendants: form.defendants.map(defendantView),
     defendantTemplate: defendantView(blankDefendant(), '__INDEX__'),

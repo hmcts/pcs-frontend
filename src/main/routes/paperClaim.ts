@@ -52,6 +52,9 @@ const PDF_MAGIC = '%PDF';
 
 const logger = Logger.getLogger('paperClaim');
 
+const GROUNDS_CHANGED =
+  'The grounds for possession have changed with your answers. Check the grounds below, then continue.';
+
 const PAGES = {
   upload: '/upload',
   reading: '/:scanId/reading',
@@ -107,7 +110,14 @@ function fail(
   template = 'unavailable',
   extra: Record<string, unknown> = {}
 ): void {
-  if (error instanceof HTTPError && (error.status === 403 || error.status === 404)) {
+  if (error instanceof HTTPError && error.status === 403) {
+    return void res.status(403).render('paper-claim-review/no-access', {
+      ...pageModel(req),
+      closeUrl: config.get<string>('xui.uri'),
+      message: uploadErrors.noAccess,
+    });
+  }
+  if (error instanceof HTTPError && error.status === 404) {
     return void res.status(404).send(NOT_FOUND);
   }
   if (error instanceof PaperScanRefusedError || error instanceof CallbackRejectedError) {
@@ -174,10 +184,12 @@ function renderReview(
   form: FormAnswers,
   checked: string[],
   issues: ValidationIssue[] = [],
-  status = 200
+  status = 200,
+  groundsNotice?: string
 ): void {
   res.status(status).render('paper-claim-review/review', {
     ...pageModel(req, issues),
+    groundsNotice,
     ...reviewViewModel(start, form, checked),
   });
 }
@@ -200,9 +212,7 @@ function answerRows(scanId: string, rows: { key: string; html: string; anchor: s
 
 function isPdf(file: Express.Multer.File): boolean {
   return (
-    /\.pdf$/i.test(file.originalname) &&
-    file.mimetype === 'application/pdf' &&
-    file.buffer.subarray(0, PDF_MAGIC.length).toString('latin1') === PDF_MAGIC
+    /\.pdf$/i.test(file.originalname) && file.buffer.subarray(0, PDF_MAGIC.length).toString('latin1') === PDF_MAGIC
   );
 }
 
@@ -213,6 +223,15 @@ const uploadErrors = {
   failed: 'The scan could not be uploaded. Try again.',
   noAccess: 'You do not have access to create cases from paper. Ask your team leader for access.',
 } as const;
+
+/** A failed upload as the upload script reads it: a 401 sends the caseworker to sign in, a 403 says they lack the role. */
+function respondUploadFailure(res: Response, status: number | undefined): void {
+  if (status === 401) {
+    return void res.status(401).json({ errors: [uploadErrors.failed] });
+  }
+  const noAccess = status === 403;
+  res.status(noAccess ? 403 : 502).json({ errors: [noAccess ? uploadErrors.noAccess : uploadErrors.failed] });
+}
 
 export default function paperClaimRoutes(app: Application): void {
   app.get(route('upload'), ...journey, (req: Request, res: Response, next: NextFunction) => {
@@ -250,13 +269,13 @@ export default function paperClaimRoutes(app: Application): void {
       try {
         document = await uploadDocument(file, accessToken(req));
       } catch (error) {
-        const refused = isAxiosError(error) && error.response?.status === 403;
-        logger.warn('CDAM refused or failed the scan upload', {
-          status: isAxiosError(error) ? error.response?.status : undefined,
-        });
-        return void res
-          .status(refused ? 403 : 502)
-          .json({ errors: [refused ? uploadErrors.noAccess : uploadErrors.failed] });
+        const status = isAxiosError(error)
+          ? error.response?.status
+          : error instanceof HTTPError
+            ? error.status
+            : undefined;
+        logger.warn('The scan upload to CDAM failed', { status });
+        return void respondUploadFailure(res, status);
       }
 
       try {
@@ -271,8 +290,8 @@ export default function paperClaimRoutes(app: Application): void {
         if (error instanceof PaperScanRefusedError) {
           return void res.status(error.status).json({ errors: error.errors });
         }
-        if (error instanceof HTTPError && error.status === 403) {
-          return void res.status(403).json({ errors: [uploadErrors.noAccess] });
+        if (error instanceof HTTPError && (error.status === 401 || error.status === 403)) {
+          return void respondUploadFailure(res, error.status);
         }
         next(error);
       }
@@ -333,7 +352,11 @@ export default function paperClaimRoutes(app: Application): void {
         res.setHeader('Content-Length', document.contentLength);
       }
       pipeline(document.stream, res, error => {
-        if (error && !res.headersSent) {
+        if (!error) {
+          return;
+        }
+        logger.warn('Streaming the scan to the browser failed', { scanId: scanIdOf(req), error: error.message });
+        if (!res.headersSent && !res.destroyed) {
           next(new HTTPError('Failed to stream scan', 502));
         }
       });
@@ -369,7 +392,10 @@ export default function paperClaimRoutes(app: Application): void {
         return renderReview(req, res, start, form, checked);
       }
 
-      const { issues, request } = validateForm(form, start.options);
+      const { issues, request, groundsChanged } = validateForm(form, start.options);
+      if (groundsChanged) {
+        return renderReview(req, res, start, form, checked, issues, issues.length > 0 ? 400 : 200, GROUNDS_CHANGED);
+      }
       if (issues.length > 0 || !request) {
         return renderReview(req, res, start, form, checked, issues, 400);
       }

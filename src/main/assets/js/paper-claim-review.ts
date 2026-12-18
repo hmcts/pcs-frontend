@@ -1,6 +1,6 @@
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 
-import { groundsFor, groupGrounds } from '@utils/paperClaimReview/grounds';
+import { groundSetNameFor, groundsFor, groundsQuestionAnswered, groupGrounds } from '@utils/paperClaimReview/grounds';
 import {
   answerPathForName,
   claimantOptionsFor,
@@ -442,12 +442,13 @@ export function refreshGrounds(form: HTMLFormElement, data: Pick<ClientData, 'gr
     return;
   }
 
-  const set = groundsFor(data, {
+  const question = {
     country: controlValue(form, 'legislativeCountry'),
     tenancyType: controlValue(form, 'tenancy-type'),
     tenancyWalesType: controlValue(form, 'tenancy-walesType'),
     claimantType: controlValue(form, 'claimantType'),
-  });
+  };
+  const set = groundsFor(data, question);
   const boxes = (): HTMLInputElement[] =>
     Array.from(container.querySelectorAll<HTMLInputElement>('input[name="grounds"]'));
   const shown = boxes().map(box => box.value);
@@ -465,8 +466,18 @@ export function refreshGrounds(form: HTMLFormElement, data: Pick<ClientData, 'gr
     container.replaceChildren(...groundGroupElements(set, ticked));
   }
   chosenMarker.disabled = !set;
+  const setMarker = form.querySelector<HTMLInputElement>('[data-grounds-set]');
+  if (setMarker) {
+    setMarker.disabled = !set;
+    setMarker.value = groundSetNameFor(data, question) ?? '';
+  }
+  const answered = groundsQuestionAnswered(question);
   if (hint) {
-    hint.hidden = Boolean(set);
+    hint.hidden = Boolean(set) || answered;
+  }
+  const none = form.querySelector<HTMLElement>('[data-grounds-none]');
+  if (none) {
+    none.hidden = Boolean(set) || !answered;
   }
   if (description) {
     description.hidden = !boxes().some(box => box.checked && box.hasAttribute('data-needs-description'));

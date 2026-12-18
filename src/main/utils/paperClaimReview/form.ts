@@ -1,7 +1,7 @@
 import escapeHtml from 'escape-html';
 import { DateTime } from 'luxon';
 
-import { OTHER_GROUND_MAX_LENGTH, groundsFor } from './grounds';
+import { OTHER_GROUND_MAX_LENGTH, groundSetNameFor, groundsFor } from './grounds';
 import { calculateDailyCharge, formatPounds, normaliseMoney } from './money';
 import type {
   ClaimantKind,
@@ -46,6 +46,8 @@ export interface FormAnswers {
   claimantType: string;
   grounds: string[];
   groundsChosen: boolean;
+  /** The ground set the submitted page showed, so a change of set is not mistaken for the caseworker's choice. */
+  shownGroundSet: string;
   otherGroundDescription: string;
   defendants: DefendantForm[];
   tenancyType: string;
@@ -121,7 +123,15 @@ function claimantForm(claimant: PaperClaimClaimant | null | undefined): Claimant
   };
 }
 
-export function formFromAnswers(answers: PaperClaimReviewRequest): FormAnswers {
+/** The form for what was read or saved, which may be little or nothing when the scan could not be read. */
+export function formFromAnswers(read: Partial<PaperClaimReviewRequest>): FormAnswers {
+  const answers = {
+    ...read,
+    defendants: read.defendants ?? [],
+    tenancy: read.tenancy ?? {},
+    rent: read.rent ?? {},
+    dailyRate: read.dailyRate ?? {},
+  };
   const [year = '', month = '', day = ''] = (answers.tenancy.startDate ?? '')
     .split('-')
     .map(part => String(Number(part)));
@@ -134,6 +144,7 @@ export function formFromAnswers(answers: PaperClaimReviewRequest): FormAnswers {
     claimantType: answers.claimantType ?? '',
     grounds: answers.grounds ?? [],
     groundsChosen: answers.grounds !== undefined && answers.grounds !== null,
+    shownGroundSet: '',
     otherGroundDescription: answers.otherGroundDescription ?? '',
     defendants: answers.defendants.length
       ? answers.defendants.map(defendant => ({
@@ -216,6 +227,7 @@ export function formFromBody(body: Body): FormAnswers {
     claimantType: text(body, 'claimantType'),
     grounds: groundsFromBody(body),
     groundsChosen: text(body, 'grounds-chosen') === 'YES',
+    shownGroundSet: text(body, 'grounds-set'),
     otherGroundDescription: text(body, 'grounds-otherDescription'),
     defendants: indexes(body, 'defendants').map(index => ({
       nameKnown: choice(body, `defendants-${index}-nameKnown`),
@@ -443,6 +455,8 @@ function claimantAnswers(
 export interface ValidationResult {
   issues: ValidationIssue[];
   request?: PaperClaimReviewRequest;
+  /** The grounds the page offers changed with the answers just given, so the caseworker has not seen them yet. */
+  groundsChanged?: boolean;
 }
 
 export function validateForm(form: FormAnswers, options: PaperClaimReviewOptions): ValidationResult {
@@ -475,7 +489,7 @@ export function validateForm(form: FormAnswers, options: PaperClaimReviewOptions
 
   const tenancy = tenancyAnswers(form, country, options, issues);
   const startDateValue = startDate(form, issues);
-  const { grounds, otherGroundDescription } = groundsAnswers(
+  const { grounds, otherGroundDescription, groundsChanged } = groundsAnswers(
     form,
     options,
     country,
@@ -517,8 +531,8 @@ export function validateForm(form: FormAnswers, options: PaperClaimReviewOptions
   const onForm = form.dailyRateOnForm ? (normaliseMoney(form.dailyRateOnForm) ?? null) : null;
   const arrearsTotal = money(form.arrearsTotal, 'arrearsTotal', 'the total arrears', false, issues);
 
-  if (issues.length > 0) {
-    return { issues };
+  if (issues.length > 0 || groundsChanged) {
+    return { issues, groundsChanged };
   }
 
   return {
@@ -547,19 +561,21 @@ function groundsAnswers(
   tenancy: Omit<PaperClaimReviewRequest['tenancy'], 'startDate'>,
   claimantTypeValid: boolean,
   issues: ValidationIssue[]
-): { grounds: string[]; otherGroundDescription?: string } {
+): { grounds: string[]; otherGroundDescription?: string; groundsChanged?: boolean } {
   const tenancyChosen = Boolean(tenancy.type ?? tenancy.walesType);
-  const set =
-    country && tenancyChosen && claimantTypeValid
-      ? groundsFor(options, {
-          country,
-          tenancyType: tenancy.type ?? '',
-          tenancyWalesType: tenancy.walesType ?? '',
-          claimantType: form.claimantType,
-        })
-      : undefined;
+  const question = {
+    country: country ?? '',
+    tenancyType: tenancy.type ?? '',
+    tenancyWalesType: tenancy.walesType ?? '',
+    claimantType: form.claimantType,
+  };
+  const setName = country && tenancyChosen && claimantTypeValid ? groundSetNameFor(options, question) : undefined;
+  const set = setName ? groundsFor(options, question) : undefined;
   if (!set) {
-    return { grounds: form.grounds };
+    return { grounds: [] };
+  }
+  if (form.shownGroundSet !== setName) {
+    return { grounds: [], groundsChanged: true };
   }
   if (form.grounds.length === 0) {
     issues.push({ id: 'grounds', message: 'Select at least one ground for possession.' });

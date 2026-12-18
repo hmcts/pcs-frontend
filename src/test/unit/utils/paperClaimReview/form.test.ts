@@ -27,6 +27,7 @@ function validForm(): FormAnswers {
   form.claimantType = 'PRIVATE_LANDLORD';
   form.grounds = ['ASSURED_GROUND_12'];
   form.groundsChosen = true;
+  form.shownGroundSet = 'ASSURED_PRIVATE_LANDLORD';
   form.perDayCorrect = 'YES';
   return form;
 }
@@ -177,7 +178,65 @@ describe('claimants', () => {
   });
 });
 
+describe('formFromAnswers with little or nothing read', () => {
+  it('gives an empty form for an empty answers object, as after a scan that could not be read', () => {
+    const form = formFromAnswers({});
+
+    expect(form.defendants).toHaveLength(1);
+    expect(form).toMatchObject({
+      legislativeCountry: '',
+      claimant: { type: '' },
+      additionalClaimants: [],
+      grounds: [],
+      groundsChosen: false,
+      tenancyType: '',
+      startDate: { day: '', month: '', year: '' },
+      rentAmount: '',
+      perDayCorrect: '',
+      arrearsTotal: '',
+    });
+    expect(form.propertyAddress.postCode).toBe('');
+  });
+
+  it('keeps what is there when only some answers are', () => {
+    const form = formFromAnswers({ legislativeCountry: 'WALES', rent: { amount: '500.00' } });
+
+    expect(form).toMatchObject({ legislativeCountry: 'WALES', rentAmount: '500.00', tenancyType: '' });
+  });
+});
+
 describe('grounds', () => {
+  it('re-renders rather than checking grounds against a set the page did not show', () => {
+    const form = validForm();
+    form.shownGroundSet = '';
+    form.grounds = [];
+
+    expect(validateForm(form, options)).toEqual({ issues: [], groundsChanged: true });
+
+    form.shownGroundSet = 'SECURE_OR_FLEXIBLE';
+    form.grounds = ['SECURE_RENT_ARREARS'];
+    expect(validateForm(form, options)).toEqual({ issues: [], groundsChanged: true });
+  });
+
+  it('still reports the other errors when the set changed', () => {
+    const form = validForm();
+    form.shownGroundSet = '';
+    form.rentAmount = '';
+
+    const result = validateForm(form, options);
+
+    expect(result.groundsChanged).toBe(true);
+    expect(result.issues.map(issue => issue.id)).toEqual(['rent-amount']);
+  });
+
+  it('sends no grounds when no set applies to the claim', () => {
+    const form = validForm();
+    form.tenancyType = 'DEMOTED_TENANCY';
+    form.grounds = ['ASSURED_GROUND_12'];
+
+    expect(validateForm(form, options).request?.grounds).toEqual([]);
+  });
+
   it('asks for at least one', () => {
     const form = validForm();
     form.grounds = [];
@@ -522,6 +581,25 @@ describe('reviewViewModel grounds', () => {
     form.claimantType = 'COMMUNITY_LANDLORD';
 
     expect(grounds(form).ticked).toEqual(['WALES_BREACH_157']);
+  });
+
+  it('says there are no grounds when everything that decides the set is chosen but no set exists', () => {
+    const form = formFromAnswers(fixture.answers);
+    form.claimantType = 'PRIVATE_LANDLORD';
+    form.tenancyType = 'DEMOTED_TENANCY';
+    const none = reviewViewModel(fixture, form, []) as unknown as { groundsNoSet: boolean; groundsShown: boolean };
+    expect(none).toMatchObject({ groundsNoSet: true, groundsShown: false });
+
+    form.claimantType = '';
+    expect((reviewViewModel(fixture, form, []) as unknown as { groundsNoSet: boolean }).groundsNoSet).toBe(false);
+  });
+
+  it('names the set shown, for the page to post back', () => {
+    const form = formFromAnswers(fixture.answers);
+    form.claimantType = 'PRIVATE_LANDLORD';
+    expect((reviewViewModel(fixture, form, []) as unknown as { groundSetName: string }).groundSetName).toBe(
+      'ASSURED_PRIVATE_LANDLORD'
+    );
   });
 
   it('puts the grounds field beside the grounds, as ticked on the form', () => {

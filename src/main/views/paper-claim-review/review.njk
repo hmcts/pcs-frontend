@@ -163,6 +163,9 @@
         </div>
 
         <h2 class="govuk-heading-m">Grounds for possession</h2>
+        {% if groundsNotice %}
+          <div class="govuk-inset-text" role="status">{{ groundsNotice }}</div>
+        {% endif %}
         <div class="pcs-row" data-row="grounds">
           <div class="govuk-form-group{% if validationErrors["grounds"] %} govuk-form-group--error{% endif %}" id="grounds-group">
             <fieldset class="govuk-fieldset" aria-describedby="grounds-hint">
@@ -170,8 +173,10 @@
               {% if validationErrors["grounds"] %}
                 <p class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ validationErrors["grounds"].text }}</p>
               {% endif %}
-              <p id="grounds-hint" class="govuk-hint" data-grounds-hint{% if groundsShown %} hidden{% endif %}>Choose the country, the tenancy or contract type and the claimant type to see the grounds.</p>
+              <p id="grounds-hint" class="govuk-hint" data-grounds-hint{% if groundsShown or groundsNoSet %} hidden{% endif %}>Choose the country, the tenancy or contract type and the claimant type to see the grounds.</p>
+              <p class="govuk-hint" data-grounds-none{% if not groundsNoSet %} hidden{% endif %}>There are no grounds for this tenancy and claimant type in this service.</p>
               <input type="hidden" name="grounds-chosen" value="YES" data-grounds-chosen{% if not groundsShown %} disabled{% endif %}>
+              <input type="hidden" name="grounds-set" value="{{ groundSetName }}" data-grounds-set{% if not groundsShown %} disabled{% endif %}>
               <div id="grounds-list" data-grounds>
                 {{ groundsList(groundGroups, validationErrors) }}
               </div>

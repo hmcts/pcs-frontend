@@ -164,6 +164,15 @@ describe('paper claim upload page', () => {
     );
   });
 
+  it('goes to sign in again when the session has ended', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 401, headers: new Headers() });
+
+    await submit();
+
+    expect(redirectToMock).toHaveBeenCalledWith(window.location.href);
+    expect(document.querySelector('.govuk-error-summary')).toBeNull();
+  });
+
   it('shows the errors in an error summary and lets the caseworker try again', async () => {
     fetchMock.mockResolvedValue({
       ok: false,

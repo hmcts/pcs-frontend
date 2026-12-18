@@ -13,17 +13,38 @@ export interface GroundSetQuestion {
  * The grounds that apply to a claim, or undefined until the country, the tenancy or contract type and the claimant
  * type are chosen and pcs-api has a set for them.
  */
-export function groundsFor(
-  options: Pick<PaperClaimReviewOptions, 'groundSets' | 'groundSetFor'>,
+export function groundSetNameFor(
+  options: Pick<PaperClaimReviewOptions, 'groundSetFor'>,
   { country, tenancyType, tenancyWalesType, claimantType }: GroundSetQuestion
-): GroundOption[] | undefined {
+): string | undefined {
   const tenancy = country === 'WALES' ? tenancyWalesType : tenancyType;
   if ((country !== 'ENGLAND' && country !== 'WALES') || !tenancy || !claimantType) {
     return undefined;
   }
   const claimant = claimantType === 'PRIVATE_LANDLORD' ? 'PRIVATE_LANDLORD' : 'OTHER';
-  const set = options.groundSetFor[`${country}.${tenancy}.${claimant}`];
-  return set ? options.groundSets[set] : undefined;
+  return options.groundSetFor[`${country}.${tenancy}.${claimant}`];
+}
+
+export function groundsFor(
+  options: Pick<PaperClaimReviewOptions, 'groundSets' | 'groundSetFor'>,
+  question: GroundSetQuestion
+): GroundOption[] | undefined {
+  const name = groundSetNameFor(options, question);
+  return name ? options.groundSets[name] : undefined;
+}
+
+/** Whether the answers that decide the set are all given, so that no set means there are no grounds. */
+export function groundsQuestionAnswered({
+  country,
+  tenancyType,
+  tenancyWalesType,
+  claimantType,
+}: GroundSetQuestion): boolean {
+  return (
+    (country === 'ENGLAND' || country === 'WALES') &&
+    Boolean(country === 'WALES' ? tenancyWalesType : tenancyType) &&
+    Boolean(claimantType)
+  );
 }
 
 /** The grounds to tick: the caseworker's, where they still apply, or those the scan unambiguously ticked. */

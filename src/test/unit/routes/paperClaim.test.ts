@@ -69,6 +69,7 @@ function validBody(): Record<string, string> {
     claimantType: 'PRIVATE_LANDLORD',
     grounds: 'ASSURED_GROUND_12',
     'grounds-chosen': 'YES',
+    'grounds-set': 'ASSURED_PRIVATE_LANDLORD',
     'defendants-0-nameKnown': 'YES',
     'defendants-0-firstName': 'Tomasz',
     'defendants-0-lastName': 'Kowalski',
@@ -321,6 +322,16 @@ describe('paperClaimRoutes', () => {
       expect(next).toHaveBeenCalledWith(expect.objectContaining({ status: 502 }));
     });
 
+    it('says nothing more once the response has been destroyed', async () => {
+      api.getPaperScanDocument.mockResolvedValue({ stream: {}, contentType: 'application/pdf' });
+      const res = Object.assign(response(), { destroyed: true });
+      const { next } = await run('get', at('/scan.pdf'), request(session()), res);
+
+      (pipeline.mock.calls[0][2] as (error: Error) => void)(new Error('browser went'));
+
+      expect(next).not.toHaveBeenCalled();
+    });
+
     it('says nothing more once the PDF has started to be sent', async () => {
       api.getPaperScanDocument.mockResolvedValue({ stream: {}, contentType: 'application/pdf' });
       const res = Object.assign(response(), { headersSent: true });
@@ -523,6 +534,16 @@ describe('paperClaimRoutes', () => {
         expect(res.redirect).not.toHaveBeenCalled();
       });
 
+      it('shows the new grounds with a notice, not an error, when the answers changed the set', async () => {
+        const { res } = await run('post', at('/review'), request(session(), { ...validBody(), 'grounds-set': '' }));
+
+        expect(res.status).toHaveBeenCalledWith(200);
+        const [, model] = res.render.mock.calls[0];
+        expect(model.groundsNotice).toContain('The grounds for possession have changed');
+        expect(model.errorSummary).toBeUndefined();
+        expect(api.savePaperScanAnswers).not.toHaveBeenCalled();
+      });
+
       it('adds a claimant without validating or saving', async () => {
         const { res } = await run(
           'post',
@@ -642,6 +663,17 @@ describe('paperClaimRoutes', () => {
       const model = res.render.mock.calls[0][1];
       expect(model.errorSummary.errorList[0].text).toBe('The postcode is not in England or Wales.');
       expect(model.answerRows).toEqual([]);
+    });
+
+    it('shows the no access page when CCD refuses the user the create event', async () => {
+      createCaseFromPaper.mockRejectedValue(new HTTPError('Forbidden', 403));
+
+      const { res } = await run('post', at('/check'), request(session(), { action: 'continue' }));
+
+      expect(res.status).toHaveBeenCalledWith(403);
+      const [template, model] = res.render.mock.calls[0];
+      expect(template).toBe('paper-claim-review/no-access');
+      expect(model.message).toBe('You do not have access to create cases from paper. Ask your team leader for access.');
     });
 
     it('passes on other failures', async () => {
