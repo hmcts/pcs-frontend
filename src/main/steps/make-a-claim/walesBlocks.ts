@@ -12,8 +12,9 @@ import {
 } from '@services/citizenPossessionClaim.interface';
 
 /**
- * The three points at which a claim for a property in Wales cannot go ahead. The claimant is stopped when they save
- * the answer that blocks the claim; nothing yet stops a blocked claim at submit.
+ * The three points at which a claim for a property in Wales cannot go ahead, named as pcs-api's
+ * CitizenPossessionClaim.walesBlocks() names them. pcs-api refuses to submit a blocked claim; these stop the claimant
+ * as soon as they give the answer.
  */
 export const WALES_BLOCKS = [
   'WRITTEN_TERMS_NOT_SERVED',

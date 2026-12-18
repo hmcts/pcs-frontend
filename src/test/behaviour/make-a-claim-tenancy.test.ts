@@ -614,9 +614,41 @@ describe('the grounds for possession on an assured tenancy', () => {
     expect(saved.location).toBe(`${claimPath('tenancy-cya')}?nav=1`);
     expect(groundsOf(storedClaim())).toMatchObject({
       rentArrearsGrounds: ['GROUND_8', 'GROUND_10'],
-      hasOtherGrounds: 'YES',
+      hasOtherGrounds: 'NO',
     });
     expect(groundsOf(storedClaim()).otherGrounds ?? []).toEqual([]);
+  });
+
+  it('keeps Yes to other grounds when the grounds page is saved for later with only rent arrears grounds', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(
+      withGrounds(
+        { ...ASSURED },
+        { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'YES' }
+      )
+    );
+    await app.post(claimPath('other-grounds'), { mandatoryGrounds: ['GROUND_8'], action: 'saveForLater' });
+    expect(groundsOf(storedClaim())).toMatchObject({
+      hasRentArrearsGrounds: 'YES',
+      rentArrearsGrounds: ['GROUND_8'],
+      hasOtherGrounds: 'YES',
+    });
+  });
+
+  it('keeps the other grounds newly ticked when the grounds page is saved for later after No to other grounds', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(
+      withGrounds(
+        { ...ASSURED },
+        { hasRentArrearsGrounds: 'YES', rentArrearsGrounds: ['GROUND_8'], hasOtherGrounds: 'NO' }
+      )
+    );
+    await app.post(claimPath('other-grounds'), {
+      mandatoryGrounds: ['GROUND_8'],
+      discretionaryGrounds: ['GROUND_14'],
+      action: 'saveForLater',
+    });
+    expect(groundsOf(storedClaim())).toMatchObject({ hasOtherGrounds: 'YES', otherGrounds: ['GROUND_14'] });
   });
 
   it('shows the saved grounds and details again, with Others only in the group it was ticked in', async () => {
@@ -710,11 +742,101 @@ describe('the grounds for possession on an assured tenancy', () => {
     expect(await owed()).toBe(false);
   });
 
-  it('does not show Proof of rent arrears for a rent arrears ground chosen on the grounds page when rent is not owed', async () => {
+  const owedShown = async () => text((await app.get(claimPath('task-list'))).text).includes('Proof of rent arrears');
+
+  it('claims rent arrears, with the rent arrears section, when Ground 8 is chosen on the grounds page after No', async () => {
     app = await bootMakeAClaim();
     givenClaim(NOT_OWED_RENT);
-    await app.post(claimPath('other-grounds'), { mandatoryGrounds: ['GROUND_8'] });
-    expect(text((await app.get(claimPath('task-list'))).text)).not.toContain('Proof of rent arrears');
+    expect(await owedShown()).toBe(false);
+    const saved = await app.post(claimPath('other-grounds'), { mandatoryGrounds: ['GROUND_8'] });
+    expect(saved.location).toBe(`${claimPath('tenancy-cya')}?nav=1`);
+    expect(groundsOf(storedClaim())).toEqual({
+      hasRentArrearsGrounds: 'YES',
+      rentArrearsGrounds: ['GROUND_8'],
+      hasOtherGrounds: 'NO',
+    });
+    expect(storedClaim()).toMatchObject({
+      claimDueToRentArrears: 'Yes',
+      rentArrears_RentArrearsGrounds: ['SERIOUS_RENT_ARREARS_GROUND8'],
+    });
+    expect(storedClaim().plGrounds_NoArrearsMandatoryGrounds).toBeUndefined();
+    expect(await owedShown()).toBe(true);
+  });
+
+  it('asks a reason for the other grounds chosen with Ground 10 and not for Ground 10, and shows both again', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(NOT_OWED_RENT);
+    const saved = await app.post(claimPath('other-grounds'), {
+      mandatoryGrounds: ['GROUND_6'],
+      discretionaryGrounds: ['GROUND_10'],
+    });
+    expect(saved.location).toBe(`${claimPath('ground-reason')}?nav=1`);
+    expect(groundsOf(storedClaim())).toMatchObject({
+      hasRentArrearsGrounds: 'YES',
+      rentArrearsGrounds: ['GROUND_10'],
+      hasOtherGrounds: 'YES',
+      otherGrounds: ['GROUND_6'],
+    });
+    const document = await page(claimPath('other-grounds'));
+    expect(
+      [...document.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.getAttribute('value'))
+    ).toEqual(['GROUND_6', 'GROUND_10']);
+    expect(backLink(document)).toBe(claimPath('other-grounds-claim'));
+    const grounds = await page(claimPath('rent-arrears-grounds'));
+    expect(
+      [...grounds.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.getAttribute('value'))
+    ).toEqual(['GROUND_10']);
+    expect(backLink(grounds)).toBe(claimPath('rent-arrears-claim'));
+  });
+
+  it('does not claim rent arrears when only grounds that are not rent arrears are chosen after No', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(NOT_OWED_RENT);
+    await app.post(claimPath('other-grounds'), { mandatoryGrounds: ['GROUND_6'], discretionaryGrounds: ['GROUND_12'] });
+    expect(groundsOf(storedClaim())).toEqual({ hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_6', 'GROUND_12'] });
+    expect(await owedShown()).toBe(false);
+  });
+
+  it('answers other grounds again from what is left when the other grounds are unticked after rent arrears were claimed', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(NOT_OWED_RENT);
+    await app.post(claimPath('other-grounds'), { mandatoryGrounds: ['GROUND_8', 'GROUND_6'] });
+    expect(groundsOf(storedClaim())).toMatchObject({ hasOtherGrounds: 'YES', otherGrounds: ['GROUND_6'] });
+
+    const saved = await app.post(claimPath('other-grounds'), { mandatoryGrounds: ['GROUND_8'] });
+    expect(saved.location).toBe(`${claimPath('tenancy-cya')}?nav=1`);
+    expect(groundsOf(storedClaim())).toEqual({
+      hasRentArrearsGrounds: 'YES',
+      rentArrearsGrounds: ['GROUND_8'],
+      hasOtherGrounds: 'NO',
+    });
+  });
+
+  it('treats a repeated save of Ground 8 after No as a repeat, not a refusal', async () => {
+    app = await bootMakeAClaim();
+    givenClaim(NOT_OWED_RENT);
+    const version = String(storedClaim().draftVersion);
+    const body = { mandatoryGrounds: ['GROUND_8'], draftVersion: version };
+    const first = await app.post(claimPath('other-grounds'), body);
+    const second = await app.post(claimPath('other-grounds'), body);
+    expect(first.location).toBe(`${claimPath('tenancy-cya')}?nav=1`);
+    expect(second.location).toBe(first.location);
+    expect(groundsOf(storedClaim()).rentArrearsGrounds).toEqual(['GROUND_8']);
+  });
+
+  it('goes back to not claiming rent arrears when the rent arrears grounds are unticked', async () => {
+    app = await bootMakeAClaim();
+    givenClaim({ ...NOT_OWED_RENT, rentDetails_CurrentRent: '100000' });
+    await app.post(claimPath('other-grounds'), { mandatoryGrounds: ['GROUND_8', 'GROUND_6'] });
+    expect(groundsOf(storedClaim()).hasRentArrearsGrounds).toBe('YES');
+    expect(storedClaim().rentDetails_CurrentRent).toBe('100000');
+    expect(await owedShown()).toBe(true);
+
+    await app.post(claimPath('other-grounds'), { mandatoryGrounds: ['GROUND_6'] });
+    expect(groundsOf(storedClaim())).toEqual({ hasRentArrearsGrounds: 'NO', otherGrounds: ['GROUND_6'] });
+    expect(storedClaim().claimDueToRentArrears).toBe('No');
+    expect(storedClaim().rentDetails_CurrentRent).toBeUndefined();
+    expect(await owedShown()).toBe(false);
   });
 });
 
