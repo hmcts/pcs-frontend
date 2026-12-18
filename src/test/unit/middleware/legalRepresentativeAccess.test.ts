@@ -6,6 +6,14 @@ jest.mock('../../../main/steps/utils', () => ({
   isLegalRepresentativeUser: (...args: unknown[]) => mockIsLegalRepresentativeUser(...args),
 }));
 
+const mockLogger = { warn: jest.fn() };
+
+jest.mock('@modules/logger', () => ({
+  Logger: {
+    getLogger: jest.fn(() => mockLogger),
+  },
+}));
+
 import { legalRepresentativeAccessMiddleware } from '../../../main/middleware/legalRepresentativeAccess';
 
 describe('legalRepresentativeAccessMiddleware', () => {
@@ -82,6 +90,17 @@ describe('legalRepresentativeAccessMiddleware', () => {
     }
   );
 
+  it('allows legalrep users to keep their session alive', () => {
+    mockIsLegalRepresentativeUser.mockReturnValue(true);
+    const req = { path: '/active' } as unknown as Request;
+
+    invokeMiddleware(req);
+
+    expect(next).toHaveBeenCalled();
+    expect(res.status).not.toHaveBeenCalled();
+    expect(mockLogger.warn).not.toHaveBeenCalled();
+  });
+
   it('blocks legalrep users from non-allowed paths', () => {
     mockIsLegalRepresentativeUser.mockReturnValue(true);
     const req = { path: '/dashboard' } as unknown as Request;
@@ -91,6 +110,15 @@ describe('legalRepresentativeAccessMiddleware', () => {
     expect(res.status).toHaveBeenCalledWith(404);
     expect(res.send).toHaveBeenCalledWith('Not Found');
     expect(next).not.toHaveBeenCalled();
+  });
+
+  it('logs the path when it turns a legalrep user away', () => {
+    mockIsLegalRepresentativeUser.mockReturnValue(true);
+    const req = { path: '/dashboard' } as unknown as Request;
+
+    invokeMiddleware(req);
+
+    expect(mockLogger.warn).toHaveBeenCalledWith(expect.any(String), { path: '/dashboard' });
   });
 
   it('blocks legalrep users from access-code paths', () => {
