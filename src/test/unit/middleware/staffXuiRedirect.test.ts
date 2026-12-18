@@ -193,4 +193,32 @@ describe('staffXuiRedirectMiddleware', () => {
     expect(next).toHaveBeenCalled();
     expect(res.redirect).not.toHaveBeenCalled();
   });
+
+  it.each([
+    '/cases/case-create/PCS/PCS/ext:createCaseFromPaper',
+    '/cases/case-create/PCS/PCS/ext%3AcreateCaseFromPaper',
+    '/paper-claim/upload',
+    '/paper-claim/5d1e8c3a-7b2f-4a96-8e0d-3c4f9a1b6e27/review',
+  ])('returns staff to Manage Case from %s while paper claim review is disabled', async path => {
+    mockIsStaffUser.mockReturnValue(true);
+    mockGetLaunchDarklyFlag.mockResolvedValue(false);
+
+    await invokeMiddleware(path);
+
+    expect(mockGetLaunchDarklyFlag).toHaveBeenCalledWith(expect.anything(), 'paper-claim-review-enabled', false);
+    expect(res.redirect).toHaveBeenCalledWith(303, XUI_URL);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('lets staff through to the paper claim pages while the flag is on', async () => {
+    mockIsStaffUser.mockReturnValue(true);
+    mockGetLaunchDarklyFlag.mockImplementation(
+      async (_req: unknown, flag: string) => flag === 'paper-claim-review-enabled'
+    );
+
+    await invokeMiddleware('/paper-claim/upload');
+
+    expect(next).toHaveBeenCalled();
+    expect(res.redirect).not.toHaveBeenCalled();
+  });
 });

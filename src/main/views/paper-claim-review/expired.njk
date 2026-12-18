@@ -1,0 +1,10 @@
+{% extends "paper-claim-review/_layout.njk" %}
+
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% set pageHeading = "The scan has expired" %}
+
+{% block page %}
+  <p class="govuk-body">{{ message }}</p>
+  {{ govukButton({ text: "Upload the scan again", href: uploadUrl }) }}
+{% endblock %}

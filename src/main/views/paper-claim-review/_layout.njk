@@ -1,0 +1,16 @@
+{% extends "xui-layout.njk" %}
+
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+
+{% block content %}
+  {% if errorSummary %}
+    {{ govukErrorSummary(errorSummary) }}
+  {% endif %}
+
+  <div id="paper-claim-review-form">
+    <span class="govuk-caption-l">Create case from paper</span>
+    <h1 class="govuk-heading-l govuk-!-margin-bottom-2">{{ pageHeading }}</h1>
+  </div>
+
+  {% block page %}{% endblock %}
+{% endblock %}

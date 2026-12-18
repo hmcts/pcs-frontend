@@ -1,0 +1,561 @@
+{
+  "scanId": "5d1e8c3a-7b2f-4a96-8e0d-3c4f9a1b6e27",
+  "scan": {
+    "documentId": "3f2a6c1e-8d4b-4c57-9a1e-52b7d0f4a911",
+    "fileName": "paper-claim-N5-N119.pdf",
+    "pages": [
+      {
+        "number": 1,
+        "form": "N5",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 2,
+        "form": "N5",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 3,
+        "form": "N5",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 4,
+        "form": "N5",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 5,
+        "form": "N5",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 6,
+        "form": "N5",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 7,
+        "form": "N5",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 8,
+        "form": "N5",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 9,
+        "form": "N119",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 10,
+        "form": "N119",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 11,
+        "form": "N119",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 12,
+        "form": "N119",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 13,
+        "form": "N119",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 14,
+        "form": "N119",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 15,
+        "form": "N119",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 16,
+        "form": "N119",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 17,
+        "form": "N119",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      }
+    ]
+  },
+  "extraction": {
+    "status": "EXTRACTED"
+  },
+  "fields": [
+    {
+      "key": "PROPERTY_ADDRESS",
+      "label": "Property address",
+      "formLabel": "First line of address",
+      "text": "14 Acacia Avenue\tChorlton\tManchester\tGreater Manchester\tM219TB",
+      "confidence": 0.776,
+      "outcome": "LOW_CONFIDENCE",
+      "regions": [
+        {
+          "page": 9,
+          "polygon": [0.096, 0.402, 0.694, 0.402, 0.694, 0.427, 0.096, 0.427]
+        },
+        {
+          "page": 9,
+          "polygon": [0.096, 0.457, 0.694, 0.457, 0.694, 0.482, 0.096, 0.482]
+        },
+        {
+          "page": 9,
+          "polygon": [0.096, 0.51, 0.444, 0.51, 0.444, 0.535, 0.096, 0.535]
+        },
+        {
+          "page": 9,
+          "polygon": [0.096, 0.563, 0.444, 0.563, 0.444, 0.588, 0.096, 0.588]
+        },
+        {
+          "page": 9,
+          "polygon": [0.096, 0.615, 0.358, 0.615, 0.358, 0.638, 0.096, 0.638]
+        }
+      ],
+      "answers": ["propertyAddress"]
+    },
+    {
+      "key": "LEGISLATIVE_COUNTRY",
+      "label": "Country",
+      "formLabel": "N119 ENGLAND",
+      "text": "ENGLAND",
+      "confidence": 0.99,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 9,
+          "polygon": [0.047, 0.158, 0.214, 0.158, 0.214, 0.177, 0.047, 0.177]
+        }
+      ],
+      "answers": ["legislativeCountry"]
+    },
+    {
+      "key": "CLAIMANT_NAME",
+      "label": "Claimant names",
+      "formLabel": "Name of claimant (including any reference)",
+      "text": "Priya Raman and Dev Raman",
+      "confidence": 0.972,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 9,
+          "polygon": [0.549, 0.177, 0.944, 0.177, 0.944, 0.227, 0.549, 0.227]
+        }
+      ],
+      "answers": ["claimant", "additionalClaimants"]
+    },
+    {
+      "key": "CLAIMANT_TYPE",
+      "label": "Claimant type",
+      "outcome": "MISSING",
+      "regions": [],
+      "answers": ["claimantType"]
+    },
+    {
+      "key": "DEFENDANT_NAMES",
+      "label": "Defendant names",
+      "formLabel": "Name of defendant (including any reference)",
+      "text": "Tomasz Kowalski and Elena Kowalska",
+      "confidence": 0.951,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 9,
+          "polygon": [0.549, 0.267, 0.944, 0.267, 0.944, 0.317, 0.549, 0.317]
+        }
+      ],
+      "answers": ["defendants"]
+    },
+    {
+      "key": "POSSESSION_GROUNDS",
+      "label": "Grounds for possession",
+      "text": "Rent arrears; Other breach of tenancy",
+      "confidence": 0.884,
+      "outcome": "LOW_CONFIDENCE",
+      "regions": [
+        {
+          "page": 2,
+          "polygon": [0.094, 0.302, 0.121, 0.302, 0.121, 0.314, 0.094, 0.314]
+        },
+        {
+          "page": 2,
+          "polygon": [0.094, 0.331, 0.121, 0.331, 0.121, 0.343, 0.094, 0.343]
+        }
+      ],
+      "answers": ["grounds"]
+    },
+    {
+      "key": "TENANCY_TYPE",
+      "label": "Tenancy type",
+      "formLabel": "Type of tenancy",
+      "text": "Assured shorthold tenancy",
+      "confidence": 0.884,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 10,
+          "polygon": [0.096, 0.131, 0.694, 0.131, 0.694, 0.172, 0.096, 0.172]
+        }
+      ],
+      "answers": ["tenancy.type"]
+    },
+    {
+      "key": "TENANCY_START_DATE",
+      "label": "Tenancy start date",
+      "formLabel": "Date tenancy started",
+      "text": "01032019",
+      "confidence": 0.612,
+      "outcome": "LOW_CONFIDENCE",
+      "regions": [
+        {
+          "page": 10,
+          "polygon": [0.096, 0.233, 0.396, 0.233, 0.396, 0.259, 0.096, 0.259]
+        }
+      ],
+      "answers": ["tenancy.startDate"]
+    },
+    {
+      "key": "RENT_AMOUNT",
+      "label": "Rent amount",
+      "formLabel": "The current rent is",
+      "text": "650.00",
+      "confidence": 0.981,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 10,
+          "polygon": [0.113, 0.307, 0.296, 0.307, 0.296, 0.332, 0.113, 0.332]
+        }
+      ],
+      "answers": ["rent.amount"]
+    },
+    {
+      "key": "RENT_FREQUENCY",
+      "label": "Rent frequency",
+      "formLabel": "and is payable each",
+      "text": "month",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 10,
+          "polygon": [0.094, 0.423, 0.188, 0.423, 0.188, 0.443, 0.094, 0.443]
+        }
+      ],
+      "answers": ["rent.frequency"]
+    },
+    {
+      "key": "DAILY_RENT",
+      "label": "Daily rent",
+      "formLabel": "Any unpaid rent or charge for use and occupation should be calculated at",
+      "text": "£ 21.37\nper day.",
+      "confidence": 0.983,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 10,
+          "polygon": [0.113, 0.567, 0.296, 0.567, 0.296, 0.592, 0.113, 0.592]
+        }
+      ],
+      "answers": ["rent.dailyCharge", "dailyRate.onForm", "dailyRate.amended"]
+    },
+    {
+      "key": "TOTAL_ARREARS",
+      "label": "Total arrears",
+      "outcome": "MISSING",
+      "regions": [],
+      "answers": ["arrearsTotal"]
+    }
+  ],
+  "answers": {
+    "propertyAddress": {
+      "addressLine1": "14 Acacia Avenue",
+      "addressLine2": "Chorlton",
+      "addressLine3": "",
+      "postTown": "Manchester",
+      "county": "Greater Manchester",
+      "postCode": "M21 9TB"
+    },
+    "legislativeCountry": "ENGLAND",
+    "defendants": [
+      {
+        "nameKnown": true,
+        "firstName": "Tomasz",
+        "lastName": "Kowalski",
+        "addressKnown": true,
+        "addressSameAsProperty": true
+      },
+      {
+        "nameKnown": true,
+        "firstName": "Elena",
+        "lastName": "Kowalska",
+        "addressKnown": true,
+        "addressSameAsProperty": true
+      }
+    ],
+    "tenancy": {
+      "type": "ASSURED_TENANCY",
+      "startDate": "2019-03-01"
+    },
+    "rent": {
+      "amount": "650.00",
+      "frequency": "MONTHLY"
+    },
+    "dailyRate": {
+      "onForm": "21.37",
+      "amended": "21.37"
+    },
+    "claimant": {
+      "type": "PERSON",
+      "firstName": "Priya",
+      "lastName": "Raman"
+    },
+    "additionalClaimants": [
+      {
+        "type": "PERSON",
+        "firstName": "Dev",
+        "lastName": "Raman"
+      }
+    ]
+  },
+  "options": {
+    "claimantTypes": {
+      "ENGLAND": [
+        {
+          "value": "PRIVATE_LANDLORD",
+          "label": "Private landlord"
+        },
+        {
+          "value": "PROVIDER_OF_SOCIAL_HOUSING",
+          "label": "Registered provider of social housing or local authority"
+        },
+        {
+          "value": "MORTGAGE_LENDER",
+          "label": "Mortgage lender"
+        },
+        {
+          "value": "OTHER",
+          "label": "Other"
+        }
+      ],
+      "WALES": [
+        {
+          "value": "PRIVATE_LANDLORD",
+          "label": "Private landlord"
+        },
+        {
+          "value": "COMMUNITY_LANDLORD",
+          "label": "Community landlord"
+        },
+        {
+          "value": "MORTGAGE_LENDER",
+          "label": "Mortgage lender"
+        },
+        {
+          "value": "OTHER",
+          "label": "Other"
+        }
+      ]
+    },
+    "tenancyTypes": [
+      {
+        "value": "ASSURED_TENANCY",
+        "label": "Assured tenancy"
+      },
+      {
+        "value": "SECURE_TENANCY",
+        "label": "Secure tenancy"
+      },
+      {
+        "value": "INTRODUCTORY_TENANCY",
+        "label": "Introductory tenancy"
+      },
+      {
+        "value": "FLEXIBLE_TENANCY",
+        "label": "Flexible tenancy"
+      },
+      {
+        "value": "DEMOTED_TENANCY",
+        "label": "Demoted tenancy"
+      },
+      {
+        "value": "OTHER",
+        "label": "Other"
+      }
+    ],
+    "walesOccupationTypes": [
+      {
+        "value": "SECURE_CONTRACT",
+        "label": "Secure contract"
+      },
+      {
+        "value": "STANDARD_CONTRACT",
+        "label": "Standard contract"
+      },
+      {
+        "value": "OTHER",
+        "label": "Other"
+      }
+    ],
+    "rentFrequencies": [
+      {
+        "value": "WEEKLY",
+        "label": "Weekly"
+      },
+      {
+        "value": "FORTNIGHTLY",
+        "label": "Fortnightly"
+      },
+      {
+        "value": "MONTHLY",
+        "label": "Monthly"
+      },
+      {
+        "value": "OTHER",
+        "label": "Other"
+      }
+    ],
+    "dailyRentDivisors": {
+      "WEEKLY": 7,
+      "FORTNIGHTLY": 14,
+      "MONTHLY": 30.44
+    },
+    "claimantKinds": [
+      {
+        "value": "PERSON",
+        "label": "A person"
+      },
+      {
+        "value": "ORGANISATION",
+        "label": "An organisation"
+      }
+    ],
+    "groundSets": {
+      "ASSURED_PRIVATE_LANDLORD": [
+        {
+          "value": "ASSURED_GROUND_1",
+          "label": "Ground 1 - landlord or family member wants to live there",
+          "group": "Mandatory grounds"
+        },
+        {
+          "value": "ASSURED_GROUND_1A",
+          "label": "Ground 1A - landlord wants to sell",
+          "group": "Mandatory grounds"
+        },
+        {
+          "value": "ASSURED_GROUND_8",
+          "label": "Ground 8 - serious rent arrears",
+          "group": "Mandatory grounds",
+          "rentArrears": true
+        },
+        {
+          "value": "ASSURED_GROUND_10",
+          "label": "Ground 10 - some rent arrears",
+          "group": "Discretionary grounds",
+          "rentArrears": true
+        },
+        {
+          "value": "ASSURED_GROUND_12",
+          "label": "Ground 12 - breach of the tenancy",
+          "group": "Discretionary grounds",
+          "preselected": true
+        },
+        {
+          "value": "ASSURED_OTHER",
+          "label": "Other",
+          "group": "Other grounds",
+          "needsDescription": true
+        }
+      ],
+      "SECURE_OR_FLEXIBLE": [
+        {
+          "value": "SECURE_RENT_ARREARS",
+          "label": "Rent arrears (ground 1)",
+          "group": "Discretionary grounds",
+          "rentArrears": true,
+          "preselected": true
+        },
+        {
+          "value": "SECURE_BREACH",
+          "label": "Breach of the tenancy (ground 1)",
+          "group": "Discretionary grounds",
+          "preselected": true
+        },
+        {
+          "value": "SECURE_OTHER",
+          "label": "Other",
+          "group": "Other grounds",
+          "needsDescription": true
+        }
+      ],
+      "WALES_STANDARD": [
+        {
+          "value": "WALES_RENT_ARREARS_SERIOUS",
+          "label": "Serious rent arrears (section 181)",
+          "group": "Mandatory grounds",
+          "rentArrears": true
+        },
+        {
+          "value": "WALES_BREACH_157",
+          "label": "Other breach of contract (section 157)",
+          "group": "Discretionary grounds",
+          "preselected": true
+        }
+      ]
+    },
+    "groundSetFor": {
+      "ENGLAND.ASSURED_TENANCY.PRIVATE_LANDLORD": "ASSURED_PRIVATE_LANDLORD",
+      "ENGLAND.ASSURED_TENANCY.OTHER": "ASSURED_PRIVATE_LANDLORD",
+      "ENGLAND.SECURE_TENANCY.PRIVATE_LANDLORD": "SECURE_OR_FLEXIBLE",
+      "ENGLAND.SECURE_TENANCY.OTHER": "SECURE_OR_FLEXIBLE",
+      "WALES.STANDARD_CONTRACT.PRIVATE_LANDLORD": "WALES_STANDARD",
+      "WALES.STANDARD_CONTRACT.OTHER": "WALES_STANDARD"
+    }
+  }
+}

@@ -501,6 +501,45 @@ describe('ccdCaseService', () => {
     });
   });
 
+  describe('createCaseFromPaper', () => {
+    it('starts and submits the create event with the scan id as the case data', async () => {
+      mockGet.mockResolvedValue({ data: { token: 'event-token' } });
+      mockPost.mockResolvedValue({ data: { id: '1777000000000001', data: {} } });
+
+      const result = await ccdCaseService.createCaseFromPaper(accessToken, '5d1e8c3a-7b2f-4a96-8e0d-3c4f9a1b6e27');
+
+      expect(mockGet).toHaveBeenCalledWith(
+        `${mockUrl}/case-types/PCS/event-triggers/ext:createCaseFromPaper`,
+        expect.anything()
+      );
+      expect(mockPost).toHaveBeenCalledWith(
+        `${mockUrl}/case-types/PCS/cases`,
+        expect.objectContaining({
+          data: { paperScanId: '5d1e8c3a-7b2f-4a96-8e0d-3c4f9a1b6e27' },
+          event: { id: 'ext:createCaseFromPaper' },
+          event_token: 'event-token',
+        }),
+        expect.anything()
+      );
+      expect(result).toEqual({ id: '1777000000000001', data: {} });
+    });
+
+    it('reports pcs-api refusing the case with its reasons', async () => {
+      mockGet.mockResolvedValue({ data: { token: 'event-token' } });
+      mockPost.mockRejectedValue({
+        message: 'Unprocessable',
+        response: { status: 422, data: { callbackErrors: ['The postcode is not in England or Wales.'] } },
+      });
+
+      await expect(
+        ccdCaseService.createCaseFromPaper(accessToken, '5d1e8c3a-7b2f-4a96-8e0d-3c4f9a1b6e27')
+      ).rejects.toMatchObject({
+        reasons: ['The postcode is not in England or Wales.'],
+        status: 422,
+      });
+    });
+  });
+
   describe('updateCase', () => {
     const draftEvent = { id: 'respondPossessionClaim', pageId: 'respondToPossessionDraftSavePage' };
 

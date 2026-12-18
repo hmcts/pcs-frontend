@@ -315,6 +315,8 @@ export const DEFENDANT_SUPPORT_EVENT_ID = 'requestSupport';
 
 export const CITIZEN_CREATE_POSSESSION_CLAIM_EVENT_ID = 'citizenCreatePossessionClaim';
 
+export const CREATE_CASE_FROM_PAPER_EVENT_ID = 'ext:createCaseFromPaper';
+
 /** The longest each of the create event's two CCD calls may take, so a stuck creation fails rather than hangs. */
 const CREATE_POSSESSION_CLAIM_TIMEOUT_MS = 30_000;
 
@@ -528,6 +530,24 @@ export const ccdCaseService = {
       CITIZEN_CREATE_POSSESSION_CLAIM_EVENT_ID,
       eventToken,
       { ...data },
+      CREATE_POSSESSION_CLAIM_TIMEOUT_MS
+    );
+  },
+
+  /**
+   * Creates the case for a reviewed paper claim through the case-type-level create event. pcs-api builds the claim
+   * from the answers saved on the scan, which the case data names.
+   */
+  async createCaseFromPaper(accessToken: string, paperScanId: string): Promise<CcdCase> {
+    const eventUrl = `${getBaseUrl()}/case-types/${getCaseTypeId()}/event-triggers/${CREATE_CASE_FROM_PAPER_EVENT_ID}`;
+    const eventToken = await getEventToken(accessToken, eventUrl, CREATE_POSSESSION_CLAIM_TIMEOUT_MS);
+
+    return submitCreationEvent(
+      accessToken,
+      `${getBaseUrl()}/case-types/${getCaseTypeId()}/cases`,
+      CREATE_CASE_FROM_PAPER_EVENT_ID,
+      eventToken,
+      { paperScanId },
       CREATE_POSSESSION_CLAIM_TIMEOUT_MS
     );
   },

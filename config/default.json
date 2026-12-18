@@ -136,6 +136,9 @@
   "xui": {
     "uri": "https://manage-case.aat.platform.hmcts.net"
   },
+  "paperClaim": {
+    "expectedReadSeconds": 30
+  },
   "cdam": {
     "url": "http://localhost:4455"
   },
@@ -168,5 +171,8 @@
     "ext:makeOrder": "/case/:caseReference/make-order",
     "ext:confirmOrderReview": "/case/:caseReference/confirm-order-review",
     "ext:recordWarrantReturn": "/case/:caseReference/record-warrant-return"
+  },
+  "decentralisedCaseCreateRoutes": {
+    "ext:createCaseFromPaper": "/paper-claim/upload"
   }
 }

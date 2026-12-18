@@ -1,0 +1,27 @@
+{% extends "paper-claim-review/_layout.njk" %}
+
+{% set pageHeading = "The scan is being read" %}
+
+{% block head %}
+  {{ super() }}
+  <noscript><meta http-equiv="refresh" content="{{ refreshSeconds }}"></noscript>
+{% endblock %}
+
+{% block page %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <div id="paper-claim-reading" data-status-url="{{ statusUrl }}" data-next-url="{{ nextUrl }}" data-elapsed-ms="{{ elapsedMs }}" data-expected-seconds="{{ expectedReadSeconds }}" data-slow-text="This is taking longer than usual. Keep this page open." data-done-text="The scan has been read. Opening the claim.">
+        <p class="govuk-body">The claim details are being read from the scan.</p>
+        <p class="govuk-body" data-reading-expected{% if slow %} hidden{% endif %}>It usually takes about {{ expectedReadSeconds }} seconds.</p>
+        <p class="govuk-body govuk-!-font-weight-bold" data-reading-timer hidden>This has taken <span data-reading-elapsed></span></p>
+        <div class="pcs-reading__bar" data-reading-bar aria-hidden="true"><div class="pcs-reading__bar-fill"></div></div>
+        <div role="status" aria-live="polite" aria-atomic="true">
+          <p class="govuk-body" data-reading-live>{% if slow %}This is taking longer than usual. Keep this page open.{% endif %}</p>
+        </div>
+        <p class="govuk-body" data-reading-expired role="alert" hidden>The scan has expired. <a class="govuk-link" href="{{ uploadUrl }}">Upload it again</a>.</p>
+        <p class="govuk-body" data-reading-stalled role="alert" hidden>The page could not check on the scan. <a class="govuk-link" href="{{ nextUrl }}">Try again</a>, or <a class="govuk-link" href="{{ uploadUrl }}">upload the scan again</a>.</p>
+        <p class="govuk-body">This page updates by itself and opens the claim when it is ready.</p>
+      </div>
+    </div>
+  </div>
+{% endblock %}
