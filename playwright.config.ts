@@ -27,7 +27,6 @@ export const enable_error_message_validation = process.env.ENABLE_ERROR_MESSAGES
 export const enable_navigation_tests = process.env.ENABLE_NAVIGATION_TESTS || 'false';
 export const enable_axe_audit = process.env.ENABLE_AXE_AUDIT || 'false';
 const is_smoke_run = process.env.npm_lifecycle_event === 'test:smoke';
-const is_full_functional_run = process.env.npm_lifecycle_event === 'test:fullfunctional';
 const junit_result_output =
   process.env.PLAYWRIGHT_JUNIT_OUTPUT ||
   (is_smoke_run ? 'smoke-output/junit-result.xml' : 'functional-output/junit-result.xml');
@@ -62,6 +61,17 @@ function testMatchFromE2eSpec(raw: string | undefined): string[] | undefined {
   return keys?.length ? keys.map(k => `**/*${k}*.spec.ts`) : undefined;
 }
 
+// Jenkinsfile_CNP sets E2E_WORKERS for PR runs; unset, runs keep the default of 2. The cap protects the shared AAT
+// services that preview runs against.
+const MAX_WORKERS = 6;
+function resolveWorkers(): number {
+  const parsed = Number(process.env.E2E_WORKERS?.trim());
+  if (Number.isInteger(parsed) && parsed >= 1) {
+    return Math.min(parsed, MAX_WORKERS);
+  }
+  return 2;
+}
+
 const e2eSpecTestMatch = testMatchFromE2eSpec(process.env.E2E_SPEC);
 // Tags come from Jenkins choices or PR labels. Unset -> @nightly; empty -> no grep.
 const e2eTag = process.env.E2E_TEST_SCOPE ?? '';
@@ -73,7 +83,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  workers: is_full_functional_run ? 1 : 2,
+  workers: resolveWorkers(),
   timeout: 600 * 1000,
   expect: { timeout: 10 * 1000 },
   use: { actionTimeout: 60 * 1000, navigationTimeout: 60 * 1000 },
