@@ -15,7 +15,10 @@ export const getRootGreeting = async (): Promise<string> => {
 };
 
 export type AccessCodeValidationError = 'not_found' | 'expired' | 'already_used' | 'mismatch' | 'unknown';
-export type AccessCodeValidationResult = { valid: true } | { valid: false; error: AccessCodeValidationError };
+export type AccessCodeValidationResult =
+  | { valid: true }
+  | { valid: false; error: AccessCodeValidationError }
+  | { valid: false; error: 'too_many_attempts'; retryAfter?: string };
 
 export const validateAccessCode = async (
   accessToken: string,
@@ -46,6 +49,10 @@ export const validateAccessCode = async (
     }
 
     switch (response.status) {
+      case 429: {
+        const retryAfter = response.headers?.['retry-after'];
+        return { valid: false, error: 'too_many_attempts', retryAfter: retryAfter ? String(retryAfter) : undefined };
+      }
       case 404:
         return { valid: false, error: 'not_found' };
       case 410:

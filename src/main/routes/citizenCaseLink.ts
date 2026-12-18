@@ -1,5 +1,7 @@
 import type { Application, Request, Response } from 'express';
 
+import { HTTPError } from '../HttpError';
+import { accessCodeRateLimit, markAccessCodeRejected } from '../middleware/accessCodeRateLimit';
 import { oidcMiddleware } from '../middleware/oidc';
 
 import { getTranslationFunction } from '@modules/i18n';
@@ -109,7 +111,7 @@ export default function citizenCaseLinkRoutes(app: Application): void {
     return renderForm(res);
   });
 
-  app.post('/access-your-case', oidcMiddleware, async (req: Request, res: Response) => {
+  app.post('/access-your-case', oidcMiddleware, accessCodeRateLimit(app), async (req: Request, res: Response) => {
     const claimNumber = typeof req.body.claimNumber === 'string' ? req.body.claimNumber.trim() : '';
     const accessCode = typeof req.body.accessCode === 'string' ? req.body.accessCode.trim() : '';
 
@@ -160,11 +162,24 @@ export default function citizenCaseLinkRoutes(app: Application): void {
         return safeRedirect303(res, `/case/${caseId}/dashboard`, '/', ['/case']);
       }
 
+      // pcs-api's own attempt limit: show the same lockout page as ours and don't count it.
+      if (result.error === 'too_many_attempts') {
+        throw new HTTPError('Too many access code attempts', 429, result.retryAfter);
+      }
+
+      // Only a rejection of what the user entered counts. 'unknown' (pcs-api failing) does not.
+      if (['not_found', 'mismatch', 'already_used', 'expired'].includes(result.error)) {
+        markAccessCodeRejected(res);
+      }
+
       const { field, key } = API_ERROR_MESSAGES[result.error];
       errors[field] = { text: errorText(key) };
       logger.warn(`Access code validation failed for case ${caseId}: ${result.error}`);
       return renderForm(res, { errors, claimNumber, accessCode });
     } catch (err) {
+      if (err instanceof HTTPError && err.status === 429) {
+        throw err;
+      }
       logger.error(`Failed to validate access code for case ${caseId}:`, err);
       errors.claimNumber = { text: errorText('claimNotFound') };
       return renderForm(res, { errors, claimNumber, accessCode });

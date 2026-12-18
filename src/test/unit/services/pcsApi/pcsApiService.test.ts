@@ -92,6 +92,18 @@ describe('pcsApiService', () => {
       expect(result).toEqual({ valid: false, error: 'mismatch' });
     });
 
+    test('should return too_many_attempts with the Retry-After seconds on 429 response', async () => {
+      mockHttp.post.mockResolvedValue({ status: 429, headers: { 'retry-after': '600' } });
+      const result = await validateAccessCode(accessToken, caseId, accessCode);
+      expect(result).toEqual({ valid: false, error: 'too_many_attempts', retryAfter: '600' });
+    });
+
+    test('should return too_many_attempts without a wait on a 429 response with no Retry-After', async () => {
+      mockHttp.post.mockResolvedValue({ status: 429 });
+      const result = await validateAccessCode(accessToken, caseId, accessCode);
+      expect(result).toEqual({ valid: false, error: 'too_many_attempts', retryAfter: undefined });
+    });
+
     test('should return unknown error on unexpected status', async () => {
       mockHttp.post.mockResolvedValue({ status: 500 });
       const result = await validateAccessCode(accessToken, caseId, accessCode);
