@@ -9,7 +9,7 @@ import { makeOrderFeatureMiddleware, oidcMiddleware } from '../middleware';
 import { featureFlagMiddleware } from '../middleware/featureFlagMiddleware';
 
 import { ccdCaseService } from '@services/ccdCaseService';
-import { applicationsToDecide, caseBundleModel, upcomingHearings } from '@utils/makeOrderForm';
+import { applicationsToDecide, caseBundleModel, lastOrderModel, upcomingHearings } from '@utils/makeOrderForm';
 import { validateFreeformWording, validateStillCurrent } from '@utils/makeOrderValidation';
 import {
   FREQUENCIES,
@@ -405,6 +405,7 @@ const VIEWS = {
     caseBundle: review.caseContext.caseBundle
       ? caseBundleModel(review.caseContext.caseBundle, review.caseContext.caseReference)
       : undefined,
+    lastOrder: lastOrderModel(review.caseContext.lastOrder, review.caseContext.caseReference),
     answers: review.answers,
     maxQueryLength: MAX_QUERY_LENGTH,
   }),

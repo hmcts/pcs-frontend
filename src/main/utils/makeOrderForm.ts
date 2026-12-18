@@ -346,6 +346,19 @@ function madeOrderText(order: MadeOrder): string {
   return `${name} ${MADE_ORDER_STATES[order.state]} on ${displayDate(order.on)}`;
 }
 
+/** The case's last issued order as the order pages link it: "Adjournment order issued on 17 November 2026". */
+export function lastOrderModel(
+  order: MadeOrder | null | undefined,
+  caseReference: number
+): { href: string; text: string } | undefined {
+  return order?.documentId
+    ? {
+        href: `/case/${caseReference}/view-documents/${encodeURIComponent(order.documentId)}`,
+        text: madeOrderText(order),
+      }
+    : undefined;
+}
+
 /** The orders already made at the hearing, other than the one the judge is changing, earliest first. */
 function ordersMadeAt(start: OrderStart, hearingId: number): MadeOrder[] {
   return (start.caseContext.hearings.find(hearing => hearing.id === hearingId)?.orders ?? []).filter(
@@ -594,5 +607,6 @@ export function orderFormModel(start: OrderStart, submission?: OrderFormSubmissi
       })),
     hearingRecords: recording.map(choice => hearingModel(choice, choice === hearing)),
     caseBundle: caseContext.caseBundle ? caseBundleModel(caseContext.caseBundle, caseContext.caseReference) : undefined,
+    lastOrder: lastOrderModel(caseContext.lastOrder, caseContext.caseReference),
   };
 }
