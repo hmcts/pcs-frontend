@@ -516,6 +516,15 @@ export function initPostcodeLookup(): void {
     if (!form) {
       return;
     }
+    // Make a claim's Save for later leaves an unchosen address unanswered, so the choice must not stop it there.
+    const submitter = (evt as SubmitEvent).submitter as HTMLButtonElement | null | undefined;
+    if (
+      submitter?.name === 'action' &&
+      submitter.value === 'saveForLater' &&
+      window.location.pathname.includes('/make-a-claim/')
+    ) {
+      return;
+    }
 
     // Find all address components within this form
     const addressComponents = Array.from(form.querySelectorAll<HTMLElement>('[data-address-component]'));
