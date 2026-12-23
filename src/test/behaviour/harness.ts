@@ -349,6 +349,8 @@ export async function bootApp(
     hearing?: Record<string, unknown> | null;
     /** The case bundle pcs-api gives a judge, once the case has one. */
     caseBundle?: Record<string, unknown>;
+    /** The case's last issued order pcs-api gives, once its document is on the case. */
+    lastOrder?: Record<string, unknown>;
     /** The case's hearings, over the one the order is made at, which the judge can choose to make it at. */
     hearings?: (Record<string, unknown> & { id: number; date: string })[];
     /** The judge pcs-api names the order made by, over the default, or null when it names none. */
@@ -393,6 +395,9 @@ export async function bootApp(
   }
   if (options.caseBundle) {
     envelope.caseContext.caseBundle = options.caseBundle;
+  }
+  if (options.lastOrder) {
+    envelope.caseContext.lastOrder = options.lastOrder;
   }
   if (options.hearing !== undefined) {
     envelope.hearing = options.hearing && { ...envelope.hearing, ...options.hearing };
@@ -453,10 +458,13 @@ export async function bootApp(
   app.use(middleware.formBodyMiddleware);
   new Nunjucks(false).enableFor(app);
   app.locals.nunjucksEnv.addGlobal('sessionTimeout', {});
-  // LaunchDarkly, with the make order flag on unless a test turns it off.
+  // LaunchDarkly, with the make order flag on unless a test turns it off, and the private landlord journey off.
+  const flags: Record<string, unknown> = {
+    'make-order-enabled': options.makeOrderEnabled !== false,
+    'private-landlord-make-a-claim-enabled': false,
+  };
   app.locals.launchDarklyClient = {
-    variation: async (flag: string, _context: unknown, fallback: unknown) =>
-      flag === 'make-order-enabled' ? options.makeOrderEnabled !== false : fallback,
+    variation: async (flag: string, _context: unknown, fallback: unknown) => (flag in flags ? flags[flag] : fallback),
   };
   app.locals.nunjucksEnv.addGlobal('t', (key: string, fallback?: unknown) =>
     typeof fallback === 'string' ? fallback : key

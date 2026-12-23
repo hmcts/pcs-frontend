@@ -71,7 +71,7 @@ export class DocumentsAction implements IAction {
           });
         }
       }).toPass({
-        timeout: 60_000,
+        timeout: typeof data.timeout === 'number' ? data.timeout : 60_000,
         intervals: [1_000, 2_000, 3_000, 5_000, 10_000],
       });
     }

@@ -29,6 +29,7 @@ export const viewDocuments = {
   counterclaimFormLink: (defendantNumber: string | number): string =>
     `Counterclaim CC1 - Defendant ${defendantNumber}.pdf`,
   rentStatementLink: `RentStatement - Claimant 1.pdf`,
+  generatedRentStatementLink: `Rent statement.pdf`,
   witnessStatementLink: `WitnessStatement - Claimant 1.png`,
   certificateOfSuitabilityLink: `CertificateOfSuitability - Claimant 1.xlsx`,
   otherDocumentLink: `OtherDocument - Claimant 1.png`,

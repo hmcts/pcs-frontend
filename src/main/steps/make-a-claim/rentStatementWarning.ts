@@ -26,6 +26,8 @@ interface StatementDeletingAnswer {
 /** The answers that clear a created rent statement, by the page they are given on. */
 const STATEMENT_DELETING_ANSWERS: Record<string, StatementDeletingAnswer> = {
   'arrears-proof': { field: 'proofType', value: 'UPLOAD_STATEMENT', clears: () => true },
+  // Saying no rent is owed removes every rent answer, so only a claim that still claims arrears has anything to lose.
+  'rent-arrears-claim': { field: 'hasRentArrearsGrounds', value: 'no', clears: claim => claimsRentArrears(claim) },
   'rent-payment-pattern': {
     field: 'rentPaymentPattern',
     value: 'INFORMAL',

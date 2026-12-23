@@ -22,6 +22,14 @@ const TASK_PAGE = `${PAGE}?genAppId=gen-app-1`;
 /** What the first application's answers start with. */
 const P = 'app-gen-app-1';
 /** The case bundle pcs-api gives a judge. */
+const LAST_ORDER = {
+  id: 'c0c0c0c0-0000-4000-8000-000000000003',
+  orderType: 'ADJOURNMENT',
+  state: 'ISSUED',
+  on: '2026-11-17T10:15:00Z',
+  documentId: 'd0d0d0d0-0000-4000-8000-000000000004',
+};
+
 const CASE_BUNDLE = {
   id: 'b0b0b0b0-0000-4000-8000-000000000002',
   fileName: '1234-case-bundle.pdf',
@@ -90,6 +98,33 @@ describe('make an order: deciding applications', () => {
     expect(link?.textContent).toBe('Whole file download (opens in new tab)');
     expect(link?.target).toBe('_blank');
     expect(document.body.textContent).toContain('Last updated 7 October 2026 at 11:24pm');
+  });
+
+  it('links the last issued order beside the whole file download, with its type and when it was issued', async () => {
+    app = await bootApp({ caseBundle: CASE_BUNDLE });
+    await openPage((await app.get(PAGE)).text);
+    expect(document.querySelector('#last-order-link')).toBeNull();
+    await app.close();
+
+    app = await bootApp({ caseBundle: CASE_BUNDLE, lastOrder: LAST_ORDER });
+    await openPage((await app.get(PAGE)).text);
+
+    const link = document.querySelector<HTMLAnchorElement>('#last-order-link');
+    expect(link?.href).toContain(`/case/${CASE_REFERENCE}/view-documents/${LAST_ORDER.documentId}`);
+    expect(link?.textContent).toBe('View last order (opens in new tab)');
+    expect(link?.target).toBe('_blank');
+    expect(document.querySelector('#last-order-hint')?.textContent).toBe(
+      'Adjournment order issued on 17 November 2026'
+    );
+    expect(link?.closest('.pcs-case-files')?.querySelector('#case-bundle-link')).not.toBeNull();
+  });
+
+  it('links the last issued order when the judge is not given the whole file', async () => {
+    app = await bootApp({ lastOrder: LAST_ORDER });
+    await openPage((await app.get(PAGE)).text);
+
+    expect(document.querySelector('#case-bundle-link')).toBeNull();
+    expect(document.querySelector('#last-order-link')).not.toBeNull();
   });
 
   describe('at a hearing', () => {
