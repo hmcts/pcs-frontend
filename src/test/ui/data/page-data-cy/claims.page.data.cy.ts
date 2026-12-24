@@ -4,5 +4,6 @@ export const claims = {
   provideSomeDetailsLink: `roi manylion i gael mynediad (yn agor mewn tab newydd)`,
   claimsMadeAgainstYouSubHeader: `Hawliadau a wnaed yn eich erbyn`,
   noClaimsAgainstYouDynamicParagraph: `Nid oes unrhyw hawliadau yn eich erbyn chi.`,
+  noClaimsMadeDynamicParagraph: `cyYou have not made any claims.`,
   viewClaimDynamicLink: `Gweld yr hawliad`,
 };
