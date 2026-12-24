@@ -65,6 +65,17 @@ describe('the rent statement deletion warning', () => {
     );
   });
 
+  it('warns on answering No to being owed rent, only when the claim claims arrears and has a statement (HDPI-10623)', () => {
+    const warnOnOwed = warnBeforeClearingStatement('rent-arrears-claim');
+    const claiming = { ...created, claimDueToRentArrears: 'Yes' } as CitizenPossessionClaim;
+    expect(warnOnOwed(request(claiming, { hasRentArrearsGrounds: 'no' }))).toBe(warning('rent-arrears-claim'));
+    expect(warnOnOwed(request(claiming, { hasRentArrearsGrounds: 'no' }, { returnTo: 'arrears-cya' }))).toBe(
+      warning('rent-arrears-claim', '&returnTo=arrears-cya')
+    );
+    expect(warnOnOwed(request(claiming, { hasRentArrearsGrounds: 'yes' }))).toBeUndefined();
+    expect(warnOnOwed(request({ claimDueToRentArrears: 'Yes' }, { hasRentArrearsGrounds: 'no' }))).toBeUndefined();
+  });
+
   it('warns on a change to an informal arrangement', () => {
     expect(warnOnPattern(request(fixed, { rentPaymentPattern: 'INFORMAL' }))).toBe(warning('rent-payment-pattern'));
   });

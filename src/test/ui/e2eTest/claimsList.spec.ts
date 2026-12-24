@@ -1,5 +1,6 @@
 import { createCaseApiData, submitCaseApiData } from '../data/api-data';
 import { claims, taskList } from '../data/page-data';
+import { isMakeAClaimEnabled } from '../utils/common/privateLandlordClaim.journey';
 import { test } from '../utils/common/test-with-case-role-cleanup';
 import { finaliseAllValidations, initializeExecutor, performAction, performValidation } from '../utils/controller';
 
@@ -23,7 +24,10 @@ test.afterEach(async () => {
 
 test.describe('Claims list - e2e Journey @nightly', async () => {
   test('Claims list - View claim @regression @crossbrowser', async () => {
-    await performValidation('elementToBeVisible', claims.noClaimsAgainstYouDynamicParagraph);
+    await performValidation(
+      'elementToBeVisible',
+      (await isMakeAClaimEnabled()) ? claims.noClaimsMadeDynamicParagraph : claims.noClaimsAgainstYouDynamicParagraph
+    );
     await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
     await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayloadNoDefendants });
     console.log(`Case created with case number: ${process.env.CASE_NUMBER}`);

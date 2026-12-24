@@ -63,6 +63,12 @@ describe('where a refused save sends the claimant (HDPI-10428)', () => {
     await saveFromPage(req, {}, []);
     expect(redirect.mock.calls[0][1]).toBe('/case/1/make-a-claim/check-your-answers?submitError=DRAFT_CHANGED');
   });
+
+  it('is the final check your answers page for a page before submitting', async () => {
+    expect(await refusedFrom('/case/1/make-a-claim/language-used')).toBe(
+      '/case/1/make-a-claim/check-your-answers?submitError=DRAFT_CHANGED'
+    );
+  });
 });
 
 describe('Save for later with an answer the page would refuse (HDPI-10429)', () => {
