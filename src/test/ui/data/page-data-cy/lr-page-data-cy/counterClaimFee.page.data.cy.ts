@@ -1,0 +1,18 @@
+export const counterClaimFee = {
+  mainHeader: `Ffi gwrth-hawliad`,
+  helpWithCourtFeesHeader: `Help i dalu ffioedd llys`,
+  theDefendantMayBeAbleParagraph: `Efallai gall y diffynnydd gael help i dalu’r ffi os ydynt (un neu fwy o’r canlynol yn berthnasol):`,
+  areOnBenefitList: `yn cael budd-daliadau penodol`,
+  haveLittleList: `gyda dim ond ychydig neu dim cynilion`,
+  haveLowIncomeList: `ar incwm isel`,
+  doesTheDefendantNeedHelpQuestion: `A yw’r diffynnydd angen help i dalu ffi’r gwrth-hawliad?`,
+  backLink: `Yn ôl`,
+  defendantNeedHelpRadioOption: `Mae’r diffynnydd angen help i dalu’r ffi`,
+  defendantDoNotNeedHelpRadioOption: `Nid yw’r diffynnydd angen help i dalu’r ffi`,
+  saveAndContinueButton: `Cadw a pharhau`,
+  saveForLaterButton: `Cadw at hwyrach ymlaen`,
+  feedbackLink: ``,
+  pageSlug: `counter-claim-fee`,
+  thereIsAProblemErrorMessageHeader: `There is a problem`,
+  selectIfYouNeedHelpErrorMessage: `Select if the defendant needs help paying the counterclaim fee`,
+};

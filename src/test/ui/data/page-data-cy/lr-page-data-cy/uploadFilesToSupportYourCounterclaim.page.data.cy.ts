@@ -1,0 +1,16 @@
+export const uploadFilesToSupportYourCounterclaim = {
+  mainHeader: `Uwchlwytho ffeiliau i gefnogi’r gwrth-hawliad`,
+  youShouldOnlyParagraph: `Dim ond ffeiliau sy’n berthnasol i’r gwrth-hawliad y dylech eu huwchlwytho.`,
+  theClaimantWillBeParagraph: `Bydd yr holl bartïon yn gallu gweld unrhyw ffeiliau fyddwch yn eu huwchlwytho.`,
+  beforeYouUploadParagraph: `Cyn i chi uwchlwytho’r ffeil, rhowch enw iddi sy’n dweud wrth y llys beth ydyw, er enghraifft ‘Llythyr cynnig swydd’.`,
+  eachFileMustBeParagraph: `Gallwch uwchlwytho’r mathau canlynol o ffeiliau: DOC/DOCX (Word), XLS/XLSX (Excel), PPT/PPTX (PowerPoint), PDF, RTF, TXT, CSV, JPG/JPEG, PNG, BMP, TIF/TIFF.`,
+  uploadFileParagraph: `Uwchlwytho ffeil`,
+  chooseFileButton: `Choose files`,
+  saveAndContinueButton: `Cadw a pharhau`,
+  saveForLaterButton: `Cadw at hwyrach ymlaen`,
+  thereIsAProblemErrorMessageHeader: `There is a problem`,
+  selectAFileErrorMessage: `Select a file to support your counterclaim`,
+  feedbackLink: ``,
+  pageSlug: `counter-claim-upload-files`,
+  backLink: `Yn ôl`,
+};

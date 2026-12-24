@@ -1,0 +1,18 @@
+export const exemptLandlord = {
+  mainHeader: `Landlord wedi’i eithrio`,
+  backLink: `Yn ôl`,
+  noRadioOption: `Nac ydy`,
+  orHintText: `neu`,
+  saveAndContinueButton: `Cadw a pharhau`,
+  saveForLaterButton: `Cadw at hwyrach ymlaen`,
+  yesRadioOption: `Ydy`,
+  thereIsAProblemErrorMessageHeader: `There is a problem`,
+  feedbackLink: ``,
+  pageSlug: `exempt-landlord`,
+  underTheHousingParagraph: `O dan Ddeddf Tai (Cymru) 2014, mae’n rhaid i’r rhan fwyaf o landlordiaid preifat fod wedi eu cofrestru a’u trwyddedu. Mae landlordiaid cymunedol cofrestredig wedi eu heithrio o ofynion i fod wedi’u cofrestru a’u trwyddedu.`,
+  youCanCheckYourLandlordParagraph: `Gallwch wirio a yw’r landlord yn gofrestredig drwy chwilio`,
+  publicRegisterLinkText: `Cofrestr Gyhoeddus Rhentu Doeth Cymru (yn agor mewn tab newydd)`,
+  isYourLandlordAnExemptSubHeader: `A yw’r landlord yn landlord wedi’i eithrio o dan Ran 1 o Ddeddf Tai (Cymru) 2014?`,
+  defendantNotSureRadioOption: `Diffynnydd ddim yn siŵr`,
+  selectIfYouAgreeWithExemptLandLordErrorMessage: `Select whether the landlord is an exempt landlord under Part 1 of the Housing (Wales) Act 2014`,
+};
