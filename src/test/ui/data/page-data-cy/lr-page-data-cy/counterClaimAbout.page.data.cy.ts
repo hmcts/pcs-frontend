@@ -1,0 +1,18 @@
+export const counterClaimAbout = {
+  mainHeader: `Ynghylch gwrth-hawliad y diffynnydd/diffynyddion`,
+  youWillBeParagraph: `Byddwch yn gallu uwchlwytho unrhyw dystiolaeth sydd gan y diffynnydd ar y dudalen nesaf.`,
+  theClaimantWillBeParagraph: `Bydd yr hawlydd yn gallu gweld eich atebion.`,
+  whatIsYourCounterClaimLabelText: `Am beth mae gwrth-hawliad y diffynnydd?`,
+  youCanEnterUpToHintText: `Mae gennych 6800 nod ar ôl`,
+  whatAreYourReasonsLabelText: `Beth yw eu rhesymau dros wneud y gwrth-hawliad?`,
+  saveAndContinueButton: `Cadw a pharhau`,
+  saveForLaterButton: `Cadw at hwyrach ymlaen`,
+  backLink: `Yn ôl`,
+  counterClaimForInput: `services not provided`,
+  reasonsForCounterClaimInput: `electricity and windows not repaired`,
+  feedbackLink: ``,
+  pageSlug: `counter-claim-about`,
+  enterWhatYourCounterClaimErrorMessage: `Enter what the defendant’s counterclaim is for`,
+  enterWhatYourReasonsAreForErrorMessage: `Enter what the defendant’s reasons are for making the counterclaim`,
+  thereIsAProblemErrorMessageHeader: `There is a problem`,
+};

@@ -1,0 +1,16 @@
+export const incomeAndExpenses = {
+  mainHeader: `Incwm a chostau`,
+  doesDefendantWantToProvideDetailsHeader: `Ydy’r diffynnydd eisiau rhoi manylion eu hincwm a threuliau?`,
+  detailsAboutDefendantIncomeParagraph: `Gall barnwr ddefnyddio manylion am incwm a chostau’r diffynnydd i ddod i benderfyniad ar eu hachos, a hefyd i benderfynu faint y gallent fforddio ei ad-dalu os oes ganddynt ôl-ddyledion rhent.`,
+  providingDetailsParagraph: `Mae darparu manylion am incwm a threuliau’r diffynnydd yn ddewisol.`,
+  theClaimantWillBeParagraph: `Bydd yr hawlydd yn gallu gweld atebion y diffynnydd.`,
+  saveAndContinueButton: `Cadw a pharhau`,
+  saveForLaterButton: `Cadw at hwyrach ymlaen`,
+  yesRadioOption: `Ydy`,
+  noRadioOption: 'Nac ydy',
+  backLink: `Yn ôl`,
+  feedbackLink: ``,
+  pageSlug: `income-and-expenses`,
+  errorValidationHeader: `Mae yna broblem`,
+  selectIfDefendantWantToProvideDetailsErrorMessage: `Select if the defendant wants to provide details of their income and expenses`,
+};

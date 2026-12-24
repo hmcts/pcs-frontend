@@ -1,0 +1,15 @@
+export const languageUsed = {
+  mainHeader: `Iaith a ddefnyddiwyd`,
+  whichLanguageParagraph: `Pa iaith wnaethoch ei defnyddio i gwblhau’r gwasanaeth hwn?`,
+  ifSomeoneElseHintText: `Os wnaeth rhywun arall eich helpu i ateb cwestiwn yn y gwasanaeth hwn, gofynnwch iddynt a wnaethant ateb unrhyw gwestiynau yn Gymraeg. Byddwn yn defnyddio hwn i sicrhau bod eich ymateb yn cael ei brosesu’n gywir`,
+  englishRadioOption: `Saesneg`,
+  welshRadioOption: `Cymraeg`,
+  englishAndWelshRadioOption: `Saesneg a Chymraeg`,
+  saveAndContinueButton: `Cadw a pharhau`,
+  saveForLaterButton: `Cadw at hwyrach ymlaen`,
+  thereIsAProblemErrorMessageHeader: `There is a problem`,
+  errorHiddenMessage: `Dewiswch pa iaith wnaethoch ei defnyddio i gwblhau’r gwasanaeth hwn`,
+  feedbackLink: ``,
+  pageSlug: `language-used`,
+  backLink: `Yn ôl`,
+};

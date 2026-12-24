@@ -1,0 +1,18 @@
+export const counterClaimHaveYouAppliedForHelp = {
+  mainHeader: `A ydy’r diffynnydd eisoes wedi gwneud cais am help i dalu eu ffi gwrth-hawliad?`,
+  backLink: `Yn ôl`,
+  yesRadioOption: `Do`,
+  noRadioOption: `Naddo`,
+  saveForLaterButton: `Cadw at hwyrach ymlaen`,
+  saveAndContinueButton: `Cadw a pharhau`,
+  enterHelpWithFeeReferenceHiddenTextLabel: 'Nodwch gyfeirnod Help i Dalu Ffioedd y diffynnydd',
+  helpWithFeeReferenceTextInput: `HWF-A1B-23C`,
+  youWillHaveReceivedThisNumberHiddenParagraph: `Byddwch chi (neu nhw) wedi derbyn y rhif hwn pan wnaethoch chi (neu nhw) wneud cais am Help i Dalu Ffioedd. Ni ddylai’r cyfeirnod hwn fod wedi’i ddefnyddio ar gyfer cais blaenorol.`,
+  exampleHiddenHintText: `Er enghraifft, HWF-A1B-23C`,
+  feedbackLink: ``,
+  pageSlug: `counter-claim-have-you-applied-for-help`,
+  thereIsAProblemErrorMessageHeader: `There is a problem`,
+  selectIfYouHaveAlreadyAppliedForHelpAdultsErrorMessage: `Select if the defendant has already applied for help with their counterclaim fee?`,
+  emojiTextInput: `👉 😄`,
+  emojiErrorMessage: `Enter the defendant’s Help with Fees reference number must only include letters a to z, and special characters such as hyphens, spaces and apostrophes`,
+};

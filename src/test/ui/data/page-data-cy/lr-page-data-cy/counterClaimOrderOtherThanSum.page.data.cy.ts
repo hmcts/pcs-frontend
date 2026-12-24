@@ -1,0 +1,18 @@
+export const counterClaimOrderOtherThanSum = {
+  mainHeader: `Gwrth-hawliad am orchymyn heblaw swm o arian`,
+  youWillBeParagraph: `Byddwch yn gallu uwchlwytho unrhyw dystiolaeth sydd gan y diffynnydd ar y dudalen nesaf.`,
+  theClaimantWillBeParagraph: `Bydd yr hawlydd yn gallu gweld eich atebion.`,
+  whatOrdersAreTheyAskingLabelText: `Pa orchmynion ydyn nhw’n gofyn i’r llys eu gwneud?`,
+  forExampleHintText: `Er enghraifft, ‘i’r landlord wneud gwaith adfer’`,
+  youHaveHintText: `Mae gennych 6800 nod ar ôl`,
+  whatFactsWouldTheyLikeLabelText: `Pa ffeithiau hoffen nhw i’r llys eu hystyried wrth benderfynu ar yr hawliad?`,
+  saveAndContinueButton: `Cadw a pharhau`,
+  saveForLaterButton: `Cadw at hwyrach ymlaen`,
+  backLink: `Yn ôl`,
+  whatOrdersInput: `for the landlord to conduct remedial works`,
+  whatFactsInput: `electricity and windows not repaired`,
+  pageSlug: `counter-claim-order-other-than-sum`,
+  enterWhatFactsErrorMessage: `Enter what facts they would like the court to consider when deciding the claim`,
+  enterWhatOrdersErrorMessage: `Enter what orders they are asking the court to make`,
+  thereIsAProblemErrorMessageHeader: `There is a problem`,
+};

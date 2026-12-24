@@ -1,0 +1,16 @@
+export const counterclaimYouNeedToApplyForHelpWithYourFees = {
+  mainHeader: `Mae’r diffynnydd angen gwneud cais am help i dalu ffi eu gwrth-hawliad`,
+  backLink: `Yn ôl`,
+  saveForLaterButton: `Cadw at hwyrach ymlaen`,
+  youNeedToParagraph: `Mae arnoch angen`,
+  applyForHelpWithFeeLink: `gwneud cais am Help i Dalu Ffioedd ar ran y diffynnydd (GOV.UK, yn agor mewn tab newydd)`,
+  beforeYouCanContinueParagraph: `cyn y gallwch barhau â’r gwrth-hawliad hwn.`,
+  enterTheCourtFormNumberParagraph: `Nodwch y rhif ffurflen llys ‘XXX’ pan ofynnir amdano. Dyma fydd un o’r cwestiynau cyntaf pan fyddwch yn gwneud cais.`,
+  afterYouHaveAppliedParagraph: `Ar ôl i chi wneud cais, byddwch yn cael cyfeirnod Help i Dalu Ffioedd. Dylech nodi’r cyfeirnod pan fyddwch yn dychwelyd i’r gwrth-hawliad hwn.`,
+  ifDefendantReceiveAnyBenefit: `Os yw’r diffynnydd yn cael unrhyw fudd-dâl sy’n gymwys ar gyfer Help i Dalu Ffioedd, mae’n rhaid i chi gynnwys tystiolaeth pan fyddwch yn gwneud cais ar-lein ar gyfer help i dalu eu ffioedd.`,
+  ifYouHaveParagraph: `Os oes gennych gyfeirnod Help i Dalu Ffioedd y diffynnydd, gallwch`,
+  helpWithFeesLink: `ei nodi yma`,
+  feedbackLink: ``,
+  pageSlug: `counter-claim-you-need-to-apply-for-help-with-your-fees`,
+  signOutLink: `Allgofnodi`,
+};
