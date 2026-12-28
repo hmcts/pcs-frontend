@@ -870,6 +870,23 @@ export function initPaperClaimReview(): void {
   bindRepeated(form, CLAIMANTS);
   bindErrorSummary(form, pager);
 
+  /** A link to an answer, such as a Change link on check your answers, opens on a page the answer is on. */
+  const showHash = (): void => {
+    const target = window.location.hash
+      ? document.getElementById(decodeURIComponent(window.location.hash.slice(1)))
+      : null;
+    if (!target || !form.contains(target)) {
+      return;
+    }
+    const pages = pagesOf(target.closest<HTMLElement>('[data-pages]'));
+    if (pager.paged && pages.length > 0 && !pages.includes(pager.page)) {
+      pager.show(pages[0]);
+    }
+    scrollWithin(document.querySelector<HTMLElement>('[data-form-pane]'), target);
+  };
+  showHash();
+  window.addEventListener('hashchange', showHash);
+
   form.addEventListener('focusin', event => {
     const field = linker.fieldForControl(event.target as HTMLInputElement);
     linker.setFocus(field?.key ?? null);

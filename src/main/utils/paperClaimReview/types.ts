@@ -52,6 +52,24 @@ export interface PaperClaimClaimant {
   organisationName?: string | null;
 }
 
+export interface PaperClaimFees {
+  notIncludedReason?: 'HWF_ONLINE' | 'HWF_EX160' | 'OTHER' | string;
+  helpWithFeesReference?: string;
+  otherReason?: string;
+  paymentMethod?: string;
+  accountNumber?: string;
+  reference?: string;
+}
+
+export interface PaperClaimStatementOfTruth {
+  completedBy?: 'CLAIMANT' | 'LEGAL_REPRESENTATIVE' | string;
+  agreement?: 'BELIEVE_TRUE' | 'AGREED' | string;
+  fullName?: string;
+  position?: string;
+  firmName?: string;
+  dateSigned?: string;
+}
+
 /** The body the review event is submitted with: the claim as the caseworker confirmed or corrected it. */
 export interface PaperClaimReviewRequest {
   propertyAddress: PaperClaimAddress;
@@ -66,6 +84,8 @@ export interface PaperClaimReviewRequest {
   arrearsTotal?: string | null;
   grounds?: string[] | null;
   otherGroundDescription?: string | null;
+  fees?: PaperClaimFees | null;
+  statementOfTruth?: PaperClaimStatementOfTruth | null;
 }
 
 export interface ScanPage {
@@ -110,6 +130,11 @@ export interface GroundOption {
 }
 
 export interface PaperClaimReviewOptions {
+  feeNotIncludedReasons: Option[];
+  paymentMethods: Option[];
+  statementOfTruthSigners: Option[];
+  /** The one statement to show for each signer, by who signed. */
+  statementOfTruthAgreements: Record<string, Option[]>;
   claimantKinds: Option[];
   groundSets: Record<string, GroundOption[]>;
   /** The ground set to show, by `<COUNTRY>.<TENANCY>.<CLAIMANT>`. */

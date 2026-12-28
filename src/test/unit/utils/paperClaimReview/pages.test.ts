@@ -113,6 +113,39 @@ describe('planPages', () => {
     expect(Object.values(plan.rowPages).every(rowPages => rowPages.join() === '1')).toBe(true);
   });
 
+  it('puts the court fee and statement of truth on the pages they are printed on, even when nothing was ticked', () => {
+    const plan = planPages(
+      [
+        field('GROUNDS', ['grounds'], [5, 5], 'MISSING'),
+        field(
+          'FEE_NOT_INCLUDED',
+          ['fees.notIncludedReason', 'fees.helpWithFeesReference', 'fees.otherReason'],
+          6,
+          'MISSING'
+        ),
+        field('FEE_PAYMENT_METHOD', ['fees.paymentMethod'], 6, 'MISSING'),
+        field('FEE_ACCOUNT', ['fees.accountNumber', 'fees.reference'], 6, 'MISSING'),
+        field('STATEMENT_OF_TRUTH', ['statementOfTruth'], [7, 7, 7], 'MISSING'),
+      ],
+      [page(5, 'N5'), page(6, 'N5'), page(7, 'N5')],
+      'MONTHLY'
+    );
+
+    expect(plan.rowPages).toMatchObject({ grounds: [5], fees: [6], statementOfTruth: [7] });
+    expect(plan.paged).toBe(true);
+  });
+
+  it('puts the court fee and statement of truth with their neighbours when they have no regions', () => {
+    const plan = planPages(
+      [field('GROUNDS', ['grounds'], 5), field('FEE', ['fees.paymentMethod'], undefined, 'MISSING')],
+      [page(5, 'N5')],
+      'MONTHLY'
+    );
+
+    expect(plan.rowPages.fees).toEqual([5]);
+    expect(plan.rowPages.statementOfTruth).toEqual([5]);
+  });
+
   it('plans any row it is given, so a new part of the form slots in with the pages its answers were read from', () => {
     const rows = [
       ...ROWS,

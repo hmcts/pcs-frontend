@@ -12,6 +12,8 @@ const ANSWER_ROOTS = [
   'rent',
   'dailyRate',
   'arrearsTotal',
+  'fees',
+  'statementOfTruth',
 ];
 
 /**

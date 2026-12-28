@@ -1,6 +1,15 @@
 import escapeHtml from 'escape-html';
 import { DateTime } from 'luxon';
 
+import {
+  type FeesAndTruthForm,
+  feesAndTruthFromAnswers,
+  feesAndTruthFromBody,
+  feesAnswers,
+  feesSummary,
+  statementOfTruthAnswers,
+  statementOfTruthSummary,
+} from './feesAndTruth';
 import { OTHER_GROUND_MAX_LENGTH, groundSetNameFor, groundsFor } from './grounds';
 import { calculateDailyCharge, formatPounds, normaliseMoney } from './money';
 import type {
@@ -38,7 +47,7 @@ export interface ClaimantForm {
 export const blankClaimant = (): ClaimantForm => ({ type: '', firstName: '', lastName: '', organisationName: '' });
 
 /** What is in the form's controls: every answer as the text or choice the caseworker sees. */
-export interface FormAnswers {
+export interface FormAnswers extends FeesAndTruthForm {
   propertyAddress: PaperClaimAddress;
   legislativeCountry: string;
   claimant: ClaimantForm;
@@ -169,6 +178,7 @@ export function formFromAnswers(read: Partial<PaperClaimReviewRequest>): FormAns
     perDayCorrect: yesNo(answers.dailyRate.perDayCorrect),
     dailyRateAmended: answers.dailyRate.amended ?? answers.dailyRate.onForm ?? '',
     arrearsTotal: answers.arrearsTotal ?? '',
+    ...feesAndTruthFromAnswers(read),
   };
 }
 
@@ -254,6 +264,7 @@ export function formFromBody(body: Body): FormAnswers {
     perDayCorrect: choice(body, 'dailyRate-perDayCorrect'),
     dailyRateAmended: text(body, 'dailyRate-amended'),
     arrearsTotal: text(body, 'arrearsTotal'),
+    ...feesAndTruthFromBody(body),
   };
 }
 
@@ -550,6 +561,8 @@ export function validateForm(form: FormAnswers, options: PaperClaimReviewOptions
       rent: { amount, frequency: frequency as RentFrequency, otherFrequency, dailyCharge },
       dailyRate: { onForm, perDayCorrect, amended },
       arrearsTotal,
+      fees: feesAnswers(form),
+      statementOfTruth: statementOfTruthAnswers(form, options),
     },
   };
 }
@@ -782,5 +795,13 @@ export function summaryRows(request: PaperClaimReviewRequest, options: PaperClai
     html: escapeHtml(request.arrearsTotal ? formatPounds(request.arrearsTotal) : 'Not given'),
     anchor: 'arrearsTotal',
   });
+  rows.push(
+    { key: 'How the court fee is paid', html: feesSummary(request, options), anchor: 'fees' },
+    {
+      key: 'Statement of truth',
+      html: statementOfTruthSummary(request, options),
+      anchor: 'statementOfTruth-completedBy',
+    }
+  );
   return rows;
 }

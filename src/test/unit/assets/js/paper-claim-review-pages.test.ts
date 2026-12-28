@@ -404,6 +404,29 @@ describe('the review a page at a time', () => {
     });
   });
 
+  describe('a link to an answer', () => {
+    afterEach(() => {
+      window.location.hash = '';
+    });
+
+    it('opens on a page the answer is on, as a Change link on check your answers does', async () => {
+      window.location.hash = '#rent-amount';
+
+      await start();
+
+      expect(q('[data-scan-page="2"]').getAttribute('aria-current')).toBe('page');
+      expect(offPage('[data-row="rentAmount"]')).toBe(false);
+    });
+
+    it('stays on the page when the answer is already there', async () => {
+      window.location.hash = '#defendants-0-firstName';
+
+      await start();
+
+      expect(q('[data-scan-page="1"]').getAttribute('aria-current')).toBe('page');
+    });
+  });
+
   describe('error summary links', () => {
     const summary = `<div class="govuk-error-summary"><ul>
       <li><a href="#rent-amount">Enter the rent amount</a></li>

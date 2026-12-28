@@ -3,6 +3,7 @@
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "govuk/components/input/macro.njk" import govukInput %}
 {% from "govuk/components/radios/macro.njk" import govukRadios %}
+{% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
 {% from "govuk/components/select/macro.njk" import govukSelect %}
 {% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
 {% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
@@ -289,6 +290,119 @@
           }) }}
           {{ fieldStatus(fieldsByRow.arrearsTotal) }}
         </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+          <h2 class="govuk-heading-m">Court fee</h2>
+          <div class="pcs-row" data-row="fees" data-pages="{{ rowPages.fees | join(' ') }}">
+            {% set hwfReferenceHtml %}
+              {{ govukInput({
+                id: "fees-helpWithFeesReference", name: "fees-helpWithFeesReference", value: answers.feesHelpWithFeesReference,
+                label: { text: "Help with Fees reference number" },
+                hint: { text: "For example, HWF-A1B-23C" },
+                classes: "govuk-input--width-20", autocomplete: "off"
+              }) }}
+            {% endset %}
+            {% set otherReasonHtml %}
+              {{ govukInput({
+                id: "fees-otherReason", name: "fees-otherReason", value: answers.feesOtherReason,
+                label: { text: "Explain why" }, autocomplete: "off"
+              }) }}
+            {% endset %}
+            {% set reasonItems = [] %}
+            {% for item in feeNotIncludedItems %}
+              {% set reasonItems = (reasonItems.push({
+                value: item.value, text: item.text, checked: item.checked,
+                conditional: { html: hwfReferenceHtml if item.value == "HWF_ONLINE" else (otherReasonHtml if item.value == "OTHER" else undefined) }
+              }), reasonItems) %}
+            {% endfor %}
+            {% set notIncludedHtml %}
+              {{ govukRadios({
+                classes: "govuk-radios--small", idPrefix: "fees-notIncludedReason", name: "fees-notIncludedReason",
+                fieldset: { legend: { text: "Why is payment not included?", classes: "govuk-fieldset__legend--s" } },
+                items: reasonItems
+              }) }}
+            {% endset %}
+            {% set accountHtml %}
+              {{ govukInput({
+                id: "fees-accountNumber", name: "fees-accountNumber", value: answers.feesAccountNumber,
+                label: { text: "Fee account number" },
+                prefix: { text: "PBA" }, classes: "govuk-input--width-10", inputmode: "numeric", autocomplete: "off"
+              }) }}
+              {{ govukInput({
+                id: "fees-reference", name: "fees-reference", value: answers.feesReference,
+                label: { text: "Reference (optional)" }, autocomplete: "off"
+              }) }}
+            {% endset %}
+            {% set methodItems = [] %}
+            {% for item in paymentMethodItems %}
+              {% set methodItems = (methodItems.push({
+                value: item.value, text: item.text, checked: item.checked,
+                conditional: { html: accountHtml if item.value == "PBA" else undefined }
+              }), methodItems) %}
+            {% endfor %}
+            {% set paidHtml %}
+              {{ govukRadios({
+                classes: "govuk-radios--small", idPrefix: "fees-paymentMethod", name: "fees-paymentMethod",
+                fieldset: { legend: { text: "How is it paid?", classes: "govuk-fieldset__legend--s" } },
+                items: methodItems
+              }) }}
+            {% endset %}
+            {{ govukRadios({
+              idPrefix: "fees", name: "fees",
+              fieldset: { legend: { text: "How is the court fee being paid?", classes: "govuk-fieldset__legend--s" } },
+              items: [
+                { value: "NOT_INCLUDED", text: "Payment is not included with the claim form", checked: answers.feesBranch == "NOT_INCLUDED", conditional: { html: notIncludedHtml } },
+                { value: "PAID", text: "Payment is made", checked: answers.feesBranch == "PAID", conditional: { html: paidHtml } }
+              ]
+            }) }}
+            {{ fieldStatus(fieldsByRow.fees) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+          <h2 class="govuk-heading-m">Statement of truth</h2>
+          <div class="pcs-row" data-row="statementOfTruth" data-pages="{{ rowPages.statementOfTruth | join(' ') }}">
+            {{ govukRadios({
+              classes: "govuk-radios--small", idPrefix: "statementOfTruth-completedBy", name: "statementOfTruth-completedBy",
+              fieldset: { legend: { text: "Who signed the statement of truth?", classes: "govuk-fieldset__legend--s" } },
+              items: signerItems
+            }) }}
+            {% for agreement in agreementItems %}
+              <div data-show-when="statementOfTruth-completedBy={{ agreement.signer }}">
+                {{ govukCheckboxes({
+                  idPrefix: "statementOfTruth-agreement-" ~ loop.index, name: "statementOfTruth-agreement",
+                  items: [{ value: agreement.value, text: agreement.text, checked: agreement.checked }]
+                }) }}
+              </div>
+            {% endfor %}
+            {{ govukInput({
+              id: "statementOfTruth-fullName", name: "statementOfTruth-fullName", value: answers.signerFullName,
+              label: { text: "Full name", classes: "govuk-label--s" }, autocomplete: "off"
+            }) }}
+            <div data-show-when="statementOfTruth-completedBy=LEGAL_REPRESENTATIVE">
+              {{ govukInput({
+                id: "statementOfTruth-firmName", name: "statementOfTruth-firmName", value: answers.signerFirmName,
+                label: { text: "Name of the firm", classes: "govuk-label--s" }, autocomplete: "off"
+              }) }}
+            </div>
+            {{ govukInput({
+              id: "statementOfTruth-position", name: "statementOfTruth-position", value: answers.signerPosition,
+              label: { text: "Position or office held", classes: "govuk-label--s" }, autocomplete: "off"
+            }) }}
+            {{ govukDateInput({
+              id: "statementOfTruth-dateSigned",
+              namePrefix: "statementOfTruth-dateSigned",
+              fieldset: { legend: { text: "Date signed (optional)", classes: "govuk-fieldset__legend--s" } },
+              hint: { text: "For example, 1 3 2026" },
+              items: [
+                { name: "day", classes: "govuk-input--width-2", value: answers.dateSigned.day },
+                { name: "month", classes: "govuk-input--width-2", value: answers.dateSigned.month },
+                { name: "year", classes: "govuk-input--width-4", value: answers.dateSigned.year }
+              ]
+            }) }}
+            {{ fieldStatus(fieldsByRow.statementOfTruth) }}
+          </div>
         </div>
 
         {% if fieldsByRow.other.length %}

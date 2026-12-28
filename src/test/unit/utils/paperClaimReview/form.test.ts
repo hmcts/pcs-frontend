@@ -31,6 +31,11 @@ function validForm(): FormAnswers {
   form.grounds = ['ASSURED_GROUND_12'];
   form.groundsChosen = true;
   form.shownGroundSet = 'ASSURED_PRIVATE_LANDLORD';
+  form.feesBranch = 'PAID';
+  form.feesPaymentMethod = 'CARD';
+  form.signedBy = 'CLAIMANT';
+  form.agreement = 'BELIEVE_TRUE';
+  form.signerFullName = 'Priya Raman';
   form.perDayCorrect = 'YES';
   return form;
 }
@@ -365,6 +370,8 @@ describe('validateForm', () => {
       rent: { amount: '650.00', frequency: 'MONTHLY', otherFrequency: null, dailyCharge: null },
       dailyRate: { onForm: '21.37', perDayCorrect: true, amended: null },
       arrearsTotal: null,
+      fees: { paymentMethod: 'CARD' },
+      statementOfTruth: { completedBy: 'CLAIMANT', agreement: 'BELIEVE_TRUE', fullName: 'Priya Raman' },
     });
   });
 
@@ -611,7 +618,7 @@ describe('reviewViewModel grounds', () => {
     expect(model.fieldsByRow.grounds.map(field => field.key)).toEqual(['POSSESSION_GROUNDS']);
     expect(model.fieldsByRow.grounds[0]).toMatchObject({
       readAsLabel: 'Ticked on the form',
-      readAs: 'Rent arrears; Other breach of tenancy, page 2',
+      readAs: 'Rent arrears; Other breach of tenancy, page 5',
     });
   });
 });
@@ -657,13 +664,15 @@ describe('reviewViewModel', () => {
       claimant: [9],
       claimantType: [9],
       defendants: [9],
-      grounds: [2],
+      grounds: [5],
       tenancyType: [10],
       tenancyStartDate: [10],
       rentFrequency: [10],
       rentAmount: [10],
       dailyRate: [10],
       arrearsTotal: [10],
+      fees: [6],
+      statementOfTruth: [7],
     });
   });
 
@@ -684,9 +693,11 @@ describe('reviewViewModel', () => {
     expect(model.rowPages.propertyAddress).toEqual([9]);
     expect(model.scanPages.filter(page => page.toCheck).map(page => [page.number, page.toCheck])).toEqual([
       [1, 1],
-      [2, 1],
       [3, 1],
       [4, 1],
+      [5, 1],
+      [6, 3],
+      [7, 1],
       [9, 3],
       [10, 2],
     ]);
@@ -700,11 +711,16 @@ describe('reviewViewModel', () => {
           .map(page => [page.number, page.toCheck])
       );
 
-    expect(counts([])).toEqual({ 2: 1, 9: 2, 10: 2 });
-    expect(counts(['PROPERTY_ADDRESS', 'POSSESSION_GROUNDS'])).toEqual({ 9: 1, 10: 2 });
+    expect(counts([])).toEqual({ 5: 1, 6: 3, 7: 1, 9: 2, 10: 2 });
+    expect(counts(['PROPERTY_ADDRESS', 'POSSESSION_GROUNDS', 'FEE_PAYMENT_METHOD'])).toEqual({
+      6: 2,
+      7: 1,
+      9: 1,
+      10: 2,
+    });
     const model = reviewViewModel(fixture, formFromAnswers(fixture.answers), []) as ViewModel;
-    expect(model.initialPage).toBe(2);
-    expect(model.scanPages.find(page => page.current)?.number).toBe(2);
+    expect(model.initialPage).toBe(5);
+    expect(model.scanPages.find(page => page.current)?.number).toBe(5);
     expect(model.paged).toBe(true);
   });
 

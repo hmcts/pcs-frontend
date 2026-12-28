@@ -47,6 +47,12 @@ export const ROWS: readonly FormRow[] = [
     paths: ['arrearsTotal'],
     nearest: ['rentAmount', 'dailyRate', 'rentFrequency', 'tenancyStartDate'],
   },
+  { id: 'fees', paths: ['fees'], nearest: ['statementOfTruth', 'arrearsTotal', 'grounds', 'rentAmount'] },
+  {
+    id: 'statementOfTruth',
+    paths: ['statementOfTruth'],
+    nearest: ['fees', 'arrearsTotal', 'grounds', 'rentAmount'],
+  },
 ];
 
 /** The row an answer path belongs to. */

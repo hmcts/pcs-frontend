@@ -220,12 +220,52 @@
       "outcome": "LOW_CONFIDENCE",
       "regions": [
         {
-          "page": 2,
-          "polygon": [0.094, 0.302, 0.121, 0.302, 0.121, 0.314, 0.094, 0.314]
+          "page": 5,
+          "polygon": [0.1, 0.2, 0.46, 0.2, 0.46, 0.267, 0.1, 0.267]
         },
         {
-          "page": 2,
-          "polygon": [0.094, 0.331, 0.121, 0.331, 0.121, 0.343, 0.094, 0.343]
+          "page": 5,
+          "polygon": [0.5, 0.2, 0.86, 0.2, 0.86, 0.267, 0.5, 0.267]
+        },
+        {
+          "page": 5,
+          "polygon": [0.1, 0.283, 0.46, 0.283, 0.46, 0.35, 0.1, 0.35]
+        },
+        {
+          "page": 5,
+          "polygon": [0.5, 0.283, 0.86, 0.283, 0.86, 0.35, 0.5, 0.35]
+        },
+        {
+          "page": 5,
+          "polygon": [0.1, 0.367, 0.46, 0.367, 0.46, 0.433, 0.1, 0.433]
+        },
+        {
+          "page": 5,
+          "polygon": [0.5, 0.367, 0.86, 0.367, 0.86, 0.433, 0.5, 0.433]
+        },
+        {
+          "page": 5,
+          "polygon": [0.1, 0.45, 0.46, 0.45, 0.46, 0.517, 0.1, 0.517]
+        },
+        {
+          "page": 5,
+          "polygon": [0.5, 0.45, 0.86, 0.45, 0.86, 0.517, 0.5, 0.517]
+        },
+        {
+          "page": 5,
+          "polygon": [0.1, 0.533, 0.46, 0.533, 0.46, 0.6, 0.1, 0.6]
+        },
+        {
+          "page": 5,
+          "polygon": [0.5, 0.533, 0.86, 0.533, 0.86, 0.6, 0.5, 0.6]
+        },
+        {
+          "page": 5,
+          "polygon": [0.1, 0.617, 0.46, 0.617, 0.46, 0.683, 0.1, 0.683]
+        },
+        {
+          "page": 5,
+          "polygon": [0.5, 0.617, 0.86, 0.617, 0.86, 0.683, 0.5, 0.683]
         }
       ],
       "answers": ["grounds"]
@@ -311,6 +351,122 @@
       "outcome": "MISSING",
       "regions": [],
       "answers": ["arrearsTotal"]
+    },
+    {
+      "key": "FEE_NOT_INCLUDED",
+      "label": "Why payment of the court fee is not included",
+      "outcome": "MISSING",
+      "regions": [
+        {
+          "page": 6,
+          "polygon": [0.1, 0.2, 0.82, 0.2, 0.82, 0.25, 0.1, 0.25]
+        },
+        {
+          "page": 6,
+          "polygon": [0.1, 0.263, 0.82, 0.263, 0.82, 0.313, 0.1, 0.313]
+        },
+        {
+          "page": 6,
+          "polygon": [0.1, 0.325, 0.82, 0.325, 0.82, 0.375, 0.1, 0.375]
+        },
+        {
+          "page": 6,
+          "polygon": [0.1, 0.388, 0.82, 0.388, 0.82, 0.438, 0.1, 0.438]
+        }
+      ],
+      "answers": ["fees.notIncludedReason", "fees.helpWithFeesReference", "fees.otherReason"]
+    },
+    {
+      "key": "FEE_PAYMENT_METHOD",
+      "label": "How the court fee is paid",
+      "outcome": "MISSING",
+      "regions": [
+        {
+          "page": 6,
+          "polygon": [0.1, 0.45, 0.46, 0.45, 0.46, 0.5, 0.1, 0.5]
+        },
+        {
+          "page": 6,
+          "polygon": [0.5, 0.45, 0.86, 0.45, 0.86, 0.5, 0.5, 0.5]
+        },
+        {
+          "page": 6,
+          "polygon": [0.1, 0.512, 0.46, 0.512, 0.46, 0.563, 0.1, 0.563]
+        },
+        {
+          "page": 6,
+          "polygon": [0.5, 0.512, 0.86, 0.512, 0.86, 0.563, 0.5, 0.563]
+        },
+        {
+          "page": 6,
+          "polygon": [0.1, 0.575, 0.46, 0.575, 0.46, 0.625, 0.1, 0.625]
+        },
+        {
+          "page": 6,
+          "polygon": [0.5, 0.575, 0.86, 0.575, 0.86, 0.625, 0.5, 0.625]
+        }
+      ],
+      "answers": ["fees.paymentMethod"]
+    },
+    {
+      "key": "FEE_ACCOUNT",
+      "label": "Fee account number and reference",
+      "outcome": "MISSING",
+      "regions": [
+        {
+          "page": 6,
+          "polygon": [0.1, 0.637, 0.46, 0.637, 0.46, 0.688, 0.1, 0.688]
+        },
+        {
+          "page": 6,
+          "polygon": [0.5, 0.637, 0.86, 0.637, 0.86, 0.688, 0.5, 0.688]
+        }
+      ],
+      "answers": ["fees.accountNumber", "fees.reference"]
+    },
+    {
+      "key": "STATEMENT_OF_TRUTH",
+      "label": "Statement of truth",
+      "outcome": "MISSING",
+      "regions": [
+        {
+          "page": 7,
+          "polygon": [0.1, 0.2, 0.34, 0.2, 0.34, 0.267, 0.1, 0.267]
+        },
+        {
+          "page": 7,
+          "polygon": [0.367, 0.2, 0.607, 0.2, 0.607, 0.267, 0.367, 0.267]
+        },
+        {
+          "page": 7,
+          "polygon": [0.633, 0.2, 0.873, 0.2, 0.873, 0.267, 0.633, 0.267]
+        },
+        {
+          "page": 7,
+          "polygon": [0.1, 0.283, 0.34, 0.283, 0.34, 0.35, 0.1, 0.35]
+        },
+        {
+          "page": 7,
+          "polygon": [0.367, 0.283, 0.607, 0.283, 0.607, 0.35, 0.367, 0.35]
+        },
+        {
+          "page": 7,
+          "polygon": [0.633, 0.283, 0.873, 0.283, 0.873, 0.35, 0.633, 0.35]
+        },
+        {
+          "page": 7,
+          "polygon": [0.1, 0.367, 0.34, 0.367, 0.34, 0.433, 0.1, 0.433]
+        },
+        {
+          "page": 7,
+          "polygon": [0.367, 0.367, 0.607, 0.367, 0.607, 0.433, 0.367, 0.433]
+        },
+        {
+          "page": 7,
+          "polygon": [0.633, 0.367, 0.873, 0.367, 0.873, 0.433, 0.633, 0.433]
+        }
+      ],
+      "answers": ["statementOfTruth"]
     }
   ],
   "answers": {
@@ -556,6 +712,70 @@
       "ENGLAND.SECURE_TENANCY.OTHER": "SECURE_OR_FLEXIBLE",
       "WALES.STANDARD_CONTRACT.PRIVATE_LANDLORD": "WALES_STANDARD",
       "WALES.STANDARD_CONTRACT.OTHER": "WALES_STANDARD"
+    },
+    "feeNotIncludedReasons": [
+      {
+        "value": "HWF_ONLINE",
+        "label": "I have applied for Help with Fees online"
+      },
+      {
+        "value": "HWF_EX160",
+        "label": "I am applying for Help with Fees (form EX160)"
+      },
+      {
+        "value": "OTHER",
+        "label": "Other"
+      }
+    ],
+    "paymentMethods": [
+      {
+        "value": "CARD",
+        "label": "Pay by credit or debit card"
+      },
+      {
+        "value": "PHONE",
+        "label": "Pay over the phone"
+      },
+      {
+        "value": "EMAIL",
+        "label": "Email me details of how to pay"
+      },
+      {
+        "value": "CHEQUE",
+        "label": "Send a cheque or postal order"
+      },
+      {
+        "value": "IN_PERSON",
+        "label": "Pay in person at the court or office counter"
+      },
+      {
+        "value": "PBA",
+        "label": "Pay fee using Payment by Account (PBA)"
+      }
+    ],
+    "statementOfTruthSigners": [
+      {
+        "value": "CLAIMANT",
+        "label": "Claimant"
+      },
+      {
+        "value": "LEGAL_REPRESENTATIVE",
+        "label": "Claimant’s legal representative (as defined by CPR 2.3 (1))"
+      }
+    ],
+    "statementOfTruthAgreements": {
+      "CLAIMANT": [
+        {
+          "value": "BELIEVE_TRUE",
+          "label": "I believe that the facts stated in this claim form are true."
+        }
+      ],
+      "LEGAL_REPRESENTATIVE": [
+        {
+          "value": "AGREED",
+          "label": "The claimant believes that the facts stated in this claim form are true. I am authorised by the claimant to sign this statement."
+        }
+      ]
     }
   }
 }

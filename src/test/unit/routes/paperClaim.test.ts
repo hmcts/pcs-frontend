@@ -80,6 +80,17 @@ function validBody(): Record<string, string> {
     'rent-amount': '650.00',
     'dailyRate-onForm': '21.37',
     'dailyRate-perDayCorrect': 'YES',
+    fees: 'PAID',
+    'fees-paymentMethod': 'PBA',
+    'fees-accountNumber': '1234567',
+    'fees-notIncludedReason': 'OTHER',
+    'fees-otherReason': 'left over',
+    'statementOfTruth-completedBy': 'CLAIMANT',
+    'statementOfTruth-agreement': 'BELIEVE_TRUE',
+    'statementOfTruth-fullName': 'Priya Raman',
+    'statementOfTruth-dateSigned-day': '1',
+    'statementOfTruth-dateSigned-month': '3',
+    'statementOfTruth-dateSigned-year': '2026',
     action: 'continue',
   };
 }
@@ -447,7 +458,7 @@ describe('paperClaimRoutes', () => {
       expect(model).toMatchObject({
         failed: false,
         documentUrl: at('/scan.pdf'),
-        initialPage: 2,
+        initialPage: 5,
         paged: true,
         cancelUrl: at('/cancel'),
       });

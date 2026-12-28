@@ -43,8 +43,23 @@ const TAGS: Partial<Record<ScanField['outcome'], { text: string; classes: string
   MISSING: { text: 'Not on the form', classes: 'govuk-tag--grey' },
 };
 
+/** What the text of a field was: the boxes ticked on the form, or what was written in its boxes. */
+const READ_FROM_THE_FORM = ['FEE_ACCOUNT', 'STATEMENT_OF_TRUTH'];
+
+function readAsLabel(field: ScanField): string {
+  if (READ_FROM_THE_FORM.includes(field.key)) {
+    return 'Read from the form';
+  }
+  return field.answers.includes('grounds') || field.answers.some(answer => answer.startsWith('fees.'))
+    ? 'Ticked on the form'
+    : 'Read as';
+}
+
 function fieldView(field: ScanField, checked: readonly string[]): FieldView {
-  const tag = TAGS[field.outcome];
+  const tag =
+    field.outcome === 'MISSING' && field.regions.length > 0
+      ? { text: 'Not filled in', classes: 'govuk-tag--grey' }
+      : TAGS[field.outcome];
   const page = field.regions[0]?.page;
   const readAs = field.text ? `${field.text.split(/[\t\n]+/).join(', ')}${page ? `, page ${page}` : ''}` : null;
   return {
@@ -56,7 +71,7 @@ function fieldView(field: ScanField, checked: readonly string[]): FieldView {
     tagClass: tag?.classes ?? null,
     confidence: field.outcome === 'EXTRACTED' ? formatConfidence(field.confidence) : '',
     readAs,
-    readAsLabel: field.answers.includes('grounds') ? 'Ticked on the form' : 'Read as',
+    readAsLabel: readAsLabel(field),
     confirmable: isConfirmable(field),
     checked: checked.includes(field.key),
     followsFrequency: field.answers.includes(DAILY_CHARGE_ANSWER),
@@ -196,6 +211,17 @@ export function reviewViewModel(
     walesTypeItems: select(options.walesOccupationTypes, form.tenancyWalesType),
     frequencyItems: radios(options.rentFrequencies, form.rentFrequency),
     perDayCorrectItems: yesNoItems(form.perDayCorrect),
+    feeNotIncludedItems: radios(options.feeNotIncludedReasons ?? [], form.feesNotIncludedReason),
+    paymentMethodItems: radios(options.paymentMethods ?? [], form.feesPaymentMethod),
+    signerItems: radios(options.statementOfTruthSigners ?? [], form.signedBy),
+    agreementItems: Object.entries(options.statementOfTruthAgreements ?? {}).flatMap(([signer, agreements]) =>
+      agreements.slice(0, 1).map(agreement => ({
+        signer,
+        value: agreement.value,
+        text: agreement.label,
+        checked: form.agreement === agreement.value,
+      }))
+    ),
     claimant: claimantView(options.claimantKinds, form.claimant, 'claimant'),
     additionalClaimants: form.additionalClaimants.map((claimant, index) =>
       claimantView(options.claimantKinds, claimant, index)
