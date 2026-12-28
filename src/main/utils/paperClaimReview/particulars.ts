@@ -2,6 +2,7 @@ import escapeHtml from 'escape-html';
 import { DateTime } from 'luxon';
 
 import { blankAddress, checkedAddress, isBlankAddress } from './addresses';
+import { bodyText, normaliseText } from './bodyText';
 import { type ChosenGround, GROUND_REASON_MAX_LENGTH, assignReasons, reasonsToSend } from './groundReasons';
 import { normaliseMoney } from './money';
 import type {
@@ -67,10 +68,7 @@ export interface ParticularsForm {
 
 type Body = Record<string, unknown> | undefined;
 
-const text = (body: Body, name: string): string => {
-  const value = body?.[name];
-  return typeof value === 'string' ? value.trim() : '';
-};
+const text = bodyText;
 
 const choiceOf = (body: Body, name: string): Choice => {
   const value = text(body, name);
@@ -138,7 +136,7 @@ export function particularsFromBody(body: Body): ParticularsForm {
     const match = /^particulars-groundReasons-(.+)$/.exec(name);
     if (match) {
       const value = body?.[name];
-      reasons[match[1]] = typeof value === 'string' ? value.replace(/\r\n/g, '\n').trim() : '';
+      reasons[match[1]] = typeof value === 'string' ? normaliseText(value) : '';
     }
   }
   return {

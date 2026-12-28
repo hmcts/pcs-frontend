@@ -2,6 +2,7 @@ import escapeHtml from 'escape-html';
 import { DateTime } from 'luxon';
 
 import { ADDRESS_PARTS, POSTCODE, addressOut, blankAddress, checkedAddress } from './addresses';
+import { bodyText } from './bodyText';
 import {
   type ContactAndPaperOnlyForm,
   caseNoteHtml,
@@ -193,10 +194,7 @@ export function formFromAnswers(read: Partial<PaperClaimReviewRequest>): FormAns
 
 type Body = Record<string, unknown> | undefined;
 
-function text(body: Body, name: string): string {
-  const value = body?.[name];
-  return typeof value === 'string' ? value.trim() : '';
-}
+const text = bodyText;
 
 function choice(body: Body, name: string): YesNo {
   const value = text(body, name);

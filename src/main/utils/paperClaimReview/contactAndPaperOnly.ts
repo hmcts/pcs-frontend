@@ -1,5 +1,6 @@
 import escapeHtml from 'escape-html';
 
+import { bodyText } from './bodyText';
 import { chosenGroundsOf } from './grounds';
 import { normaliseMoney } from './money';
 import { particularsNoteLines } from './particulars';
@@ -39,10 +40,7 @@ export const ADDRESS_LINES = [
 
 type Body = Record<string, unknown> | undefined;
 
-const text = (body: Body, name: string): string => {
-  const value = body?.[name];
-  return typeof value === 'string' ? value.trim() : '';
-};
+const text = bodyText;
 
 const choiceFrom = (value: boolean | null | undefined): Choice =>
   value === true ? 'YES' : value === false ? 'NO' : '';

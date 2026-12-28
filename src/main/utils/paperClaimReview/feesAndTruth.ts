@@ -1,6 +1,7 @@
 import escapeHtml from 'escape-html';
 import { DateTime } from 'luxon';
 
+import { bodyText } from './bodyText';
 import type {
   PaperClaimFees,
   PaperClaimReviewOptions,
@@ -33,10 +34,7 @@ const LEGAL_REPRESENTATIVE = 'LEGAL_REPRESENTATIVE';
 
 type Body = Record<string, unknown> | undefined;
 
-const text = (body: Body, name: string): string => {
-  const value = body?.[name];
-  return typeof value === 'string' ? value.trim() : '';
-};
+const text = bodyText;
 
 /** Every value posted under a name, as a name used by several checkboxes comes as a list. */
 const texts = (body: Body, name: string): string[] => {

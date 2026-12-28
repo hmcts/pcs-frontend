@@ -972,3 +972,46 @@ describe('the type of tenancy and the other rent frequency read from the scan', 
     });
   });
 });
+
+describe('line breaks in free text', () => {
+  const paragraphs = (length: number): string => {
+    const breaks = 6;
+    const letters = length - breaks;
+    const size = Math.floor(letters / (breaks + 1));
+    const parts = Array.from({ length: breaks + 1 }, (_, i) =>
+      'x'.repeat(i === breaks ? letters - size * breaks : size)
+    );
+    return parts.join('\r\n');
+  };
+
+  it('counts a line break once, as the character count does, when reading what was posted', () => {
+    const body = {
+      'particulars-defendantCircumstances-provided': 'YES',
+      'particulars-defendantCircumstances-details': paragraphs(950),
+      'particulars-arrearsRecovery-provided': 'YES',
+      'particulars-arrearsRecovery-details': paragraphs(500),
+      'paperOnly-personsInPossession': 'A\r\nB\rC',
+    };
+    const form = formFromBody(body);
+
+    expect(form.defendantCircumstancesDetails).toHaveLength(950);
+    expect(form.defendantCircumstancesDetails).not.toContain('\r');
+    expect(form.arrearsRecoveryDetails).toHaveLength(500);
+    expect(form.personsInPossession).toBe('A\nB\nC');
+  });
+
+  it('does not refuse an answer of exactly the limit written with line breaks', () => {
+    const form = {
+      ...validForm(),
+      ...formFromBody({
+        'particulars-defendantCircumstances-provided': 'YES',
+        'particulars-defendantCircumstances-details': paragraphs(950),
+        'particulars-claimantCircumstances-provided': 'YES',
+        'particulars-claimantCircumstances-details': paragraphs(950),
+      }),
+    };
+    const { issues } = validateForm(form, fixture.options);
+
+    expect(issues.filter(issue => issue.id.startsWith('particulars-'))).toEqual([]);
+  });
+});
