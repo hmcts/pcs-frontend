@@ -48,6 +48,13 @@ interface CustomSessionData extends SessionData {
   orderReviews?: Record<string, import('../main/utils/orderReview').OrderReviewSession>;
   warrantReturn?: Record<string, WarrantReturn>;
   warrantReturnCaseDetails?: Record<string, { propertyAddressDisplay?: string; caseName?: string }>;
+  // A scanned paper claim being reviewed, keyed by scan id: the form and the fields ticked as checked.
+  paperClaimReview?: Record<
+    string,
+    { form: import('../main/utils/paperClaimReview/form').FormAnswers; checked: string[]; savedAt: number }
+  >;
+  // When each scan's reading page was first shown, to say when it is taking longer than usual.
+  paperClaimReadingStartedAt?: Record<string, number>;
   warrantReturnConfirmation?: Record<string, Pick<WarrantReturn, 'returnType' | 'evictionOutcome' | 'returnName'>>;
   payment?: PaymentSessionState;
   // The date each private landlord claim's rent statement starts, which the claim has no field for, keyed by case reference.

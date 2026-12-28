@@ -96,6 +96,7 @@
     "multer": "^2.4.0",
     "nunjucks": "3.2.4",
     "openid-client": "6.8.9",
+    "pdfjs-dist": "6.5.438",
     "serve-favicon": "2.5.1",
     "totp-generator": "2.0.1",
     "tsconfig-paths": "4.2.0",

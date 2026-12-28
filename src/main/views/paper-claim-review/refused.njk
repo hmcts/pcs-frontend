@@ -1,0 +1,16 @@
+{% extends "paper-claim-review/_layout.njk" %}
+
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% set pageHeading = message %}
+
+{% block page %}
+  {% if reasons.length %}
+    <ul class="govuk-list govuk-list--bullet">
+      {% for reason in reasons %}
+        <li>{{ reason }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  {{ govukButton({ text: "Return to Manage Case", href: cancelUrl }) }}
+{% endblock %}

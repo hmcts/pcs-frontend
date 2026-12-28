@@ -1,0 +1,781 @@
+{% extends "paper-claim-review/_layout.njk" %}
+
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
+{% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
+{% from "govuk/components/select/macro.njk" import govukSelect %}
+{% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
+{% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
+{% from "macros/csrf.njk" import csrfProtection %}
+{% from "paper-claim-review/_macros.njk" import fieldStatus, addressInputs, yesNo, defendantGroup, claimantGroup, groundsList, reasonField, leftoverReason, informationQuestion %}
+{% from "govuk/components/date-input/macro.njk" import govukDateInput %}
+
+{% set pageHeading = "Check the claim against the scan" %}
+
+{% block page %}
+  {% if failed %}
+    {{ govukWarningText({
+      text: "The scan could not be read. " ~ (extraction.failureReason ~ " " if extraction.failureReason else "") ~ "Fill in every answer from the scan.",
+      iconFallbackText: "Warning"
+    }) }}
+  {% endif %}
+
+  <div class="pcs-review" id="paper-claim-review" data-initial-page="{{ initialPage }}" data-paged="{{ 'true' if paged else 'false' }}">
+    <nav class="pcs-thumbs" aria-label="Pages of the scan" data-scan-thumbs hidden>
+      <ol class="pcs-thumbs__list">
+        {% for page in scanPages %}
+          <li>
+            <button type="button" class="pcs-thumb{% if page.current %} pcs-thumb--current{% endif %}" data-scan-page="{{ page.number }}"{% if page.current %} aria-current="page"{% endif %} aria-label="{{ page.label }}{% if page.toCheck %}, {{ page.toCheck }} to check{% endif %}" data-label="{{ page.label }}">
+              <canvas class="pcs-thumb__image" width="1" height="1" aria-hidden="true" data-thumb-canvas></canvas>
+              <span class="pcs-thumb__label" aria-hidden="true">{{ page.label }}</span>
+              <span class="pcs-thumb__badge" aria-hidden="true" data-thumb-badge{% if not page.toCheck %} hidden{% endif %}>{{ page.toCheck }}</span>
+            </button>
+          </li>
+        {% endfor %}
+      </ol>
+    </nav>
+
+    <p class="govuk-visually-hidden" role="status" data-page-announce></p>
+
+    <section class="pcs-review__scan" aria-label="Scanned claim">
+      <div class="pcs-scan" id="scan-viewer">
+        <div class="pcs-scan__toolbar" role="toolbar" aria-label="Scan controls" hidden>
+          <div class="pcs-scan__zoom" role="group" aria-label="Zoom">
+            <button type="button" class="govuk-button govuk-button--secondary pcs-scan__button" data-scan-zoom-out>Zoom out</button>
+            <span class="pcs-scan__zoom-level govuk-body-s" data-scan-zoom-level aria-live="polite">100%</span>
+            <button type="button" class="govuk-button govuk-button--secondary pcs-scan__button" data-scan-zoom-in>Zoom in</button>
+          </div>
+        </div>
+        <div class="pcs-scan__stage" tabindex="0" aria-label="Scanned page" data-scan-stage>
+          <div class="pcs-scan__sheet" data-scan-sheet>
+            <canvas data-scan-canvas></canvas>
+            <svg class="pcs-scan__overlay" aria-hidden="true" focusable="false" viewBox="0 0 1 1" preserveAspectRatio="none" data-scan-overlay></svg>
+          </div>
+        </div>
+        <p class="govuk-body-s govuk-!-margin-top-2" data-scan-status role="status"></p>
+        <noscript>
+          <p class="govuk-body">The scan needs JavaScript to show here. <a class="govuk-link" href="{{ documentUrl }}" target="_blank" rel="noopener noreferrer">Open the scan in a new tab (opens in a new tab)</a>.</p>
+        </noscript>
+      </div>
+    </section>
+
+    <div class="pcs-review__form" data-form-pane>
+      <form method="post" action="{{ formAction }}" novalidate id="paper-claim-review-details">
+        {{ csrfProtection(csrfToken) }}
+        <button type="submit" name="action" value="continue" class="govuk-visually-hidden" tabindex="-1" aria-hidden="true">Continue</button>
+
+        <div class="pcs-section" data-section>
+        <h2 class="govuk-heading-m">Property</h2>
+        <div class="pcs-row" data-row="propertyAddress" data-pages="{{ rowPages.propertyAddress | join(' ') }}">
+          <fieldset class="govuk-fieldset">
+            <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Property address</legend>
+            {{ addressInputs("propertyAddress", answers.propertyAddress, validationErrors) }}
+          </fieldset>
+          {{ fieldStatus(fieldsByRow.propertyAddress) }}
+        </div>
+        <div class="pcs-row" data-row="legislativeCountry" data-pages="{{ rowPages.legislativeCountry | join(' ') }}">
+          {{ govukRadios({
+            classes: "govuk-radios--small",
+            idPrefix: "legislativeCountry",
+            name: "legislativeCountry",
+            fieldset: { legend: { text: "Country", classes: "govuk-fieldset__legend--s" } },
+            items: countryItems,
+            errorMessage: validationErrors["legislativeCountry"]
+          }) }}
+          {{ fieldStatus(fieldsByRow.legislativeCountry) }}
+        </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+        <h2 class="govuk-heading-m">Claimant</h2>
+        <div class="pcs-row" data-row="claimant" data-pages="{{ rowPages.claimant | join(' ') }}">
+          {{ claimantGroup(claimant, validationErrors, "first") }}
+          <div id="additionalClaimants" data-claimants>
+            {% for additional in additionalClaimants %}
+              {{ claimantGroup(additional, validationErrors, "additional") }}
+            {% endfor %}
+          </div>
+          {{ fieldStatus(fieldsByRow.claimant) }}
+          <button type="submit" id="add-claimant" name="action" value="add-claimant" class="govuk-button govuk-button--secondary" data-add-claimant>Add another claimant</button>
+        </div>
+        <div class="pcs-row" data-row="claimantType" data-pages="{{ rowPages.claimantType | join(' ') }}">
+          {{ govukSelect({
+            id: "claimantType", name: "claimantType",
+            label: { text: "Claimant type", classes: "govuk-label--s" },
+            items: [{ value: "", text: "Choose a claimant type" }].concat(claimantTypeItems),
+            errorMessage: validationErrors["claimantType"]
+          }) }}
+          {{ fieldStatus(fieldsByRow.claimantType) }}
+        </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+        <h2 class="govuk-heading-m">Defendants</h2>
+        <div class="pcs-row" data-row="defendants" data-pages="{{ rowPages.defendants | join(' ') }}">
+          <div id="defendants" data-defendants>
+            {% for defendant in defendants %}
+              {{ defendantGroup(defendant, validationErrors) }}
+            {% endfor %}
+          </div>
+          {{ fieldStatus(fieldsByRow.defendants) }}
+          <button type="submit" id="add-defendant" name="action" value="add-defendant" class="govuk-button govuk-button--secondary" data-add-defendant>Add another defendant</button>
+        </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+        <h2 class="govuk-heading-m">Tenancy</h2>
+        <div class="pcs-row" data-row="tenancyType" data-pages="{{ rowPages.tenancyType | join(' ') }}">
+          <div data-show-when="legislativeCountry!=WALES">
+            {{ govukSelect({
+              id: "tenancy-type", name: "tenancy-type",
+              label: { text: "Tenancy type", classes: "govuk-label--s" },
+              items: [{ value: "", text: "Choose a tenancy type" }].concat(tenancyTypeItems),
+              errorMessage: validationErrors["tenancy-type"]
+            }) }}
+            <div data-show-when="tenancy-type=OTHER">
+              {{ govukInput({
+                id: "tenancy-otherTypeDetails", name: "tenancy-otherTypeDetails", value: answers.tenancyOtherTypeDetails,
+                label: { text: "Give details of the tenancy type" }, autocomplete: "off",
+                errorMessage: validationErrors["tenancy-otherTypeDetails"]
+              }) }}
+            </div>
+          </div>
+          <div data-show-when="legislativeCountry!=ENGLAND">
+            {{ govukSelect({
+              id: "tenancy-walesType", name: "tenancy-walesType",
+              label: { text: "Occupation contract type", classes: "govuk-label--s" },
+              items: [{ value: "", text: "Choose an occupation contract type" }].concat(walesTypeItems),
+              errorMessage: validationErrors["tenancy-walesType"]
+            }) }}
+            <div data-show-when="tenancy-walesType=OTHER">
+              {{ govukInput({
+                id: "tenancy-walesOtherTypeDetails", name: "tenancy-walesOtherTypeDetails", value: answers.tenancyWalesOtherTypeDetails,
+                label: { text: "Give details of the occupation contract type" }, autocomplete: "off",
+                errorMessage: validationErrors["tenancy-walesOtherTypeDetails"]
+              }) }}
+            </div>
+          </div>
+          {{ fieldStatus(fieldsByRow.tenancyType) }}
+        </div>
+        <div class="pcs-row" data-row="tenancyStartDate" data-pages="{{ rowPages.tenancyStartDate | join(' ') }}">
+          {% set startDateError = validationErrors["tenancy-startDate-day"] or validationErrors["tenancy-startDate-month"] or validationErrors["tenancy-startDate-year"] %}
+          {{ govukDateInput({
+            id: "tenancy-startDate",
+            namePrefix: "tenancy-startDate",
+            fieldset: { legend: { text: "Tenancy start date (optional)", classes: "govuk-fieldset__legend--s" } },
+            hint: { text: "For example, 1 3 2019" },
+            errorMessage: startDateError,
+            items: [
+              { name: "day", classes: "govuk-input--width-2" ~ (" govuk-input--error" if validationErrors["tenancy-startDate-day"]), value: answers.startDate.day },
+              { name: "month", classes: "govuk-input--width-2" ~ (" govuk-input--error" if validationErrors["tenancy-startDate-month"]), value: answers.startDate.month },
+              { name: "year", classes: "govuk-input--width-4" ~ (" govuk-input--error" if validationErrors["tenancy-startDate-year"]), value: answers.startDate.year }
+            ]
+          }) }}
+          {{ fieldStatus(fieldsByRow.tenancyStartDate) }}
+        </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+        <h2 class="govuk-heading-m">Grounds for possession</h2>
+        {% if groundsNotice %}
+          <div class="govuk-inset-text" role="status">{{ groundsNotice }}</div>
+        {% endif %}
+        <div class="pcs-row" data-row="grounds" data-pages="{{ rowPages.grounds | join(' ') }}">
+          <div class="govuk-form-group{% if validationErrors["grounds"] %} govuk-form-group--error{% endif %}" id="grounds-group">
+            <fieldset class="govuk-fieldset" aria-describedby="grounds-hint">
+              <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Select all the grounds the claimant is relying on</legend>
+              {% if validationErrors["grounds"] %}
+                <p class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ validationErrors["grounds"].text }}</p>
+              {% endif %}
+              <p id="grounds-hint" class="govuk-hint" data-grounds-hint{% if groundsShown or groundsNoSet %} hidden{% endif %}>Choose the country, the tenancy or contract type and the claimant type to see the grounds.</p>
+              <p class="govuk-hint" data-grounds-none{% if not groundsNoSet %} hidden{% endif %}>There are no grounds for this tenancy and claimant type in this service.</p>
+              <input type="hidden" name="grounds-chosen" value="YES" data-grounds-chosen{% if not groundsShown %} disabled{% endif %}>
+              <input type="hidden" name="grounds-set" value="{{ groundSetName }}" data-grounds-set{% if not groundsShown %} disabled{% endif %}>
+              <div id="grounds-list" data-grounds>
+                {{ groundsList(groundGroups, validationErrors) }}
+              </div>
+            </fieldset>
+          </div>
+          <div data-grounds-description>
+            {{ govukCharacterCount({
+              id: "grounds-otherDescription", name: "grounds-otherDescription", value: answers.otherGroundDescription,
+              maxlength: 500, rows: 3,
+              label: { text: "Give details of the other ground", classes: "govuk-label--s" },
+              errorMessage: validationErrors["grounds-otherDescription"]
+            }) }}
+          </div>
+          {{ fieldStatus(fieldsByRow.grounds) }}
+        </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+        <h2 class="govuk-heading-m">Rent</h2>
+        <div class="pcs-row" data-row="rentFrequency" data-pages="{{ rowPages.rentFrequency | join(' ') }}">
+          {{ govukRadios({
+            classes: "govuk-radios--small",
+            idPrefix: "rent-frequency",
+            name: "rent-frequency",
+            fieldset: { legend: { text: "How often is the rent paid?", classes: "govuk-fieldset__legend--s" } },
+            items: frequencyItems,
+            errorMessage: validationErrors["rent-frequency"]
+          }) }}
+          <div data-show-when="rent-frequency=OTHER">
+            {{ govukInput({
+              id: "rent-otherFrequency", name: "rent-otherFrequency", value: answers.rentOtherFrequency,
+              label: { text: "How often is it paid?" }, autocomplete: "off",
+              errorMessage: validationErrors["rent-otherFrequency"]
+            }) }}
+          </div>
+          {{ fieldStatus(fieldsByRow.rentFrequency) }}
+        </div>
+        <div class="pcs-row" data-row="rentAmount" data-pages="{{ rowPages.rentAmount | join(' ') }}">
+          {{ govukInput({
+            id: "rent-amount", name: "rent-amount", value: answers.rentAmount,
+            label: { text: "Rent amount", classes: "govuk-label--s" },
+            prefix: { text: "£" }, classes: "govuk-input--width-10", inputmode: "decimal", autocomplete: "off",
+            errorMessage: validationErrors["rent-amount"]
+          }) }}
+          <div data-show-when="rent-frequency=OTHER">
+            {{ govukInput({
+              id: "rent-dailyCharge", name: "rent-dailyCharge", value: answers.rentDailyCharge,
+              label: { text: "Daily charge" },
+              prefix: { text: "£" }, classes: "govuk-input--width-10", inputmode: "decimal", autocomplete: "off",
+              errorMessage: validationErrors["rent-dailyCharge"]
+            }) }}
+            <div data-status-slot="other">{{ fieldStatus(fieldsByRow.rentDailyCharge) }}</div>
+          </div>
+          {{ fieldStatus(fieldsByRow.rentAmount) }}
+        </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+        <h2 class="govuk-heading-m">Daily rent</h2>
+        <div class="pcs-row" data-row="dailyRate" data-pages="{{ rowPages.dailyRate | join(' ') }}" data-show-when="rent-frequency!=OTHER">
+          <dl class="govuk-summary-list govuk-summary-list--no-border pcs-daily-rate">
+            <div class="govuk-summary-list__row">
+              <dt class="govuk-summary-list__key">Rate on the form</dt>
+              <dd class="govuk-summary-list__value">
+                {% if answers.dailyRateOnForm %}£{{ answers.dailyRateOnForm }}{% else %}Not on the form{% endif %}
+                <input type="hidden" name="dailyRate-onForm" value="{{ answers.dailyRateOnForm }}">
+              </dd>
+            </div>
+            <div class="govuk-summary-list__row">
+              <dt class="govuk-summary-list__key">Calculated daily charge</dt>
+              <dd class="govuk-summary-list__value"><strong data-calculated-daily-charge aria-live="polite">{% if calculatedDailyCharge %}£{{ calculatedDailyCharge }}{% else %}Enter the rent amount and how often it is paid{% endif %}</strong></dd>
+            </div>
+          </dl>
+          {{ yesNo("dailyRate-perDayCorrect", "Is the calculated daily charge correct?", perDayCorrectItems, validationErrors) }}
+          <div data-show-when="dailyRate-perDayCorrect=NO">
+            {{ govukInput({
+              id: "dailyRate-amended", name: "dailyRate-amended", value: answers.dailyRateAmended,
+              label: { text: "Correct daily charge" },
+              prefix: { text: "£" }, classes: "govuk-input--width-10", inputmode: "decimal", autocomplete: "off",
+              errorMessage: validationErrors["dailyRate-amended"]
+            }) }}
+          </div>
+          <div data-status-slot="fixed">{{ fieldStatus(fieldsByRow.dailyRate) }}</div>
+        </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+        <h2 class="govuk-heading-m">Total arrears</h2>
+        <div class="pcs-row" data-row="arrearsTotal" data-pages="{{ rowPages.arrearsTotal | join(' ') }}">
+          {{ govukInput({
+            id: "arrearsTotal", name: "arrearsTotal", value: answers.arrearsTotal,
+            label: { text: "Total arrears (optional)", classes: "govuk-label--s" },
+            hint: { text: "Often not on the form" },
+            prefix: { text: "£" }, classes: "govuk-input--width-10", inputmode: "decimal", autocomplete: "off",
+            errorMessage: validationErrors["arrearsTotal"]
+          }) }}
+          {{ fieldStatus(fieldsByRow.arrearsTotal) }}
+        </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+          <h2 class="govuk-heading-m">Court fee</h2>
+          <div class="pcs-row" data-row="fees" data-pages="{{ rowPages.fees | join(' ') }}">
+            {% set hwfReferenceHtml %}
+              {{ govukInput({
+                id: "fees-helpWithFeesReference", name: "fees-helpWithFeesReference", value: answers.feesHelpWithFeesReference,
+                label: { text: "Help with Fees reference number" },
+                hint: { text: "For example, HWF-A1B-23C" },
+                classes: "govuk-input--width-20", autocomplete: "off"
+              }) }}
+            {% endset %}
+            {% set otherReasonHtml %}
+              {{ govukInput({
+                id: "fees-otherReason", name: "fees-otherReason", value: answers.feesOtherReason,
+                label: { text: "Explain why" }, autocomplete: "off"
+              }) }}
+            {% endset %}
+            {% set reasonItems = [] %}
+            {% for item in feeNotIncludedItems %}
+              {% set reasonItems = (reasonItems.push({
+                value: item.value, text: item.text, checked: item.checked,
+                conditional: { html: hwfReferenceHtml if item.value == "HWF_ONLINE" else (otherReasonHtml if item.value == "OTHER" else undefined) }
+              }), reasonItems) %}
+            {% endfor %}
+            {% set notIncludedHtml %}
+              {{ govukRadios({
+                classes: "govuk-radios--small", idPrefix: "fees-notIncludedReason", name: "fees-notIncludedReason",
+                fieldset: { legend: { text: "Why is payment not included?", classes: "govuk-fieldset__legend--s" } },
+                items: reasonItems
+              }) }}
+            {% endset %}
+            {% set accountHtml %}
+              {{ govukInput({
+                id: "fees-accountNumber", name: "fees-accountNumber", value: answers.feesAccountNumber,
+                label: { text: "Fee account number" },
+                prefix: { text: "PBA" }, classes: "govuk-input--width-10", inputmode: "numeric", autocomplete: "off"
+              }) }}
+              {{ govukInput({
+                id: "fees-reference", name: "fees-reference", value: answers.feesReference,
+                label: { text: "Reference (optional)" }, autocomplete: "off"
+              }) }}
+            {% endset %}
+            {% set methodItems = [] %}
+            {% for item in paymentMethodItems %}
+              {% set methodItems = (methodItems.push({
+                value: item.value, text: item.text, checked: item.checked,
+                conditional: { html: accountHtml if item.value == "PBA" else undefined }
+              }), methodItems) %}
+            {% endfor %}
+            {% set paidHtml %}
+              {{ govukRadios({
+                classes: "govuk-radios--small", idPrefix: "fees-paymentMethod", name: "fees-paymentMethod",
+                fieldset: { legend: { text: "How is it paid?", classes: "govuk-fieldset__legend--s" } },
+                items: methodItems
+              }) }}
+            {% endset %}
+            {{ govukRadios({
+              idPrefix: "fees", name: "fees",
+              fieldset: { legend: { text: "How is the court fee being paid?", classes: "govuk-fieldset__legend--s" } },
+              items: [
+                { value: "NOT_INCLUDED", text: "Payment is not included with the claim form", checked: answers.feesBranch == "NOT_INCLUDED", conditional: { html: notIncludedHtml } },
+                { value: "PAID", text: "Payment is made", checked: answers.feesBranch == "PAID", conditional: { html: paidHtml } }
+              ]
+            }) }}
+            {{ fieldStatus(fieldsByRow.fees) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+          <h2 class="govuk-heading-m">Statement of truth</h2>
+          <div class="pcs-row" data-row="statementOfTruth" data-pages="{{ rowPages.statementOfTruth | join(' ') }}">
+            {{ govukRadios({
+              classes: "govuk-radios--small", idPrefix: "statementOfTruth-completedBy", name: "statementOfTruth-completedBy",
+              fieldset: { legend: { text: "Who signed the statement of truth?", classes: "govuk-fieldset__legend--s" } },
+              items: signerItems
+            }) }}
+            {% for agreement in agreementItems %}
+              <div data-show-when="statementOfTruth-completedBy={{ agreement.signer }}">
+                {{ govukCheckboxes({
+                  idPrefix: "statementOfTruth-agreement-" ~ loop.index, name: "statementOfTruth-agreement",
+                  items: [{ value: agreement.value, text: agreement.text, checked: agreement.checked }]
+                }) }}
+              </div>
+            {% endfor %}
+            {{ govukInput({
+              id: "statementOfTruth-fullName", name: "statementOfTruth-fullName", value: answers.signerFullName,
+              label: { text: "Full name", classes: "govuk-label--s" }, autocomplete: "off"
+            }) }}
+            <div data-show-when="statementOfTruth-completedBy=LEGAL_REPRESENTATIVE">
+              {{ govukInput({
+                id: "statementOfTruth-firmName", name: "statementOfTruth-firmName", value: answers.signerFirmName,
+                label: { text: "Name of the firm", classes: "govuk-label--s" }, autocomplete: "off"
+              }) }}
+            </div>
+            {{ govukInput({
+              id: "statementOfTruth-position", name: "statementOfTruth-position", value: answers.signerPosition,
+              label: { text: "Position or office held", classes: "govuk-label--s" }, autocomplete: "off"
+            }) }}
+            {{ govukDateInput({
+              id: "statementOfTruth-dateSigned",
+              namePrefix: "statementOfTruth-dateSigned",
+              fieldset: { legend: { text: "Date signed (optional)", classes: "govuk-fieldset__legend--s" } },
+              hint: { text: "For example, 1 3 2026" },
+              items: [
+                { name: "day", classes: "govuk-input--width-2", value: answers.dateSigned.day },
+                { name: "month", classes: "govuk-input--width-2", value: answers.dateSigned.month },
+                { name: "year", classes: "govuk-input--width-4", value: answers.dateSigned.year }
+              ]
+            }) }}
+            {{ fieldStatus(fieldsByRow.statementOfTruth) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+          <h2 class="govuk-heading-m">Reasons for possession</h2>
+          <div class="pcs-row" data-row="groundReasons" data-pages="{{ rowPages.groundReasons | join(' ') }}">
+            <div data-ground-reasons>
+              {% for reason in groundReasons %}
+                {{ reasonField(reason, groundReasonMaxLength, validationErrors) }}
+              {% endfor %}
+            </div>
+            <p class="govuk-hint" data-ground-reasons-hint{% if groundReasons.length %} hidden{% endif %}>Tick the grounds above to give a reason for each.</p>
+            <input type="hidden" name="particulars-reasonsKeyed" value="YES" data-reasons-keyed{% if not reasonsKeyed %} disabled{% endif %}>
+            <div class="govuk-inset-text" data-ground-reason-leftover{% if not unassignedReasons.length %} hidden{% endif %}>
+              <p class="govuk-body govuk-!-font-weight-bold">Reasons that will be recorded in a case note</p>
+              <ul class="govuk-list" data-ground-reason-leftover-list>
+                {% for reason in unassignedReasons %}
+                  {{ leftoverReason(loop.index0, reason, chosenGrounds) }}
+                {% endfor %}
+              </ul>
+            </div>
+            {{ fieldStatus(fieldsByRow.groundReasons) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+          <h2 class="govuk-heading-m">Steps taken to recover the arrears</h2>
+          <div class="pcs-row" data-row="arrearsRecovery" data-pages="{{ rowPages.arrearsRecovery | join(' ') }}">
+            {{ informationQuestion("particulars-arrearsRecovery", "Have previous steps been taken to recover the rent arrears?", "What steps have you already taken to recover any arrears?", arrearsRecoveryItems, answers.arrearsRecoveryDetails, 500, validationErrors) }}
+            {{ fieldStatus(fieldsByRow.arrearsRecovery) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+          <h2 class="govuk-heading-m">Notice served</h2>
+          <div class="pcs-row" data-row="notice" data-pages="{{ rowPages.notice | join(' ') }}">
+            {% set otherNoticeHtml %}
+              {{ govukInput({
+                id: "particulars-notice-otherTypeDetails", name: "particulars-notice-otherTypeDetails", value: answers.noticeOtherType,
+                label: { text: "Give the type of notice" }, classes: "govuk-!-width-two-thirds", autocomplete: "off",
+                errorMessage: validationErrors["particulars-notice-otherTypeDetails"]
+              }) }}
+            {% endset %}
+            {% set noticeTypes = [] %}
+            {% for item in noticeTypeItems %}
+              {% set noticeTypes = (noticeTypes.push({
+                value: item.value, text: item.text, checked: item.checked,
+                conditional: { html: otherNoticeHtml if item.value == "OTHER" else undefined }
+              }), noticeTypes) %}
+            {% endfor %}
+            {% set servedHtml %}
+              {{ govukRadios({
+                classes: "govuk-radios--small", idPrefix: "particulars-notice-type", name: "particulars-notice-type",
+                fieldset: { legend: { text: "Which type of notice was served?", classes: "govuk-fieldset__legend--s" } },
+                items: noticeTypes,
+                errorMessage: validationErrors["particulars-notice-type"]
+              }) }}
+              {{ govukSelect({
+                id: "particulars-notice-serviceMethod", name: "particulars-notice-serviceMethod",
+                label: { text: "How was the notice served? (optional)", classes: "govuk-label--s" },
+                items: [{ value: "", text: "Choose how it was served" }].concat(noticeMethodItems),
+                errorMessage: validationErrors["particulars-notice-serviceMethod"]
+              }) }}
+              {% set noticeDateError = validationErrors["particulars-notice-dateServed-day"] or validationErrors["particulars-notice-dateServed-month"] or validationErrors["particulars-notice-dateServed-year"] %}
+              {{ govukDateInput({
+                id: "particulars-notice-dateServed", namePrefix: "particulars-notice-dateServed",
+                fieldset: { legend: { text: "When was the notice served?", classes: "govuk-fieldset__legend--s" } },
+                hint: { text: "For example, 3 9 2026" },
+                errorMessage: noticeDateError,
+                items: [
+                  { name: "day", classes: "govuk-input--width-2" ~ (" govuk-input--error" if noticeDateError), value: answers.noticeDate.day },
+                  { name: "month", classes: "govuk-input--width-2" ~ (" govuk-input--error" if noticeDateError), value: answers.noticeDate.month },
+                  { name: "year", classes: "govuk-input--width-4" ~ (" govuk-input--error" if noticeDateError), value: answers.noticeDate.year }
+                ]
+              }) }}
+            {% endset %}
+            {{ govukRadios({
+              classes: "govuk-radios--small", idPrefix: "particulars-notice-served", name: "particulars-notice-served",
+              fieldset: { legend: { text: "Have you served notice?", classes: "govuk-fieldset__legend--s" } },
+              items: [
+                { value: "YES", text: "Yes", checked: noticeServedItems[0].checked, conditional: { html: servedHtml } },
+                { value: "NO", text: "No", checked: noticeServedItems[1].checked }
+              ],
+              errorMessage: validationErrors["particulars-notice-served"]
+            }) }}
+            {{ fieldStatus(fieldsByRow.notice) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+          <h2 class="govuk-heading-m">The defendants’ and the claimant’s circumstances</h2>
+          <div class="pcs-row" data-row="defendantCircumstances" data-pages="{{ rowPages.defendantCircumstances | join(' ') }}">
+            {{ informationQuestion("particulars-defendantCircumstances", "Is there any information about the defendants’ circumstances?", "Provide information about the defendants’ circumstances", defendantCircumstancesItems, answers.defendantCircumstancesDetails, 950, validationErrors) }}
+            {{ fieldStatus(fieldsByRow.defendantCircumstances) }}
+          </div>
+          <div class="pcs-row" data-row="claimantCircumstances" data-pages="{{ rowPages.claimantCircumstances | join(' ') }}">
+            {{ informationQuestion("particulars-claimantCircumstances", "Is there any information about the claimant’s circumstances?", "Provide information about your circumstances", claimantCircumstancesItems, answers.claimantCircumstancesDetails, 950, validationErrors) }}
+            {{ fieldStatus(fieldsByRow.claimantCircumstances) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section data-show-when="legislativeCountry!=WALES">
+          <h2 class="govuk-heading-m">Underlessee or mortgagee</h2>
+          <div class="pcs-row" data-row="underlessee" data-pages="{{ rowPages.underlessee | join(' ') }}">
+            {% set underlesseeNameHtml %}
+              {{ govukInput({
+                id: "particulars-underlesseeOrMortgagee-name", name: "particulars-underlesseeOrMortgagee-name", value: answers.underlesseeName,
+                label: { text: "Name of the underlessee or mortgagee" }, classes: "govuk-!-width-two-thirds", autocomplete: "off",
+                errorMessage: validationErrors["particulars-underlesseeOrMortgagee-name"]
+              }) }}
+            {% endset %}
+            {% set underlesseeAddressHtml %}
+              <fieldset class="govuk-fieldset">
+                <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Address for service of the underlessee or mortgagee</legend>
+                {{ addressInputs("particulars-underlesseeOrMortgagee-address", answers.underlesseeAddress, validationErrors) }}
+              </fieldset>
+            {% endset %}
+            {% set nameItems = [] %}
+            {% for item in underlesseeNameKnownItems %}
+              {% set nameItems = (nameItems.push({ value: item.value, text: item.text, checked: item.checked, conditional: { html: underlesseeNameHtml if item.value == "YES" else undefined } }), nameItems) %}
+            {% endfor %}
+            {% set addressItems = [] %}
+            {% for item in underlesseeAddressKnownItems %}
+              {% set addressItems = (addressItems.push({ value: item.value, text: item.text, checked: item.checked, conditional: { html: underlesseeAddressHtml if item.value == "YES" else undefined } }), addressItems) %}
+            {% endfor %}
+            {% set presentHtml %}
+              {{ govukRadios({
+                classes: "govuk-radios--small", idPrefix: "particulars-underlesseeOrMortgagee-nameKnown", name: "particulars-underlesseeOrMortgagee-nameKnown",
+                fieldset: { legend: { text: "Do you know the name of the underlessee or mortgagee?", classes: "govuk-fieldset__legend--s" } },
+                items: nameItems,
+                errorMessage: validationErrors["particulars-underlesseeOrMortgagee-nameKnown"]
+              }) }}
+              {{ govukRadios({
+                classes: "govuk-radios--small", idPrefix: "particulars-underlesseeOrMortgagee-addressKnown", name: "particulars-underlesseeOrMortgagee-addressKnown",
+                fieldset: { legend: { text: "Do you know the address for service of the underlessee or mortgagee?", classes: "govuk-fieldset__legend--s" } },
+                items: addressItems,
+                errorMessage: validationErrors["particulars-underlesseeOrMortgagee-addressKnown"]
+              }) }}
+            {% endset %}
+            {{ govukRadios({
+              classes: "govuk-radios--small", idPrefix: "particulars-underlesseeOrMortgagee-present", name: "particulars-underlesseeOrMortgagee-present",
+              fieldset: { legend: { text: "Is there an underlessee or mortgagee entitled to claim relief against forfeiture?", classes: "govuk-fieldset__legend--s" } },
+              items: [
+                { value: "YES", text: "Yes", checked: underlesseePresentItems[0].checked, conditional: { html: presentHtml } },
+                { value: "NO", text: "No", checked: underlesseePresentItems[1].checked }
+              ],
+              errorMessage: validationErrors["particulars-underlesseeOrMortgagee-present"]
+            }) }}
+            {{ fieldStatus(fieldsByRow.underlessee) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section data-show-when="legislativeCountry!=WALES">
+          <h2 class="govuk-heading-m">Demotion of tenancy or suspension of right to buy</h2>
+          <div class="pcs-row" data-row="alternativesChoice" data-pages="{{ rowPages.alternativesChoice | join(' ') }}">
+            {% set demotionActHtml %}
+              {{ govukRadios({
+                classes: "govuk-radios--small", idPrefix: "particulars-alternatives-demotionHousingAct", name: "particulars-alternatives-demotionHousingAct",
+                fieldset: { legend: { text: "Which section of the Housing Act is the claim for demotion of tenancy made under?", classes: "govuk-fieldset__legend--s" } },
+                items: demotionActItems,
+                errorMessage: validationErrors["particulars-alternatives-demotionHousingAct"]
+              }) }}
+            {% endset %}
+            {% set suspensionActHtml %}
+              {{ govukRadios({
+                classes: "govuk-radios--small", idPrefix: "particulars-alternatives-suspensionHousingAct", name: "particulars-alternatives-suspensionHousingAct",
+                fieldset: { legend: { text: "Which section of the Housing Act is the suspension of right to buy claim made under?", classes: "govuk-fieldset__legend--s" } },
+                items: suspensionActItems,
+                errorMessage: validationErrors["particulars-alternatives-suspensionHousingAct"]
+              }) }}
+            {% endset %}
+            {{ govukRadios({
+              classes: "govuk-radios--small", idPrefix: "particulars-alternatives-demotion", name: "particulars-alternatives-demotion",
+              fieldset: { legend: { text: "Is a demotion of tenancy claimed?", classes: "govuk-fieldset__legend--s" } },
+              items: [
+                { value: "YES", text: "Yes", checked: demotionItems[0].checked, conditional: { html: demotionActHtml } },
+                { value: "NO", text: "No", checked: demotionItems[1].checked }
+              ]
+            }) }}
+            {{ govukRadios({
+              classes: "govuk-radios--small", idPrefix: "particulars-alternatives-suspension", name: "particulars-alternatives-suspension",
+              fieldset: { legend: { text: "Is a suspension of the right to buy claimed?", classes: "govuk-fieldset__legend--s" } },
+              items: [
+                { value: "YES", text: "Yes", checked: suspensionItems[0].checked, conditional: { html: suspensionActHtml } },
+                { value: "NO", text: "No", checked: suspensionItems[1].checked }
+              ]
+            }) }}
+            {{ fieldStatus(fieldsByRow.alternativesChoice) }}
+          </div>
+          <div class="pcs-row" data-row="expressTerms" data-pages="{{ rowPages.expressTerms | join(' ') }}">
+            <div data-show-when="particulars-alternatives-demotion=YES">
+              {% set termsHtml %}
+                {{ govukCharacterCount({
+                  id: "particulars-alternatives-expressTermsDetails", name: "particulars-alternatives-expressTermsDetails", value: answers.expressTermsDetails,
+                  maxlength: 950, rows: 5,
+                  label: { text: "Give details of the terms of the demoted tenancy" },
+                  errorMessage: validationErrors["particulars-alternatives-expressTermsDetails"]
+                }) }}
+              {% endset %}
+              {{ govukRadios({
+                classes: "govuk-radios--small", idPrefix: "particulars-alternatives-expressTermsServed", name: "particulars-alternatives-expressTermsServed",
+                fieldset: { legend: { text: "Were the defendants served with a statement of the express terms which will apply to the demoted tenancy?", classes: "govuk-fieldset__legend--s" } },
+                items: [
+                  { value: "YES", text: "Yes", checked: expressTermsItems[0].checked, conditional: { html: termsHtml } },
+                  { value: "NO", text: "No", checked: expressTermsItems[1].checked }
+                ],
+                errorMessage: validationErrors["particulars-alternatives-expressTermsServed"]
+              }) }}
+            </div>
+            {{ fieldStatus(fieldsByRow.expressTerms) }}
+          </div>
+          <div class="pcs-row" data-row="alternativesReason" data-pages="{{ rowPages.alternativesReason | join(' ') }}">
+            <div data-show-when="particulars-alternatives-demotion=YES">
+              {{ govukCharacterCount({
+                id: "particulars-alternatives-demotionReason", name: "particulars-alternatives-demotionReason", value: answers.demotionReason,
+                maxlength: 250, rows: 5,
+                label: { text: "Why is a demotion of tenancy requested?", classes: "govuk-label--s" },
+                errorMessage: validationErrors["particulars-alternatives-demotionReason"]
+              }) }}
+            </div>
+            <div data-show-when="particulars-alternatives-suspension=YES">
+              {{ govukCharacterCount({
+                id: "particulars-alternatives-suspensionReason", name: "particulars-alternatives-suspensionReason", value: answers.suspensionReason,
+                maxlength: 250, rows: 5,
+                label: { text: "Why is a suspension of right to buy requested?", classes: "govuk-label--s" },
+                errorMessage: validationErrors["particulars-alternatives-suspensionReason"]
+              }) }}
+            </div>
+            {{ fieldStatus(fieldsByRow.alternativesReason) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+          <h2 class="govuk-heading-m">Rent arrears schedule</h2>
+          <div class="pcs-row" data-row="arrearsSchedule" data-pages="{{ rowPages.arrearsSchedule | join(' ') }}">
+            {% if schedule.length %}
+              <h3 class="govuk-heading-s">Schedule of rent arrears attached to the claim</h3>
+              <dl class="govuk-summary-list govuk-summary-list--no-border" data-schedule>
+                {% for entry in schedule %}
+                  <div class="govuk-summary-list__row">
+                    <dt class="govuk-summary-list__key">{{ entry.label }}</dt>
+                    <dd class="govuk-summary-list__value">{{ entry.value }}</dd>
+                  </div>
+                {% endfor %}
+              </dl>
+              <p class="govuk-hint">This summary is recorded in a case note.</p>
+            {% endif %}
+            {% set totalDateError = validationErrors["particulars-arrears-totalDate-day"] or validationErrors["particulars-arrears-totalDate-month"] or validationErrors["particulars-arrears-totalDate-year"] %}
+            {{ govukDateInput({
+              id: "particulars-arrears-totalDate", namePrefix: "particulars-arrears-totalDate",
+              fieldset: { legend: { text: "Date the rent arrears total was worked out (optional)", classes: "govuk-fieldset__legend--s" } },
+              hint: { text: "For example, 1 12 2026" },
+              errorMessage: totalDateError,
+              items: [
+                { name: "day", classes: "govuk-input--width-2" ~ (" govuk-input--error" if totalDateError), value: answers.arrearsTotalDate.day },
+                { name: "month", classes: "govuk-input--width-2" ~ (" govuk-input--error" if totalDateError), value: answers.arrearsTotalDate.month },
+                { name: "year", classes: "govuk-input--width-4" ~ (" govuk-input--error" if totalDateError), value: answers.arrearsTotalDate.year }
+              ]
+            }) }}
+            {{ govukInput({
+              id: "particulars-arrears-atNotice", name: "particulars-arrears-atNotice", value: answers.arrearsAtNotice,
+              label: { text: "What were the rent arrears at the time notice was served? (optional)", classes: "govuk-label--s" },
+              prefix: { text: "£" }, classes: "govuk-input--width-10", inputmode: "decimal", autocomplete: "off",
+              errorMessage: validationErrors["particulars-arrears-atNotice"]
+            }) }}
+            {{ fieldStatus(fieldsByRow.arrearsSchedule) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+          <h2 class="govuk-heading-m">Details for documents</h2>
+          <div class="pcs-row" data-row="contact" data-pages="{{ rowPages.contact | join(' ') }}">
+            <fieldset class="govuk-fieldset">
+              <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Address for documents (optional)</legend>
+              <div class="govuk-hint">Only when it is not the claimant’s own address.</div>
+              {{ addressInputs("contact-address", answers.contactAddress, validationErrors) }}
+            </fieldset>
+            {{ govukInput({
+              id: "contact-email", name: "contact-email", value: answers.contactEmail,
+              label: { text: "Email address (optional)", classes: "govuk-label--s" },
+              type: "email", spellcheck: false, autocomplete: "off",
+              errorMessage: validationErrors["contact-email"]
+            }) }}
+            {{ govukInput({
+              id: "contact-phoneNumber", name: "contact-phoneNumber", value: answers.contactPhone,
+              label: { text: "UK phone number (optional)", classes: "govuk-label--s" },
+              type: "tel", classes: "govuk-input--width-20", autocomplete: "off",
+              errorMessage: validationErrors["contact-phoneNumber"]
+            }) }}
+            {{ govukInput({
+              id: "paperOnly-reference", name: "paperOnly-reference", value: answers.reference,
+              label: { text: "Reference number (optional)", classes: "govuk-label--s" },
+              hint: { text: "Recorded in a case note" }, autocomplete: "off",
+              errorMessage: validationErrors["paperOnly-reference"]
+            }) }}
+            {{ govukInput({
+              id: "paperOnly-dxNumber", name: "paperOnly-dxNumber", value: answers.dxNumber,
+              label: { text: "DX number (optional)", classes: "govuk-label--s" },
+              hint: { text: "Recorded in a case note" }, autocomplete: "off",
+              errorMessage: validationErrors["paperOnly-dxNumber"]
+            }) }}
+            {{ fieldStatus(fieldsByRow.contact) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+          <h2 class="govuk-heading-m">Recorded in a case note</h2>
+          <div class="govuk-inset-text">These answers have no field in the online claim. They are added to the case as a case note.</div>
+          <div class="pcs-row" data-row="residentialProperty" data-pages="{{ rowPages.residentialProperty | join(' ') }}">
+            {{ govukRadios({
+              classes: "govuk-radios--small", idPrefix: "paperOnly-includesResidentialProperty", name: "paperOnly-includesResidentialProperty",
+              fieldset: { legend: { text: "Whether the claim includes residential property", classes: "govuk-fieldset__legend--s" } },
+              items: residentialPropertyItems
+            }) }}
+            {{ fieldStatus(fieldsByRow.residentialProperty) }}
+          </div>
+          <div class="pcs-row" data-row="legalCosts" data-pages="{{ rowPages.legalCosts | join(' ') }}">
+            {{ govukInput({
+              id: "paperOnly-legalRepresentativeCosts", name: "paperOnly-legalRepresentativeCosts", value: answers.legalRepresentativeCosts,
+              label: { text: "Legal representative's costs (optional)", classes: "govuk-label--s" },
+              prefix: { text: "£" }, classes: "govuk-input--width-10", inputmode: "decimal", autocomplete: "off"
+            }) }}
+            {{ fieldStatus(fieldsByRow.legalCosts) }}
+          </div>
+          <div class="pcs-row" data-row="totalAmount" data-pages="{{ rowPages.totalAmount | join(' ') }}">
+            {{ govukInput({
+              id: "paperOnly-totalAmount", name: "paperOnly-totalAmount", value: answers.totalAmount,
+              label: { text: "Total amount (optional)", classes: "govuk-label--s" },
+              prefix: { text: "£" }, classes: "govuk-input--width-10", inputmode: "decimal", autocomplete: "off"
+            }) }}
+            {{ fieldStatus(fieldsByRow.totalAmount) }}
+          </div>
+          <div class="pcs-row" data-row="humanRightsAct" data-pages="{{ rowPages.humanRightsAct | join(' ') }}">
+            {{ yesNo("paperOnly-humanRightsAct", "Does, or will, the claim include any issues under the Human Rights Act 1998?", humanRightsActItems, validationErrors) }}
+            {{ fieldStatus(fieldsByRow.humanRightsAct) }}
+          </div>
+          <div class="pcs-row" data-row="personsInPossession" data-pages="{{ rowPages.personsInPossession | join(' ') }}">
+            {{ govukCharacterCount({
+              id: "paperOnly-personsInPossession", name: "paperOnly-personsInPossession", value: answers.personsInPossession,
+              maxlength: 500, rows: 3,
+              label: { text: "Persons in possession of the property (optional)", classes: "govuk-label--s" },
+              errorMessage: validationErrors["paperOnly-personsInPossession"]
+            }) }}
+            {{ fieldStatus(fieldsByRow.personsInPossession) }}
+          </div>
+        </div>
+
+        {% if fieldsByRow.other.length %}
+          <div class="pcs-section" data-section>
+            <h2 class="govuk-heading-m">Also read from the form</h2>
+            <div class="pcs-row" data-row="other" data-pages="{{ rowPages.other | join(' ') }}">
+              {{ fieldStatus(fieldsByRow.other) }}
+            </div>
+          </div>
+        {% endif %}
+
+        <p class="govuk-body" data-page-empty role="status" hidden>Nothing was read from this page.</p>
+
+        <div class="govuk-button-group pcs-review__actions">
+          <button type="button" class="govuk-button govuk-button--secondary" data-next-page hidden>Next page</button>
+          {{ govukButton({ text: "Continue", name: "action", value: "continue", preventDoubleClick: true, attributes: { "data-continue": "" } }) }}
+          <a class="govuk-link" href="{{ cancelUrl }}">Cancel</a>
+        </div>
+      </form>
+
+      <template id="claimant-template">
+        {{ claimantGroup(claimantTemplate, {}, "additional") }}
+      </template>
+
+      <template id="defendant-template">
+        {{ defendantGroup(defendantTemplate, {}) }}
+      </template>
+    </div>
+  </div>
+
+  <script type="application/json" id="paper-claim-review-data">{{ clientData | jsonScript | safe }}</script>
+{% endblock %}

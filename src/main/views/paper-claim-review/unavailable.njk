@@ -1,0 +1,9 @@
+{% extends "paper-claim-review/_layout.njk" %}
+
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% set pageHeading = "The scan cannot be used yet" %}
+
+{% block page %}
+  {{ govukButton({ text: "Return to Manage Case", href: closeUrl }) }}
+{% endblock %}

@@ -8,6 +8,7 @@ const scss = require(path.resolve(__dirname, 'webpack/scss'));
 const HtmlWebpack = require(path.resolve(__dirname, 'webpack/htmlWebpack'));
 
 const locales = path.resolve(__dirname, 'src/main/assets/locales');
+const pdfjsDist = path.dirname(require.resolve('pdfjs-dist/package.json'));
 
 const devMode = process.env.NODE_ENV !== 'production';
 const fileNameSuffix = devMode ? '-dev' : '.[contenthash]';
@@ -24,7 +25,12 @@ module.exports = {
     ...scss.plugins,
     ...HtmlWebpack.plugins,
     new CopyWebpackPlugin({
-      patterns: [{ from: locales, to: 'locales' }],
+      patterns: [
+        { from: locales, to: 'locales' },
+        { from: path.resolve(pdfjsDist, 'build/pdf.worker.min.mjs'), to: 'pdfjs/pdf.worker.min.mjs' },
+        { from: path.resolve(pdfjsDist, 'wasm'), to: 'pdfjs/wasm' },
+        { from: path.resolve(pdfjsDist, 'standard_fonts'), to: 'pdfjs/standard_fonts' },
+      ],
     }),
     ...(devMode ? [new webpack.HotModuleReplacementPlugin()] : []),
   ],

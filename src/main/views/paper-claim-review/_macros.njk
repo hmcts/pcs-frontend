@@ -1,0 +1,269 @@
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
+{% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
+
+{#
+  What was read for the fields of one part of the form: how sure the reading was, the text read, and the
+  control to confirm it.
+#}
+{% macro fieldStatus(fields) %}
+  {% for field in fields %}
+    <div class="pcs-field-status" data-field="{{ field.key }}"{% if field.followsFrequency %} data-follows-frequency{% endif %}>
+      <p class="govuk-body-s pcs-field-status__line">
+        {% if field.tagText %}<strong class="govuk-tag {{ field.tagClass }}">{{ field.tagText }}</strong>{% endif %}
+        <span class="pcs-field-status__label">{{ field.label }}</span>
+        {% if field.confidence %}<span class="pcs-field-status__confidence">{{ field.confidence }}</span>{% endif %}
+      </p>
+      {% if field.readLines.length %}
+        <div class="govuk-hint govuk-body-s pcs-field-status__read">
+          {% if field.readLines.length == 1 %}
+            <p class="govuk-body-s govuk-!-margin-bottom-1">{{ field.readAsLabel }}: {{ field.readLines[0] }}{% if field.readPage %}, page {{ field.readPage }}{% endif %}</p>
+          {% else %}
+            <p class="govuk-body-s govuk-!-margin-bottom-1">{{ field.readAsLabel }}{% if field.readPage %} (page {{ field.readPage }}){% endif %}:</p>
+            {% for line in field.readLines %}<p class="govuk-body-s govuk-!-margin-bottom-1">{{ line }}</p>{% endfor %}
+          {% endif %}
+        </div>
+      {% endif %}
+      {% if field.readTable %}
+        <details class="govuk-details pcs-field-status__read" data-module="govuk-details">
+          <summary class="govuk-details__summary"><span class="govuk-details__summary-text">{{ field.readTable.summary }}{% if field.readPage %} (page {{ field.readPage }}){% endif %}</span></summary>
+          <div class="govuk-details__text">
+            <table class="govuk-table govuk-table--small-text-until-tablet" data-read-table>
+              <thead class="govuk-table__head"><tr class="govuk-table__row">
+                {% for head in field.readTable.head %}<th scope="col" class="govuk-table__header{% if loop.index > 2 %} govuk-table__header--numeric{% endif %}">{{ head }}</th>{% endfor %}
+              </tr></thead>
+              <tbody class="govuk-table__body">
+                {% for row in field.readTable.rows %}<tr class="govuk-table__row">
+                  {% for cell in row %}<td class="govuk-table__cell{% if loop.index > 2 %} govuk-table__cell--numeric{% endif %}">{{ cell }}</td>{% endfor %}
+                </tr>{% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      {% endif %}
+      {% if field.confirmable %}
+        <div class="govuk-checkboxes govuk-checkboxes--small" data-module="govuk-checkboxes">
+          <div class="govuk-checkboxes__item">
+            <input class="govuk-checkboxes__input" id="confirm-{{ field.key }}" name="checked" type="checkbox" value="{{ field.key }}"{% if field.checked %} checked{% endif %}>
+            <label class="govuk-label govuk-checkboxes__label" for="confirm-{{ field.key }}">
+              Confirm<span class="govuk-visually-hidden"> {{ field.label }}</span>
+            </label>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  {% endfor %}
+{% endmacro %}
+
+{% macro addressInputs(prefix, values, errors, noun) %}
+  {{ govukInput({
+    id: prefix ~ "-addressLine1", name: prefix ~ "-addressLine1", value: values.addressLine1,
+    label: { text: "Address line 1" }, autocomplete: "off",
+    errorMessage: errors[prefix ~ "-addressLine1"]
+  }) }}
+  {{ govukInput({
+    id: prefix ~ "-addressLine2", name: prefix ~ "-addressLine2", value: values.addressLine2,
+    label: { text: "Address line 2 (optional)" }, autocomplete: "off",
+    errorMessage: errors[prefix ~ "-addressLine2"]
+  }) }}
+  {{ govukInput({
+    id: prefix ~ "-addressLine3", name: prefix ~ "-addressLine3", value: values.addressLine3,
+    label: { text: "Address line 3 (optional)" }, autocomplete: "off",
+    errorMessage: errors[prefix ~ "-addressLine3"]
+  }) }}
+  {{ govukInput({
+    id: prefix ~ "-postTown", name: prefix ~ "-postTown", value: values.postTown,
+    label: { text: "Town or city" }, classes: "govuk-!-width-two-thirds", autocomplete: "off",
+    errorMessage: errors[prefix ~ "-postTown"]
+  }) }}
+  {{ govukInput({
+    id: prefix ~ "-county", name: prefix ~ "-county", value: values.county,
+    label: { text: "County (optional)" }, classes: "govuk-!-width-two-thirds", autocomplete: "off",
+    errorMessage: errors[prefix ~ "-county"]
+  }) }}
+  {{ govukInput({
+    id: prefix ~ "-postCode", name: prefix ~ "-postCode", value: values.postCode,
+    label: { text: "Postcode" }, classes: "govuk-input--width-10", autocomplete: "off",
+    errorMessage: errors[prefix ~ "-postCode"]
+  }) }}
+{% endmacro %}
+
+{% macro yesNo(name, legend, items, errors, size = "s") %}
+  {{ govukRadios({
+    classes: "govuk-radios--small govuk-radios--inline",
+    idPrefix: name,
+    name: name,
+    fieldset: { legend: { text: legend, classes: "govuk-fieldset__legend--" ~ size } },
+    items: items,
+    errorMessage: errors[name]
+  }) }}
+{% endmacro %}
+
+{% macro defendantGroup(defendant, errors) %}
+  {% set index = defendant.index %}
+  {% set prefix = "defendants-" ~ index %}
+  {% set values = defendant.values %}
+  <div class="pcs-defendant" data-defendant>
+    <h3 class="govuk-heading-s">Defendant <span data-defendant-number>{{ index + 1 if index is number else "" }}</span></h3>
+
+    {{ yesNo(prefix ~ "-nameKnown", "Is the name known?", defendant.nameKnown, errors) }}
+    <div data-show-when="{{ prefix }}-nameKnown=YES">
+      {{ govukInput({
+        id: prefix ~ "-firstName", name: prefix ~ "-firstName", value: values.firstName,
+        label: { text: "First name" }, classes: "govuk-!-width-two-thirds", autocomplete: "off",
+        errorMessage: errors[prefix ~ "-firstName"]
+      }) }}
+      {{ govukInput({
+        id: prefix ~ "-lastName", name: prefix ~ "-lastName", value: values.lastName,
+        label: { text: "Last name" }, classes: "govuk-!-width-two-thirds", autocomplete: "off",
+        errorMessage: errors[prefix ~ "-lastName"]
+      }) }}
+    </div>
+
+    {{ yesNo(prefix ~ "-addressKnown", "Do you know the defendant’s address for service?", defendant.addressKnown, errors) }}
+    <div data-show-when="{{ prefix }}-addressKnown=YES">
+      {{ yesNo(prefix ~ "-addressSameAsProperty", "Is the defendant’s address for service the property address?", defendant.addressSameAsProperty, errors) }}
+      <div data-show-when="{{ prefix }}-addressSameAsProperty=NO">
+        <fieldset class="govuk-fieldset">
+          <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">What is their address for service?</legend>
+          {{ addressInputs(prefix ~ "-correspondenceAddress", values.correspondenceAddress, errors) }}
+        </fieldset>
+      </div>
+    </div>
+
+    <button type="submit" name="action" value="remove-defendant-{{ index }}" class="govuk-button govuk-button--warning govuk-!-margin-bottom-4" data-remove-defendant>
+      Remove defendant<span class="govuk-visually-hidden"> <span data-defendant-number>{{ index + 1 if index is number else "" }}</span></span>
+    </button>
+  </div>
+{% endmacro %}
+
+{% macro claimantGroup(claimant, errors, kind) %}
+  {% set index = claimant.index %}
+  {% set prefix = "claimant" if kind == "first" else "additionalClaimants-" ~ index %}
+  {% set values = claimant.values %}
+  {% set repeated = kind != "first" %}
+  <div class="{{ 'pcs-defendant' if repeated else 'pcs-claimant' }}"{% if repeated %} data-claimant{% endif %}>
+    {% if repeated %}
+      <h3 class="govuk-heading-s">Claimant <span data-claimant-number>{{ index + 2 if index is number else "" }}</span></h3>
+    {% endif %}
+    {{ govukRadios({
+      classes: "govuk-radios--small",
+      idPrefix: prefix ~ "-type",
+      name: prefix ~ "-type",
+      fieldset: { legend: { text: "Is the claimant a person or an organisation?", classes: "govuk-fieldset__legend--s" } },
+      items: claimant.kindItems,
+      errorMessage: errors[prefix ~ "-type"]
+    }) }}
+    <div data-show-when="{{ prefix }}-type=PERSON">
+      {{ govukInput({
+        id: prefix ~ "-firstName", name: prefix ~ "-firstName", value: values.firstName,
+        label: { text: "First name" }, classes: "govuk-!-width-two-thirds", autocomplete: "off",
+        errorMessage: errors[prefix ~ "-firstName"]
+      }) }}
+      {{ govukInput({
+        id: prefix ~ "-lastName", name: prefix ~ "-lastName", value: values.lastName,
+        label: { text: "Last name" }, classes: "govuk-!-width-two-thirds", autocomplete: "off",
+        errorMessage: errors[prefix ~ "-lastName"]
+      }) }}
+    </div>
+    <div data-show-when="{{ prefix }}-type=ORGANISATION">
+      {{ govukInput({
+        id: prefix ~ "-organisationName", name: prefix ~ "-organisationName", value: values.organisationName,
+        label: { text: "Name of the organisation" }, autocomplete: "off",
+        errorMessage: errors[prefix ~ "-organisationName"]
+      }) }}
+    </div>
+    <fieldset class="govuk-fieldset">
+      <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Address</legend>
+      {{ addressInputs(prefix ~ "-address", values.address, errors) }}
+    </fieldset>
+    {% if repeated %}
+      <button type="submit" name="action" value="remove-claimant-{{ index }}" class="govuk-button govuk-button--warning govuk-!-margin-bottom-4" data-remove-claimant>
+        Remove claimant<span class="govuk-visually-hidden"> <span data-claimant-number>{{ index + 2 if index is number else "" }}</span></span>
+      </button>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{#
+  The grounds that apply, under their headings. Rendered again by the page's script when the country, the tenancy type
+  or the claimant type change, so the markup is the same as that script's.
+#}
+{% macro groundsList(groups, errors) %}
+  {% for group in groups %}
+    <fieldset class="govuk-fieldset govuk-!-margin-bottom-4">
+      <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ group.heading }}</legend>
+      <div class="govuk-checkboxes govuk-checkboxes--small">
+        {% for item in group.items %}
+          <div class="govuk-checkboxes__item">
+            <input class="govuk-checkboxes__input" id="{{ item.id }}" name="grounds" type="checkbox" value="{{ item.value }}"{% if item.checked %} checked{% endif %}{% if item.needsDescription %} data-needs-description{% endif %}>
+            <label class="govuk-label govuk-checkboxes__label" for="{{ item.id }}">{{ item.text }}</label>
+          </div>
+        {% endfor %}
+      </div>
+    </fieldset>
+  {% endfor %}
+{% endmacro %}
+
+{#
+  The reason for one chosen ground. The page's script adds and removes these as the grounds are ticked, with the same
+  markup, so the character count works on both.
+#}
+{% macro reasonField(reason, maxLength, errors) %}
+  <div class="pcs-reason" data-reason-for="{{ reason.value }}" data-reason-label="{{ reason.label }}">
+    {{ govukCharacterCount({
+      id: reason.id, name: reason.id, value: reason.text,
+      maxlength: maxLength, rows: 5,
+      label: { text: "Reason for " ~ reason.label, classes: "govuk-label--s" },
+      errorMessage: errors[reason.id]
+    }) }}
+  </div>
+{% endmacro %}
+
+{#
+  A reason that is for none of the chosen grounds, with the choice to keep it for the case note or to add it to the
+  reason of one of the chosen grounds. Without JavaScript the choice is applied when the form is posted.
+#}
+{% macro leftoverReason(index, text, chosenGrounds) %}
+  <li class="pcs-leftover" data-leftover>
+    <p class="govuk-body" data-leftover-text>{{ text }}</p>
+    <input type="hidden" name="particulars-unassigned-{{ index }}" value="{{ text }}">
+    <div class="govuk-form-group">
+      <label class="govuk-label govuk-label--s" for="particulars-unassigned-{{ index }}-for">What to do with this reason</label>
+      <select class="govuk-select" id="particulars-unassigned-{{ index }}-for" name="particulars-unassigned-{{ index }}-for" data-leftover-for>
+        <option value="">Record it in the case note</option>
+        {% for ground in chosenGrounds %}
+          <option value="{{ ground.value }}">Add it to the reason for {{ ground.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </li>
+{% endmacro %}
+
+{#
+  "Is there any information" followed by its details, as the online claim asks for the claimant's and the defendants'
+  circumstances and the steps taken to recover the arrears.
+#}
+{% macro informationQuestion(prefix, legend, detailsLabel, items, value, maxLength, errors) %}
+  {% set detailsHtml %}
+    {{ govukCharacterCount({
+      id: prefix ~ "-details", name: prefix ~ "-details", value: value,
+      maxlength: maxLength, rows: 5,
+      label: { text: detailsLabel },
+      errorMessage: errors[prefix ~ "-details"]
+    }) }}
+  {% endset %}
+  {% set choices = [] %}
+  {% for item in items %}
+    {% set choices = (choices.push({
+      value: item.value, text: item.text, checked: item.checked,
+      conditional: { html: detailsHtml if item.value == "YES" else undefined }
+    }), choices) %}
+  {% endfor %}
+  {{ govukRadios({
+    classes: "govuk-radios--small", idPrefix: prefix ~ "-provided", name: prefix ~ "-provided",
+    fieldset: { legend: { text: legend, classes: "govuk-fieldset__legend--s" } },
+    items: choices,
+    errorMessage: errors[prefix ~ "-provided"]
+  }) }}
+{% endmacro %}

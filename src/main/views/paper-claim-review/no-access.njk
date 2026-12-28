@@ -1,0 +1,10 @@
+{% extends "paper-claim-review/_layout.njk" %}
+
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% set pageHeading = "You do not have access" %}
+
+{% block page %}
+  <p class="govuk-body">{{ message }}</p>
+  {{ govukButton({ text: "Return to Manage Case", href: closeUrl }) }}
+{% endblock %}

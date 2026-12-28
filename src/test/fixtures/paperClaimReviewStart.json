@@ -1,0 +1,1235 @@
+{
+  "scanId": "5d1e8c3a-7b2f-4a96-8e0d-3c4f9a1b6e27",
+  "scan": {
+    "documentId": "3f2a6c1e-8d4b-4c57-9a1e-52b7d0f4a911",
+    "fileName": "paper-claim-N5-N119.pdf",
+    "pages": [
+      {
+        "number": 1,
+        "form": "N5",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 2,
+        "form": "N5",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 3,
+        "form": "N5",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 4,
+        "form": "N5",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 5,
+        "form": "N5",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 6,
+        "form": "N5",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 7,
+        "form": "N5",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 8,
+        "form": "N5",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 9,
+        "form": "N119",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 10,
+        "form": "N119",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 11,
+        "form": "N119",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 12,
+        "form": "N119",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 13,
+        "form": "N119",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 14,
+        "form": "N119",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 15,
+        "form": "N119",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 16,
+        "form": "N119",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      },
+      {
+        "number": 17,
+        "form": "N119",
+        "width": 8.2639,
+        "height": 11.6944,
+        "unit": "inch"
+      }
+    ]
+  },
+  "extraction": {
+    "status": "EXTRACTED"
+  },
+  "fields": [
+    {
+      "key": "PROPERTY_ADDRESS",
+      "label": "Property address",
+      "formLabel": "First line of address",
+      "text": "14 Acacia Avenue\tChorlton\tManchester\tGreater Manchester\tM219TB",
+      "confidence": 0.776,
+      "outcome": "LOW_CONFIDENCE",
+      "regions": [
+        {
+          "page": 9,
+          "polygon": [0.096, 0.402, 0.694, 0.402, 0.694, 0.427, 0.096, 0.427]
+        },
+        {
+          "page": 9,
+          "polygon": [0.096, 0.457, 0.694, 0.457, 0.694, 0.482, 0.096, 0.482]
+        },
+        {
+          "page": 9,
+          "polygon": [0.096, 0.51, 0.444, 0.51, 0.444, 0.535, 0.096, 0.535]
+        },
+        {
+          "page": 9,
+          "polygon": [0.096, 0.563, 0.444, 0.563, 0.444, 0.588, 0.096, 0.588]
+        },
+        {
+          "page": 9,
+          "polygon": [0.096, 0.615, 0.358, 0.615, 0.358, 0.638, 0.096, 0.638]
+        }
+      ],
+      "answers": ["propertyAddress"]
+    },
+    {
+      "key": "LEGISLATIVE_COUNTRY",
+      "label": "Country",
+      "formLabel": "N119 ENGLAND",
+      "text": "ENGLAND",
+      "confidence": 0.99,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 9,
+          "polygon": [0.047, 0.158, 0.214, 0.158, 0.214, 0.177, 0.047, 0.177]
+        }
+      ],
+      "answers": ["legislativeCountry"]
+    },
+    {
+      "key": "CLAIMANT_NAME",
+      "label": "Claimant names",
+      "formLabel": "Name of claimant (including any reference)",
+      "text": "Priya Raman and Dev Raman",
+      "confidence": 0.972,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 9,
+          "polygon": [0.549, 0.177, 0.944, 0.177, 0.944, 0.227, 0.549, 0.227]
+        }
+      ],
+      "answers": ["claimant", "additionalClaimants"]
+    },
+    {
+      "key": "CLAIMANT_TYPE",
+      "label": "Claimant type",
+      "outcome": "MISSING",
+      "regions": [],
+      "answers": ["claimantType"]
+    },
+    {
+      "key": "DEFENDANT_NAMES",
+      "label": "Defendant names",
+      "formLabel": "Name of defendant (including any reference)",
+      "text": "Tomasz Kowalski and Elena Kowalska",
+      "confidence": 0.951,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 9,
+          "polygon": [0.549, 0.267, 0.944, 0.267, 0.944, 0.317, 0.549, 0.317]
+        }
+      ],
+      "answers": ["defendants"]
+    },
+    {
+      "key": "POSSESSION_GROUNDS",
+      "label": "Grounds for possession",
+      "text": "Rent arrears; Other breach of tenancy",
+      "confidence": 0.884,
+      "outcome": "LOW_CONFIDENCE",
+      "regions": [
+        {
+          "page": 5,
+          "polygon": [0.1, 0.2, 0.46, 0.2, 0.46, 0.267, 0.1, 0.267]
+        },
+        {
+          "page": 5,
+          "polygon": [0.5, 0.2, 0.86, 0.2, 0.86, 0.267, 0.5, 0.267]
+        },
+        {
+          "page": 5,
+          "polygon": [0.1, 0.283, 0.46, 0.283, 0.46, 0.35, 0.1, 0.35]
+        },
+        {
+          "page": 5,
+          "polygon": [0.5, 0.283, 0.86, 0.283, 0.86, 0.35, 0.5, 0.35]
+        },
+        {
+          "page": 5,
+          "polygon": [0.1, 0.367, 0.46, 0.367, 0.46, 0.433, 0.1, 0.433]
+        },
+        {
+          "page": 5,
+          "polygon": [0.5, 0.367, 0.86, 0.367, 0.86, 0.433, 0.5, 0.433]
+        },
+        {
+          "page": 5,
+          "polygon": [0.1, 0.45, 0.46, 0.45, 0.46, 0.517, 0.1, 0.517]
+        },
+        {
+          "page": 5,
+          "polygon": [0.5, 0.45, 0.86, 0.45, 0.86, 0.517, 0.5, 0.517]
+        },
+        {
+          "page": 5,
+          "polygon": [0.1, 0.533, 0.46, 0.533, 0.46, 0.6, 0.1, 0.6]
+        },
+        {
+          "page": 5,
+          "polygon": [0.5, 0.533, 0.86, 0.533, 0.86, 0.6, 0.5, 0.6]
+        },
+        {
+          "page": 5,
+          "polygon": [0.1, 0.617, 0.46, 0.617, 0.46, 0.683, 0.1, 0.683]
+        },
+        {
+          "page": 5,
+          "polygon": [0.5, 0.617, 0.86, 0.617, 0.86, 0.683, 0.5, 0.683]
+        }
+      ],
+      "answers": ["grounds"]
+    },
+    {
+      "key": "TENANCY_TYPE",
+      "label": "Tenancy type",
+      "formLabel": "Type of tenancy",
+      "text": "Assured shorthold tenancy",
+      "confidence": 0.884,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 10,
+          "polygon": [0.096, 0.131, 0.694, 0.131, 0.694, 0.172, 0.096, 0.172]
+        }
+      ],
+      "answers": ["tenancy.type"]
+    },
+    {
+      "key": "TENANCY_START_DATE",
+      "label": "Tenancy start date",
+      "formLabel": "Date tenancy started",
+      "text": "01032019",
+      "confidence": 0.612,
+      "outcome": "LOW_CONFIDENCE",
+      "regions": [
+        {
+          "page": 10,
+          "polygon": [0.096, 0.233, 0.396, 0.233, 0.396, 0.259, 0.096, 0.259]
+        }
+      ],
+      "answers": ["tenancy.startDate"]
+    },
+    {
+      "key": "RENT_AMOUNT",
+      "label": "Rent amount",
+      "formLabel": "The current rent is",
+      "text": "650.00",
+      "confidence": 0.981,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 10,
+          "polygon": [0.113, 0.307, 0.296, 0.307, 0.296, 0.332, 0.113, 0.332]
+        }
+      ],
+      "answers": ["rent.amount"]
+    },
+    {
+      "key": "RENT_FREQUENCY",
+      "label": "Rent frequency",
+      "formLabel": "and is payable each",
+      "text": "month",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 10,
+          "polygon": [0.094, 0.423, 0.188, 0.423, 0.188, 0.443, 0.094, 0.443]
+        }
+      ],
+      "answers": ["rent.frequency"]
+    },
+    {
+      "key": "DAILY_RENT",
+      "label": "Daily rent",
+      "formLabel": "Any unpaid rent or charge for use and occupation should be calculated at",
+      "text": "£ 21.37\nper day.",
+      "confidence": 0.983,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 10,
+          "polygon": [0.113, 0.567, 0.296, 0.567, 0.296, 0.592, 0.113, 0.592]
+        }
+      ],
+      "answers": ["rent.dailyCharge", "dailyRate.onForm", "dailyRate.amended"]
+    },
+    {
+      "key": "TOTAL_ARREARS",
+      "label": "Total arrears",
+      "outcome": "MISSING",
+      "regions": [],
+      "answers": ["arrearsTotal"]
+    },
+    {
+      "key": "FEE_NOT_INCLUDED",
+      "label": "Why payment of the court fee is not included",
+      "outcome": "MISSING",
+      "regions": [
+        {
+          "page": 6,
+          "polygon": [0.1, 0.2, 0.82, 0.2, 0.82, 0.25, 0.1, 0.25]
+        },
+        {
+          "page": 6,
+          "polygon": [0.1, 0.263, 0.82, 0.263, 0.82, 0.313, 0.1, 0.313]
+        },
+        {
+          "page": 6,
+          "polygon": [0.1, 0.325, 0.82, 0.325, 0.82, 0.375, 0.1, 0.375]
+        },
+        {
+          "page": 6,
+          "polygon": [0.1, 0.388, 0.82, 0.388, 0.82, 0.438, 0.1, 0.438]
+        }
+      ],
+      "answers": ["fees.notIncludedReason", "fees.helpWithFeesReference", "fees.otherReason"]
+    },
+    {
+      "key": "FEE_PAYMENT_METHOD",
+      "label": "How the court fee is paid",
+      "outcome": "MISSING",
+      "regions": [
+        {
+          "page": 6,
+          "polygon": [0.1, 0.45, 0.46, 0.45, 0.46, 0.5, 0.1, 0.5]
+        },
+        {
+          "page": 6,
+          "polygon": [0.5, 0.45, 0.86, 0.45, 0.86, 0.5, 0.5, 0.5]
+        },
+        {
+          "page": 6,
+          "polygon": [0.1, 0.512, 0.46, 0.512, 0.46, 0.563, 0.1, 0.563]
+        },
+        {
+          "page": 6,
+          "polygon": [0.5, 0.512, 0.86, 0.512, 0.86, 0.563, 0.5, 0.563]
+        },
+        {
+          "page": 6,
+          "polygon": [0.1, 0.575, 0.46, 0.575, 0.46, 0.625, 0.1, 0.625]
+        },
+        {
+          "page": 6,
+          "polygon": [0.5, 0.575, 0.86, 0.575, 0.86, 0.625, 0.5, 0.625]
+        }
+      ],
+      "answers": ["fees.paymentMethod"]
+    },
+    {
+      "key": "FEE_ACCOUNT",
+      "label": "Fee account number and reference",
+      "outcome": "MISSING",
+      "regions": [
+        {
+          "page": 6,
+          "polygon": [0.1, 0.637, 0.46, 0.637, 0.46, 0.688, 0.1, 0.688]
+        },
+        {
+          "page": 6,
+          "polygon": [0.5, 0.637, 0.86, 0.637, 0.86, 0.688, 0.5, 0.688]
+        }
+      ],
+      "answers": ["fees.accountNumber", "fees.reference"]
+    },
+    {
+      "key": "STATEMENT_OF_TRUTH",
+      "label": "Statement of truth",
+      "outcome": "MISSING",
+      "regions": [
+        {
+          "page": 7,
+          "polygon": [0.1, 0.2, 0.34, 0.2, 0.34, 0.267, 0.1, 0.267]
+        },
+        {
+          "page": 7,
+          "polygon": [0.367, 0.2, 0.607, 0.2, 0.607, 0.267, 0.367, 0.267]
+        },
+        {
+          "page": 7,
+          "polygon": [0.633, 0.2, 0.873, 0.2, 0.873, 0.267, 0.633, 0.267]
+        },
+        {
+          "page": 7,
+          "polygon": [0.1, 0.283, 0.34, 0.283, 0.34, 0.35, 0.1, 0.35]
+        },
+        {
+          "page": 7,
+          "polygon": [0.367, 0.283, 0.607, 0.283, 0.607, 0.35, 0.367, 0.35]
+        },
+        {
+          "page": 7,
+          "polygon": [0.633, 0.283, 0.873, 0.283, 0.873, 0.35, 0.633, 0.35]
+        },
+        {
+          "page": 7,
+          "polygon": [0.1, 0.367, 0.34, 0.367, 0.34, 0.433, 0.1, 0.433]
+        },
+        {
+          "page": 7,
+          "polygon": [0.367, 0.367, 0.607, 0.367, 0.607, 0.433, 0.367, 0.433]
+        },
+        {
+          "page": 7,
+          "polygon": [0.633, 0.367, 0.873, 0.367, 0.873, 0.433, 0.633, 0.433]
+        }
+      ],
+      "answers": ["statementOfTruth"]
+    },
+    {
+      "key": "CLAIMANT_ADDRESS",
+      "label": "Claimant address(es)",
+      "text": "1#3 Harbour Row\t\tSalford\tGreater Manchester\tM5 3AA\n2#3 Harbour Row\t\tSalford\tGreater Manchester\tM5 3AA",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 2,
+          "polygon": [0.1, 0.42, 0.7999999999999999, 0.42, 0.7999999999999999, 0.52, 0.1, 0.52]
+        },
+        {
+          "page": 3,
+          "polygon": [0.1, 0.15, 0.7999999999999999, 0.15, 0.7999999999999999, 0.25, 0.1, 0.25]
+        }
+      ],
+      "answers": ["claimant.address", "additionalClaimants"]
+    },
+    {
+      "key": "DEFENDANT_ADDRESS",
+      "label": "Defendant address(es)",
+      "text": "1#14 Acacia Avenue\tChorlton\tManchester\tGreater Manchester\tM21 9TB",
+      "confidence": 0.9,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 3,
+          "polygon": [0.1, 0.45, 0.7999999999999999, 0.45, 0.7999999999999999, 0.55, 0.1, 0.55]
+        }
+      ],
+      "answers": ["defendants"]
+    },
+    {
+      "key": "DOCUMENTS_CONTACT",
+      "label": "Address and contact details for documents",
+      "text": "Reference number: RL/BW/2291\nDX number: DX 700999 Fictionford 3\nEmail: priya.raman@example.com\nPhone number: 0161 496 0734",
+      "confidence": 0.91,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 8,
+          "polygon": [0.1, 0.2, 0.7999999999999999, 0.2, 0.7999999999999999, 0.55, 0.1, 0.55]
+        }
+      ],
+      "answers": ["contact", "paperOnly.reference", "paperOnly.dxNumber"]
+    },
+    {
+      "key": "RESIDENTIAL_PROPERTY",
+      "label": "Whether the claim includes residential property",
+      "text": "Includes residential property",
+      "confidence": 0.97,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 1,
+          "polygon": [0.1, 0.3, 0.6, 0.3, 0.6, 0.35, 0.1, 0.35]
+        }
+      ],
+      "answers": ["paperOnly.includesResidentialProperty"]
+    },
+    {
+      "key": "HUMAN_RIGHTS_ACT",
+      "label": "Human Rights Act 1998 issues",
+      "text": "No",
+      "confidence": 0.96,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 5,
+          "polygon": [0.1, 0.8, 0.5, 0.8, 0.5, 0.8500000000000001, 0.1, 0.8500000000000001]
+        }
+      ],
+      "answers": ["paperOnly.humanRightsAct"]
+    },
+    {
+      "key": "PERSONS_IN_POSSESSION",
+      "label": "Persons in possession of the property",
+      "text": "The defendants and their children.",
+      "confidence": 0.9,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 10,
+          "polygon": [0.1, 0.65, 0.7999999999999999, 0.65, 0.7999999999999999, 0.75, 0.1, 0.75]
+        }
+      ],
+      "answers": ["paperOnly.personsInPossession"]
+    },
+    {
+      "key": "LEGAL_COSTS",
+      "label": "Legal representative's costs",
+      "text": "79.50",
+      "confidence": 0.95,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 1,
+          "polygon": [0.1, 0.5, 0.4, 0.5, 0.4, 0.54, 0.1, 0.54]
+        }
+      ],
+      "answers": ["paperOnly.legalRepresentativeCosts"]
+    },
+    {
+      "key": "TOTAL_AMOUNT",
+      "label": "Total amount",
+      "text": "483.50",
+      "confidence": 0.95,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 1,
+          "polygon": [0.1, 0.56, 0.4, 0.56, 0.4, 0.6000000000000001, 0.1, 0.6000000000000001]
+        }
+      ],
+      "answers": ["paperOnly.totalAmount"]
+    },
+    {
+      "key": "GROUND_REASONS",
+      "label": "Reasons for possession",
+      "text": "The tenant owes more than two months rent.\n\nThe tenant has also let the garden fall into disrepair.",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 11,
+          "polygon": [0.1, 0.3, 0.9, 0.3, 0.9, 0.35, 0.1, 0.35]
+        },
+        {
+          "page": 11,
+          "polygon": [0.1, 0.37, 0.9, 0.37, 0.9, 0.42, 0.1, 0.42]
+        }
+      ],
+      "answers": ["particulars.groundReasons"]
+    },
+    {
+      "key": "ARREARS_RECOVERY",
+      "label": "Steps taken to recover the arrears",
+      "text": "Two reminder letters were sent in July and August 2026.",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 12,
+          "polygon": [0.1, 0.25, 0.9, 0.25, 0.9, 0.3, 0.1, 0.3]
+        },
+        {
+          "page": 12,
+          "polygon": [0.1, 0.32, 0.9, 0.32, 0.9, 0.37, 0.1, 0.37]
+        }
+      ],
+      "answers": ["particulars.arrearsRecovery"]
+    },
+    {
+      "key": "NOTICE",
+      "label": "Notice served",
+      "text": "Notice: Notice seeking possession\nServed: 2026-09-03",
+      "confidence": 0.71,
+      "outcome": "LOW_CONFIDENCE",
+      "regions": [
+        {
+          "page": 12,
+          "polygon": [0.1, 0.55, 0.9, 0.55, 0.9, 0.6000000000000001, 0.1, 0.6000000000000001]
+        },
+        {
+          "page": 12,
+          "polygon": [
+            0.1, 0.6200000000000001, 0.9, 0.6200000000000001, 0.9, 0.6700000000000002, 0.1, 0.6700000000000002
+          ]
+        }
+      ],
+      "answers": ["particulars.notice"]
+    },
+    {
+      "key": "DEFENDANT_CIRCUMSTANCES",
+      "label": "Information about the defendant's circumstances",
+      "text": "The defendant works nights.",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 13,
+          "polygon": [0.1, 0.2, 0.9, 0.2, 0.9, 0.25, 0.1, 0.25]
+        },
+        {
+          "page": 13,
+          "polygon": [0.1, 0.27, 0.9, 0.27, 0.9, 0.32, 0.1, 0.32]
+        }
+      ],
+      "answers": ["particulars.defendantCircumstances"]
+    },
+    {
+      "key": "CLAIMANT_CIRCUMSTANCES",
+      "label": "Information about the claimant",
+      "text": "The claimant relies on the rent to meet the mortgage.",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 13,
+          "polygon": [0.1, 0.55, 0.9, 0.55, 0.9, 0.6000000000000001, 0.1, 0.6000000000000001]
+        },
+        {
+          "page": 13,
+          "polygon": [
+            0.1, 0.6200000000000001, 0.9, 0.6200000000000001, 0.9, 0.6700000000000002, 0.1, 0.6700000000000002
+          ]
+        }
+      ],
+      "answers": ["particulars.claimantCircumstances"]
+    },
+    {
+      "key": "UNDERLESSEE_OR_MORTGAGEE",
+      "label": "Underlessee or mortgagee",
+      "text": "Underlessee or mortgagee: No",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 14,
+          "polygon": [0.1, 0.2, 0.9, 0.2, 0.9, 0.25, 0.1, 0.25]
+        },
+        {
+          "page": 14,
+          "polygon": [0.1, 0.27, 0.9, 0.27, 0.9, 0.32, 0.1, 0.32]
+        }
+      ],
+      "answers": ["particulars.underlesseeOrMortgagee"]
+    },
+    {
+      "key": "ALTERNATIVES_TO_POSSESSION",
+      "label": "Claim in the alternative to possession",
+      "text": "Demotion of tenancy: Yes\nSuspension of the right to buy: No\nDemotion section: SECTION_6A_2",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 14,
+          "polygon": [0.1, 0.5, 0.9, 0.5, 0.9, 0.55, 0.1, 0.55]
+        },
+        {
+          "page": 14,
+          "polygon": [
+            0.1, 0.5700000000000001, 0.9, 0.5700000000000001, 0.9, 0.6200000000000001, 0.1, 0.6200000000000001
+          ]
+        }
+      ],
+      "answers": [
+        "particulars.alternatives.demotion",
+        "particulars.alternatives.suspension",
+        "particulars.alternatives.demotionHousingAct",
+        "particulars.alternatives.suspensionHousingAct",
+        "claimantType"
+      ]
+    },
+    {
+      "key": "EXPRESS_TERMS",
+      "label": "Statement of express terms of the demoted tenancy",
+      "text": "Served: Yes\nDetails: The terms are those of the original tenancy.",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 15,
+          "polygon": [0.1, 0.2, 0.9, 0.2, 0.9, 0.25, 0.1, 0.25]
+        },
+        {
+          "page": 15,
+          "polygon": [0.1, 0.27, 0.9, 0.27, 0.9, 0.32, 0.1, 0.32]
+        }
+      ],
+      "answers": ["particulars.alternatives.expressTermsServed", "particulars.alternatives.expressTermsDetails"]
+    },
+    {
+      "key": "ALTERNATIVES_REASON",
+      "label": "Details of the conduct alleged for the demotion or suspension",
+      "text": "The tenant has caused repeated noise nuisance.",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 15,
+          "polygon": [0.1, 0.5, 0.9, 0.5, 0.9, 0.55, 0.1, 0.55]
+        },
+        {
+          "page": 15,
+          "polygon": [
+            0.1, 0.5700000000000001, 0.9, 0.5700000000000001, 0.9, 0.6200000000000001, 0.1, 0.6200000000000001
+          ]
+        }
+      ],
+      "answers": ["particulars.alternatives.demotionReason", "particulars.alternatives.suspensionReason"]
+    },
+    {
+      "key": "ARREARS_SCHEDULE",
+      "label": "Schedule of rent arrears",
+      "text": "2026-01-01\tRent\t875.00\t0.00\t875.00\n2026-02-01\tRent\t875.00\t0.00\t1750.00",
+      "confidence": 0.9,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 17,
+          "polygon": [0.1, 0.2, 0.9, 0.2, 0.9, 0.6000000000000001, 0.1, 0.6000000000000001]
+        }
+      ],
+      "answers": ["particulars.arrears"]
+    }
+  ],
+  "answers": {
+    "propertyAddress": {
+      "addressLine1": "14 Acacia Avenue",
+      "addressLine2": "Chorlton",
+      "addressLine3": "",
+      "postTown": "Manchester",
+      "county": "Greater Manchester",
+      "postCode": "M21 9TB"
+    },
+    "legislativeCountry": "ENGLAND",
+    "defendants": [
+      {
+        "nameKnown": true,
+        "firstName": "Tomasz",
+        "lastName": "Kowalski",
+        "addressKnown": true,
+        "addressSameAsProperty": true
+      },
+      {
+        "nameKnown": true,
+        "firstName": "Elena",
+        "lastName": "Kowalska",
+        "addressKnown": true,
+        "addressSameAsProperty": true
+      }
+    ],
+    "tenancy": {
+      "type": "ASSURED_TENANCY",
+      "startDate": "2019-03-01"
+    },
+    "rent": {
+      "amount": "650.00",
+      "frequency": "MONTHLY"
+    },
+    "dailyRate": {
+      "onForm": "21.37",
+      "amended": "21.37"
+    },
+    "claimant": {
+      "type": "PERSON",
+      "firstName": "Priya",
+      "lastName": "Raman",
+      "address": {
+        "addressLine1": "3 Harbour Row",
+        "addressLine2": "",
+        "addressLine3": "",
+        "postTown": "Salford",
+        "county": "Greater Manchester",
+        "postCode": "M5 3AA"
+      }
+    },
+    "additionalClaimants": [
+      {
+        "type": "PERSON",
+        "firstName": "Dev",
+        "lastName": "Raman",
+        "address": {
+          "addressLine1": "3 Harbour Row",
+          "addressLine2": "",
+          "addressLine3": "",
+          "postTown": "Salford",
+          "county": "Greater Manchester",
+          "postCode": "M5 3AA"
+        }
+      }
+    ],
+    "contact": {
+      "email": "priya.raman@example.com",
+      "phoneNumber": "0161 496 0734"
+    },
+    "paperOnly": {
+      "includesResidentialProperty": true,
+      "humanRightsAct": false,
+      "personsInPossession": "The defendants and their children.",
+      "legalRepresentativeCosts": "79.50",
+      "totalAmount": "483.50",
+      "reference": "RL/BW/2291",
+      "dxNumber": "DX 700999 Fictionford 3"
+    },
+    "particulars": {
+      "groundReasons": [
+        {
+          "ground": "8",
+          "reason": "The tenant owes more than two months rent."
+        },
+        {
+          "reason": "The tenant has also let the garden fall into disrepair."
+        }
+      ],
+      "arrearsRecovery": {
+        "provided": true,
+        "details": "Two reminder letters were sent in July and August 2026."
+      },
+      "notice": {
+        "served": true,
+        "type": "NOTICE_SEEKING_POSSESSION",
+        "dateServed": "2026-09-03"
+      },
+      "defendantCircumstances": {
+        "provided": true,
+        "details": "The defendant works nights."
+      },
+      "claimantCircumstances": {
+        "provided": true,
+        "details": "The claimant relies on the rent to meet the mortgage."
+      },
+      "underlesseeOrMortgagee": {
+        "present": false
+      },
+      "alternatives": {
+        "demotion": true,
+        "suspension": false,
+        "demotionHousingAct": "SECTION_6A_2",
+        "expressTermsServed": true,
+        "expressTermsDetails": "The terms are those of the original tenancy.",
+        "demotionReason": "The tenant has caused repeated noise nuisance."
+      },
+      "arrears": {
+        "totalDate": "2026-02-01",
+        "atNotice": "875.00",
+        "schedule": {
+          "entries": 2,
+          "firstDate": "2026-01-01",
+          "lastDate": "2026-02-01",
+          "totalDue": "1750.00",
+          "totalPaid": "0.00",
+          "closingBalance": "1750.00",
+          "scanPage": 18
+        }
+      },
+      "namedGrounds": ["8"]
+    }
+  },
+  "options": {
+    "claimantTypes": {
+      "ENGLAND": [
+        {
+          "value": "PRIVATE_LANDLORD",
+          "label": "Private landlord"
+        },
+        {
+          "value": "PROVIDER_OF_SOCIAL_HOUSING",
+          "label": "Registered provider of social housing or local authority"
+        },
+        {
+          "value": "MORTGAGE_LENDER",
+          "label": "Mortgage lender"
+        },
+        {
+          "value": "OTHER",
+          "label": "Other"
+        }
+      ],
+      "WALES": [
+        {
+          "value": "PRIVATE_LANDLORD",
+          "label": "Private landlord"
+        },
+        {
+          "value": "COMMUNITY_LANDLORD",
+          "label": "Community landlord"
+        },
+        {
+          "value": "MORTGAGE_LENDER",
+          "label": "Mortgage lender"
+        },
+        {
+          "value": "OTHER",
+          "label": "Other"
+        }
+      ]
+    },
+    "tenancyTypes": [
+      {
+        "value": "ASSURED_TENANCY",
+        "label": "Assured tenancy"
+      },
+      {
+        "value": "SECURE_TENANCY",
+        "label": "Secure tenancy"
+      },
+      {
+        "value": "INTRODUCTORY_TENANCY",
+        "label": "Introductory tenancy"
+      },
+      {
+        "value": "FLEXIBLE_TENANCY",
+        "label": "Flexible tenancy"
+      },
+      {
+        "value": "DEMOTED_TENANCY",
+        "label": "Demoted tenancy"
+      },
+      {
+        "value": "OTHER",
+        "label": "Other"
+      }
+    ],
+    "walesOccupationTypes": [
+      {
+        "value": "SECURE_CONTRACT",
+        "label": "Secure contract"
+      },
+      {
+        "value": "STANDARD_CONTRACT",
+        "label": "Standard contract"
+      },
+      {
+        "value": "OTHER",
+        "label": "Other"
+      }
+    ],
+    "rentFrequencies": [
+      {
+        "value": "WEEKLY",
+        "label": "Weekly"
+      },
+      {
+        "value": "FORTNIGHTLY",
+        "label": "Fortnightly"
+      },
+      {
+        "value": "MONTHLY",
+        "label": "Monthly"
+      },
+      {
+        "value": "OTHER",
+        "label": "Other"
+      }
+    ],
+    "dailyRentDivisors": {
+      "WEEKLY": 7,
+      "FORTNIGHTLY": 14,
+      "MONTHLY": 30.44
+    },
+    "claimantKinds": [
+      {
+        "value": "PERSON",
+        "label": "A person"
+      },
+      {
+        "value": "ORGANISATION",
+        "label": "An organisation"
+      }
+    ],
+    "groundSets": {
+      "ASSURED_PRIVATE_LANDLORD": [
+        {
+          "value": "ASSURED_GROUND_1",
+          "label": "Ground 1 - landlord or family member wants to live there",
+          "group": "Mandatory grounds"
+        },
+        {
+          "value": "ASSURED_GROUND_1A",
+          "label": "Ground 1A - landlord wants to sell",
+          "group": "Mandatory grounds"
+        },
+        {
+          "value": "ASSURED_GROUND_8",
+          "label": "Ground 8 - serious rent arrears",
+          "group": "Mandatory grounds",
+          "rentArrears": true
+        },
+        {
+          "value": "ASSURED_GROUND_10",
+          "label": "Ground 10 - some rent arrears",
+          "group": "Discretionary grounds",
+          "rentArrears": true
+        },
+        {
+          "value": "ASSURED_GROUND_12",
+          "label": "Ground 12 - breach of the tenancy",
+          "group": "Discretionary grounds",
+          "preselected": true
+        },
+        {
+          "value": "ASSURED_OTHER",
+          "label": "Other",
+          "group": "Other grounds",
+          "needsDescription": true
+        }
+      ],
+      "SECURE_OR_FLEXIBLE": [
+        {
+          "value": "SECURE_RENT_ARREARS",
+          "label": "Rent arrears (ground 1)",
+          "group": "Discretionary grounds",
+          "rentArrears": true,
+          "preselected": true
+        },
+        {
+          "value": "SECURE_BREACH",
+          "label": "Breach of the tenancy (ground 1)",
+          "group": "Discretionary grounds",
+          "preselected": true
+        },
+        {
+          "value": "SECURE_OTHER",
+          "label": "Other",
+          "group": "Other grounds",
+          "needsDescription": true
+        }
+      ],
+      "WALES_STANDARD": [
+        {
+          "value": "WALES_RENT_ARREARS_SERIOUS",
+          "label": "Serious rent arrears (section 181)",
+          "group": "Mandatory grounds",
+          "rentArrears": true
+        },
+        {
+          "value": "WALES_BREACH_157",
+          "label": "Other breach of contract (section 157)",
+          "group": "Discretionary grounds",
+          "preselected": true
+        }
+      ]
+    },
+    "groundSetFor": {
+      "ENGLAND.ASSURED_TENANCY.PRIVATE_LANDLORD": "ASSURED_PRIVATE_LANDLORD",
+      "ENGLAND.ASSURED_TENANCY.OTHER": "ASSURED_PRIVATE_LANDLORD",
+      "ENGLAND.SECURE_TENANCY.PRIVATE_LANDLORD": "SECURE_OR_FLEXIBLE",
+      "ENGLAND.SECURE_TENANCY.OTHER": "SECURE_OR_FLEXIBLE",
+      "WALES.STANDARD_CONTRACT.PRIVATE_LANDLORD": "WALES_STANDARD",
+      "WALES.STANDARD_CONTRACT.OTHER": "WALES_STANDARD"
+    },
+    "feeNotIncludedReasons": [
+      {
+        "value": "HWF_ONLINE",
+        "label": "I have applied for Help with Fees online"
+      },
+      {
+        "value": "HWF_EX160",
+        "label": "I am applying for Help with Fees (form EX160)"
+      },
+      {
+        "value": "OTHER",
+        "label": "Other"
+      }
+    ],
+    "paymentMethods": [
+      {
+        "value": "CARD",
+        "label": "Pay by credit or debit card"
+      },
+      {
+        "value": "PHONE",
+        "label": "Pay over the phone"
+      },
+      {
+        "value": "EMAIL",
+        "label": "Email me details of how to pay"
+      },
+      {
+        "value": "CHEQUE",
+        "label": "Send a cheque or postal order"
+      },
+      {
+        "value": "IN_PERSON",
+        "label": "Pay in person at the court or office counter"
+      },
+      {
+        "value": "PBA",
+        "label": "Pay fee using Payment by Account (PBA)"
+      }
+    ],
+    "statementOfTruthSigners": [
+      {
+        "value": "CLAIMANT",
+        "label": "Claimant"
+      },
+      {
+        "value": "LEGAL_REPRESENTATIVE",
+        "label": "Claimant’s legal representative (as defined by CPR 2.3 (1))"
+      }
+    ],
+    "statementOfTruthAgreements": {
+      "CLAIMANT": [
+        {
+          "value": "BELIEVE_TRUE",
+          "label": "I believe that the facts stated in this claim form are true."
+        }
+      ],
+      "LEGAL_REPRESENTATIVE": [
+        {
+          "value": "AGREED",
+          "label": "The claimant believes that the facts stated in this claim form are true. I am authorised by the claimant to sign this statement."
+        }
+      ]
+    },
+    "noticeTypes": [
+      {
+        "value": "NOTICE_SEEKING_POSSESSION",
+        "label": "Notice seeking possession"
+      },
+      {
+        "value": "NOTICE_TO_QUIT",
+        "label": "Notice to quit"
+      },
+      {
+        "value": "OTHER",
+        "label": "Other"
+      }
+    ],
+    "noticeServiceMethods": [
+      {
+        "value": "FIRST_CLASS_POST",
+        "label": "First class post or other service which provides for delivery on the next business day"
+      },
+      {
+        "value": "DELIVERED_PERMITTED_PLACE",
+        "label": "Delivered to or left at a permitted place"
+      },
+      {
+        "value": "PERSONALLY_HANDED",
+        "label": "Personally handed to someone"
+      },
+      {
+        "value": "EMAIL",
+        "label": "Email"
+      },
+      {
+        "value": "OTHER_ELECTRONIC",
+        "label": "Other electronic method"
+      },
+      {
+        "value": "OTHER",
+        "label": "Other"
+      }
+    ],
+    "housingActs": {
+      "demotion": [
+        {
+          "value": "SECTION_82A_2",
+          "label": "Section 82A(2) of the Housing Act 1985"
+        },
+        {
+          "value": "SECTION_6A_2",
+          "label": "Section 6A(2) of the Housing Act 1988"
+        }
+      ],
+      "suspension": [
+        {
+          "value": "SECTION_82A_2",
+          "label": "Section 82A(2) of the Housing Act 1985"
+        },
+        {
+          "value": "SECTION_6A_2",
+          "label": "Section 6A(2) of the Housing Act 1988"
+        },
+        {
+          "value": "SECTION_121A",
+          "label": "Section 121A of the Housing Act 1985"
+        }
+      ]
+    }
+  }
+}

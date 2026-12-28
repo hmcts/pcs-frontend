@@ -237,4 +237,69 @@ describe('decentralisedEvent route', () => {
       expect(res.send).toHaveBeenCalledWith('Not Found');
     });
   });
+
+  describe('case create handler', () => {
+    const handlerFor = () => {
+      decentralisedEventRoutes(app);
+      expect(mockRouterGet).toHaveBeenCalledWith('/case-create/:jurisdiction/:caseType/:eventId', expect.any(Function));
+      return mockRouterGet.mock.calls[1][1] as (req: Request, res: Response) => void;
+    };
+    const response = () =>
+      ({ status: jest.fn().mockReturnThis(), send: jest.fn(), redirect: jest.fn() }) as unknown as Response;
+    const request = (
+      eventId: string,
+      query: Record<string, string>,
+      user: Record<string, string> = { sub: 'user-sub' }
+    ) =>
+      ({
+        params: { jurisdiction: 'PCS', caseType: 'PCS', eventId },
+        query,
+        originalUrl: '/cases/case-create/PCS/PCS/' + eventId,
+        session: { user },
+      }) as unknown as Request;
+
+    it('sends the user who started the create on to the paper claim upload', () => {
+      const res = response();
+
+      handlerFor()(request('ext:createCaseFromPaper', { expected_sub: 'user-sub' }), res);
+
+      expect(res.redirect).toHaveBeenCalledWith(303, '/paper-claim/upload');
+    });
+
+    it('signs another user in again', () => {
+      const res = response();
+      const req = request('ext:createCaseFromPaper', { expected_sub: 'someone-else' });
+
+      handlerFor()(req, res);
+
+      expect(res.redirect).toHaveBeenCalledWith('/login');
+      expect(req.session.returnTo).toBe('/cases/case-create/PCS/PCS/ext:createCaseFromPaper');
+    });
+
+    it.each([
+      ['another jurisdiction', 'CIVIL', 'PCS'],
+      ['another case type', 'PCS', 'NFD'],
+    ])('answers a create for %s as not found', (_name, jurisdiction, caseType) => {
+      const res = response();
+      const req = request('ext:createCaseFromPaper', { expected_sub: 'user-sub' });
+      req.params = { jurisdiction, caseType, eventId: 'ext:createCaseFromPaper' };
+
+      handlerFor()(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(404);
+      expect(res.redirect).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['an event with no create page', 'ext:makeOrder', { expected_sub: 'user-sub' }],
+      ['no expected_sub', 'ext:createCaseFromPaper', {}],
+      ['an empty expected_sub', 'ext:createCaseFromPaper', { expected_sub: '' }],
+    ])('answers %s as not found', (_name, eventId, query) => {
+      const res = response();
+
+      handlerFor()(request(eventId, query), res);
+
+      expect(res.status).toHaveBeenCalledWith(404);
+    });
+  });
 });
