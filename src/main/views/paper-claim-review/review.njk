@@ -66,14 +66,14 @@
 
         <div class="pcs-section" data-section>
         <h2 class="govuk-heading-m">Property</h2>
-        <div class="pcs-row" data-row="propertyAddress" data-page="{{ rowPages.propertyAddress }}">
+        <div class="pcs-row" data-row="propertyAddress" data-pages="{{ rowPages.propertyAddress | join(' ') }}">
           <fieldset class="govuk-fieldset">
             <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Property address</legend>
             {{ addressInputs("propertyAddress", answers.propertyAddress, validationErrors) }}
           </fieldset>
           {{ fieldStatus(fieldsByRow.propertyAddress) }}
         </div>
-        <div class="pcs-row" data-row="legislativeCountry" data-page="{{ rowPages.legislativeCountry }}">
+        <div class="pcs-row" data-row="legislativeCountry" data-pages="{{ rowPages.legislativeCountry | join(' ') }}">
           {{ govukRadios({
             classes: "govuk-radios--small",
             idPrefix: "legislativeCountry",
@@ -88,7 +88,7 @@
 
         <div class="pcs-section" data-section>
         <h2 class="govuk-heading-m">Claimant</h2>
-        <div class="pcs-row" data-row="claimant" data-page="{{ rowPages.claimant }}">
+        <div class="pcs-row" data-row="claimant" data-pages="{{ rowPages.claimant | join(' ') }}">
           {{ claimantGroup(claimant, validationErrors, "first") }}
           <div id="additionalClaimants" data-claimants>
             {% for additional in additionalClaimants %}
@@ -98,7 +98,7 @@
           {{ fieldStatus(fieldsByRow.claimant) }}
           <button type="submit" id="add-claimant" name="action" value="add-claimant" class="govuk-button govuk-button--secondary" data-add-claimant>Add another claimant</button>
         </div>
-        <div class="pcs-row" data-row="claimantType" data-page="{{ rowPages.claimantType }}">
+        <div class="pcs-row" data-row="claimantType" data-pages="{{ rowPages.claimantType | join(' ') }}">
           {{ govukSelect({
             id: "claimantType", name: "claimantType",
             label: { text: "Claimant type", classes: "govuk-label--s" },
@@ -111,7 +111,7 @@
 
         <div class="pcs-section" data-section>
         <h2 class="govuk-heading-m">Defendants</h2>
-        <div class="pcs-row" data-row="defendants" data-page="{{ rowPages.defendants }}">
+        <div class="pcs-row" data-row="defendants" data-pages="{{ rowPages.defendants | join(' ') }}">
           <div id="defendants" data-defendants>
             {% for defendant in defendants %}
               {{ defendantGroup(defendant, validationErrors) }}
@@ -124,7 +124,7 @@
 
         <div class="pcs-section" data-section>
         <h2 class="govuk-heading-m">Tenancy</h2>
-        <div class="pcs-row" data-row="tenancyType" data-page="{{ rowPages.tenancyType }}">
+        <div class="pcs-row" data-row="tenancyType" data-pages="{{ rowPages.tenancyType | join(' ') }}">
           <div data-show-when="legislativeCountry!=WALES">
             {{ govukSelect({
               id: "tenancy-type", name: "tenancy-type",
@@ -157,7 +157,7 @@
           </div>
           {{ fieldStatus(fieldsByRow.tenancyType) }}
         </div>
-        <div class="pcs-row" data-row="tenancyStartDate" data-page="{{ rowPages.tenancyStartDate }}">
+        <div class="pcs-row" data-row="tenancyStartDate" data-pages="{{ rowPages.tenancyStartDate | join(' ') }}">
           {% set startDateError = validationErrors["tenancy-startDate-day"] or validationErrors["tenancy-startDate-month"] or validationErrors["tenancy-startDate-year"] %}
           {{ govukDateInput({
             id: "tenancy-startDate",
@@ -180,7 +180,7 @@
         {% if groundsNotice %}
           <div class="govuk-inset-text" role="status">{{ groundsNotice }}</div>
         {% endif %}
-        <div class="pcs-row" data-row="grounds" data-page="{{ rowPages.grounds }}">
+        <div class="pcs-row" data-row="grounds" data-pages="{{ rowPages.grounds | join(' ') }}">
           <div class="govuk-form-group{% if validationErrors["grounds"] %} govuk-form-group--error{% endif %}" id="grounds-group">
             <fieldset class="govuk-fieldset" aria-describedby="grounds-hint">
               <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Select all the grounds the claimant is relying on</legend>
@@ -210,7 +210,7 @@
 
         <div class="pcs-section" data-section>
         <h2 class="govuk-heading-m">Rent</h2>
-        <div class="pcs-row" data-row="rentFrequency" data-page="{{ rowPages.rentFrequency }}">
+        <div class="pcs-row" data-row="rentFrequency" data-pages="{{ rowPages.rentFrequency | join(' ') }}">
           {{ govukRadios({
             classes: "govuk-radios--small",
             idPrefix: "rent-frequency",
@@ -228,7 +228,7 @@
           </div>
           {{ fieldStatus(fieldsByRow.rentFrequency) }}
         </div>
-        <div class="pcs-row" data-row="rentAmount" data-page="{{ rowPages.rentAmount }}">
+        <div class="pcs-row" data-row="rentAmount" data-pages="{{ rowPages.rentAmount | join(' ') }}">
           {{ govukInput({
             id: "rent-amount", name: "rent-amount", value: answers.rentAmount,
             label: { text: "Rent amount", classes: "govuk-label--s" },
@@ -250,7 +250,7 @@
 
         <div class="pcs-section" data-section>
         <h2 class="govuk-heading-m">Daily rent</h2>
-        <div class="pcs-row" data-row="dailyRate" data-page="{{ rowPages.dailyRate }}" data-show-when="rent-frequency!=OTHER">
+        <div class="pcs-row" data-row="dailyRate" data-pages="{{ rowPages.dailyRate | join(' ') }}" data-show-when="rent-frequency!=OTHER">
           <dl class="govuk-summary-list govuk-summary-list--no-border pcs-daily-rate">
             <div class="govuk-summary-list__row">
               <dt class="govuk-summary-list__key">Rate on the form</dt>
@@ -279,7 +279,7 @@
 
         <div class="pcs-section" data-section>
         <h2 class="govuk-heading-m">Total arrears</h2>
-        <div class="pcs-row" data-row="arrearsTotal" data-page="{{ rowPages.arrearsTotal }}">
+        <div class="pcs-row" data-row="arrearsTotal" data-pages="{{ rowPages.arrearsTotal | join(' ') }}">
           {{ govukInput({
             id: "arrearsTotal", name: "arrearsTotal", value: answers.arrearsTotal,
             label: { text: "Total arrears (optional)", classes: "govuk-label--s" },
@@ -294,7 +294,7 @@
         {% if fieldsByRow.other.length %}
           <div class="pcs-section" data-section>
             <h2 class="govuk-heading-m">Also read from the form</h2>
-            <div class="pcs-row" data-row="other" data-page="{{ rowPages.other }}">
+            <div class="pcs-row" data-row="other" data-pages="{{ rowPages.other | join(' ') }}">
               {{ fieldStatus(fieldsByRow.other) }}
             </div>
           </div>

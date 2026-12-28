@@ -151,7 +151,7 @@ export function reviewViewModel(
   const claimantOptions = claimantOptionsFor(country, options.claimantTypes);
   const byRow = fieldsByRow(start.fields, checked, form.rentFrequency);
   const plan = planPages(start.fields, start.scan.pages, form.rentFrequency);
-  const toCheck = toCheckByPage(start.fields, plan.rowPages, checked, form.rentFrequency);
+  const toCheck = toCheckByPage(start.fields, plan, checked, form.rentFrequency);
   const labels = pageLabels(start.scan.pages);
   const initialPage = startPage(plan, issueIds);
   const groundsQuestion = {

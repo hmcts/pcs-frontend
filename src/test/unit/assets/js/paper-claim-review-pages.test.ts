@@ -12,6 +12,16 @@ const FIELDS = [
   },
   { key: 'TYPE', label: 'Claimant type', outcome: 'MISSING', answers: ['claimantType'], regions: [] },
   {
+    key: 'DEFENDANTS',
+    label: 'Defendants',
+    outcome: 'LOW_CONFIDENCE',
+    answers: ['defendants'],
+    regions: [
+      { page: 1, polygon: [0.1, 0.3, 0.5, 0.3, 0.5, 0.35, 0.1, 0.35] },
+      { page: 2, polygon: [0.1, 0.1, 0.5, 0.1, 0.5, 0.15, 0.1, 0.15] },
+    ],
+  },
+  {
     key: 'RENT',
     label: 'Rent',
     outcome: 'EXTRACTED',
@@ -44,20 +54,23 @@ const thumb = (number: number, label: string, toCheck: number): string => `<li>
 function build(data: Record<string, unknown>, summary = ''): void {
   document.body.innerHTML = `${summary}
     <div class="pcs-review" id="paper-claim-review">
-      <nav data-scan-thumbs hidden><ol>${thumb(1, 'N5 page 1', 2)}${thumb(2, 'N5 page 2', 0)}${thumb(3, 'N119 page 1', 0)}</ol></nav>
+      <nav data-scan-thumbs hidden><ol>${thumb(1, 'N5 page 1', 3)}${thumb(2, 'N5 page 2', 1)}${thumb(3, 'N119 page 1', 0)}</ol></nav>
       <p data-page-announce></p>
       <div id="scan-viewer"><div role="toolbar" hidden></div>
         <div data-scan-stage><div data-scan-sheet><canvas data-scan-canvas></canvas><svg data-scan-overlay></svg></div></div>
         <p data-scan-status></p></div>
       <div data-form-pane>
         <form id="paper-claim-review-details">
-          <div data-section><div data-row="propertyAddress" data-page="1">
+          <div data-section><div data-row="propertyAddress" data-pages="1">
             <input type="text" name="propertyAddress-postCode" id="propertyAddress-postCode">
             <div data-field="ADDRESS"><input type="checkbox" name="checked" value="ADDRESS"></div></div>
-            <div data-row="claimantType" data-page="1">
+            <div data-row="claimantType" data-pages="1">
               <select name="claimantType" id="claimantType"><option value=""></option><option value="X">x</option></select>
               <div data-field="TYPE"></div></div></div>
-          <div data-section><div data-row="rentAmount" data-page="2">
+          <div data-section><div data-row="defendants" data-pages="1 2">
+            <input type="text" name="defendants-0-firstName" id="defendants-0-firstName">
+            <div data-field="DEFENDANTS"></div></div></div>
+          <div data-section><div data-row="rentAmount" data-pages="2">
             <input type="text" name="rent-amount" id="rent-amount">
             <div data-field="RENT"><input type="checkbox" name="checked" value="RENT"></div></div></div>
           <p data-page-empty hidden>Nothing was read from this page.</p>
@@ -111,7 +124,8 @@ describe('the review a page at a time', () => {
       expect(offPage('[data-row="propertyAddress"]')).toBe(false);
       expect(offPage('[data-row="claimantType"]')).toBe(false);
       expect(offPage('[data-row="rentAmount"]')).toBe(true);
-      expect(offPage('[data-section]:nth-of-type(2)')).toBe(true);
+      expect(offPage('[data-row="defendants"]')).toBe(false);
+      expect(offPage('[data-section]:nth-of-type(3)')).toBe(true);
       expect(q('[data-scan-thumbs]').hidden).toBe(false);
       expect(q('#paper-claim-review').classList.contains('pcs-review--paged')).toBe(true);
     });
@@ -154,6 +168,69 @@ describe('the review a page at a time', () => {
       expect(q('[data-next-page]').hidden).toBe(true);
       expect(q('[data-continue]').hidden).toBe(false);
       expect(q('[data-page-empty]').hidden).toBe(true);
+    });
+  });
+
+  describe('an answer read from several pages', () => {
+    it('is shown on each of those pages, as one set of inputs', async () => {
+      await start();
+      const defendants = q('[data-row="defendants"]');
+
+      expect(offPage('[data-row="defendants"]')).toBe(false);
+      q<HTMLButtonElement>('[data-scan-page="2"]').click();
+      expect(offPage('[data-row="defendants"]')).toBe(false);
+      q<HTMLButtonElement>('[data-scan-page="3"]').click();
+      expect(offPage('[data-row="defendants"]')).toBe(true);
+
+      expect(document.querySelectorAll('[name="defendants-0-firstName"]')).toHaveLength(1);
+      expect(defendants.isConnected).toBe(true);
+    });
+
+    it('keeps what was typed when moving between its pages', async () => {
+      await start();
+      q<HTMLInputElement>('#defendants-0-firstName').value = 'Tomasz';
+
+      q<HTMLButtonElement>('[data-scan-page="2"]').click();
+
+      expect(q<HTMLInputElement>('#defendants-0-firstName').value).toBe('Tomasz');
+    });
+
+    it('outlines only the places on the page shown', async () => {
+      await start();
+      q<HTMLInputElement>('#defendants-0-firstName').dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      expect(document.querySelectorAll('polygon[data-field="DEFENDANTS"]')).toHaveLength(1);
+
+      q<HTMLButtonElement>('[data-scan-page="2"]').click();
+      await flush();
+
+      expect(document.querySelectorAll('polygon[data-field="DEFENDANTS"]')).toHaveLength(1);
+      expect(document.querySelector('polygon[data-field="ADDRESS"]')).toBeNull();
+    });
+
+    it('stays on the page when a place on the scan is clicked and its answer is already there', async () => {
+      await start();
+      q<HTMLButtonElement>('[data-scan-page="2"]').click();
+      await flush();
+
+      document.querySelector('polygon[data-field="DEFENDANTS"]')!.dispatchEvent(new MouseEvent('click'));
+
+      expect(q('[data-scan-page="2"]').getAttribute('aria-current')).toBe('page');
+      expect(document.activeElement).toBe(q('#defendants-0-firstName'));
+    });
+
+    it('is reached by an error summary link on the page shown if it is there, else on the first of its pages', async () => {
+      await start(
+        pageData({ initialPage: 2 }),
+        '<div class="govuk-error-summary"><a href="#defendants-0-firstName">Enter a name</a></div>'
+      );
+
+      q<HTMLAnchorElement>('a[href="#defendants-0-firstName"]').click();
+      expect(q('[data-scan-page="2"]').getAttribute('aria-current')).toBe('page');
+      expect(document.activeElement).toBe(q('#defendants-0-firstName'));
+
+      q<HTMLButtonElement>('[data-scan-page="3"]').click();
+      q<HTMLAnchorElement>('a[href="#defendants-0-firstName"]').click();
+      expect(q('[data-scan-page="1"]').getAttribute('aria-current')).toBe('page');
     });
   });
 
@@ -222,11 +299,12 @@ describe('the review a page at a time', () => {
     it('shows how many answers on the page need checking, counting one with no region where it is shown', async () => {
       await start();
 
-      expect(q('[data-scan-page="1"] [data-thumb-badge]').textContent).toBe('2');
+      expect(q('[data-scan-page="1"] [data-thumb-badge]').textContent).toBe('3');
       expect(q('[data-scan-page="1"] [data-thumb-badge]').hidden).toBe(false);
-      expect(q('[data-scan-page="1"]').getAttribute('aria-label')).toBe('N5 page 1, 2 to check');
-      expect(q('[data-scan-page="2"] [data-thumb-badge]').hidden).toBe(true);
-      expect(q('[data-scan-page="2"]').getAttribute('aria-label')).toBe('N5 page 2');
+      expect(q('[data-scan-page="1"]').getAttribute('aria-label')).toBe('N5 page 1, 3 to check');
+      expect(q('[data-scan-page="2"]').getAttribute('aria-label')).toBe('N5 page 2, 1 to check');
+      expect(q('[data-scan-page="3"] [data-thumb-badge]').hidden).toBe(true);
+      expect(q('[data-scan-page="3"]').getAttribute('aria-label')).toBe('N119 page 1');
     });
 
     it('counts down as answers are confirmed or edited', async () => {
@@ -235,13 +313,20 @@ describe('the review a page at a time', () => {
       const confirm = q<HTMLInputElement>('input[value="ADDRESS"]');
       confirm.checked = true;
       confirm.dispatchEvent(new Event('change', { bubbles: true }));
-      expect(q('[data-scan-page="1"] [data-thumb-badge]').textContent).toBe('1');
+      expect(q('[data-scan-page="1"] [data-thumb-badge]').textContent).toBe('2');
 
       const type = q<HTMLSelectElement>('#claimantType');
       type.value = 'X';
       type.dispatchEvent(new Event('change', { bubbles: true }));
 
+      expect(q('[data-scan-page="1"] [data-thumb-badge]').textContent).toBe('1');
+
+      const defendant = q<HTMLInputElement>('#defendants-0-firstName');
+      defendant.value = 'Tomasz';
+      defendant.dispatchEvent(new Event('input', { bubbles: true }));
+
       expect(q('[data-scan-page="1"] [data-thumb-badge]').hidden).toBe(true);
+      expect(q('[data-scan-page="2"] [data-thumb-badge]').hidden).toBe(true);
       expect(q('[data-scan-page="1"]').getAttribute('aria-label')).toBe('N5 page 1');
     });
   });

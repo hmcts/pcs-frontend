@@ -16,14 +16,24 @@ const flush = async (): Promise<void> => {
   }
 };
 
-const readingDom = (elapsedMs = 0, expectedSeconds = 30, live = ''): void => {
+const STEP_TEXTS = ['Opening file…', 'Extracting fields…', 'Reading text…', 'Mapping text to fields…', 'Validating…'];
+
+const readingDom = (elapsedMs = 0, expectedSeconds = 30, live = '', withSteps = false): void => {
   document.body.innerHTML = `<div id="paper-claim-reading" data-status-url="/paper-claim/x/status" data-next-url="/paper-claim/x/review"
     data-elapsed-ms="${elapsedMs}" data-expected-seconds="${expectedSeconds}"
     data-slow-text="Taking longer than usual" data-done-text="The scan has been read">
     <p data-reading-expected>It usually takes about ${expectedSeconds} seconds.</p>
     <p data-reading-timer hidden>This has taken <span data-reading-elapsed></span></p>
+    ${
+      withSteps
+        ? `<ol data-reading-steps>${STEP_TEXTS.map(
+            text =>
+              `<li data-reading-step><span aria-hidden="true">✓</span><span class="pcs-steps__text">${text}</span></li>`
+          ).join('')}</ol>`
+        : ''
+    }
     <div data-reading-bar></div>
-    <div role="status"><p data-reading-live>${live}</p></div>
+    <div role="status"><p data-reading-step-live></p><p data-reading-live>${live}</p></div>
     <p data-reading-expired hidden></p><p data-reading-stalled hidden></p></div>`;
 };
 
@@ -45,6 +55,189 @@ describe('formatElapsed', () => {
     [-3, '0 seconds'],
   ])('writes %s seconds as "%s"', (seconds, text) => {
     expect(formatElapsed(seconds)).toBe(text);
+  });
+});
+
+describe('the steps on the reading page', () => {
+  const statusIs = (...statuses: string[]): void => {
+    statuses.forEach(status => fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ status }) }));
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ status: statuses[statuses.length - 1] }) });
+  };
+  const steps = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('[data-reading-step]'));
+  const done = (): string[] =>
+    steps()
+      .filter(item => item.classList.contains('pcs-steps__item--done'))
+      .map(item => item.textContent!.replace('✓', ''));
+  const current = (): string | undefined =>
+    steps()
+      .find(item => item.classList.contains('pcs-steps__item--current'))
+      ?.textContent?.replace('✓', '');
+  const announced = (): string => q('[data-reading-step-live]').textContent!;
+  const poll = async (times = 1): Promise<void> => {
+    for (let i = 0; i < times; i++) {
+      await jest.advanceTimersByTimeAsync(2000);
+      await flush();
+    }
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.clearAllMocks();
+    global.fetch = fetchMock;
+    matchMedia(false);
+    readingDom(0, 30, '', true);
+  });
+
+  afterEach(() => jest.useRealTimers());
+
+  it('starts on opening the file, announced, with nothing done and the bar under it', () => {
+    initPaperClaimReading();
+
+    expect(current()).toBe('Opening file…');
+    expect(done()).toEqual([]);
+    expect(announced()).toBe('Opening file…');
+    expect(steps()[0].contains(q('[data-reading-bar]'))).toBe(true);
+    expect(steps()[0].getAttribute('aria-current')).toBe('step');
+  });
+
+  it('stays on opening the file while the scan is awaiting extraction', async () => {
+    statusIs('AWAITING_EXTRACTION');
+
+    initPaperClaimReading();
+    await poll(3);
+
+    expect(current()).toBe('Opening file…');
+    expect(done()).toEqual([]);
+  });
+
+  it('moves to extracting fields when extraction is submitted, then to reading text after a few seconds', async () => {
+    statusIs('EXTRACTION_SUBMITTED');
+
+    initPaperClaimReading();
+    await poll();
+
+    expect(current()).toBe('Extracting fields…');
+    expect(done()).toEqual(['Opening file…']);
+    expect(announced()).toBe('Extracting fields…');
+    expect(steps()[1].contains(q('[data-reading-bar]'))).toBe(true);
+
+    await jest.advanceTimersByTimeAsync(3000);
+
+    expect(current()).toBe('Reading text…');
+    expect(done()).toEqual(['Opening file…', 'Extracting fields…']);
+    expect(announced()).toBe('Reading text…');
+  });
+
+  it('holds on reading text until the status changes, however long it takes', async () => {
+    statusIs('EXTRACTION_SUBMITTED');
+
+    initPaperClaimReading();
+    await poll(30);
+
+    expect(current()).toBe('Reading text…');
+    expect(done()).toEqual(['Opening file…', 'Extracting fields…']);
+    expect(redirectToMock).not.toHaveBeenCalled();
+    expect(q('[data-reading-live]').textContent).toBe('Taking longer than usual');
+  });
+
+  it('ticks through mapping and validating when the scan has been read, then opens the review', async () => {
+    statusIs('EXTRACTION_SUBMITTED', 'EXTRACTION_SUBMITTED', 'EXTRACTED');
+    initPaperClaimReading();
+    await poll(3);
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(current()).toBe('Mapping text to fields…');
+    expect(done()).toEqual(['Opening file…', 'Extracting fields…', 'Reading text…']);
+    expect(announced()).toBe('Mapping text to fields…');
+    expect(redirectToMock).not.toHaveBeenCalled();
+
+    await jest.advanceTimersByTimeAsync(600);
+    expect(current()).toBe('Validating…');
+    expect(announced()).toBe('Validating…');
+    expect(redirectToMock).not.toHaveBeenCalled();
+
+    await jest.advanceTimersByTimeAsync(600);
+    expect(current()).toBeUndefined();
+    expect(done()).toHaveLength(5);
+    expect(q('[data-reading-live]').textContent).toBe('The scan has been read');
+    expect(redirectToMock).toHaveBeenCalledWith('/paper-claim/x/review');
+  });
+
+  it('ticks through from the start when the scan was already read on the first look', async () => {
+    statusIs('EXTRACTED');
+
+    initPaperClaimReading();
+    await poll();
+    await jest.advanceTimersByTimeAsync(1200);
+
+    expect(done()).toHaveLength(5);
+    expect(redirectToMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces each step once', async () => {
+    const seen: string[] = [];
+    new MutationObserver(() => seen.push(announced())).observe(q('[data-reading-step-live]'), {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    statusIs('EXTRACTION_SUBMITTED', 'EXTRACTION_SUBMITTED', 'EXTRACTED');
+
+    initPaperClaimReading();
+    await poll(3);
+    await jest.advanceTimersByTimeAsync(1200);
+    await Promise.resolve();
+
+    expect(seen).toEqual(STEP_TEXTS);
+  });
+
+  it('keeps the longer than usual message apart from the steps', async () => {
+    readingDom(40_000, 30, 'Taking longer than usual', true);
+    statusIs('EXTRACTION_SUBMITTED');
+
+    initPaperClaimReading();
+    await poll();
+
+    expect(q('[data-reading-live]').textContent).toBe('Taking longer than usual');
+    expect(announced()).toBe('Extracting fields…');
+  });
+
+  it('ticks through just the same when the person has asked for less motion', async () => {
+    matchMedia(true);
+    statusIs('EXTRACTED');
+
+    initPaperClaimReading();
+    await poll();
+    expect(current()).toBe('Mapping text to fields…');
+    await jest.advanceTimersByTimeAsync(1200);
+
+    expect(done()).toHaveLength(5);
+    expect(q('[data-reading-bar]').classList.contains('pcs-reading__bar--still')).toBe(true);
+  });
+
+  it.each(['FAILED', 'ANSWERS_SAVED', 'CASE_CREATED'])(
+    'opens the review at once for %s, with no ticking through',
+    async status => {
+      statusIs(status);
+
+      initPaperClaimReading();
+      await poll();
+
+      expect(redirectToMock).toHaveBeenCalledWith('/paper-claim/x/review');
+      expect(done()).toEqual([]);
+    }
+  );
+
+  it('stops where it is for an expired scan', async () => {
+    statusIs('EXTRACTION_SUBMITTED', 'EXPIRED');
+
+    initPaperClaimReading();
+    await poll(2);
+    await jest.advanceTimersByTimeAsync(10_000);
+
+    expect(redirectToMock).not.toHaveBeenCalled();
+    expect(q('[data-reading-expired]').hidden).toBe(false);
+    expect(current()).toBe('Extracting fields…');
   });
 });
 

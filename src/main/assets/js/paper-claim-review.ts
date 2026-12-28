@@ -546,6 +546,11 @@ function groundGroupElements(set: readonly GroundOption[], ticked: readonly stri
   });
 }
 
+/** The pages of the scan a row of the form is shown on, from its data-pages. */
+function pagesOf(row: HTMLElement | null | undefined): number[] {
+  return (row?.dataset.pages ?? '').split(' ').filter(Boolean).map(Number);
+}
+
 /** The page of the scan being shown: which answers are on the right, which thumbnail is marked, and what the buttons do. */
 class Pager {
   private current: number;
@@ -568,7 +573,7 @@ class Pager {
   ) {
     this.current = data.initialPage || 1;
     this.numbers = data.pages.map(page => page.number);
-    this.rows = Array.from(form.querySelectorAll<HTMLElement>('[data-row][data-page]'));
+    this.rows = Array.from(form.querySelectorAll<HTMLElement>('[data-row][data-pages]'));
     this.sections = Array.from(form.querySelectorAll<HTMLElement>('[data-section]'));
     this.thumbnails = document.querySelector<HTMLElement>('[data-scan-thumbs]');
     this.formPane = document.querySelector<HTMLElement>('[data-form-pane]');
@@ -633,7 +638,7 @@ class Pager {
   sync(): void {
     if (this.paged) {
       for (const row of this.rows) {
-        row.toggleAttribute('data-off-page', Number(row.dataset.page) !== this.current);
+        row.toggleAttribute('data-off-page', !pagesOf(row).includes(this.current));
       }
     }
     const visible = (row: HTMLElement): boolean => !row.hidden && !row.hasAttribute('data-off-page');
@@ -662,10 +667,15 @@ class Pager {
     });
   }
 
-  /** The page an answer is on, which follows it if it is moved. */
-  pageOfField(key: string): number | undefined {
-    const row = this.form.querySelector(`[data-field="${key}"]`)?.closest<HTMLElement>('[data-page]');
-    return row ? Number(row.dataset.page) : undefined;
+  /** The pages an answer is shown on, which follow it if it is moved to another row. */
+  pagesOfField(key: string): number[] {
+    return pagesOf(this.form.querySelector(`[data-field="${key}"]`)?.closest<HTMLElement>('[data-pages]'));
+  }
+
+  /** The pages an answer counts towards on the thumbnails: those it was read from, else the first of its row. */
+  private pagesToCheck(field: ScanField): number[] {
+    const read = [...new Set(field.regions.map(region => region.page))];
+    return read.length > 0 ? read : this.pagesOfField(field.key).slice(0, 1);
   }
 
   /** How many answers on each page still need checking, shown on its thumbnail. */
@@ -676,9 +686,10 @@ class Pager {
     const counts = new Map<number, number>();
     for (const field of this.data.fields) {
       const ticked = this.form.querySelector<HTMLInputElement>(`input[name="checked"][value="${field.key}"]`)?.checked;
-      const page = this.pageOfField(field.key);
-      if (page !== undefined && NEEDS_CHECK.includes(field.outcome) && !ticked && !this.touched.has(field.key)) {
-        counts.set(page, (counts.get(page) ?? 0) + 1);
+      if (NEEDS_CHECK.includes(field.outcome) && !ticked && !this.touched.has(field.key)) {
+        for (const page of this.pagesToCheck(field)) {
+          counts.set(page, (counts.get(page) ?? 0) + 1);
+        }
       }
     }
     this.thumbnails.querySelectorAll<HTMLElement>('[data-scan-page]').forEach(button => {
@@ -763,18 +774,26 @@ class Linker {
           ? fieldsForPath(this.data.fields, path)
           : [];
     const exact = fields.filter(field => path && field.answers.includes(path));
-    return [...exact, ...fields].find(candidate => candidate.regions.length > 0);
+    return this.withRegionOnPage([...exact, ...fields]);
+  }
+
+  /** The first of the fields with a region on the page shown, else the first with a region anywhere. */
+  withRegionOnPage(fields: readonly ScanField[]): ScanField | undefined {
+    return (
+      fields.find(field => field.regions.some(region => region.page === this.pager.page)) ??
+      fields.find(field => field.regions.length > 0)
+    );
   }
 
   /** A click on a region: go to its answer's page and move to its first input. */
   activate(key: string): void {
     const field = this.field(key);
-    const page = this.pager.pageOfField(key);
+    const pages = this.pager.pagesOfField(key);
     if (!field) {
       return;
     }
-    if (page !== undefined && this.pager.paged && page !== this.pager.page) {
-      this.pager.show(page);
+    if (this.pager.paged && pages.length > 0 && !pages.includes(this.pager.page)) {
+      this.pager.show(pages[0]);
     }
     const input = inputsForField(this.form, field)[0];
     if (input) {
@@ -799,7 +818,7 @@ function scrollWithin(pane: HTMLElement | null, element: HTMLElement): void {
   }
 }
 
-/** An error summary link goes to the page the answer is on, then to the answer. */
+/** An error summary link goes to the answer, on the first of its pages unless it is on the page shown. */
 function bindErrorSummary(form: HTMLFormElement, pager: Pager): void {
   document.addEventListener('click', event => {
     const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('.govuk-error-summary a[href^="#"]');
@@ -808,9 +827,9 @@ function bindErrorSummary(form: HTMLFormElement, pager: Pager): void {
       return;
     }
     event.preventDefault();
-    const page = target.closest<HTMLElement>('[data-page]')?.dataset.page;
-    if (page && pager.paged) {
-      pager.show(Number(page));
+    const pages = pagesOf(target.closest<HTMLElement>('[data-pages]'));
+    if (pager.paged && pages.length > 0 && !pages.includes(pager.page)) {
+      pager.show(pages[0]);
     }
     scrollWithin(document.querySelector<HTMLElement>('[data-form-pane]'), target);
     target.focus();
@@ -862,10 +881,10 @@ export function initPaperClaimReview(): void {
   });
   form.addEventListener('mouseover', event => {
     const row = (event.target as HTMLElement).closest<HTMLElement>('[data-row]');
-    const key = Array.from(row?.querySelectorAll<HTMLElement>('[data-field]') ?? [])
-      .map(node => node.dataset.field!)
-      .find(candidate => data.fields.find(field => field.key === candidate)?.regions.length);
-    linker.setHover(key ?? null);
+    const inRow = Array.from(row?.querySelectorAll<HTMLElement>('[data-field]') ?? [])
+      .map(node => data.fields.find(field => field.key === node.dataset.field))
+      .filter((field): field is ScanField => Boolean(field));
+    linker.setHover(linker.withRegionOnPage(inRow)?.key ?? null);
   });
   form.addEventListener('mouseleave', () => linker.setHover(null));
 

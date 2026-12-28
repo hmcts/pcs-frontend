@@ -312,3 +312,41 @@ $pcs-review-region-active-colour: govuk-colour('orange');
 .pcs-reading__bar--still {
   @include pcs-reading-still;
 }
+
+// What is being done to the scan, as a plain list: done steps ticked, the current one in bold with the bar under it,
+// the rest grey.
+.pcs-steps {
+  margin: 0 0 govuk-spacing(4);
+  padding: 0;
+  list-style: none;
+}
+
+.pcs-steps__item {
+  @include govuk-font($size: 19);
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1fr);
+  margin-bottom: govuk-spacing(2);
+  color: $govuk-secondary-text-colour;
+
+  .pcs-reading__bar {
+    grid-column: 2;
+    margin: govuk-spacing(1) 0 0;
+  }
+
+  &--current {
+    color: $govuk-text-colour;
+    font-weight: bold;
+  }
+
+  &--done {
+    color: $govuk-text-colour;
+  }
+}
+
+.pcs-steps__tick {
+  visibility: hidden;
+
+  .pcs-steps__item--done & {
+    visibility: visible;
+  }
+}

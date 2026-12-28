@@ -12,6 +12,14 @@ class UploadRefused extends Error {
 const FINISHED = ['EXTRACTED', 'FAILED', 'ANSWERS_SAVED', 'CASE_CREATED'];
 
 const TICK_MS = 1000;
+const READING_TEXT_AFTER_MS = 3000;
+const FINAL_STEP_MS = 600;
+
+const STEP_OPENING = 0;
+const STEP_EXTRACTING = 1;
+const STEP_READING_TEXT = 2;
+const STEP_MAPPING = 3;
+const STEP_VALIDATING = 4;
 
 const plural = (count: number, unit: string): string => `${count} ${unit}${count === 1 ? '' : 's'}`;
 
@@ -48,6 +56,67 @@ export function initPaperClaimReading(): void {
   let failures = 0;
   let announcedSlow = false;
 
+  const stepItems = Array.from(root.querySelectorAll<HTMLElement>('[data-reading-step]'));
+  const stepLive = root.querySelector<HTMLElement>('[data-reading-step-live]');
+  let step = -1;
+  let advanceTimer: number | undefined;
+
+  /** Marks the steps before this one done and this one current, with the bar under it; steps only go forward. */
+  const showStep = (number: number): void => {
+    if (stepItems.length === 0 || number <= step || number >= stepItems.length) {
+      return;
+    }
+    step = number;
+    stepItems.forEach((item, index) => {
+      item.classList.toggle('pcs-steps__item--done', index < number);
+      item.classList.toggle('pcs-steps__item--current', index === number);
+      if (index === number) {
+        item.setAttribute('aria-current', 'step');
+        if (bar) {
+          item.append(bar);
+        }
+      } else {
+        item.removeAttribute('aria-current');
+      }
+    });
+    if (stepLive) {
+      stepLive.textContent = stepItems[number].querySelector('.pcs-steps__text')?.textContent ?? '';
+    }
+  };
+
+  const completeSteps = (): void => {
+    stepItems.forEach(item => {
+      item.classList.add('pcs-steps__item--done');
+      item.classList.remove('pcs-steps__item--current');
+      item.removeAttribute('aria-current');
+    });
+  };
+
+  /** Follows the status: extracting, then, after a few seconds, reading text, which it holds until the status changes. */
+  const followStatus = (status: string): void => {
+    if (status === 'EXTRACTION_SUBMITTED' && step < STEP_EXTRACTING) {
+      showStep(STEP_EXTRACTING);
+      advanceTimer = window.setTimeout(() => showStep(STEP_READING_TEXT), READING_TEXT_AFTER_MS);
+    }
+  };
+
+  /** Once the scan has been read, ticks through mapping and validating, then carries on. */
+  const tickThrough = (then: () => void): void => {
+    window.clearTimeout(advanceTimer);
+    if (stepItems.length === 0) {
+      return then();
+    }
+    showStep(STEP_MAPPING);
+    window.setTimeout(() => {
+      showStep(STEP_VALIDATING);
+      window.setTimeout(() => {
+        completeSteps();
+        then();
+      }, FINAL_STEP_MS);
+    }, FINAL_STEP_MS);
+  };
+  showStep(STEP_OPENING);
+
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   const showMotion = (): void => {
     bar?.classList.toggle('pcs-reading__bar--still', Boolean(reducedMotion?.matches));
@@ -80,6 +149,7 @@ export function initPaperClaimReading(): void {
   const ticker = window.setInterval(tick, TICK_MS);
 
   const finish = (): void => {
+    window.clearTimeout(advanceTimer);
     window.clearInterval(ticker);
     if (bar) {
       bar.hidden = true;
@@ -115,14 +185,23 @@ export function initPaperClaimReading(): void {
           }
           return;
         }
-        if (FINISHED.includes(status)) {
+        const done = (): void => {
           finish();
           if (live) {
             live.textContent = root.dataset.doneText ?? '';
           }
           redirectTo(nextUrl);
+        };
+        if (status === 'EXTRACTED') {
+          tickThrough(done);
           return;
         }
+        if (FINISHED.includes(status)) {
+          window.clearTimeout(advanceTimer);
+          done();
+          return;
+        }
+        followStatus(status);
       } else {
         failures += 1;
       }

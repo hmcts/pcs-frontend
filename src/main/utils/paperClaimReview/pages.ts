@@ -1,5 +1,5 @@
 import { pathsRelated } from './linking';
-import { OTHER_ROW, ROWS, rowForControlId } from './rows';
+import { type FormRow, OTHER_ROW, ROWS, rowForControlId } from './rows';
 import type { ScanField, ScanPage } from './types';
 
 const DAILY_CHARGE_ANSWER = 'rent.dailyCharge';
@@ -22,10 +22,10 @@ export function pageLabels(pages: readonly ScanPage[]): { number: number; label:
  * The row of the form a field's answers go in: the one taking most of its answer paths. The daily rate goes with the
  * daily charge input instead of the daily rate row while the rent is another frequency.
  */
-export function rowOfField(field: ScanField, rentFrequency: string): string {
+export function rowOfField(field: ScanField, rentFrequency: string, rows: readonly FormRow[] = ROWS): string {
   const matches = (paths: readonly string[]): number =>
     field.answers.filter(answer => paths.some(path => pathsRelated(answer, path))).length;
-  const row = ROWS.reduce<(typeof ROWS)[number] | undefined>(
+  const row = rows.reduce<FormRow | undefined>(
     (best, candidate) => (matches(candidate.paths) > (best ? matches(best.paths) : 0) ? candidate : best),
     undefined
   );
@@ -36,8 +36,8 @@ export function rowOfField(field: ScanField, rentFrequency: string): string {
 }
 
 export interface PagePlan {
-  /** The scan page each row of the form is shown on. */
-  rowPages: Record<string, number>;
+  /** The pages of the scan each row of the form is shown on, in order; the row's one set of inputs is on all of them. */
+  rowPages: Record<string, number[]>;
   /** Whether anything was located on the scan, so that answers can be shown a page at a time. */
   paged: boolean;
   /** The page to start on: the first with an answer. */
@@ -45,50 +45,63 @@ export interface PagePlan {
 }
 
 /**
- * Puts each row of the form on one page of the scan: the page of its first field that has a region, at that field's first
- * region. A row with nothing located goes where the nearest related row that has something located goes, such as the
- * claimant type with the claimants or the country with the property address.
+ * Puts each row of the form on every page of the scan its answers were read from. A row with nothing located goes where
+ * the nearest related row that has something located goes, such as the claimant type with the claimants or the country
+ * with the property address. Any row given is planned, so a new part of the form slots in with its answers' regions.
  */
-export function planPages(fields: readonly ScanField[], pages: readonly ScanPage[], rentFrequency: string): PagePlan {
-  const located: Record<string, number> = {};
+export function planPages(
+  fields: readonly ScanField[],
+  pages: readonly ScanPage[],
+  rentFrequency: string,
+  rows: readonly FormRow[] = ROWS
+): PagePlan {
+  const located: Record<string, Set<number>> = {};
   for (const field of fields) {
-    const page = field.regions[0]?.page;
-    const row = rowOfField(field, rentFrequency);
-    if (page !== undefined && located[row] === undefined) {
-      located[row] = page;
+    const row = rowOfField(field, rentFrequency, rows);
+    for (const region of field.regions) {
+      (located[row] ??= new Set()).add(region.page);
     }
   }
+  const sorted = (set: Set<number>): number[] => [...set].sort((a, b) => a - b);
 
-  const first = Math.min(...Object.values(located), Number.POSITIVE_INFINITY);
+  const every = Object.values(located).flatMap(set => [...set]);
+  const first = Math.min(...every, Number.POSITIVE_INFINITY);
   const firstPage = Number.isFinite(first) ? first : (pages[0]?.number ?? 1);
-  const rowPages: Record<string, number> = {};
-  for (const row of ROWS) {
+  const rowPages: Record<string, number[]> = {};
+  for (const row of [...rows, { id: OTHER_ROW, paths: [], nearest: [] }]) {
+    const own = located[row.id];
     const nearest = row.nearest.find(id => located[id] !== undefined);
-    rowPages[row.id] = located[row.id] ?? (nearest ? located[nearest] : firstPage);
+    rowPages[row.id] = own ? sorted(own) : nearest ? sorted(located[nearest]) : [firstPage];
   }
-  rowPages[OTHER_ROW] = located[OTHER_ROW] ?? firstPage;
   return { rowPages, paged: Number.isFinite(first), firstPage };
 }
 
-/** How many answers on each page the caseworker still needs to check: low confidence, unreadable or not on the form. */
+/**
+ * How many answers on each page the caseworker still needs to check: low confidence, unreadable or not on the form.
+ * An answer counts on each page it was read from, or, if it was not read, on the first page of its row.
+ */
 export function toCheckByPage(
   fields: readonly ScanField[],
-  rowPages: Record<string, number>,
+  plan: PagePlan,
   checked: readonly string[],
-  rentFrequency: string
+  rentFrequency: string,
+  rows: readonly FormRow[] = ROWS
 ): Record<number, number> {
   const counts: Record<number, number> = {};
   for (const field of fields) {
     if (NEEDS_CHECK.includes(field.outcome) && !checked.includes(field.key)) {
-      const page = rowPages[rowOfField(field, rentFrequency)];
-      counts[page] = (counts[page] ?? 0) + 1;
+      const read = [...new Set(field.regions.map(region => region.page))];
+      const where = read.length > 0 ? read : plan.rowPages[rowOfField(field, rentFrequency, rows)].slice(0, 1);
+      for (const page of where) {
+        counts[page] = (counts[page] ?? 0) + 1;
+      }
     }
   }
   return counts;
 }
 
-/** The page to open on: that of the first thing to put right, or the first page with an answer. */
+/** The page to open on: the first page of the row with the first thing to put right, or the first page with an answer. */
 export function startPage(plan: PagePlan, issueIds: readonly string[]): number {
   const row = issueIds.map(rowForControlId).find((id): id is string => Boolean(id));
-  return row ? (plan.rowPages[row] ?? plan.firstPage) : plan.firstPage;
+  return (row && plan.rowPages[row]?.[0]) || plan.firstPage;
 }

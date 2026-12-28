@@ -16,7 +16,7 @@ import { reviewViewModel } from '@utils/paperClaimReview/view';
 interface ViewModel {
   fieldsByRow: Record<string, { key: string }[]>;
   scanPages: { number: number; label: string; toCheck: number; current: boolean }[];
-  rowPages: Record<string, number>;
+  rowPages: Record<string, number[]>;
   initialPage: number;
   paged: boolean;
   [key: string]: unknown;
@@ -645,26 +645,51 @@ describe('reviewViewModel', () => {
     expect(fixed.fieldsByRow.rentDailyCharge).toEqual([]);
     expect(other.fieldsByRow.dailyRate).toEqual([]);
     expect(other.fieldsByRow.rentDailyCharge.map(f => f.key)).toEqual(['DAILY_RENT']);
-    expect(other.rowPages.rentAmount).toBe(10);
+    expect(other.rowPages.rentAmount).toEqual([10]);
   });
 
   it('puts each answer on the page its region is on, and those with no region with the answers they go with', () => {
     const { rowPages } = reviewViewModel(fixture, formFromAnswers(fixture.answers), []) as ViewModel;
 
     expect(rowPages).toMatchObject({
-      propertyAddress: 9,
-      legislativeCountry: 9,
-      claimant: 9,
-      claimantType: 9,
-      defendants: 9,
-      grounds: 2,
-      tenancyType: 10,
-      tenancyStartDate: 10,
-      rentFrequency: 10,
-      rentAmount: 10,
-      dailyRate: 10,
-      arrearsTotal: 10,
+      propertyAddress: [9],
+      legislativeCountry: [9],
+      claimant: [9],
+      claimantType: [9],
+      defendants: [9],
+      grounds: [2],
+      tenancyType: [10],
+      tenancyStartDate: [10],
+      rentFrequency: [10],
+      rentAmount: [10],
+      dailyRate: [10],
+      arrearsTotal: [10],
     });
+  });
+
+  it('puts an answer read from several pages on each of them, and counts it on each', () => {
+    const fields = fixture.fields.map(field =>
+      field.key === 'DEFENDANT_NAMES'
+        ? {
+            ...field,
+            outcome: 'LOW_CONFIDENCE' as const,
+            regions: [1, 3, 4, 9].map(page => ({ page, polygon: [0, 0, 1, 0, 1, 1, 0, 1] })),
+          }
+        : field
+    );
+
+    const model = reviewViewModel({ ...fixture, fields }, formFromAnswers(fixture.answers), []) as ViewModel;
+
+    expect(model.rowPages.defendants).toEqual([1, 3, 4, 9]);
+    expect(model.rowPages.propertyAddress).toEqual([9]);
+    expect(model.scanPages.filter(page => page.toCheck).map(page => [page.number, page.toCheck])).toEqual([
+      [1, 1],
+      [2, 1],
+      [3, 1],
+      [4, 1],
+      [9, 3],
+      [10, 2],
+    ]);
   });
 
   it('counts, for each page, the answers that still need checking, and opens on the first page with an answer', () => {
@@ -701,7 +726,7 @@ describe('reviewViewModel', () => {
 
     expect(model.paged).toBe(false);
     expect(model.initialPage).toBe(1);
-    expect(Object.values(model.rowPages)).toEqual(Array(Object.keys(model.rowPages).length).fill(1));
+    expect(Object.values(model.rowPages).every(pages => pages.join() === '1')).toBe(true);
   });
 
   it('gives the client what it needs to link the form to the scan', () => {

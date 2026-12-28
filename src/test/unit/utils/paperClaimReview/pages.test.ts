@@ -1,5 +1,5 @@
 import { pageLabels, planPages, rowOfField, startPage, toCheckByPage } from '@utils/paperClaimReview/pages';
-import { rowForControlId } from '@utils/paperClaimReview/rows';
+import { ROWS, rowForControlId } from '@utils/paperClaimReview/rows';
 import type { ScanField, ScanPage } from '@utils/paperClaimReview/types';
 
 const page = (number: number, form: string | null): ScanPage => ({ number, form, width: 1, height: 1, unit: 'inch' });
@@ -7,14 +7,14 @@ const page = (number: number, form: string | null): ScanPage => ({ number, form,
 const field = (
   key: string,
   answers: string[],
-  regionPage?: number,
+  regionPages?: number | number[],
   outcome: ScanField['outcome'] = 'EXTRACTED'
 ): ScanField => ({
   key,
   label: key,
   outcome,
   answers,
-  regions: regionPage === undefined ? [] : [{ page: regionPage, polygon: [0, 0, 1, 0, 1, 1, 0, 1] }],
+  regions: [regionPages ?? []].flat().map(regionPage => ({ page: regionPage, polygon: [0, 0, 1, 0, 1, 1, 0, 1] })),
 });
 
 describe('pageLabels', () => {
@@ -53,31 +53,35 @@ describe('rowOfField', () => {
 describe('planPages', () => {
   const pages = [page(1, 'N5'), page(2, 'N5'), page(3, 'N5'), page(4, 'N119')];
 
-  it("puts a row on the page of its first field with a region, at that field's first region", () => {
-    const spanning = field('NAMES', ['claimant']);
-    spanning.regions = [
-      { page: 3, polygon: [] },
-      { page: 2, polygon: [] },
-    ];
-
-    const plan = planPages([spanning, field('ADDRESS', ['propertyAddress'], 4)], pages, 'MONTHLY');
-
-    expect(plan.rowPages.claimant).toBe(3);
-    expect(plan.rowPages.propertyAddress).toBe(4);
-    expect(plan.paged).toBe(true);
-    expect(plan.firstPage).toBe(3);
-  });
-
-  it('puts an answer with no region with the nearest related answer that has one', () => {
+  it('puts a row on every page its answers were read from, in order', () => {
     const plan = planPages(
       [
-        field('ADDRESS', ['propertyAddress'], 1),
+        field('DEFENDANT_A', ['defendants'], [4, 1]),
+        field('DEFENDANT_B', ['defendants'], 3),
+        field('ADDRESS', ['propertyAddress'], [1, 4]),
+        field('NAMES', ['claimant'], [2, 4]),
+      ],
+      pages,
+      'MONTHLY'
+    );
+
+    expect(plan.rowPages.defendants).toEqual([1, 3, 4]);
+    expect(plan.rowPages.propertyAddress).toEqual([1, 4]);
+    expect(plan.rowPages.claimant).toEqual([2, 4]);
+    expect(plan.paged).toBe(true);
+    expect(plan.firstPage).toBe(1);
+  });
+
+  it('puts an answer with no region on all the pages of the nearest related answer that has one', () => {
+    const plan = planPages(
+      [
+        field('ADDRESS', ['propertyAddress'], [1, 4]),
         field('COUNTRY', ['legislativeCountry'], undefined, 'MISSING'),
-        field('NAMES', ['claimant'], 2),
+        field('NAMES', ['claimant'], [2, 4]),
         field('CLAIMANT_TYPE', ['claimantType'], undefined, 'MISSING'),
         field('START', ['tenancy.startDate'], 3),
         field('TENANCY_TYPE', ['tenancy.type'], undefined, 'MISSING'),
-        field('RENT', ['rent.amount'], 4),
+        field('RENT', ['rent.amount'], [3, 4]),
         field('ARREARS', ['arrearsTotal'], undefined, 'MISSING'),
         field('GROUNDS', ['grounds'], undefined, 'MISSING'),
       ],
@@ -86,19 +90,19 @@ describe('planPages', () => {
     );
 
     expect(plan.rowPages).toMatchObject({
-      legislativeCountry: 1,
-      claimantType: 2,
-      tenancyType: 3,
-      arrearsTotal: 4,
-      grounds: 3,
+      legislativeCountry: [1, 4],
+      claimantType: [2, 4],
+      tenancyType: [3],
+      arrearsTotal: [3, 4],
+      grounds: [3],
     });
   });
 
   it('puts an answer with no field at all with the nearest row that has something', () => {
     const plan = planPages([field('START', ['tenancy.startDate'], 3)], pages, 'MONTHLY');
 
-    expect(plan.rowPages.tenancyType).toBe(3);
-    expect(plan.rowPages.defendants).toBe(3);
+    expect(plan.rowPages.tenancyType).toEqual([3]);
+    expect(plan.rowPages.defendants).toEqual([3]);
   });
 
   it('is not paged when nothing was located, and starts on the first page', () => {
@@ -106,7 +110,32 @@ describe('planPages', () => {
 
     expect(plan.paged).toBe(false);
     expect(plan.firstPage).toBe(1);
-    expect(new Set(Object.values(plan.rowPages))).toEqual(new Set([1]));
+    expect(Object.values(plan.rowPages).every(rowPages => rowPages.join() === '1')).toBe(true);
+  });
+
+  it('plans any row it is given, so a new part of the form slots in with the pages its answers were read from', () => {
+    const rows = [
+      ...ROWS,
+      { id: 'fees', paths: ['fees'], nearest: ['rentAmount'] },
+      { id: 'statementOfTruth', paths: ['statementOfTruth'], nearest: ['fees'] },
+    ];
+
+    const plan = planPages(
+      [
+        field('RENT', ['rent.amount'], 3),
+        field('FEES', ['fees'], 6),
+        field('TRUTH', ['statementOfTruth'], undefined, 'MISSING'),
+        field('UNKNOWN', ['somethingNew'], 7),
+      ],
+      pages,
+      'MONTHLY',
+      rows
+    );
+
+    expect(plan.rowPages.fees).toEqual([6]);
+    expect(plan.rowPages.statementOfTruth).toEqual([6]);
+    expect(plan.rowPages.other).toEqual([7]);
+    expect(plan.rowPages.rentAmount).toEqual([3]);
   });
 });
 
@@ -121,15 +150,26 @@ describe('toCheckByPage', () => {
     ];
     const plan = planPages(fields, [page(1, 'N5'), page(2, 'N5')], 'MONTHLY');
 
-    expect(toCheckByPage(fields, plan.rowPages, [], 'MONTHLY')).toEqual({ 1: 3, 2: 1 });
-    expect(toCheckByPage(fields, plan.rowPages, ['A', 'E'], 'MONTHLY')).toEqual({ 1: 2 });
+    expect(toCheckByPage(fields, plan, [], 'MONTHLY')).toEqual({ 1: 3, 2: 1 });
+    expect(toCheckByPage(fields, plan, ['A', 'E'], 'MONTHLY')).toEqual({ 1: 2 });
+  });
+
+  it('counts an answer on each page it was read from, and one not read on the first page of its row', () => {
+    const fields = [
+      field('DEFENDANTS', ['defendants'], [1, 3], 'LOW_CONFIDENCE'),
+      field('NAMES', ['claimant'], 3, 'LOW_CONFIDENCE'),
+      field('TYPE', ['claimantType'], undefined, 'MISSING'),
+    ];
+    const plan = planPages(fields, [page(1, 'N5'), page(3, 'N5')], 'MONTHLY');
+
+    expect(toCheckByPage(fields, plan, [], 'MONTHLY')).toEqual({ 1: 1, 3: 3 });
   });
 });
 
 describe('startPage', () => {
-  it('opens on the page of the first error, else the first page with an answer', () => {
+  it('opens on the first page of the row of the first error, else the first page with an answer', () => {
     const plan = planPages(
-      [field('RENT', ['rent.amount'], 4), field('ADDRESS', ['propertyAddress'], 2)],
+      [field('RENT', ['rent.amount'], [4, 5]), field('ADDRESS', ['propertyAddress'], 2)],
       [],
       'MONTHLY'
     );
