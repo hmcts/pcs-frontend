@@ -165,6 +165,6 @@ describe('scheduleSummary', () => {
   it('summarises the schedule that was read', () => {
     const rows = scheduleSummary(fixture.answers.particulars!.arrears!.schedule);
     expect(rows.length).toBeGreaterThan(0);
-    expect(rows.map(row => row.value).join(' ')).toContain('1750.00');
+    expect(rows.map(row => row.value).join(' ')).toContain('£1,750.00');
   });
 });

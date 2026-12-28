@@ -14,8 +14,32 @@
         <span class="pcs-field-status__label">{{ field.label }}</span>
         {% if field.confidence %}<span class="pcs-field-status__confidence">{{ field.confidence }}</span>{% endif %}
       </p>
-      {% if field.readAs %}
-        <p class="govuk-hint govuk-body-s pcs-field-status__read">{{ field.readAsLabel }}: {{ field.readAs }}</p>
+      {% if field.readLines.length %}
+        <div class="govuk-hint govuk-body-s pcs-field-status__read">
+          {% if field.readLines.length == 1 %}
+            <p class="govuk-body-s govuk-!-margin-bottom-1">{{ field.readAsLabel }}: {{ field.readLines[0] }}{% if field.readPage %}, page {{ field.readPage }}{% endif %}</p>
+          {% else %}
+            <p class="govuk-body-s govuk-!-margin-bottom-1">{{ field.readAsLabel }}{% if field.readPage %} (page {{ field.readPage }}){% endif %}:</p>
+            {% for line in field.readLines %}<p class="govuk-body-s govuk-!-margin-bottom-1">{{ line }}</p>{% endfor %}
+          {% endif %}
+        </div>
+      {% endif %}
+      {% if field.readTable %}
+        <details class="govuk-details pcs-field-status__read" data-module="govuk-details">
+          <summary class="govuk-details__summary"><span class="govuk-details__summary-text">{{ field.readTable.summary }}{% if field.readPage %} (page {{ field.readPage }}){% endif %}</span></summary>
+          <div class="govuk-details__text">
+            <table class="govuk-table govuk-table--small-text-until-tablet" data-read-table>
+              <thead class="govuk-table__head"><tr class="govuk-table__row">
+                {% for head in field.readTable.head %}<th scope="col" class="govuk-table__header{% if loop.index > 2 %} govuk-table__header--numeric{% endif %}">{{ head }}</th>{% endfor %}
+              </tr></thead>
+              <tbody class="govuk-table__body">
+                {% for row in field.readTable.rows %}<tr class="govuk-table__row">
+                  {% for cell in row %}<td class="govuk-table__cell{% if loop.index > 2 %} govuk-table__cell--numeric{% endif %}">{{ cell }}</td>{% endfor %}
+                </tr>{% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </details>
       {% endif %}
       {% if field.confirmable %}
         <div class="govuk-checkboxes govuk-checkboxes--small" data-module="govuk-checkboxes">

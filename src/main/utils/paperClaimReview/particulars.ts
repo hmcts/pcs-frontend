@@ -4,7 +4,7 @@ import { DateTime } from 'luxon';
 import { blankAddress, checkedAddress, isBlankAddress } from './addresses';
 import { bodyText, normaliseText } from './bodyText';
 import { type ChosenGround, GROUND_REASON_MAX_LENGTH, assignReasons, reasonsToSend } from './groundReasons';
-import { normaliseMoney } from './money';
+import { formatPounds, normaliseMoney } from './money';
 import type {
   Choice,
   Option,
@@ -565,10 +565,7 @@ const yesNo = (value: boolean | undefined): string => (value ? 'Yes' : 'No');
 const formatDate = (iso: string | undefined): string =>
   iso ? DateTime.fromISO(iso).setLocale('en-GB').toFormat('d MMMM yyyy') : '';
 
-const pounds = (value: string | undefined): string => {
-  const amount = value ? normaliseMoney(value) : undefined;
-  return amount ? `£${amount}` : (value ?? '');
-};
+const pounds = (value: string | undefined): string => formatPounds(value);
 
 export interface SummaryLine {
   key: string;

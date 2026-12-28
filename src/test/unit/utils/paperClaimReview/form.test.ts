@@ -666,7 +666,8 @@ describe('reviewViewModel grounds', () => {
     expect(model.fieldsByRow.grounds.map(field => field.key)).toEqual(['POSSESSION_GROUNDS']);
     expect(model.fieldsByRow.grounds[0]).toMatchObject({
       readAsLabel: 'Ticked on the form',
-      readAs: 'Rent arrears; Other breach of tenancy, page 5',
+      readLines: ['Rent arrears; Other breach of tenancy'],
+      readPage: 5,
     });
   });
 });
@@ -680,7 +681,8 @@ describe('reviewViewModel', () => {
     expect(model.fieldsByRow.arrearsTotal[0]).toMatchObject({ tagText: 'Not on the form', confirmable: false });
     expect(model.fieldsByRow.propertyAddress[0]).toMatchObject({
       tagText: 'Check this',
-      readAs: '14 Acacia Avenue, Chorlton, Manchester, Greater Manchester, M219TB, page 9',
+      readLines: ['14 Acacia Avenue, Chorlton, Manchester, Greater Manchester, M219TB'],
+      readPage: 9,
     });
     expect(model.fieldsByRow.claimant[0]).toMatchObject({ checked: true, confidence: '97% confident' });
     expect(model.calculatedDailyCharge).toBe('21.35');
@@ -940,13 +942,14 @@ describe('the type of tenancy and the other rent frequency read from the scan', 
 
     const model = reviewViewModel({ ...fixture, fields, answers }, formFromAnswers(answers), []) as unknown as {
       answers: FormAnswers;
-      fieldsByRow: Record<string, { tagText: string; readAs: string }[]>;
+      fieldsByRow: Record<string, { tagText: string; readLines: string[]; readPage: number }[]>;
     };
 
     expect(model.answers.tenancyType).toBe('');
     expect(model.fieldsByRow.tenancyType[0]).toMatchObject({
       tagText: 'Check this',
-      readAs: 'Regulated tenancy, page 10',
+      readLines: ['Regulated tenancy'],
+      readPage: 10,
     });
   });
 

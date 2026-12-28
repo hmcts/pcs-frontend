@@ -7,6 +7,7 @@ import { claimantOptionsFor, formatConfidence, isConfirmable, pathsRelated } fro
 import { calculateDailyCharge } from './money';
 import { pageLabels, planPages, rowOfField, startPage, toCheckByPage } from './pages';
 import { scheduleSummary } from './particulars';
+import { type ReadTable, readView } from './readAs';
 import { OTHER_ROW, ROWS } from './rows';
 import type { Option, PaperClaimReviewStart, ScanField } from './types';
 
@@ -18,7 +19,9 @@ export interface FieldView {
   tagText: string | null;
   tagClass: string | null;
   confidence: string;
-  readAs: string | null;
+  readLines: string[];
+  readTable: ReadTable | null;
+  readPage: number | null;
   readAsLabel: string;
   confirmable: boolean;
   checked: boolean;
@@ -63,7 +66,7 @@ function fieldView(field: ScanField, checked: readonly string[]): FieldView {
       ? { text: 'Not filled in', classes: 'govuk-tag--grey' }
       : TAGS[field.outcome];
   const page = field.regions[0]?.page;
-  const readAs = field.text ? `${field.text.split(/[\t\n]+/).join(', ')}${page ? `, page ${page}` : ''}` : null;
+  const read = readView(field);
   return {
     key: field.key,
     label: field.label,
@@ -72,7 +75,9 @@ function fieldView(field: ScanField, checked: readonly string[]): FieldView {
     tagText: tag?.text ?? null,
     tagClass: tag?.classes ?? null,
     confidence: field.outcome === 'EXTRACTED' ? formatConfidence(field.confidence) : '',
-    readAs,
+    readLines: read.lines,
+    readTable: read.table,
+    readPage: page ?? null,
     readAsLabel: readAsLabel(field),
     confirmable: isConfirmable(field),
     checked: checked.includes(field.key),

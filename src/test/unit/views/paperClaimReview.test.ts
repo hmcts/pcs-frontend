@@ -364,3 +364,19 @@ describe('the particulars on the review page', () => {
     );
   });
 });
+
+describe('what was read, on the review page', () => {
+  it('opens the rows read from the schedule as a table in details, with the money as pounds', () => {
+    const doc = render();
+    const details = doc.querySelector('[data-field="ARREARS_SCHEDULE"] details')!;
+
+    expect(details.querySelector('summary')!.textContent).toContain('Show the 2 rows read');
+    expect(details.querySelectorAll('[data-read-table] tbody tr')).toHaveLength(2);
+    expect(details.textContent).toContain('£875.00');
+  });
+
+  it('shows the amounts of the summary with commas', () => {
+    const doc = render();
+    expect(doc.querySelector('[data-schedule]')!.textContent).toContain('£1,750.00');
+  });
+});

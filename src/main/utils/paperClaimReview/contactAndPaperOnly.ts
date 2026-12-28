@@ -2,7 +2,7 @@ import escapeHtml from 'escape-html';
 
 import { bodyText } from './bodyText';
 import { chosenGroundsOf } from './grounds';
-import { normaliseMoney } from './money';
+import { formatPounds, normaliseMoney } from './money';
 import { particularsNoteLines } from './particulars';
 import type {
   Choice,
@@ -133,10 +133,7 @@ const PAYMENT_METHODS_IN_THE_NOTE: Record<string, string> = {
   PBA: 'Fee account (PBA)',
 };
 
-const pounds = (value: string | undefined): string => {
-  const normalised = value ? normaliseMoney(value) : undefined;
-  return normalised ? `£${normalised}` : (value ?? '');
-};
+const pounds = (value: string | undefined): string => formatPounds(value);
 
 /**
  * The lines the case note will have, as pcs-api writes them: the answers only the paper forms ask and the court fee
