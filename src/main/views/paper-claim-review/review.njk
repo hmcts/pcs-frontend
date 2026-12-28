@@ -428,12 +428,14 @@
             {{ govukInput({
               id: "paperOnly-reference", name: "paperOnly-reference", value: answers.reference,
               label: { text: "Reference number (optional)", classes: "govuk-label--s" },
-              hint: { text: "Recorded in a case note" }, autocomplete: "off"
+              hint: { text: "Recorded in a case note" }, autocomplete: "off",
+              errorMessage: validationErrors["paperOnly-reference"]
             }) }}
             {{ govukInput({
               id: "paperOnly-dxNumber", name: "paperOnly-dxNumber", value: answers.dxNumber,
               label: { text: "DX number (optional)", classes: "govuk-label--s" },
-              hint: { text: "Recorded in a case note" }, autocomplete: "off"
+              hint: { text: "Recorded in a case note" }, autocomplete: "off",
+              errorMessage: validationErrors["paperOnly-dxNumber"]
             }) }}
             {{ fieldStatus(fieldsByRow.contact) }}
           </div>
@@ -474,7 +476,8 @@
             {{ govukCharacterCount({
               id: "paperOnly-personsInPossession", name: "paperOnly-personsInPossession", value: answers.personsInPossession,
               maxlength: 500, rows: 3,
-              label: { text: "Persons in possession of the property (optional)", classes: "govuk-label--s" }
+              label: { text: "Persons in possession of the property (optional)", classes: "govuk-label--s" },
+              errorMessage: validationErrors["paperOnly-personsInPossession"]
             }) }}
             {{ fieldStatus(fieldsByRow.personsInPossession) }}
           </div>

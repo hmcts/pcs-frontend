@@ -279,3 +279,30 @@ describe('a claim that cannot be created from paper', () => {
     expect(layout).toContain('{% set pageHeading = message %}');
   });
 });
+
+describe('errors on the details for documents', () => {
+  const rendered = (errors: Record<string, string>): Document => {
+    const html = env.renderString(source, {
+      ...reviewViewModel(fixture, formFromAnswers(fixture.answers), []),
+      formAction: '/review',
+      cancelUrl: '/cancel',
+      validationErrors: Object.fromEntries(Object.entries(errors).map(([id, text]) => [id, { text }])),
+    });
+    return new DOMParser().parseFromString(html, 'text/html');
+  };
+
+  it.each([
+    ['contact-address-addressLine1', 'Enter the first line of the address for documents.'],
+    ['contact-address-addressLine2', 'Each line of the address for documents must be 100 characters or fewer.'],
+    ['contact-address-county', 'Each line of the address for documents must be 100 characters or fewer.'],
+    ['contact-address-postCode', 'Enter a valid postcode for the address for documents.'],
+    ['paperOnly-reference', 'The reference number must be 250 characters or fewer.'],
+    ['paperOnly-dxNumber', 'The DX number must be 250 characters or fewer.'],
+    ['paperOnly-personsInPossession', 'The persons in possession of the property must be 500 characters or fewer.'],
+  ])('shows the error for %s by its field, which the error summary links to', (id, message) => {
+    const page = rendered({ [id]: message });
+
+    expect(page.getElementById(id)).not.toBeNull();
+    expect(page.getElementById(`${id}-error`)!.textContent).toContain(message);
+  });
+});

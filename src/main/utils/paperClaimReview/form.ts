@@ -457,29 +457,55 @@ function claimantAnswers(
   return { ...names, address: claimantAddress(form.address, `${prefix}-address`, who, issues) };
 }
 
-/** A claimant's address, which is required: the first line, the town or city and a real postcode. */
+export const ADDRESS_LINE_MAX_LENGTH = 100;
+
+/**
+ * The address of a party or for documents, checked one way: the first line, the town or city and a real postcode, and
+ * no line over 100 characters. `noun` names it in the sentences, such as "the address of the claimant" or "the address
+ * for documents". A required address that is empty has one error; an optional one is only checked when given.
+ */
+function checkedAddress(
+  address: PaperClaimAddress,
+  prefix: string,
+  noun: string,
+  required: boolean,
+  issues: ValidationIssue[]
+): PaperClaimAddress {
+  if (ADDRESS_PARTS.every(part => !address[part])) {
+    if (required) {
+      issues.push({ id: `${prefix}-addressLine1`, message: `Enter ${noun}.` });
+    }
+    return addressOut(address);
+  }
+  if (!address.addressLine1) {
+    issues.push({ id: `${prefix}-addressLine1`, message: `Enter the first line of ${noun}.` });
+  }
+  if (!address.postTown) {
+    issues.push({ id: `${prefix}-postTown`, message: `Enter the town or city of ${noun}.` });
+  }
+  if (!address.postCode) {
+    issues.push({ id: `${prefix}-postCode`, message: `Enter the postcode of ${noun}.` });
+  } else if (!POSTCODE.test(address.postCode.replace(/\s+/g, '').toUpperCase())) {
+    issues.push({ id: `${prefix}-postCode`, message: `Enter a valid postcode for ${noun}.` });
+  }
+  const tooLong = ADDRESS_PARTS.find(part => address[part].length > ADDRESS_LINE_MAX_LENGTH);
+  if (tooLong) {
+    issues.push({
+      id: `${prefix}-${tooLong}`,
+      message: `Each line of ${noun} must be ${ADDRESS_LINE_MAX_LENGTH} characters or fewer.`,
+    });
+  }
+  return addressOut(address);
+}
+
+/** A claimant's address, which is required. */
 function claimantAddress(
   address: PaperClaimAddress,
   prefix: string,
   who: string,
   issues: ValidationIssue[]
 ): PaperClaimAddress {
-  if (ADDRESS_PARTS.every(part => !address[part])) {
-    issues.push({ id: `${prefix}-addressLine1`, message: `Enter the address of ${who}.` });
-  } else {
-    if (!address.addressLine1) {
-      issues.push({ id: `${prefix}-addressLine1`, message: `Enter the first line of the address of ${who}.` });
-    }
-    if (!address.postTown) {
-      issues.push({ id: `${prefix}-postTown`, message: `Enter the town or city of the address of ${who}.` });
-    }
-    if (!address.postCode) {
-      issues.push({ id: `${prefix}-postCode`, message: `Enter the postcode of the address of ${who}.` });
-    } else if (!POSTCODE.test(address.postCode.replace(/\s+/g, '').toUpperCase())) {
-      issues.push({ id: `${prefix}-postCode`, message: `Enter a valid postcode for the address of ${who}.` });
-    }
-  }
-  return addressOut(address);
+  return checkedAddress(address, prefix, `the address of ${who}`, true, issues);
 }
 
 function claimantNames(
@@ -597,6 +623,22 @@ export function validateForm(form: FormAnswers, options: PaperClaimReviewOptions
   }
   const onForm = form.dailyRateOnForm ? (normaliseMoney(form.dailyRateOnForm) ?? null) : null;
   const arrearsTotal = money(form.arrearsTotal, 'arrearsTotal', 'the total arrears', false, issues);
+  const contactAddress = checkedAddress(
+    form.contactAddress,
+    'contact-address',
+    'the address for documents',
+    false,
+    issues
+  );
+  checkLength(
+    form.personsInPossession,
+    'paperOnly-personsInPossession',
+    'The persons in possession of the property',
+    500,
+    issues
+  );
+  checkLength(form.reference, 'paperOnly-reference', 'The reference number', 250, issues);
+  checkLength(form.dxNumber, 'paperOnly-dxNumber', 'The DX number', 250, issues);
 
   if (issues.length > 0 || groundsChanged) {
     return { issues, groundsChanged };
@@ -619,7 +661,7 @@ export function validateForm(form: FormAnswers, options: PaperClaimReviewOptions
       arrearsTotal,
       fees: feesAnswers(form),
       statementOfTruth: statementOfTruthAnswers(form, options),
-      ...withContactAndPaperOnly(form),
+      ...withContactAndPaperOnly(form, contactAddress),
     },
   };
 }
@@ -673,10 +715,19 @@ function groundsAnswers(
   return { grounds: form.grounds, otherGroundDescription: form.otherGroundDescription };
 }
 
-function withContactAndPaperOnly(form: FormAnswers): Pick<PaperClaimReviewRequest, 'contact' | 'paperOnly'> {
-  const contact = contactAnswers(form);
+function withContactAndPaperOnly(
+  form: FormAnswers,
+  contactAddress: PaperClaimAddress
+): Pick<PaperClaimReviewRequest, 'contact' | 'paperOnly'> {
+  const contact = contactAnswers({ ...form, contactAddress });
   const paperOnly = paperOnlyAnswers(form);
   return { ...(contact && { contact }), ...(paperOnly && { paperOnly }) };
+}
+
+function checkLength(value: string, id: string, what: string, max: number, issues: ValidationIssue[]): void {
+  if (value.length > max) {
+    issues.push({ id, message: `${what} must be ${max} characters or fewer.` });
+  }
 }
 
 function titleCase(country: LegislativeCountry): string {

@@ -222,3 +222,118 @@ describe('check your answers', () => {
     expect(rows(form)).not.toHaveProperty('Recorded in a case note');
   });
 });
+
+describe('the address for documents', () => {
+  const blank = { addressLine1: '', addressLine2: '', addressLine3: '', postTown: '', county: '', postCode: '' };
+  const withAddress = (address: Partial<typeof blank>): FormAnswers => ({
+    ...validForm(),
+    contactAddress: { ...blank, ...address },
+  });
+
+  it('is only checked when given', () => {
+    expect(issues(withAddress({}))).toEqual([]);
+    expect(request(withAddress({})).contact).not.toHaveProperty('address');
+  });
+
+  it.each([
+    ['m1 1aa', 'M1 1AA'],
+    ['M11AA', 'M1 1AA'],
+    ['ls1  1aa', 'LS1 1AA'],
+  ])('is sent with the postcode as AA9 9AA, as every other address is: %s', (typed, sent) => {
+    const form = withAddress({ addressLine1: '1 High Street', postTown: 'Leeds', postCode: typed });
+
+    expect(request(form).contact?.address).toMatchObject({ addressLine1: '1 High Street', postCode: sent });
+  });
+
+  it('asks for the first line, the town or city and a postcode when any line is given, with a link to each', () => {
+    expect(issues(withAddress({ addressLine2: 'Heaton' }))).toEqual([
+      { id: 'contact-address-addressLine1', message: 'Enter the first line of the address for documents.' },
+      { id: 'contact-address-postTown', message: 'Enter the town or city of the address for documents.' },
+      { id: 'contact-address-postCode', message: 'Enter the postcode of the address for documents.' },
+    ]);
+  });
+
+  it('asks for a valid postcode', () => {
+    expect(issues(withAddress({ addressLine1: '1 High Street', postTown: 'Leeds', postCode: 'nope' }))).toEqual([
+      { id: 'contact-address-postCode', message: 'Enter a valid postcode for the address for documents.' },
+    ]);
+  });
+
+  it('limits each line to 100 characters', () => {
+    const form = withAddress({
+      addressLine1: '1 High Street',
+      postTown: 'Leeds',
+      postCode: 'LS1 1AA',
+      county: 'x'.repeat(101),
+    });
+
+    expect(issues(form)).toEqual([
+      {
+        id: 'contact-address-county',
+        message: 'Each line of the address for documents must be 100 characters or fewer.',
+      },
+    ]);
+  });
+});
+
+describe('every address is checked the same way', () => {
+  const blank = { addressLine1: '', addressLine2: '', addressLine3: '', postTown: '', county: '', postCode: '' };
+  const bad = { ...blank, addressLine2: 'Heaton', postCode: 'nope' };
+  const long = { ...blank, addressLine1: 'a', postTown: 'b', postCode: 'LS1 1AA', addressLine3: 'x'.repeat(101) };
+
+  const errorsFor = (address: typeof blank): Record<string, string[]> => {
+    const claimant = validForm();
+    claimant.claimant.address = address;
+    const additional = validForm();
+    additional.additionalClaimants[0].address = address;
+    const contact = validForm();
+    contact.contactAddress = address;
+    const sentences = (form: FormAnswers, prefix: string): string[] =>
+      issues(form)
+        .filter(issue => issue.id.startsWith(prefix))
+        .map(issue => `${issue.id.replace(prefix, '')}: ${issue.message}`);
+    return {
+      claimant: sentences(claimant, 'claimant-address-'),
+      additional: sentences(additional, 'additionalClaimants-0-address-'),
+      contact: sentences(contact, 'contact-address-'),
+    };
+  };
+
+  it.each([
+    ['one with lines missing and a bad postcode', bad],
+    ['one with a line that is too long', long],
+  ])(
+    'finds the same problems in %s for a claimant, another claimant and the address for documents',
+    (_name, address) => {
+      const found = errorsFor(address);
+      const shape = (lines: string[], name: string): string[] => lines.map(l => l.replace(name, 'X'));
+      expect(shape(found.claimant, 'the address of the claimant')).toEqual(
+        shape(found.additional, 'the address of claimant 2')
+      );
+      expect(shape(found.claimant, 'the address of the claimant')).toEqual(
+        shape(found.contact, 'the address for documents')
+      );
+      expect(found.claimant.length).toBeGreaterThan(0);
+    }
+  );
+
+  it("limits each line of a claimant's address to 100 characters", () => {
+    expect(errorsFor(long).claimant).toEqual([
+      'addressLine3: Each line of the address of the claimant must be 100 characters or fewer.',
+    ]);
+  });
+});
+
+describe('the longest answers only the paper forms ask', () => {
+  it.each([
+    ['personsInPossession', 'paperOnly-personsInPossession', 500, 'The persons in possession of the property'],
+    ['reference', 'paperOnly-reference', 250, 'The reference number'],
+    ['dxNumber', 'paperOnly-dxNumber', 250, 'The DX number'],
+  ] as const)('limits %s to %s characters, with a link to it', (field, id, max, what) => {
+    const ok = { ...validForm(), [field]: 'x'.repeat(max) };
+    const tooLong = { ...validForm(), [field]: 'x'.repeat(max + 1) };
+
+    expect(issues(ok)).toEqual([]);
+    expect(issues(tooLong)).toEqual([{ id, message: `${what} must be ${max} characters or fewer.` }]);
+  });
+});

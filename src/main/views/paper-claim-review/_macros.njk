@@ -38,11 +38,13 @@
   }) }}
   {{ govukInput({
     id: prefix ~ "-addressLine2", name: prefix ~ "-addressLine2", value: values.addressLine2,
-    label: { text: "Address line 2 (optional)" }, autocomplete: "off"
+    label: { text: "Address line 2 (optional)" }, autocomplete: "off",
+    errorMessage: errors[prefix ~ "-addressLine2"]
   }) }}
   {{ govukInput({
     id: prefix ~ "-addressLine3", name: prefix ~ "-addressLine3", value: values.addressLine3,
-    label: { text: "Address line 3 (optional)" }, autocomplete: "off"
+    label: { text: "Address line 3 (optional)" }, autocomplete: "off",
+    errorMessage: errors[prefix ~ "-addressLine3"]
   }) }}
   {{ govukInput({
     id: prefix ~ "-postTown", name: prefix ~ "-postTown", value: values.postTown,
@@ -51,7 +53,8 @@
   }) }}
   {{ govukInput({
     id: prefix ~ "-county", name: prefix ~ "-county", value: values.county,
-    label: { text: "County (optional)" }, classes: "govuk-!-width-two-thirds", autocomplete: "off"
+    label: { text: "County (optional)" }, classes: "govuk-!-width-two-thirds", autocomplete: "off",
+    errorMessage: errors[prefix ~ "-county"]
   }) }}
   {{ govukInput({
     id: prefix ~ "-postCode", name: prefix ~ "-postCode", value: values.postCode,
