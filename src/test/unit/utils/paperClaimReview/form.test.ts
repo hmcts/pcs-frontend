@@ -15,7 +15,10 @@ import { reviewViewModel } from '@utils/paperClaimReview/view';
 
 interface ViewModel {
   fieldsByRow: Record<string, { key: string }[]>;
-  scanPages: { number: number; label: string }[];
+  scanPages: { number: number; label: string; toCheck: number; current: boolean }[];
+  rowPages: Record<string, number>;
+  initialPage: number;
+  paged: boolean;
   [key: string]: unknown;
 }
 
@@ -625,14 +628,13 @@ describe('reviewViewModel', () => {
       readAs: '14 Acacia Avenue, Chorlton, Manchester, Greater Manchester, M219TB, page 9',
     });
     expect(model.fieldsByRow.claimant[0]).toMatchObject({ checked: true, confidence: '97% confident' });
-    expect(model.confirmableCount).toBe(10);
-    expect(model.checkedCount).toBe(1);
     expect(model.calculatedDailyCharge).toBe('21.35');
-    expect(model.scanPages[8]).toEqual({ number: 9, label: 'N119 9' });
+    expect(model.scanPages[8]).toMatchObject({ number: 9, label: 'N119 page 1' });
+    expect(model.scanPages[16]).toMatchObject({ number: 17, label: 'N119 page 9' });
     expect(model.documentUrl).toBe(`/paper-claim/${fixture.scanId}/scan.pdf`);
   });
 
-  it('shows the daily rate with the daily charge input for another rent frequency, and counts it either way', () => {
+  it('shows the daily rate with the daily charge input for another rent frequency', () => {
     const form = formFromAnswers(fixture.answers);
 
     const fixed = reviewViewModel(fixture, form, []) as ViewModel;
@@ -643,8 +645,63 @@ describe('reviewViewModel', () => {
     expect(fixed.fieldsByRow.rentDailyCharge).toEqual([]);
     expect(other.fieldsByRow.dailyRate).toEqual([]);
     expect(other.fieldsByRow.rentDailyCharge.map(f => f.key)).toEqual(['DAILY_RENT']);
-    expect(fixed.confirmableCount).toBe(10);
-    expect(other.confirmableCount).toBe(10);
+    expect(other.rowPages.rentAmount).toBe(10);
+  });
+
+  it('puts each answer on the page its region is on, and those with no region with the answers they go with', () => {
+    const { rowPages } = reviewViewModel(fixture, formFromAnswers(fixture.answers), []) as ViewModel;
+
+    expect(rowPages).toMatchObject({
+      propertyAddress: 9,
+      legislativeCountry: 9,
+      claimant: 9,
+      claimantType: 9,
+      defendants: 9,
+      grounds: 2,
+      tenancyType: 10,
+      tenancyStartDate: 10,
+      rentFrequency: 10,
+      rentAmount: 10,
+      dailyRate: 10,
+      arrearsTotal: 10,
+    });
+  });
+
+  it('counts, for each page, the answers that still need checking, and opens on the first page with an answer', () => {
+    const counts = (checked: string[]): Record<number, number> =>
+      Object.fromEntries(
+        (reviewViewModel(fixture, formFromAnswers(fixture.answers), checked) as ViewModel).scanPages
+          .filter(page => page.toCheck)
+          .map(page => [page.number, page.toCheck])
+      );
+
+    expect(counts([])).toEqual({ 2: 1, 9: 2, 10: 2 });
+    expect(counts(['PROPERTY_ADDRESS', 'POSSESSION_GROUNDS'])).toEqual({ 9: 1, 10: 2 });
+    const model = reviewViewModel(fixture, formFromAnswers(fixture.answers), []) as ViewModel;
+    expect(model.initialPage).toBe(2);
+    expect(model.scanPages.find(page => page.current)?.number).toBe(2);
+    expect(model.paged).toBe(true);
+  });
+
+  it('opens on the page of the first answer with an error', () => {
+    const model = reviewViewModel(
+      fixture,
+      formFromAnswers(fixture.answers),
+      [],
+      ['rent-amount', 'claimantType']
+    ) as ViewModel;
+
+    expect(model.initialPage).toBe(10);
+  });
+
+  it('shows every answer together when nothing was located on the scan', () => {
+    const none = { ...fixture, fields: [], extraction: { status: 'FAILED' as const } };
+
+    const model = reviewViewModel(none, formFromAnswers({}), []) as ViewModel;
+
+    expect(model.paged).toBe(false);
+    expect(model.initialPage).toBe(1);
+    expect(Object.values(model.rowPages)).toEqual(Array(Object.keys(model.rowPages).length).fill(1));
   });
 
   it('gives the client what it needs to link the form to the scan', () => {

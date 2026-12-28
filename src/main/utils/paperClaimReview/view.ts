@@ -2,8 +2,10 @@ import { PAPER_CLAIM_ROUTE } from '../../constants/caseRoutes';
 
 import { type ClaimantForm, type FormAnswers, type YesNo, blankClaimant, blankDefendant } from './form';
 import { groundSetNameFor, groundsFor, groundsQuestionAnswered, groundsToTick, groupGrounds } from './grounds';
-import { checkedCount, claimantOptionsFor, formatConfidence, isConfirmable, pageLabel, pathsRelated } from './linking';
+import { claimantOptionsFor, formatConfidence, isConfirmable, pathsRelated } from './linking';
 import { calculateDailyCharge } from './money';
+import { pageLabels, planPages, rowOfField, startPage, toCheckByPage } from './pages';
+import { OTHER_ROW, ROWS } from './rows';
 import type { Option, PaperClaimReviewStart, ScanField } from './types';
 
 export interface FieldView {
@@ -34,24 +36,6 @@ export interface RadioItem {
 }
 
 const DAILY_CHARGE_ANSWER = 'rent.dailyCharge';
-
-const ROWS: readonly { id: string; paths: readonly string[] }[] = [
-  { id: 'propertyAddress', paths: ['propertyAddress'] },
-  { id: 'legislativeCountry', paths: ['legislativeCountry'] },
-  { id: 'claimant', paths: ['claimant', 'additionalClaimants'] },
-  { id: 'claimantType', paths: ['claimantType'] },
-  { id: 'defendants', paths: ['defendants'] },
-  {
-    id: 'tenancyType',
-    paths: ['tenancy.type', 'tenancy.otherTypeDetails', 'tenancy.walesType', 'tenancy.walesOtherTypeDetails'],
-  },
-  { id: 'tenancyStartDate', paths: ['tenancy.startDate'] },
-  { id: 'grounds', paths: ['grounds'] },
-  { id: 'rentFrequency', paths: ['rent.frequency', 'rent.otherFrequency'] },
-  { id: 'rentAmount', paths: ['rent.amount', 'rent.dailyCharge'] },
-  { id: 'dailyRate', paths: ['dailyRate'] },
-  { id: 'arrearsTotal', paths: ['arrearsTotal'] },
-];
 
 const TAGS: Partial<Record<ScanField['outcome'], { text: string; classes: string }>> = {
   LOW_CONFIDENCE: { text: 'Check this', classes: 'govuk-tag--yellow' },
@@ -88,22 +72,17 @@ function fieldsByRow(
   checked: readonly string[],
   rentFrequency: string
 ): Record<string, FieldView[]> {
-  const byRow: Record<string, FieldView[]> = { other: [], rentDailyCharge: [] };
+  const byRow: Record<string, FieldView[]> = { [OTHER_ROW]: [], rentDailyCharge: [] };
   for (const row of ROWS) {
     byRow[row.id] = [];
   }
   for (const field of fields) {
-    const matches = (candidate: (typeof ROWS)[number]): number =>
-      field.answers.filter(answer => candidate.paths.some(path => pathsRelated(answer, path))).length;
-    const row = ROWS.reduce<(typeof ROWS)[number] | undefined>(
-      (best, candidate) => (matches(candidate) > (best ? matches(best) : 0) ? candidate : best),
-      undefined
-    );
-    const rowId =
-      row?.id === 'dailyRate' && rentFrequency === 'OTHER' && field.answers.includes(DAILY_CHARGE_ANSWER)
-        ? 'rentDailyCharge'
-        : (row?.id ?? 'other');
-    byRow[rowId].push(fieldView(field, checked));
+    const row = rowOfField(field, rentFrequency);
+    const withDailyChargeInput =
+      row === 'rentAmount' &&
+      field.answers.includes(DAILY_CHARGE_ANSWER) &&
+      !field.answers.some(answer => pathsRelated(answer, 'rent.amount'));
+    byRow[withDailyChargeInput ? 'rentDailyCharge' : row].push(fieldView(field, checked));
   }
   return byRow;
 }
@@ -164,13 +143,17 @@ function defendantView(values: FormAnswers['defendants'][number], index: number 
 export function reviewViewModel(
   start: PaperClaimReviewStart,
   form: FormAnswers,
-  checked: readonly string[]
+  checked: readonly string[],
+  issueIds: readonly string[] = []
 ): Record<string, unknown> {
   const { options } = start;
   const country = form.legislativeCountry;
   const claimantOptions = claimantOptionsFor(country, options.claimantTypes);
   const byRow = fieldsByRow(start.fields, checked, form.rentFrequency);
-  const counts = checkedCount(start.fields, checked);
+  const plan = planPages(start.fields, start.scan.pages, form.rentFrequency);
+  const toCheck = toCheckByPage(start.fields, plan.rowPages, checked, form.rentFrequency);
+  const labels = pageLabels(start.scan.pages);
+  const initialPage = startPage(plan, issueIds);
   const groundsQuestion = {
     country,
     tenancyType: form.tenancyType,
@@ -194,14 +177,19 @@ export function reviewViewModel(
   return {
     answers: form,
     scan: start.scan,
-    scanPages: start.scan.pages.map(page => ({ number: page.number, label: pageLabel(page) })),
+    scanPages: labels.map(page => ({
+      ...page,
+      toCheck: toCheck[page.number] ?? 0,
+      current: page.number === initialPage,
+    })),
+    rowPages: plan.rowPages,
+    paged: plan.paged,
+    initialPage,
     documentUrl: scanDocumentUrl(start),
     calculatedDailyCharge: calculateDailyCharge(form.rentAmount, form.rentFrequency, options.dailyRentDivisors),
     extraction: start.extraction,
     failed: start.extraction.status === 'FAILED',
     fieldsByRow: byRow,
-    checkedCount: counts.checked,
-    confirmableCount: counts.total,
     countryItems: radios(COUNTRIES, country),
     claimantTypeItems: select(claimantOptions, form.claimantType),
     tenancyTypeItems: select(options.tenancyTypes, form.tenancyType),
@@ -221,7 +209,9 @@ export function reviewViewModel(
     defendantTemplate: defendantView(blankDefendant(), '__INDEX__'),
     clientData: {
       documentUrl: scanDocumentUrl(start),
-      pages: start.scan.pages,
+      pages: start.scan.pages.map((page, index) => ({ ...page, label: labels[index].label })),
+      paged: plan.paged,
+      initialPage,
       fields: start.fields.map(({ key, label, outcome, regions, answers }) => ({
         key,
         label,

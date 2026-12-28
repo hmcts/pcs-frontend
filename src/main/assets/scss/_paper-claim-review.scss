@@ -1,7 +1,8 @@
 @use 'govuk-frontend' as *;
 
-// Caseworkers check a scanned claim against what was read from it, so the scan and the form sit side by side
-// and the scan stays in view while the form scrolls. Below desktop width they stack (WCAG 1.4.10).
+// Caseworkers check a scanned claim against what was read from it a page at a time: the pages as thumbnails, the page
+// shown, and the answers read from it. The scan stays in view while the answers scroll. Below desktop width they stack
+// (WCAG 1.4.10), and without JavaScript there are only the scan and the whole form.
 $pcs-review-region-colour: govuk-colour('blue');
 $pcs-review-region-active-colour: govuk-colour('orange');
 
@@ -24,16 +25,6 @@ $pcs-review-region-active-colour: govuk-colour('orange');
   }
 }
 
-.pcs-review__counter {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  margin: 0 0 govuk-spacing(4);
-  padding: govuk-spacing(2) 0;
-  border-bottom: 1px solid $govuk-border-colour;
-  background: govuk-colour('white');
-}
-
 .pcs-scan {
   display: flex;
   flex-direction: column;
@@ -51,7 +42,6 @@ $pcs-review-region-active-colour: govuk-colour('orange');
   }
 }
 
-.pcs-scan__pages,
 .pcs-scan__zoom {
   display: flex;
   flex-wrap: wrap;
@@ -62,12 +52,6 @@ $pcs-review-region-active-colour: govuk-colour('orange');
 .pcs-scan__button.govuk-button {
   margin-bottom: 0;
   padding: govuk-spacing(1) govuk-spacing(2);
-
-  &[aria-pressed='true'] {
-    background: govuk-colour('blue');
-    color: govuk-colour('white');
-    box-shadow: 0 2px 0 #003078;
-  }
 }
 
 .pcs-scan__zoom-level {
@@ -132,6 +116,8 @@ $pcs-review-region-active-colour: govuk-colour('orange');
 }
 
 .pcs-row {
+  padding-left: govuk-spacing(2);
+  border-left: 10px solid transparent;
   margin-bottom: govuk-spacing(6);
 }
 
@@ -169,8 +155,116 @@ $pcs-review-region-active-colour: govuk-colour('orange');
   width: 50%;
 }
 
-.pcs-review [hidden] {
+.pcs-review [hidden],
+.pcs-review [data-off-page] {
   display: none !important;
+}
+
+// The answer that goes with the place on the scan being pointed at, in the focus colour, as the place on the scan is.
+.pcs-row--active {
+  border-left-color: $govuk-focus-colour;
+  background: rgba(255, 221, 0, 0.12);
+}
+
+.pcs-thumbs {
+  grid-column: 1 / -1;
+}
+
+.pcs-thumbs__list {
+  display: flex;
+  gap: govuk-spacing(2);
+  margin: 0;
+  padding: 0 0 govuk-spacing(2);
+  overflow-x: auto;
+  list-style: none;
+}
+
+.pcs-thumb {
+  position: relative;
+  display: block;
+  width: 7rem;
+  margin: 0;
+  padding: 4px;
+  border: 4px solid transparent;
+  background: govuk-colour('white');
+  color: $govuk-text-colour;
+  text-align: center;
+  cursor: pointer;
+
+  &:focus {
+    outline: $govuk-focus-width solid $govuk-focus-colour;
+    outline-offset: 0;
+  }
+
+  &--current {
+    border-color: $govuk-link-colour;
+  }
+}
+
+.pcs-thumb__image {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 210 / 297;
+  border: 1px solid $govuk-border-colour;
+  background: govuk-colour('white');
+}
+
+.pcs-thumb__label {
+  @include govuk-font($size: 16);
+  display: block;
+  margin-top: govuk-spacing(1);
+}
+
+.pcs-thumb__badge {
+  @include govuk-font($size: 16, $weight: bold);
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 1.6em;
+  padding: 0 govuk-spacing(1);
+  border-radius: 1em;
+  background: $govuk-focus-colour;
+  color: $govuk-text-colour;
+  text-align: center;
+}
+
+.pcs-review--paged {
+  @include govuk-media-query($from: desktop, $and: '(min-width: 990px)') {
+    grid-template-columns: 8.5rem minmax(0, 1fr) minmax(0, 1fr);
+
+    .pcs-thumbs {
+      grid-column: auto;
+      position: sticky;
+      top: govuk-spacing(2);
+      max-height: calc(100vh - #{govuk-spacing(4)});
+      overflow-y: auto;
+    }
+
+    .pcs-thumbs__list {
+      flex-direction: column;
+      overflow: visible;
+    }
+  }
+
+  @include govuk-media-query($from: desktop) {
+    .pcs-review__form {
+      position: sticky;
+      top: govuk-spacing(2);
+      max-height: calc(100vh - #{govuk-spacing(4)});
+      overflow-y: auto;
+    }
+  }
+
+  .pcs-review__actions {
+    position: sticky;
+    bottom: 0;
+    justify-content: flex-end;
+    margin-bottom: 0;
+    padding: govuk-spacing(2) 0;
+    border-top: 1px solid $govuk-border-colour;
+    background: govuk-colour('white');
+  }
 }
 
 // A slim bar with a short section sliding along it shows the scan is being read, without saying how far it has got.

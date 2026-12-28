@@ -1,8 +1,6 @@
 import {
   answerPathForName,
-  checkedCount,
   fieldsForPath,
-  pageLabel,
   pathsRelated,
   polygonPoints,
   regionTop,
@@ -49,7 +47,7 @@ describe('pathsRelated', () => {
   });
 });
 
-describe('fieldsForPath and checkedCount', () => {
+describe('fieldsForPath', () => {
   const fields = [
     field('ADDRESS', ['propertyAddress']),
     field('RENT', ['rent.amount']),
@@ -62,19 +60,9 @@ describe('fieldsForPath and checkedCount', () => {
     expect(fieldsForPath(fields, 'propertyAddress.postTown').map(f => f.key)).toEqual(['ADDRESS']);
     expect(fieldsForPath(fields, 'rent.frequency')).toEqual([]);
   });
-
-  it('counts only the fields with something read to confirm', () => {
-    expect(checkedCount(fields, ['ADDRESS', 'ARREARS'])).toEqual({ checked: 1, total: 3 });
-  });
 });
 
 describe('scan helpers', () => {
-  it('labels pages with their form', () => {
-    expect(pageLabel({ number: 9, form: 'N119', width: 1, height: 1, unit: 'inch' })).toBe('N119 9');
-    expect(pageLabel({ number: 3, form: 'OTHER', width: 1, height: 1, unit: 'inch' })).toBe('Page 3');
-    expect(pageLabel({ number: 2, form: null, width: 1, height: 1, unit: 'inch' })).toBe('Page 2');
-  });
-
   it('turns a polygon into points and finds its top', () => {
     const region = { page: 1, polygon: [0.1, 0.2, 0.6, 0.2, 0.6, 0.25, 0.1, 0.25] };
     expect(polygonPoints(region)).toBe('0.1,0.2 0.6,0.2 0.6,0.25 0.1,0.25');

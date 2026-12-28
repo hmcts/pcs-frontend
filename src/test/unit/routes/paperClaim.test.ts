@@ -447,7 +447,8 @@ describe('paperClaimRoutes', () => {
       expect(model).toMatchObject({
         failed: false,
         documentUrl: at('/scan.pdf'),
-        confirmableCount: 10,
+        initialPage: 2,
+        paged: true,
         cancelUrl: at('/cancel'),
       });
       expect(model.answers.claimant.firstName).toBe('Priya');
@@ -460,10 +461,12 @@ describe('paperClaimRoutes', () => {
       const { res } = await run(
         'get',
         at('/review'),
-        request(session({ paperClaimReview: { [SCAN]: { form, checked: ['CLAIMANT_NAME'] } } }))
+        request(session({ paperClaimReview: { [SCAN]: { form, checked: ['PROPERTY_ADDRESS'] } } }))
       );
 
-      expect(res.render.mock.calls[0][1]).toMatchObject({ checkedCount: 1 });
+      expect(res.render.mock.calls[0][1].scanPages.find((page: { number: number }) => page.number === 9).toCheck).toBe(
+        1
+      );
       expect(res.render.mock.calls[0][1].answers.claimant.firstName).toBe('Changed');
     });
 
@@ -514,7 +517,7 @@ describe('paperClaimRoutes', () => {
 
       const { res } = await run('get', at('/review'), request(session()));
 
-      expect(res.render.mock.calls[0][1]).toMatchObject({ failed: true, confirmableCount: 0 });
+      expect(res.render.mock.calls[0][1]).toMatchObject({ failed: true, paged: false });
     });
 
     describe('continue', () => {

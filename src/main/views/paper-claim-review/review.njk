@@ -20,15 +20,26 @@
     }) }}
   {% endif %}
 
-  <div class="pcs-review" id="paper-claim-review">
+  <div class="pcs-review" id="paper-claim-review" data-initial-page="{{ initialPage }}" data-paged="{{ 'true' if paged else 'false' }}">
+    <nav class="pcs-thumbs" aria-label="Pages of the scan" data-scan-thumbs hidden>
+      <ol class="pcs-thumbs__list">
+        {% for page in scanPages %}
+          <li>
+            <button type="button" class="pcs-thumb{% if page.current %} pcs-thumb--current{% endif %}" data-scan-page="{{ page.number }}"{% if page.current %} aria-current="page"{% endif %} aria-label="{{ page.label }}{% if page.toCheck %}, {{ page.toCheck }} to check{% endif %}" data-label="{{ page.label }}">
+              <canvas class="pcs-thumb__image" width="1" height="1" aria-hidden="true" data-thumb-canvas></canvas>
+              <span class="pcs-thumb__label" aria-hidden="true">{{ page.label }}</span>
+              <span class="pcs-thumb__badge" aria-hidden="true" data-thumb-badge{% if not page.toCheck %} hidden{% endif %}>{{ page.toCheck }}</span>
+            </button>
+          </li>
+        {% endfor %}
+      </ol>
+    </nav>
+
+    <p class="govuk-visually-hidden" role="status" data-page-announce></p>
+
     <section class="pcs-review__scan" aria-label="Scanned claim">
       <div class="pcs-scan" id="scan-viewer">
         <div class="pcs-scan__toolbar" role="toolbar" aria-label="Scan controls" hidden>
-          <div class="pcs-scan__pages" role="group" aria-label="Pages">
-            {% for page in scanPages %}
-              <button type="button" class="govuk-button govuk-button--secondary pcs-scan__button" data-scan-page="{{ page.number }}" aria-pressed="false">{{ page.label }}</button>
-            {% endfor %}
-          </div>
           <div class="pcs-scan__zoom" role="group" aria-label="Zoom">
             <button type="button" class="govuk-button govuk-button--secondary pcs-scan__button" data-scan-zoom-out>Zoom out</button>
             <span class="pcs-scan__zoom-level govuk-body-s" data-scan-zoom-level aria-live="polite">100%</span>
@@ -48,26 +59,21 @@
       </div>
     </section>
 
-    <div class="pcs-review__form">
+    <div class="pcs-review__form" data-form-pane>
       <form method="post" action="{{ formAction }}" novalidate id="paper-claim-review-details">
         {{ csrfProtection(csrfToken) }}
         <button type="submit" name="action" value="continue" class="govuk-visually-hidden" tabindex="-1" aria-hidden="true">Continue</button>
 
-        {% if confirmableCount > 0 %}
-          <p class="govuk-body govuk-!-font-weight-bold pcs-review__counter" aria-live="polite">
-            <span data-checked-count>{{ checkedCount }}</span> of <span data-confirmable-count>{{ confirmableCount }}</span> checked
-          </p>
-        {% endif %}
-
+        <div class="pcs-section" data-section>
         <h2 class="govuk-heading-m">Property</h2>
-        <div class="pcs-row" data-row="propertyAddress">
+        <div class="pcs-row" data-row="propertyAddress" data-page="{{ rowPages.propertyAddress }}">
           <fieldset class="govuk-fieldset">
             <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Property address</legend>
             {{ addressInputs("propertyAddress", answers.propertyAddress, validationErrors) }}
           </fieldset>
           {{ fieldStatus(fieldsByRow.propertyAddress) }}
         </div>
-        <div class="pcs-row" data-row="legislativeCountry">
+        <div class="pcs-row" data-row="legislativeCountry" data-page="{{ rowPages.legislativeCountry }}">
           {{ govukRadios({
             classes: "govuk-radios--small",
             idPrefix: "legislativeCountry",
@@ -78,9 +84,11 @@
           }) }}
           {{ fieldStatus(fieldsByRow.legislativeCountry) }}
         </div>
+        </div>
 
+        <div class="pcs-section" data-section>
         <h2 class="govuk-heading-m">Claimant</h2>
-        <div class="pcs-row" data-row="claimant">
+        <div class="pcs-row" data-row="claimant" data-page="{{ rowPages.claimant }}">
           {{ claimantGroup(claimant, validationErrors, "first") }}
           <div id="additionalClaimants" data-claimants>
             {% for additional in additionalClaimants %}
@@ -90,7 +98,7 @@
           {{ fieldStatus(fieldsByRow.claimant) }}
           <button type="submit" id="add-claimant" name="action" value="add-claimant" class="govuk-button govuk-button--secondary" data-add-claimant>Add another claimant</button>
         </div>
-        <div class="pcs-row" data-row="claimantType">
+        <div class="pcs-row" data-row="claimantType" data-page="{{ rowPages.claimantType }}">
           {{ govukSelect({
             id: "claimantType", name: "claimantType",
             label: { text: "Claimant type", classes: "govuk-label--s" },
@@ -99,9 +107,11 @@
           }) }}
           {{ fieldStatus(fieldsByRow.claimantType) }}
         </div>
+        </div>
 
+        <div class="pcs-section" data-section>
         <h2 class="govuk-heading-m">Defendants</h2>
-        <div class="pcs-row" data-row="defendants">
+        <div class="pcs-row" data-row="defendants" data-page="{{ rowPages.defendants }}">
           <div id="defendants" data-defendants>
             {% for defendant in defendants %}
               {{ defendantGroup(defendant, validationErrors) }}
@@ -110,9 +120,11 @@
           {{ fieldStatus(fieldsByRow.defendants) }}
           <button type="submit" id="add-defendant" name="action" value="add-defendant" class="govuk-button govuk-button--secondary" data-add-defendant>Add another defendant</button>
         </div>
+        </div>
 
+        <div class="pcs-section" data-section>
         <h2 class="govuk-heading-m">Tenancy</h2>
-        <div class="pcs-row" data-row="tenancyType">
+        <div class="pcs-row" data-row="tenancyType" data-page="{{ rowPages.tenancyType }}">
           <div data-show-when="legislativeCountry!=WALES">
             {{ govukSelect({
               id: "tenancy-type", name: "tenancy-type",
@@ -145,7 +157,7 @@
           </div>
           {{ fieldStatus(fieldsByRow.tenancyType) }}
         </div>
-        <div class="pcs-row" data-row="tenancyStartDate">
+        <div class="pcs-row" data-row="tenancyStartDate" data-page="{{ rowPages.tenancyStartDate }}">
           {% set startDateError = validationErrors["tenancy-startDate-day"] or validationErrors["tenancy-startDate-month"] or validationErrors["tenancy-startDate-year"] %}
           {{ govukDateInput({
             id: "tenancy-startDate",
@@ -161,12 +173,14 @@
           }) }}
           {{ fieldStatus(fieldsByRow.tenancyStartDate) }}
         </div>
+        </div>
 
+        <div class="pcs-section" data-section>
         <h2 class="govuk-heading-m">Grounds for possession</h2>
         {% if groundsNotice %}
           <div class="govuk-inset-text" role="status">{{ groundsNotice }}</div>
         {% endif %}
-        <div class="pcs-row" data-row="grounds">
+        <div class="pcs-row" data-row="grounds" data-page="{{ rowPages.grounds }}">
           <div class="govuk-form-group{% if validationErrors["grounds"] %} govuk-form-group--error{% endif %}" id="grounds-group">
             <fieldset class="govuk-fieldset" aria-describedby="grounds-hint">
               <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Select all the grounds the claimant is relying on</legend>
@@ -192,9 +206,11 @@
           </div>
           {{ fieldStatus(fieldsByRow.grounds) }}
         </div>
+        </div>
 
+        <div class="pcs-section" data-section>
         <h2 class="govuk-heading-m">Rent</h2>
-        <div class="pcs-row" data-row="rentFrequency">
+        <div class="pcs-row" data-row="rentFrequency" data-page="{{ rowPages.rentFrequency }}">
           {{ govukRadios({
             classes: "govuk-radios--small",
             idPrefix: "rent-frequency",
@@ -212,7 +228,7 @@
           </div>
           {{ fieldStatus(fieldsByRow.rentFrequency) }}
         </div>
-        <div class="pcs-row" data-row="rentAmount">
+        <div class="pcs-row" data-row="rentAmount" data-page="{{ rowPages.rentAmount }}">
           {{ govukInput({
             id: "rent-amount", name: "rent-amount", value: answers.rentAmount,
             label: { text: "Rent amount", classes: "govuk-label--s" },
@@ -230,9 +246,11 @@
           </div>
           {{ fieldStatus(fieldsByRow.rentAmount) }}
         </div>
+        </div>
 
+        <div class="pcs-section" data-section>
         <h2 class="govuk-heading-m">Daily rent</h2>
-        <div class="pcs-row" data-row="dailyRate" data-show-when="rent-frequency!=OTHER">
+        <div class="pcs-row" data-row="dailyRate" data-page="{{ rowPages.dailyRate }}" data-show-when="rent-frequency!=OTHER">
           <dl class="govuk-summary-list govuk-summary-list--no-border pcs-daily-rate">
             <div class="govuk-summary-list__row">
               <dt class="govuk-summary-list__key">Rate on the form</dt>
@@ -257,9 +275,11 @@
           </div>
           <div data-status-slot="fixed">{{ fieldStatus(fieldsByRow.dailyRate) }}</div>
         </div>
+        </div>
 
+        <div class="pcs-section" data-section>
         <h2 class="govuk-heading-m">Total arrears</h2>
-        <div class="pcs-row" data-row="arrearsTotal">
+        <div class="pcs-row" data-row="arrearsTotal" data-page="{{ rowPages.arrearsTotal }}">
           {{ govukInput({
             id: "arrearsTotal", name: "arrearsTotal", value: answers.arrearsTotal,
             label: { text: "Total arrears (optional)", classes: "govuk-label--s" },
@@ -269,14 +289,22 @@
           }) }}
           {{ fieldStatus(fieldsByRow.arrearsTotal) }}
         </div>
+        </div>
 
         {% if fieldsByRow.other.length %}
-          <h2 class="govuk-heading-m">Also read from the form</h2>
-          {{ fieldStatus(fieldsByRow.other) }}
+          <div class="pcs-section" data-section>
+            <h2 class="govuk-heading-m">Also read from the form</h2>
+            <div class="pcs-row" data-row="other" data-page="{{ rowPages.other }}">
+              {{ fieldStatus(fieldsByRow.other) }}
+            </div>
+          </div>
         {% endif %}
 
-        <div class="govuk-button-group">
-          {{ govukButton({ text: "Continue", name: "action", value: "continue", preventDoubleClick: true }) }}
+        <p class="govuk-body" data-page-empty role="status" hidden>Nothing was read from this page.</p>
+
+        <div class="govuk-button-group pcs-review__actions">
+          <button type="button" class="govuk-button govuk-button--secondary" data-next-page hidden>Next page</button>
+          {{ govukButton({ text: "Continue", name: "action", value: "continue", preventDoubleClick: true, attributes: { "data-continue": "" } }) }}
           <a class="govuk-link" href="{{ cancelUrl }}">Cancel</a>
         </div>
       </form>

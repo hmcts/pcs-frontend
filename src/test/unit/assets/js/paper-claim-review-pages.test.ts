@@ -1,0 +1,348 @@
+/**
+ * @jest-environment jsdom
+ */
+
+const FIELDS = [
+  {
+    key: 'ADDRESS',
+    label: 'Property address',
+    outcome: 'LOW_CONFIDENCE',
+    answers: ['propertyAddress'],
+    regions: [{ page: 1, polygon: [0.1, 0.1, 0.5, 0.1, 0.5, 0.2, 0.1, 0.2] }],
+  },
+  { key: 'TYPE', label: 'Claimant type', outcome: 'MISSING', answers: ['claimantType'], regions: [] },
+  {
+    key: 'RENT',
+    label: 'Rent',
+    outcome: 'EXTRACTED',
+    answers: ['rent.amount'],
+    regions: [{ page: 2, polygon: [0.1, 0.4, 0.5, 0.4, 0.5, 0.5, 0.1, 0.5] }],
+  },
+];
+
+const pageData = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+  documentUrl: '/scan.pdf',
+  pages: [
+    { number: 1, label: 'N5 page 1' },
+    { number: 2, label: 'N5 page 2' },
+    { number: 3, label: 'N119 page 1' },
+  ],
+  fields: FIELDS,
+  paged: true,
+  initialPage: 1,
+  divisors: {},
+  claimantTypes: { ENGLAND: [], WALES: [] },
+  groundSets: {},
+  groundSetFor: {},
+  ...overrides,
+});
+
+const thumb = (number: number, label: string, toCheck: number): string => `<li>
+  <button type="button" data-scan-page="${number}" data-label="${label}" aria-label="${label}${toCheck ? `, ${toCheck} to check` : ''}">
+    <canvas data-thumb-canvas></canvas><span data-thumb-badge${toCheck ? '' : ' hidden'}>${toCheck}</span></button></li>`;
+
+function build(data: Record<string, unknown>, summary = ''): void {
+  document.body.innerHTML = `${summary}
+    <div class="pcs-review" id="paper-claim-review">
+      <nav data-scan-thumbs hidden><ol>${thumb(1, 'N5 page 1', 2)}${thumb(2, 'N5 page 2', 0)}${thumb(3, 'N119 page 1', 0)}</ol></nav>
+      <p data-page-announce></p>
+      <div id="scan-viewer"><div role="toolbar" hidden></div>
+        <div data-scan-stage><div data-scan-sheet><canvas data-scan-canvas></canvas><svg data-scan-overlay></svg></div></div>
+        <p data-scan-status></p></div>
+      <div data-form-pane>
+        <form id="paper-claim-review-details">
+          <div data-section><div data-row="propertyAddress" data-page="1">
+            <input type="text" name="propertyAddress-postCode" id="propertyAddress-postCode">
+            <div data-field="ADDRESS"><input type="checkbox" name="checked" value="ADDRESS"></div></div>
+            <div data-row="claimantType" data-page="1">
+              <select name="claimantType" id="claimantType"><option value=""></option><option value="X">x</option></select>
+              <div data-field="TYPE"></div></div></div>
+          <div data-section><div data-row="rentAmount" data-page="2">
+            <input type="text" name="rent-amount" id="rent-amount">
+            <div data-field="RENT"><input type="checkbox" name="checked" value="RENT"></div></div></div>
+          <p data-page-empty hidden>Nothing was read from this page.</p>
+          <button type="button" data-next-page hidden>Next page</button>
+          <button type="submit" data-continue>Continue</button>
+        </form></div></div>
+      <script type="application/json" id="paper-claim-review-data">${JSON.stringify(data)}</script>`;
+}
+
+const q = <T extends HTMLElement = HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
+const offPage = (selector: string): boolean => q(selector).hasAttribute('data-off-page');
+const flush = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 30));
+
+describe('the review a page at a time', () => {
+  const state = { drawn: 0 };
+
+  beforeEach(() => {
+    jest.resetModules();
+    state.drawn = 0;
+    HTMLCanvasElement.prototype.getContext = jest.fn(() => ({})) as never;
+    jest.doMock('pdfjs-dist', () => ({
+      GlobalWorkerOptions: {},
+      getDocument: () => ({
+        promise: Promise.resolve({
+          numPages: 3,
+          getPage: async () => ({
+            getViewport: ({ scale }: { scale: number }) => ({ width: 100 * scale, height: 140 * scale }),
+            render: ({ canvas }: { canvas: HTMLCanvasElement }) => {
+              state.drawn += canvas.hasAttribute('data-scan-canvas') ? 1 : 0;
+              return { promise: Promise.resolve(), cancel: jest.fn() };
+            },
+          }),
+        }),
+      }),
+    }));
+  });
+
+  afterEach(() => jest.dontMock('pdfjs-dist'));
+
+  const start = async (data: Record<string, unknown> = pageData(), summary = ''): Promise<void> => {
+    build(data, summary);
+    const { initPaperClaimReview } = await import('../../../../main/assets/js/paper-claim-review');
+    initPaperClaimReview();
+    await flush();
+  };
+
+  describe('which answers are shown', () => {
+    it('shows only the answers read from the page being shown, and the thumbnails', async () => {
+      await start();
+
+      expect(offPage('[data-row="propertyAddress"]')).toBe(false);
+      expect(offPage('[data-row="claimantType"]')).toBe(false);
+      expect(offPage('[data-row="rentAmount"]')).toBe(true);
+      expect(offPage('[data-section]:nth-of-type(2)')).toBe(true);
+      expect(q('[data-scan-thumbs]').hidden).toBe(false);
+      expect(q('#paper-claim-review').classList.contains('pcs-review--paged')).toBe(true);
+    });
+
+    it('keeps the answer with no region where its section puts it, on the page of the answers it goes with', async () => {
+      await start();
+
+      expect(q('[data-row="claimantType"]').dataset.page).toBe(q('[data-row="propertyAddress"]').dataset.page);
+      expect(offPage('[data-row="claimantType"]')).toBe(false);
+    });
+
+    it('says nothing was read from a page with no answers', async () => {
+      await start();
+
+      q<HTMLButtonElement>('[data-scan-page="3"]').click();
+
+      expect(q('[data-page-empty]').hidden).toBe(false);
+      expect(offPage('[data-row="propertyAddress"]')).toBe(true);
+      expect(offPage('[data-row="rentAmount"]')).toBe(true);
+    });
+
+    it('does not say so on a page with answers', async () => {
+      await start();
+
+      expect(q('[data-page-empty]').hidden).toBe(true);
+    });
+
+    it('starts on the page it is told to', async () => {
+      await start(pageData({ initialPage: 2 }));
+
+      expect(offPage('[data-row="rentAmount"]')).toBe(false);
+      expect(offPage('[data-row="propertyAddress"]')).toBe(true);
+      expect(q('[data-scan-page="2"]').getAttribute('aria-current')).toBe('page');
+    });
+
+    it('shows every answer, with no next page, when nothing was located on the scan', async () => {
+      await start(pageData({ paged: false }));
+
+      expect(document.querySelectorAll('[data-off-page]')).toHaveLength(0);
+      expect(q('[data-next-page]').hidden).toBe(true);
+      expect(q('[data-continue]').hidden).toBe(false);
+      expect(q('[data-page-empty]').hidden).toBe(true);
+    });
+  });
+
+  describe('moving between pages', () => {
+    it('marks the thumbnail of the page shown, and says which page it is', async () => {
+      await start();
+
+      q<HTMLButtonElement>('[data-scan-page="2"]').click();
+
+      expect(q('[data-scan-page="2"]').getAttribute('aria-current')).toBe('page');
+      expect(q('[data-scan-page="2"]').classList.contains('pcs-thumb--current')).toBe(true);
+      expect(q('[data-scan-page="1"]').hasAttribute('aria-current')).toBe(false);
+      expect(offPage('[data-row="rentAmount"]')).toBe(false);
+      expect(offPage('[data-row="propertyAddress"]')).toBe(true);
+      expect(q('[data-page-announce]').textContent).toBe('Showing N5 page 2');
+    });
+
+    it('keeps what was typed when moving away and back', async () => {
+      await start();
+      q<HTMLInputElement>('#propertyAddress-postCode').value = 'M21 9TB';
+
+      q<HTMLButtonElement>('[data-scan-page="2"]').click();
+      q<HTMLButtonElement>('[data-scan-page="1"]').click();
+
+      expect(q<HTMLInputElement>('#propertyAddress-postCode').value).toBe('M21 9TB');
+      expect(q('form').contains(q('#rent-amount'))).toBe(true);
+    });
+
+    it('goes to the next page in order, and back to the top of the panes', async () => {
+      await start();
+      const pane = q('[data-form-pane]');
+      pane.scrollTop = 300;
+      q('[data-next-page]').hidden = false;
+
+      q<HTMLButtonElement>('[data-next-page]').click();
+
+      expect(q('[data-scan-page="2"]').getAttribute('aria-current')).toBe('page');
+      expect(pane.scrollTop).toBe(0);
+    });
+
+    it('offers Next page on every page but the last, and Continue only on the last', async () => {
+      await start();
+      expect(q('[data-next-page]').hidden).toBe(false);
+      expect(q('[data-continue]').hidden).toBe(true);
+
+      q<HTMLButtonElement>('[data-next-page]').click();
+      expect(q('[data-next-page]').hidden).toBe(false);
+      expect(q('[data-continue]').hidden).toBe(true);
+
+      q<HTMLButtonElement>('[data-next-page]').click();
+      expect(q('[data-scan-page="3"]').getAttribute('aria-current')).toBe('page');
+      expect(q('[data-next-page]').hidden).toBe(true);
+      expect(q('[data-continue]').hidden).toBe(false);
+    });
+
+    it('lets a thumbnail jump straight to the last page, where Continue is', async () => {
+      await start();
+
+      q<HTMLButtonElement>('[data-scan-page="3"]').click();
+
+      expect(q('[data-continue]').hidden).toBe(false);
+    });
+  });
+
+  describe('what each thumbnail says needs checking', () => {
+    it('shows how many answers on the page need checking, counting one with no region where it is shown', async () => {
+      await start();
+
+      expect(q('[data-scan-page="1"] [data-thumb-badge]').textContent).toBe('2');
+      expect(q('[data-scan-page="1"] [data-thumb-badge]').hidden).toBe(false);
+      expect(q('[data-scan-page="1"]').getAttribute('aria-label')).toBe('N5 page 1, 2 to check');
+      expect(q('[data-scan-page="2"] [data-thumb-badge]').hidden).toBe(true);
+      expect(q('[data-scan-page="2"]').getAttribute('aria-label')).toBe('N5 page 2');
+    });
+
+    it('counts down as answers are confirmed or edited', async () => {
+      await start();
+
+      const confirm = q<HTMLInputElement>('input[value="ADDRESS"]');
+      confirm.checked = true;
+      confirm.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(q('[data-scan-page="1"] [data-thumb-badge]').textContent).toBe('1');
+
+      const type = q<HTMLSelectElement>('#claimantType');
+      type.value = 'X';
+      type.dispatchEvent(new Event('change', { bubbles: true }));
+
+      expect(q('[data-scan-page="1"] [data-thumb-badge]').hidden).toBe(true);
+      expect(q('[data-scan-page="1"]').getAttribute('aria-label')).toBe('N5 page 1');
+    });
+  });
+
+  describe('pointing at an answer or its place on the scan', () => {
+    const polygon = (field: string): SVGElement =>
+      document.querySelector<SVGElement>(`polygon[data-field="${field}"]`)!;
+    const active = (): string[] =>
+      Array.from(document.querySelectorAll<HTMLElement>('.pcs-row--active')).map(row => row.dataset.row!);
+
+    it('outlines the place on the scan when an input is focused, and marks its answer', async () => {
+      await start();
+
+      q<HTMLInputElement>('#propertyAddress-postCode').dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+      expect(polygon('ADDRESS').classList.contains('pcs-region--active')).toBe(true);
+      expect(active()).toEqual(['propertyAddress']);
+    });
+
+    it('outlines the place on the scan when the pointer is over an answer', async () => {
+      await start();
+
+      q('[data-row="propertyAddress"] input').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      expect(polygon('ADDRESS').classList.contains('pcs-region--active')).toBe(true);
+
+      q('form').dispatchEvent(new MouseEvent('mouseleave'));
+      expect(polygon('ADDRESS').classList.contains('pcs-region--active')).toBe(false);
+      expect(active()).toEqual([]);
+    });
+
+    it('marks the answer when the pointer is over its place on the scan', async () => {
+      await start();
+
+      polygon('ADDRESS').dispatchEvent(new MouseEvent('mouseenter'));
+      expect(active()).toEqual(['propertyAddress']);
+      expect(polygon('ADDRESS').classList.contains('pcs-region--active')).toBe(true);
+
+      polygon('ADDRESS').dispatchEvent(new MouseEvent('mouseleave'));
+      expect(active()).toEqual([]);
+    });
+
+    it('marks only one pair at a time, the one under the pointer over the one with focus', async () => {
+      await start(pageData({ initialPage: 2 }));
+      q<HTMLButtonElement>('[data-scan-page="1"]').click();
+      await flush();
+
+      q<HTMLInputElement>('#propertyAddress-postCode').dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      q('[data-row="claimantType"] select').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+
+      expect(active()).toEqual(['propertyAddress']);
+      expect(document.querySelectorAll('.pcs-region--active')).toHaveLength(1);
+    });
+
+    it('moves focus to the first input of the answer when its place on the scan is clicked', async () => {
+      await start();
+
+      polygon('ADDRESS').dispatchEvent(new MouseEvent('click'));
+
+      expect(document.activeElement).toBe(q('#propertyAddress-postCode'));
+    });
+
+    it('goes to the page an answer is on when its place on the scan is clicked from another page', async () => {
+      const [first, ...rest] = FIELDS;
+      const spanning = {
+        ...first,
+        regions: [...first.regions, { page: 2, polygon: [0.1, 0.6, 0.5, 0.6, 0.5, 0.7, 0.1, 0.7] }],
+      };
+      await start(pageData({ fields: [spanning, ...rest], initialPage: 2 }));
+
+      polygon('ADDRESS').dispatchEvent(new MouseEvent('click'));
+
+      expect(q('[data-scan-page="1"]').getAttribute('aria-current')).toBe('page');
+      expect(offPage('[data-row="propertyAddress"]')).toBe(false);
+      expect(document.activeElement).toBe(q('#propertyAddress-postCode'));
+    });
+  });
+
+  describe('error summary links', () => {
+    const summary = `<div class="govuk-error-summary"><ul>
+      <li><a href="#rent-amount">Enter the rent amount</a></li>
+      <li><a href="#paper-claim-review-form">pcs-api says no</a></li></ul></div>`;
+
+    it('goes to the page the answer is on, then focuses it', async () => {
+      await start(pageData(), summary);
+      expect(offPage('[data-row="rentAmount"]')).toBe(true);
+
+      q<HTMLAnchorElement>('a[href="#rent-amount"]').click();
+
+      expect(offPage('[data-row="rentAmount"]')).toBe(false);
+      expect(q('[data-scan-page="2"]').getAttribute('aria-current')).toBe('page');
+      expect(document.activeElement).toBe(q('#rent-amount'));
+    });
+
+    it('leaves a link that is not to an answer alone', async () => {
+      await start(pageData(), summary);
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+      q<HTMLAnchorElement>('a[href="#paper-claim-review-form"]').dispatchEvent(click);
+
+      expect(click.defaultPrevented).toBe(false);
+      expect(q('[data-scan-page="1"]').getAttribute('aria-current')).toBe('page');
+    });
+  });
+});

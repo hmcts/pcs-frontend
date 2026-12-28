@@ -1,4 +1,4 @@
-import type { Option, PaperClaimReviewOptions, ScanField, ScanPage, ScanRegion } from './types';
+import type { Option, PaperClaimReviewOptions, ScanField, ScanRegion } from './types';
 
 const ANSWER_ROOTS = [
   'propertyAddress',
@@ -39,10 +39,6 @@ export function isConfirmable(field: ScanField): boolean {
   return field.outcome === 'EXTRACTED' || field.outcome === 'LOW_CONFIDENCE';
 }
 
-export function pageLabel(page: ScanPage): string {
-  return page.form && page.form !== 'OTHER' ? `${page.form} ${page.number}` : `Page ${page.number}`;
-}
-
 export function polygonPoints(region: ScanRegion): string {
   const pairs: string[] = [];
   for (let i = 0; i + 1 < region.polygon.length; i += 2) {
@@ -59,14 +55,6 @@ export function regionTop(region: ScanRegion): number {
 
 export function formatConfidence(confidence: number | null | undefined): string {
   return confidence === null || confidence === undefined ? '' : `${Math.round(confidence * 100)}% confident`;
-}
-
-export function checkedCount(
-  fields: readonly ScanField[],
-  checked: readonly string[]
-): { checked: number; total: number } {
-  const confirmable = fields.filter(isConfirmable);
-  return { checked: confirmable.filter(field => checked.includes(field.key)).length, total: confirmable.length };
 }
 
 /** The claimant types to offer for a country, or those of both countries, each once, while it is not chosen. */

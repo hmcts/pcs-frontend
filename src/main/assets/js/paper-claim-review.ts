@@ -19,7 +19,10 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 interface ClientData {
   documentUrl: string;
-  pages: ScanPage[];
+  pages: (ScanPage & { label: string })[];
+  /** Whether anything was located on the scan, so the answers can be shown a page at a time. */
+  paged: boolean;
+  initialPage: number;
   fields: ScanField[];
   divisors: PaperClaimReviewStart['options']['dailyRentDivisors'];
   claimantTypes: PaperClaimReviewStart['options']['claimantTypes'];
@@ -145,9 +148,12 @@ export function repopulateClaimantTypes(form: HTMLFormElement, claimantTypes: Cl
   select.value = options.some(option => option.value === chosen) ? chosen : '';
 }
 
+const THUMBNAIL_WIDTH = 100;
+const NEEDS_CHECK = ['LOW_CONFIDENCE', 'UNREADABLE', 'MISSING'];
+
 class ScanViewer {
   private doc?: PDFDocumentProxy;
-  private pageNumber = 1;
+  private pageNumber: number;
   private zoomIndex = ZOOM_STEPS.indexOf(1);
   private activeField?: string;
   private renderTask?: RenderTask;
@@ -162,11 +168,14 @@ class ScanViewer {
   private readonly status: HTMLElement;
   private readonly toolbar: HTMLElement;
   private onRegionClick: (fieldKey: string) => void = () => undefined;
+  private onRegionHover: (fieldKey: string | null) => void = () => undefined;
 
   constructor(
     private readonly root: HTMLElement,
-    private readonly data: ClientData
+    private readonly data: ClientData,
+    private readonly thumbnails: HTMLElement | null = null
   ) {
+    this.pageNumber = data.initialPage || 1;
     this.stage = root.querySelector<HTMLElement>('[data-scan-stage]')!;
     this.sheet = root.querySelector<HTMLElement>('[data-scan-sheet]')!;
     this.canvas = root.querySelector<HTMLCanvasElement>('[data-scan-canvas]')!;
@@ -177,8 +186,9 @@ class ScanViewer {
     this.bindControls();
   }
 
-  setRegionClickHandler(handler: (fieldKey: string) => void): void {
-    this.onRegionClick = handler;
+  setRegionHandlers(onClick: (fieldKey: string) => void, onHover: (fieldKey: string | null) => void): void {
+    this.onRegionClick = onClick;
+    this.onRegionHover = onHover;
   }
 
   private async load(): Promise<void> {
@@ -192,6 +202,7 @@ class ScanViewer {
       }).promise;
       this.toolbar.hidden = false;
       await this.render();
+      void this.renderThumbnails();
     } catch {
       this.doc = undefined;
       this.status.textContent = '';
@@ -205,10 +216,28 @@ class ScanViewer {
     }
   }
 
+  /** Draws each page small, one after the other, so the pages are there to choose from. */
+  private async renderThumbnails(): Promise<void> {
+    const canvases = Array.from(this.thumbnails?.querySelectorAll<HTMLCanvasElement>('[data-thumb-canvas]') ?? []);
+    for (const canvas of canvases) {
+      const number = Number(canvas.closest<HTMLElement>('[data-scan-page]')?.dataset.scanPage);
+      try {
+        const page = await this.doc?.getPage(number);
+        if (!page) {
+          return;
+        }
+        const natural = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: THUMBNAIL_WIDTH / natural.width });
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        await page.render({ canvas, canvasContext: canvas.getContext('2d')!, viewport }).promise;
+      } catch {
+        // A page that will not draw is left blank; its label still names it.
+      }
+    }
+  }
+
   private bindControls(): void {
-    this.root.querySelectorAll<HTMLButtonElement>('[data-scan-page]').forEach(button => {
-      button.addEventListener('click', () => void this.goToPage(Number(button.dataset.scanPage)));
-    });
     this.root.querySelector('[data-scan-zoom-in]')?.addEventListener('click', () => void this.zoom(1));
     this.root.querySelector('[data-scan-zoom-out]')?.addEventListener('click', () => void this.zoom(-1));
     let timer: number | undefined;
@@ -226,29 +255,38 @@ class ScanViewer {
     }
   }
 
-  async goToPage(number: number): Promise<void> {
-    await this.ready;
-    if (!this.doc || number < 1 || number > this.doc.numPages) {
-      return;
-    }
-    if (number !== this.pageNumber) {
-      this.pageNumber = number;
-      await this.render();
-    }
+  get page(): number {
+    return this.pageNumber;
   }
 
-  /** Outlines every region of the field more strongly, showing its first region's page and scrolling to it. */
-  async highlight(field: ScanField): Promise<void> {
-    this.activeField = field.key;
-    const first = field.regions[0];
-    if (!first) {
-      this.drawOverlay();
+  async setPage(number: number): Promise<void> {
+    if (number === this.pageNumber) {
       return;
     }
-    await this.goToPage(first.page);
-    this.drawOverlay();
-    const top = regionTop(first) * this.sheet.offsetHeight;
-    this.stage.scrollTo({ top: Math.max(0, top - this.stage.clientHeight / 3) });
+    this.pageNumber = number;
+    await this.ready;
+    await this.render();
+  }
+
+  scrollToTop(): void {
+    this.stage.scrollTo?.({ top: 0 });
+  }
+
+  /** Outlines every region of the field on the page shown, more strongly than the others; null clears it. */
+  setActive(fieldKey: string | null): void {
+    this.activeField = fieldKey ?? undefined;
+    this.overlay.querySelectorAll<SVGElement>('[data-field]').forEach(polygon => {
+      polygon.classList.toggle('pcs-region--active', polygon.dataset.field === this.activeField);
+    });
+  }
+
+  /** Scrolls the field's first region on the page shown into view. */
+  scrollToField(field: ScanField): void {
+    const first = field.regions.find(region => region.page === this.pageNumber);
+    if (first) {
+      const top = regionTop(first) * this.sheet.offsetHeight;
+      this.stage.scrollTo?.({ top: Math.max(0, top - this.stage.clientHeight / 3) });
+    }
   }
 
   /** Renders one at a time, so that of two quick requests only the last is drawn, with its overlay and zoom label. */
@@ -295,13 +333,10 @@ class ScanViewer {
     }
 
     this.drawOverlay();
-    this.updateControls();
+    this.updateZoomLevel();
   }
 
-  private updateControls(): void {
-    this.root.querySelectorAll<HTMLButtonElement>('[data-scan-page]').forEach(button => {
-      button.setAttribute('aria-pressed', String(Number(button.dataset.scanPage) === this.pageNumber));
-    });
+  private updateZoomLevel(): void {
     const level = this.root.querySelector('[data-scan-zoom-level]');
     if (level) {
       level.textContent = `${Math.round(ZOOM_STEPS[this.zoomIndex] * 100)}%`;
@@ -320,60 +355,51 @@ class ScanViewer {
         );
         polygon.dataset.field = field.key;
         polygon.addEventListener('click', () => this.onRegionClick(field.key));
+        polygon.addEventListener('mouseenter', () => this.onRegionHover(field.key));
+        polygon.addEventListener('mouseleave', () => this.onRegionHover(null));
         this.overlay.append(polygon);
       }
     }
   }
 }
 
+/** The inputs of a field's answers on the page shown. */
 function inputsForField(form: HTMLFormElement, field: ScanField): HTMLElement[] {
   return Array.from(form.querySelectorAll<HTMLElement>('input[name], select[name], textarea[name]')).filter(element => {
     const path = answerPathForName((element as HTMLInputElement).name);
     return (
       path !== undefined &&
       (element as HTMLInputElement).type !== 'hidden' &&
-      !element.closest('[hidden]') &&
+      !element.closest('[hidden], [data-off-page]') &&
       field.answers.some(answer => pathsRelated(answer, path))
     );
   });
 }
 
-function bindChecked(form: HTMLFormElement, data: ClientData): void {
-  const counter = form.querySelector<HTMLElement>('[data-checked-count]');
-  const confirmBoxes = (): HTMLInputElement[] =>
-    Array.from(form.querySelectorAll<HTMLInputElement>('input[name="checked"]'));
-  const total = form.querySelector<HTMLElement>('[data-confirmable-count]');
-  const update = (): void => {
-    const shown = confirmBoxes().filter(box => !box.closest('[hidden]'));
-    if (counter) {
-      counter.textContent = String(shown.filter(box => box.checked).length);
-    }
-    if (total) {
-      total.textContent = String(shown.length);
-    }
-  };
-
+/** Ticks Confirm for the fields an answer was edited for, and tells the page when a field is dealt with. */
+function bindChecked(form: HTMLFormElement, data: ClientData, touched: Set<string>, onChange: () => void): void {
   const markEdited = (event: Event): void => {
     const target = event.target as HTMLInputElement;
     const path = target.name ? answerPathForName(target.name) : undefined;
     if (!path) {
       return;
     }
-    for (const field of fieldsForPath(data.fields, path).filter(isConfirmable)) {
-      const box = form.querySelector<HTMLInputElement>(`input[name="checked"][value="${field.key}"]`);
-      if (box) {
-        box.checked = true;
+    for (const field of fieldsForPath(data.fields, path)) {
+      touched.add(field.key);
+      if (isConfirmable(field)) {
+        const box = form.querySelector<HTMLInputElement>(`input[name="checked"][value="${field.key}"]`);
+        if (box) {
+          box.checked = true;
+        }
       }
     }
-    update();
+    onChange();
   };
 
-  update();
   form.addEventListener('input', markEdited);
-  form.addEventListener('change', update);
   form.addEventListener('change', event => {
     if ((event.target as HTMLInputElement).name === 'checked') {
-      update();
+      onChange();
     } else {
       markEdited(event);
     }
@@ -520,6 +546,277 @@ function groundGroupElements(set: readonly GroundOption[], ticked: readonly stri
   });
 }
 
+/** The page of the scan being shown: which answers are on the right, which thumbnail is marked, and what the buttons do. */
+class Pager {
+  private current: number;
+  private readonly numbers: number[];
+  private readonly rows: HTMLElement[];
+  private readonly sections: HTMLElement[];
+  private readonly thumbnails: HTMLElement | null;
+  private readonly formPane: HTMLElement | null;
+  private readonly next: HTMLButtonElement | null;
+  private readonly submit: HTMLElement | null;
+  private readonly empty: HTMLElement | null;
+  private readonly announce: HTMLElement | null;
+  readonly paged: boolean;
+
+  constructor(
+    private readonly form: HTMLFormElement,
+    private readonly data: ClientData,
+    private readonly viewer: ScanViewer,
+    private readonly touched: ReadonlySet<string>
+  ) {
+    this.current = data.initialPage || 1;
+    this.numbers = data.pages.map(page => page.number);
+    this.rows = Array.from(form.querySelectorAll<HTMLElement>('[data-row][data-page]'));
+    this.sections = Array.from(form.querySelectorAll<HTMLElement>('[data-section]'));
+    this.thumbnails = document.querySelector<HTMLElement>('[data-scan-thumbs]');
+    this.formPane = document.querySelector<HTMLElement>('[data-form-pane]');
+    this.next = form.querySelector<HTMLButtonElement>('[data-next-page]');
+    this.submit = form.querySelector<HTMLElement>('[data-continue]');
+    this.empty = form.querySelector<HTMLElement>('[data-page-empty]');
+    this.announce = document.querySelector<HTMLElement>('[data-page-announce]');
+    this.paged = data.paged && this.rows.length > 0;
+
+    if (this.thumbnails) {
+      this.thumbnails.hidden = false;
+      this.thumbnails.closest('.pcs-review')?.classList.add('pcs-review--paged');
+      this.thumbnails.addEventListener('click', event => {
+        const button = (event.target as HTMLElement).closest<HTMLElement>('[data-scan-page]');
+        if (button) {
+          this.show(Number(button.dataset.scanPage), true);
+        }
+      });
+    }
+    this.next?.addEventListener('click', () => this.goNext());
+    this.sync();
+    this.updateBadges();
+  }
+
+  get page(): number {
+    return this.current;
+  }
+
+  isLast(): boolean {
+    return this.current === this.numbers[this.numbers.length - 1];
+  }
+
+  goNext(): void {
+    const index = this.numbers.indexOf(this.current);
+    if (index >= 0 && index < this.numbers.length - 1) {
+      this.show(this.numbers[index + 1], true);
+    }
+  }
+
+  /** Shows a page's answers and scan; `reset` also takes the panes back to the top, as for a new page. */
+  show(number: number, reset = false): void {
+    const changed = number !== this.current;
+    this.current = number;
+    this.sync();
+    void this.viewer.setPage(number);
+    if (changed || reset) {
+      const label = this.data.pages.find(page => page.number === number)?.label;
+      if (this.announce && label) {
+        this.announce.textContent = `Showing ${label}`;
+      }
+    }
+    if (reset) {
+      if (this.formPane) {
+        this.formPane.scrollTop = 0;
+      }
+      this.viewer.scrollToTop();
+      document.getElementById('paper-claim-review')?.scrollIntoView?.({ block: 'start' });
+    }
+  }
+
+  /** Shows the answers of the current page only, and the right buttons for it. */
+  sync(): void {
+    if (this.paged) {
+      for (const row of this.rows) {
+        row.toggleAttribute('data-off-page', Number(row.dataset.page) !== this.current);
+      }
+    }
+    const visible = (row: HTMLElement): boolean => !row.hidden && !row.hasAttribute('data-off-page');
+    for (const section of this.sections) {
+      const rows = Array.from(section.querySelectorAll<HTMLElement>('[data-row]'));
+      section.toggleAttribute('data-off-page', this.paged && !rows.some(visible));
+    }
+    if (this.empty) {
+      this.empty.hidden = !this.paged || this.rows.some(visible);
+    }
+    const last = !this.paged || this.isLast();
+    if (this.next) {
+      this.next.hidden = last;
+    }
+    if (this.submit) {
+      this.submit.hidden = !last;
+    }
+    this.thumbnails?.querySelectorAll<HTMLElement>('[data-scan-page]').forEach(button => {
+      const here = Number(button.dataset.scanPage) === this.current;
+      button.classList.toggle('pcs-thumb--current', here);
+      if (here) {
+        button.setAttribute('aria-current', 'page');
+      } else {
+        button.removeAttribute('aria-current');
+      }
+    });
+  }
+
+  /** The page an answer is on, which follows it if it is moved. */
+  pageOfField(key: string): number | undefined {
+    const row = this.form.querySelector(`[data-field="${key}"]`)?.closest<HTMLElement>('[data-page]');
+    return row ? Number(row.dataset.page) : undefined;
+  }
+
+  /** How many answers on each page still need checking, shown on its thumbnail. */
+  updateBadges(): void {
+    if (!this.thumbnails) {
+      return;
+    }
+    const counts = new Map<number, number>();
+    for (const field of this.data.fields) {
+      const ticked = this.form.querySelector<HTMLInputElement>(`input[name="checked"][value="${field.key}"]`)?.checked;
+      const page = this.pageOfField(field.key);
+      if (page !== undefined && NEEDS_CHECK.includes(field.outcome) && !ticked && !this.touched.has(field.key)) {
+        counts.set(page, (counts.get(page) ?? 0) + 1);
+      }
+    }
+    this.thumbnails.querySelectorAll<HTMLElement>('[data-scan-page]').forEach(button => {
+      const count = counts.get(Number(button.dataset.scanPage)) ?? 0;
+      const badge = button.querySelector<HTMLElement>('[data-thumb-badge]');
+      if (badge) {
+        badge.textContent = String(count);
+        badge.hidden = count === 0;
+      }
+      button.setAttribute('aria-label', `${button.dataset.label ?? ''}${count > 0 ? `, ${count} to check` : ''}`);
+    });
+  }
+}
+
+/** Keeps one answer and its place on the scan marked at a time, from either side. */
+class Linker {
+  private hovered: string | null = null;
+  private focused: string | null = null;
+
+  constructor(
+    private readonly form: HTMLFormElement,
+    private readonly data: ClientData,
+    private readonly viewer: ScanViewer,
+    private readonly pager: Pager
+  ) {}
+
+  private field(key: string): ScanField | undefined {
+    return this.data.fields.find(candidate => candidate.key === key);
+  }
+
+  private rowOf(key: string): HTMLElement | null {
+    return this.form.querySelector(`[data-field="${key}"]`)?.closest<HTMLElement>('[data-row]') ?? null;
+  }
+
+  private onPage(field: ScanField | undefined): field is ScanField {
+    return Boolean(field?.regions.some(region => region.page === this.pager.page));
+  }
+
+  /** `from` is the side the pointer is on: the answers scroll the scan, and the scan scrolls the answers. */
+  setHover(key: string | null, from: 'form' | 'scan' = 'form'): void {
+    if (key !== this.hovered) {
+      this.hovered = key;
+      this.render(from);
+    }
+  }
+
+  setFocus(key: string | null): void {
+    if (key !== this.focused) {
+      this.focused = key;
+      this.render('form');
+    }
+  }
+
+  /** Marks the hovered answer, else the focused one: the form group on the right and the regions on the scan. */
+  private render(from: 'form' | 'scan'): void {
+    const key = this.hovered ?? this.focused;
+    this.form.querySelectorAll('.pcs-row--active').forEach(row => row.classList.remove('pcs-row--active'));
+    const field = key ? this.field(key) : undefined;
+    this.viewer.setActive(key && this.onPage(field) ? key : null);
+    if (!key) {
+      return;
+    }
+    const row = this.rowOf(key);
+    if (row && !row.hasAttribute('data-off-page')) {
+      row.classList.add('pcs-row--active');
+    }
+    if (from === 'form' && this.onPage(field)) {
+      this.viewer.scrollToField(field);
+    }
+    if (from === 'scan' && row && !row.hasAttribute('data-off-page')) {
+      scrollWithin(document.querySelector<HTMLElement>('[data-form-pane]'), row);
+    }
+  }
+
+  /** The field whose region to show for a control: the one that names its answer exactly, else any that covers it. */
+  fieldForControl(target: HTMLInputElement): ScanField | undefined {
+    const path = target.name === 'checked' ? undefined : target.name && answerPathForName(target.name);
+    const fields =
+      target.name === 'checked'
+        ? this.data.fields.filter(field => field.key === target.value)
+        : path
+          ? fieldsForPath(this.data.fields, path)
+          : [];
+    const exact = fields.filter(field => path && field.answers.includes(path));
+    return [...exact, ...fields].find(candidate => candidate.regions.length > 0);
+  }
+
+  /** A click on a region: go to its answer's page and move to its first input. */
+  activate(key: string): void {
+    const field = this.field(key);
+    const page = this.pager.pageOfField(key);
+    if (!field) {
+      return;
+    }
+    if (page !== undefined && this.pager.paged && page !== this.pager.page) {
+      this.pager.show(page);
+    }
+    const input = inputsForField(this.form, field)[0];
+    if (input) {
+      scrollWithin(document.querySelector<HTMLElement>('[data-form-pane]'), input);
+      input.focus();
+    }
+  }
+}
+
+/** Scrolls a pane just enough to bring an element into view, without moving the page. */
+function scrollWithin(pane: HTMLElement | null, element: HTMLElement): void {
+  if (!pane) {
+    element.scrollIntoView?.({ block: 'nearest' });
+    return;
+  }
+  const inner = element.getBoundingClientRect();
+  const outer = pane.getBoundingClientRect();
+  if (inner.top < outer.top) {
+    pane.scrollTop -= outer.top - inner.top;
+  } else if (inner.bottom > outer.bottom) {
+    pane.scrollTop += inner.bottom - outer.bottom;
+  }
+}
+
+/** An error summary link goes to the page the answer is on, then to the answer. */
+function bindErrorSummary(form: HTMLFormElement, pager: Pager): void {
+  document.addEventListener('click', event => {
+    const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('.govuk-error-summary a[href^="#"]');
+    const target = link ? document.getElementById(link.getAttribute('href')!.slice(1)) : null;
+    if (!link || !target || !form.contains(target)) {
+      return;
+    }
+    event.preventDefault();
+    const page = target.closest<HTMLElement>('[data-page]')?.dataset.page;
+    if (page && pager.paged) {
+      pager.show(Number(page));
+    }
+    scrollWithin(document.querySelector<HTMLElement>('[data-form-pane]'), target);
+    target.focus();
+  });
+}
+
 export function initPaperClaimReview(): void {
   const data = readData();
   const form = document.getElementById('paper-claim-review-details') as HTMLFormElement | null;
@@ -528,10 +825,17 @@ export function initPaperClaimReview(): void {
     return;
   }
 
+  const touched = new Set<string>();
+  const viewer = new ScanViewer(viewerRoot, data, document.querySelector<HTMLElement>('[data-scan-thumbs]'));
+  const pager = new Pager(form, data, viewer, touched);
+  const linker = new Linker(form, data, viewer, pager);
+
   const refresh = (): void => {
     placeFrequencyStatuses(form);
     applyConditions(form);
     refreshGrounds(form, data);
+    pager.sync();
+    pager.updateBadges();
   };
   refresh();
   form.addEventListener('change', event => {
@@ -541,37 +845,32 @@ export function initPaperClaimReview(): void {
     refresh();
   });
   form.addEventListener('input', refresh);
-  bindChecked(form, data);
+  bindChecked(form, data, touched, () => pager.updateBadges());
   bindDailyCharge(form, data);
   bindRepeated(form, DEFENDANTS);
   bindRepeated(form, CLAIMANTS);
-
-  const viewer = new ScanViewer(viewerRoot, data);
+  bindErrorSummary(form, pager);
 
   form.addEventListener('focusin', event => {
-    const target = event.target as HTMLInputElement;
-    const path = target.name === 'checked' ? undefined : target.name && answerPathForName(target.name);
-    const fields =
-      target.name === 'checked'
-        ? data.fields.filter(field => field.key === target.value)
-        : path
-          ? fieldsForPath(data.fields, path)
-          : [];
-    const exact = fields.filter(field => path && field.answers.includes(path));
-    const field = [...exact, ...fields].find(candidate => candidate.regions.length > 0);
-    if (field) {
-      void viewer.highlight(field);
+    const field = linker.fieldForControl(event.target as HTMLInputElement);
+    linker.setFocus(field?.key ?? null);
+  });
+  form.addEventListener('focusout', event => {
+    if (!form.contains((event as FocusEvent).relatedTarget as Node | null)) {
+      linker.setFocus(null);
     }
   });
+  form.addEventListener('mouseover', event => {
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[data-row]');
+    const key = Array.from(row?.querySelectorAll<HTMLElement>('[data-field]') ?? [])
+      .map(node => node.dataset.field!)
+      .find(candidate => data.fields.find(field => field.key === candidate)?.regions.length);
+    linker.setHover(key ?? null);
+  });
+  form.addEventListener('mouseleave', () => linker.setHover(null));
 
-  viewer.setRegionClickHandler(fieldKey => {
-    const field = data.fields.find(candidate => candidate.key === fieldKey);
-    const input = field && inputsForField(form, field)[0];
-    if (input) {
-      input.scrollIntoView({ block: 'center' });
-      input.focus();
-    } else if (field) {
-      void viewer.highlight(field);
-    }
-  });
+  viewer.setRegionHandlers(
+    key => linker.activate(key),
+    key => linker.setHover(key)
+  );
 }
