@@ -91,7 +91,7 @@ export interface PaperClaimStatementOfTruth {
   dateSigned?: string;
 }
 
-/** One reason for possession as the N119 gives it, by the number the form gives the ground. */
+/** One reason for possession: by the value of the ground's option, or while the grounds are not known by the number the form gives it. */
 export interface PaperClaimGroundReason {
   ground?: string;
   reason: string;
@@ -149,6 +149,9 @@ export interface PaperClaimArrears {
 /** What the N119's particulars of claim say that the online claim asks in its own pages. Every part is optional. */
 export interface PaperClaimParticulars {
   groundReasons?: PaperClaimGroundReason[];
+  unassignedReasons?: string[];
+  /** Read only: the grounds N119 4.1 names. */
+  namedGrounds?: string[];
   arrearsRecovery?: PaperClaimInformation;
   notice?: PaperClaimNotice;
   defendantCircumstances?: PaperClaimInformation;

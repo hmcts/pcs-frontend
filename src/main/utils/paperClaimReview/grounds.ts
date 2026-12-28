@@ -1,4 +1,4 @@
-import type { ChosenGround } from './groundReasons';
+import { type ChosenGround, groundNumber } from './groundReasons';
 import type { GroundOption, PaperClaimReviewOptions, PaperClaimReviewRequest } from './types';
 
 export const OTHER_GROUND_MAX_LENGTH = 500;
@@ -48,15 +48,25 @@ export function groundsQuestionAnswered({
   );
 }
 
-/** The grounds to tick: the caseworker's, where they still apply, or those the scan unambiguously ticked. */
+/**
+ * The grounds to tick: the caseworker's, where they still apply, or those the scan ticked; and when the scan ticked none,
+ * those whose number the reasons name.
+ */
 export function groundsToTick(
   set: readonly GroundOption[],
   chosen: readonly string[],
-  chosenAlready: boolean
+  chosenAlready: boolean,
+  namedGrounds: readonly string[] = []
 ): string[] {
-  return chosenAlready
-    ? set.filter(ground => chosen.includes(ground.value)).map(ground => ground.value)
-    : set.filter(ground => ground.preselected).map(ground => ground.value);
+  if (chosenAlready) {
+    return set.filter(ground => chosen.includes(ground.value)).map(ground => ground.value);
+  }
+  const preselected = set.filter(ground => ground.preselected);
+  if (preselected.length > 0) {
+    return preselected.map(ground => ground.value);
+  }
+  const named = new Set(namedGrounds.map(number => number.toUpperCase()));
+  return set.filter(ground => named.has(groundNumber(ground.label) ?? '')).map(ground => ground.value);
 }
 
 export interface GroundGroup {
@@ -77,16 +87,22 @@ export function groupGrounds(set: readonly GroundOption[]): GroundGroup[] {
   return groups;
 }
 
-/** The grounds a request chooses, with their labels, in the order they were sent. */
-export function chosenGroundsOf(request: PaperClaimReviewRequest, options: PaperClaimReviewOptions): ChosenGround[] {
+/** The grounds a request is choosing from, or none while the set is not known. */
+export function groundSetOf(request: PaperClaimReviewRequest, options: PaperClaimReviewOptions): GroundOption[] {
   const wales = request.legislativeCountry === 'WALES';
-  const set =
+  return (
     groundsFor(options, {
       country: request.legislativeCountry ?? '',
       tenancyType: request.tenancy?.type ?? '',
       tenancyWalesType: wales ? (request.tenancy?.walesType ?? '') : '',
       claimantType: request.claimantType ?? '',
-    }) ?? [];
+    }) ?? []
+  );
+}
+
+/** The grounds a request chooses, with their labels, in the order they were sent. */
+export function chosenGroundsOf(request: PaperClaimReviewRequest, options: PaperClaimReviewOptions): ChosenGround[] {
+  const set = groundSetOf(request, options);
   return (request.grounds ?? []).map(value => ({
     value,
     label: set.find(ground => ground.value === value)?.label ?? value,

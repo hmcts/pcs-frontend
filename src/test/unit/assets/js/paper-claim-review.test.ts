@@ -4,6 +4,7 @@
 
 import {
   initPaperClaimReview as initReview,
+  moveLeftover,
   placeFrequencyStatuses,
   refreshGroundReasons,
   refreshGrounds,
@@ -360,16 +361,20 @@ describe('grounds and additional claimants', () => {
 });
 
 describe('refreshGroundReasons', () => {
-  const read = [
-    { ground: '8', reason: 'Owes rent.' },
-    { ground: '14', reason: 'Noise.' },
-  ];
-  const page = (): HTMLFormElement => {
+  const read = {
+    groundReasons: [
+      { ground: '8', reason: 'Owes rent.' },
+      { ground: '14', reason: 'Noise.' },
+    ],
+    unassignedReasons: ['The claimants rely on grounds 8 and 10.'],
+  };
+  const page = (keyed = false): HTMLFormElement => {
     document.body.innerHTML = `<form id="f">
       <input type="checkbox" name="grounds" id="g8" value="G8" checked><label for="g8">Serious rent arrears (ground 8)</label>
       <input type="checkbox" name="grounds" id="g10" value="G10"><label for="g10">Some rent arrears (ground 10)</label>
       <div data-ground-reasons></div>
       <p data-ground-reasons-hint>Tick</p>
+      <input type="hidden" name="particulars-reasonsKeyed" value="YES" data-reasons-keyed${keyed ? '' : ' disabled'}>
       <div data-ground-reason-leftover hidden><ul data-ground-reason-leftover-list></ul></div></form>`;
     return document.getElementById('f') as HTMLFormElement;
   };
@@ -377,30 +382,65 @@ describe('refreshGroundReasons', () => {
     Object.fromEntries(
       Array.from(form.querySelectorAll<HTMLTextAreaElement>('textarea')).map(area => [area.name, area.value])
     );
+  const leftovers = (form: HTMLFormElement): string[] =>
+    Array.from(form.querySelectorAll('[data-leftover-text]')).map(el => el.textContent ?? '');
 
-  it('adds a reason box for each ticked ground, filled from the form, and lists what has no ground', () => {
+  it('keys the reasons read from the form to the ticked grounds once, and lists the rest', () => {
     const form = page();
     refreshGroundReasons(form, read);
 
     expect(areas(form)).toEqual({ 'particulars-groundReasons-G8': 'Owes rent.' });
+    expect(form.querySelector<HTMLInputElement>('[data-reasons-keyed]')!.disabled).toBe(false);
     expect(form.querySelector('[data-ground-reasons-hint]')!.hasAttribute('hidden')).toBe(true);
     expect(form.querySelector('[data-ground-reason-leftover]')!.hasAttribute('hidden')).toBe(false);
-    expect(form.querySelector('[data-ground-reason-leftover-list]')!.textContent).toBe('Ground 14: Noise.');
+    expect(leftovers(form)).toEqual(['Ground 14: Noise.', 'The claimants rely on grounds 8 and 10.']);
   });
 
-  it('adds and removes boxes as grounds are ticked, keeping what the caseworker typed', () => {
+  it('does not key them again when another ground is ticked, which gets an empty box', () => {
     const form = page();
     refreshGroundReasons(form, read);
-    const typed = form.querySelector<HTMLTextAreaElement>('textarea')!;
-    typed.value = 'My words';
-    typed.dispatchEvent(new Event('input'));
+    form.querySelector<HTMLTextAreaElement>('textarea')!.value = 'My words';
 
     form.querySelector<HTMLInputElement>('#g10')!.checked = true;
     refreshGroundReasons(form, read);
+
     expect(areas(form)).toEqual({ 'particulars-groundReasons-G8': 'My words', 'particulars-groundReasons-G10': '' });
+    expect(leftovers(form)).toHaveLength(2);
+  });
+
+  it('moves the reason of a ground that is unticked to the leftovers, not to another ground', () => {
+    const form = page();
+    refreshGroundReasons(form, read);
+    form.querySelector<HTMLInputElement>('#g10')!.checked = true;
+    refreshGroundReasons(form, read);
 
     form.querySelector<HTMLInputElement>('#g8')!.checked = false;
     refreshGroundReasons(form, read);
-    expect(Object.keys(areas(form))).toEqual(['particulars-groundReasons-G10']);
+
+    expect(areas(form)).toEqual({ 'particulars-groundReasons-G10': '' });
+    expect(leftovers(form)).toContain('Ground 8: Owes rent.');
+  });
+
+  it('offers each leftover the chosen grounds, and adds it to the one picked', () => {
+    document.body.innerHTML = '';
+    const form = page();
+    refreshGroundReasons(form, read);
+    const select = form.querySelector<HTMLSelectElement>('[data-leftover-for]')!;
+    expect(Array.from(select.options).map(option => option.value)).toEqual(['', 'G8']);
+
+    select.value = 'G8';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    moveLeftover(form, select);
+
+    expect(areas(form)['particulars-groundReasons-G8']).toBe('Owes rent.\n\nNoise.');
+    expect(leftovers(form)).toEqual(['The claimants rely on grounds 8 and 10.']);
+  });
+
+  it('leaves the boxes the page was rendered with alone', () => {
+    const form = page(true);
+    form.querySelector('[data-ground-reasons]')!.innerHTML =
+      '<div data-reason-for="G8" data-reason-label="Serious rent arrears (ground 8)"><textarea name="particulars-groundReasons-G8">Typed</textarea></div>';
+    refreshGroundReasons(form, read);
+    expect(areas(form)).toEqual({ 'particulars-groundReasons-G8': 'Typed' });
   });
 });

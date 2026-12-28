@@ -1,7 +1,20 @@
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 
-import { GROUND_REASON_MAX_LENGTH, assignReasons } from '@utils/paperClaimReview/groundReasons';
-import { groundSetNameFor, groundsFor, groundsQuestionAnswered, groupGrounds } from '@utils/paperClaimReview/grounds';
+import {
+  GROUND_REASON_MAX_LENGTH,
+  type ReasonSource,
+  addedTo,
+  keyReasons,
+  reasonForNote,
+  withoutGroundPrefix,
+} from '@utils/paperClaimReview/groundReasons';
+import {
+  groundSetNameFor,
+  groundsFor,
+  groundsQuestionAnswered,
+  groundsToTick,
+  groupGrounds,
+} from '@utils/paperClaimReview/grounds';
 import {
   answerPathForName,
   claimantOptionsFor,
@@ -37,6 +50,8 @@ interface ClientData {
   groundSets: PaperClaimReviewStart['options']['groundSets'];
   groundSetFor: PaperClaimReviewStart['options']['groundSetFor'];
   groundReasons: PaperClaimGroundReason[];
+  unassignedReasons: string[];
+  namedGrounds: string[];
 }
 
 function readData(): ClientData | undefined {
@@ -487,7 +502,10 @@ function bindRepeated(form: HTMLFormElement, repeated: RepeatedGroup): void {
 const knownGrounds = new WeakMap<HTMLFormElement, Map<string, boolean>>();
 
 /** Shows the grounds that apply to the claim, keeping the caseworker's choices when the set changes. */
-export function refreshGrounds(form: HTMLFormElement, data: Pick<ClientData, 'groundSets' | 'groundSetFor'>): void {
+export function refreshGrounds(
+  form: HTMLFormElement,
+  data: Pick<ClientData, 'groundSets' | 'groundSetFor'> & { namedGrounds?: string[] }
+): void {
   const container = form.querySelector<HTMLElement>('[data-grounds]');
   const chosenMarker = form.querySelector<HTMLInputElement>('[data-grounds-chosen]');
   const hint = form.querySelector<HTMLElement>('[data-grounds-hint]');
@@ -514,8 +532,9 @@ export function refreshGrounds(form: HTMLFormElement, data: Pick<ClientData, 'gr
   if (!set) {
     container.replaceChildren();
   } else if (set.map(ground => ground.value).join('|') !== shown.join('|')) {
+    const initial = groundsToTick(set, [], false, data.namedGrounds);
     const ticked = set
-      .filter(ground => known.get(ground.value) ?? ground.preselected ?? false)
+      .filter(ground => known.get(ground.value) ?? initial.includes(ground.value))
       .map(ground => ground.value);
     container.replaceChildren(...groundGroupElements(set, ticked));
   }
@@ -538,14 +557,12 @@ export function refreshGrounds(form: HTMLFormElement, data: Pick<ClientData, 'gr
   }
 }
 
-function reasonElement(value: string, label: string, text: string, typed: boolean): HTMLElement {
+function reasonElement(value: string, label: string, text: string): HTMLElement {
   const id = `particulars-groundReasons-${value}`;
   const wrapper = document.createElement('div');
   wrapper.className = 'pcs-reason';
   wrapper.setAttribute('data-reason-for', value);
-  if (typed) {
-    wrapper.setAttribute('data-touched', '');
-  }
+  wrapper.setAttribute('data-reason-label', label);
   const group = document.createElement('div');
   group.className = 'govuk-form-group';
   const heading = document.createElement('label');
@@ -558,7 +575,6 @@ function reasonElement(value: string, label: string, text: string, typed: boolea
   area.name = id;
   area.rows = 5;
   area.value = text;
-  area.addEventListener('input', () => wrapper.setAttribute('data-touched', ''));
   const hint = document.createElement('div');
   hint.className = 'govuk-hint';
   hint.textContent = `You can enter up to ${GROUND_REASON_MAX_LENGTH} characters`;
@@ -567,57 +583,143 @@ function reasonElement(value: string, label: string, text: string, typed: boolea
   return wrapper;
 }
 
-/** Keeps one reason box for each ticked ground, filled from the reasons read from the form until the caseworker types. */
-export function refreshGroundReasons(form: HTMLFormElement, read: readonly PaperClaimGroundReason[]): void {
+function leftoverElement(index: number, text: string): HTMLElement {
+  const item = document.createElement('li');
+  item.className = 'pcs-leftover';
+  item.setAttribute('data-leftover', '');
+  const paragraph = document.createElement('p');
+  paragraph.className = 'govuk-body';
+  paragraph.setAttribute('data-leftover-text', '');
+  paragraph.textContent = text;
+  const hidden = document.createElement('input');
+  hidden.type = 'hidden';
+  hidden.name = `particulars-unassigned-${index}`;
+  hidden.value = text;
+  const group = document.createElement('div');
+  group.className = 'govuk-form-group';
+  const label = document.createElement('label');
+  label.className = 'govuk-label govuk-label--s';
+  label.htmlFor = `particulars-unassigned-${index}-for`;
+  label.textContent = 'What to do with this reason';
+  const select = document.createElement('select');
+  select.className = 'govuk-select';
+  select.id = `particulars-unassigned-${index}-for`;
+  select.name = `particulars-unassigned-${index}-for`;
+  select.setAttribute('data-leftover-for', '');
+  group.append(label, select);
+  item.append(paragraph, hidden, group);
+  return item;
+}
+
+function nextLeftoverIndex(list: HTMLElement): number {
+  const indexes = Array.from(list.querySelectorAll<HTMLInputElement>('input[type="hidden"]')).map(input =>
+    Number(/-(\d+)$/.exec(input.name)?.[1] ?? -1)
+  );
+  return Math.max(-1, ...indexes) + 1;
+}
+
+/** Offers each leftover reason the grounds chosen to add it to, keeping what was picked while it still applies. */
+function syncLeftoverChoices(list: HTMLElement, chosen: readonly { value: string; label: string }[]): void {
+  for (const select of Array.from(list.querySelectorAll<HTMLSelectElement>('[data-leftover-for]'))) {
+    const current = select.value;
+    const keep = document.createElement('option');
+    keep.value = '';
+    keep.textContent = 'Record it in the case note';
+    select.replaceChildren(
+      keep,
+      ...chosen.map(ground => {
+        const option = document.createElement('option');
+        option.value = ground.value;
+        option.textContent = `Add it to the reason for ${ground.label}`;
+        return option;
+      })
+    );
+    select.value = chosen.some(ground => ground.value === current) ? current : '';
+  }
+}
+
+/**
+ * Keeps one reason box for each ticked ground. The reasons read from the form are keyed to the grounds once, when the
+ * grounds first show; after that a ground ticked gets an empty box, and the reason in the box of a ground unticked moves
+ * to the reasons for the case note, never to another ground.
+ */
+export function refreshGroundReasons(form: HTMLFormElement, read: ReasonSource): void {
   const container = form.querySelector<HTMLElement>('[data-ground-reasons]');
   if (!container) {
     return;
   }
-  const chosen = Array.from(form.querySelectorAll<HTMLInputElement>('input[name="grounds"]'))
-    .filter(box => box.checked)
-    .map(box => ({
-      value: box.value,
-      label: form.querySelector(`label[for="${box.id}"]`)?.textContent?.trim() ?? box.value,
-    }));
-  const { byGround, leftover } = assignReasons(read, chosen);
+  const labelOf = (box: HTMLInputElement): string =>
+    form.querySelector(`label[for="${box.id}"]`)?.textContent?.trim() ?? box.value;
+  const all = Array.from(form.querySelectorAll<HTMLInputElement>('input[name="grounds"]'));
+  const set = all.map(box => ({ value: box.value, label: labelOf(box) }));
+  const chosen = all.filter(box => box.checked).map(box => ({ value: box.value, label: labelOf(box) }));
+  const marker = form.querySelector<HTMLInputElement>('[data-reasons-keyed]');
+  const list = form.querySelector<HTMLElement>('[data-ground-reason-leftover-list]');
+  const keyed = marker ? !marker.disabled : true;
 
-  const existing = new Map(
-    Array.from(container.querySelectorAll<HTMLElement>('[data-reason-for]')).map(el => [el.dataset.reasonFor ?? '', el])
-  );
-  const wanted = new Set(chosen.map(ground => ground.value));
-  existing.forEach((el, value) => {
-    if (!wanted.has(value)) {
-      el.remove();
+  if (!keyed && set.length > 0) {
+    const state = keyReasons(read, chosen, set);
+    container.replaceChildren(
+      ...chosen.map(ground => reasonElement(ground.value, ground.label, state.byGround[ground.value] ?? ''))
+    );
+    list?.replaceChildren(...state.leftover.map((text, index) => leftoverElement(index, text)));
+    if (marker) {
+      marker.disabled = false;
     }
-  });
-  for (const ground of chosen) {
-    const el = existing.get(ground.value);
-    if (!el) {
-      container.append(reasonElement(ground.value, ground.label, byGround[ground.value] ?? '', false));
-    } else if (!el.hasAttribute('data-touched')) {
-      const area = el.querySelector('textarea');
-      if (area && area.value !== (byGround[ground.value] ?? '')) {
-        area.value = byGround[ground.value] ?? '';
+  } else if (keyed) {
+    const wanted = new Set(chosen.map(ground => ground.value));
+    const existing = new Map<string, HTMLElement>();
+    for (const el of Array.from(container.querySelectorAll<HTMLElement>('[data-reason-for]'))) {
+      const value = el.dataset.reasonFor ?? '';
+      if (wanted.has(value)) {
+        existing.set(value, el);
+      } else {
+        const text = el.querySelector('textarea')?.value.trim() ?? '';
+        if (text && list) {
+          list.append(leftoverElement(nextLeftoverIndex(list), reasonForNote(el.dataset.reasonLabel ?? value, text)));
+        }
+        el.remove();
+      }
+    }
+    for (const ground of chosen) {
+      if (!existing.has(ground.value)) {
+        container.append(reasonElement(ground.value, ground.label, ''));
       }
     }
   }
 
+  if (list) {
+    syncLeftoverChoices(list, chosen);
+  }
   const hint = form.querySelector<HTMLElement>('[data-ground-reasons-hint]');
   if (hint) {
     hint.hidden = chosen.length > 0;
   }
   const box = form.querySelector<HTMLElement>('[data-ground-reason-leftover]');
-  const list = form.querySelector<HTMLElement>('[data-ground-reason-leftover-list]');
   if (box && list) {
-    box.hidden = leftover.length === 0;
-    list.replaceChildren(
-      ...leftover.map(reason => {
-        const item = document.createElement('li');
-        item.textContent = `${reason.ground ? `Ground ${reason.ground}: ` : 'Not for a ground: '}${reason.reason}`;
-        return item;
-      })
-    );
+    box.hidden = list.querySelectorAll('[data-leftover]').length === 0;
   }
+}
+
+/** Adds a leftover reason to the reason of the ground picked for it, and takes it off the list. */
+export function moveLeftover(form: HTMLFormElement, select: HTMLSelectElement): void {
+  const item = select.closest<HTMLElement>('[data-leftover]');
+  const text = item?.querySelector<HTMLElement>('[data-leftover-text]')?.textContent ?? '';
+  const area = select.value
+    ? form.querySelector<HTMLTextAreaElement>(`textarea[name="particulars-groundReasons-${select.value}"]`)
+    : null;
+  if (!item || !area) {
+    return;
+  }
+  area.value = addedTo(area.value, withoutGroundPrefix(text));
+  const box =
+    item.closest<HTMLElement>('[data-ground-reason-leftover]') ??
+    form.querySelector<HTMLElement>('[data-ground-reason-leftover]');
+  item.remove();
+  if (box) {
+    box.hidden = box.querySelectorAll('[data-leftover]').length === 0;
+  }
+  area.focus();
 }
 
 function groundGroupElements(set: readonly GroundOption[], ticked: readonly string[]): HTMLElement[] {
@@ -973,12 +1075,16 @@ export function initPaperClaimReview(): void {
     applyConditions(form);
     syncAgreements(form);
     refreshGrounds(form, data);
-    refreshGroundReasons(form, data.groundReasons ?? []);
+    refreshGroundReasons(form, { groundReasons: data.groundReasons, unassignedReasons: data.unassignedReasons });
     pager.sync();
     pager.updateBadges();
   };
   refresh();
   form.addEventListener('change', event => {
+    const target = event.target as HTMLElement;
+    if (target.matches('[data-leftover-for]')) {
+      moveLeftover(form, target as HTMLSelectElement);
+    }
     if ((event.target as HTMLInputElement).name === 'legislativeCountry') {
       repopulateClaimantTypes(form, data.claimantTypes);
     }

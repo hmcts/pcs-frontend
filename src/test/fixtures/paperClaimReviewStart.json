@@ -904,7 +904,8 @@
           "closingBalance": "1750.00",
           "scanPage": 18
         }
-      }
+      },
+      "namedGrounds": ["8"]
     }
   },
   "options": {

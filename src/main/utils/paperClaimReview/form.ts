@@ -21,7 +21,7 @@ import {
   statementOfTruthAnswers,
   statementOfTruthSummary,
 } from './feesAndTruth';
-import { OTHER_GROUND_MAX_LENGTH, chosenGroundsOf, groundSetNameFor, groundsFor } from './grounds';
+import { OTHER_GROUND_MAX_LENGTH, chosenGroundsOf, groundSetNameFor, groundSetOf, groundsFor } from './grounds';
 import { calculateDailyCharge, formatPounds, normaliseMoney } from './money';
 import {
   type ParticularsForm,
@@ -539,20 +539,19 @@ export function validateForm(
     issues
   );
 
+  const groundsRequest = {
+    legislativeCountry: country,
+    tenancy: { ...tenancy },
+    claimantType: form.claimantType,
+    grounds,
+  } as PaperClaimReviewRequest;
   const particulars = particularsAnswers(
     form,
     {
       options,
       country,
-      chosen: chosenGroundsOf(
-        {
-          legislativeCountry: country,
-          tenancy: { ...tenancy },
-          claimantType: form.claimantType,
-          grounds,
-        } as PaperClaimReviewRequest,
-        options
-      ),
+      chosen: chosenGroundsOf(groundsRequest, options),
+      set: groundSetOf(groundsRequest, options).map(({ value, label }) => ({ value, label })),
       read,
     },
     issues

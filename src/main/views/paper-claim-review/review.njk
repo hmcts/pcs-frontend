@@ -8,7 +8,7 @@
 {% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
 {% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
 {% from "macros/csrf.njk" import csrfProtection %}
-{% from "paper-claim-review/_macros.njk" import fieldStatus, addressInputs, yesNo, defendantGroup, claimantGroup, groundsList, reasonField, informationQuestion %}
+{% from "paper-claim-review/_macros.njk" import fieldStatus, addressInputs, yesNo, defendantGroup, claimantGroup, groundsList, reasonField, leftoverReason, informationQuestion %}
 {% from "govuk/components/date-input/macro.njk" import govukDateInput %}
 
 {% set pageHeading = "Check the claim against the scan" %}
@@ -414,11 +414,12 @@
               {% endfor %}
             </div>
             <p class="govuk-hint" data-ground-reasons-hint{% if groundReasons.length %} hidden{% endif %}>Tick the grounds above to give a reason for each.</p>
+            <input type="hidden" name="particulars-reasonsKeyed" value="YES" data-reasons-keyed{% if not reasonsKeyed %} disabled{% endif %}>
             <div class="govuk-inset-text" data-ground-reason-leftover{% if not unassignedReasons.length %} hidden{% endif %}>
               <p class="govuk-body govuk-!-font-weight-bold">Reasons that will be recorded in a case note</p>
               <ul class="govuk-list" data-ground-reason-leftover-list>
                 {% for reason in unassignedReasons %}
-                  <li>{{ ("Ground " ~ reason.ground ~ ": ") if reason.ground else "Not for a ground: " }}{{ reason.text }}</li>
+                  {{ leftoverReason(loop.index0, reason, chosenGrounds) }}
                 {% endfor %}
               </ul>
             </div>

@@ -1,7 +1,7 @@
 import { PAPER_CLAIM_ROUTE } from '../../constants/caseRoutes';
 
 import { type ClaimantForm, type FormAnswers, type YesNo, blankClaimant, blankDefendant } from './form';
-import { GROUND_REASON_MAX_LENGTH, assignReasons } from './groundReasons';
+import { GROUND_REASON_MAX_LENGTH, reasonState } from './groundReasons';
 import { groundSetNameFor, groundsFor, groundsQuestionAnswered, groundsToTick, groupGrounds } from './grounds';
 import { claimantOptionsFor, formatConfidence, isConfirmable, pathsRelated } from './linking';
 import { calculateDailyCharge } from './money';
@@ -186,7 +186,9 @@ export function reviewViewModel(
     claimantType: form.claimantType,
   };
   const groundSet = groundsFor(options, groundsQuestion);
-  const ticked = groundSet ? groundsToTick(groundSet, form.grounds, form.groundsChosen) : [];
+  const ticked = groundSet
+    ? groundsToTick(groundSet, form.grounds, form.groundsChosen, start.answers.particulars?.namedGrounds)
+    : [];
   let position = 0;
   const groundGroups = groupGrounds(groundSet ?? []).map(group => ({
     heading: group.heading,
@@ -202,12 +204,18 @@ export function reviewViewModel(
   const chosenGrounds = groundGroups.flatMap(group =>
     group.items.filter(item => item.checked).map(item => ({ value: item.value, label: item.text }))
   );
-  const reasons = assignReasons(start.answers.particulars?.groundReasons ?? [], chosenGrounds);
+  const reasons = groundSet
+    ? reasonState(
+        form,
+        start.answers.particulars ?? {},
+        chosenGrounds,
+        groundSet.map(({ value, label }) => ({ value, label }))
+      )
+    : { byGround: {}, leftover: [] };
   const groundReasons = chosenGrounds.map(ground => ({
     ...ground,
     id: `particulars-groundReasons-${ground.value}`,
-    text: form.groundReasons[ground.value] ?? reasons.byGround[ground.value] ?? '',
-    typed: form.groundReasons[ground.value] !== undefined,
+    text: reasons.byGround[ground.value] ?? '',
   }));
 
   return {
@@ -263,10 +271,9 @@ export function reviewViewModel(
     groundGroups,
     groundReasons,
     groundReasonMaxLength: GROUND_REASON_MAX_LENGTH,
-    unassignedReasons: reasons.leftover.map(reason => ({
-      ground: reason.ground,
-      text: reason.reason,
-    })),
+    unassignedReasons: reasons.leftover,
+    reasonsKeyed: Boolean(groundSet),
+    chosenGrounds,
     noticeServedItems: yesNoItems(form.noticeServed),
     noticeTypeItems: radios(options.noticeTypes ?? [], form.noticeType),
     noticeMethodItems: select(options.noticeServiceMethods ?? [], form.noticeServiceMethod),
@@ -301,6 +308,8 @@ export function reviewViewModel(
       groundSets: options.groundSets,
       groundSetFor: options.groundSetFor,
       groundReasons: start.answers.particulars?.groundReasons ?? [],
+      unassignedReasons: start.answers.particulars?.unassignedReasons ?? [],
+      namedGrounds: start.answers.particulars?.namedGrounds ?? [],
     },
   };
 }

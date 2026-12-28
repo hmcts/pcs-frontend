@@ -67,3 +67,20 @@ describe('groupGrounds', () => {
     ]);
   });
 });
+
+describe('groundsToTick with the grounds the reasons name', () => {
+  const named = [
+    { value: 'A', label: 'Rent arrears (ground 8)', group: 'g' },
+    { value: 'B', label: 'Some arrears (ground 10)', group: 'g' },
+    { value: 'C', label: 'Breach (ground 12)', group: 'g', preselected: false },
+  ];
+
+  it('ticks the grounds the scan ticked, and only when it ticked none the ones the reasons name', () => {
+    expect(groundsToTick(named, [], false, ['8', '10'])).toEqual(['A', 'B']);
+    expect(groundsToTick([{ ...named[2], preselected: true }, named[0]], [], false, ['8'])).toEqual(['C']);
+  });
+
+  it('leaves the caseworker choice alone once made', () => {
+    expect(groundsToTick(named, ['C'], true, ['8'])).toEqual(['C']);
+  });
+});

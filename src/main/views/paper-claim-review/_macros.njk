@@ -210,7 +210,7 @@
   markup, so the character count works on both.
 #}
 {% macro reasonField(reason, maxLength, errors) %}
-  <div class="pcs-reason" data-reason-for="{{ reason.value }}"{% if reason.typed %} data-touched{% endif %}>
+  <div class="pcs-reason" data-reason-for="{{ reason.value }}" data-reason-label="{{ reason.label }}">
     {{ govukCharacterCount({
       id: reason.id, name: reason.id, value: reason.text,
       maxlength: maxLength, rows: 5,
@@ -218,6 +218,26 @@
       errorMessage: errors[reason.id]
     }) }}
   </div>
+{% endmacro %}
+
+{#
+  A reason that is for none of the chosen grounds, with the choice to keep it for the case note or to add it to the
+  reason of one of the chosen grounds. Without JavaScript the choice is applied when the form is posted.
+#}
+{% macro leftoverReason(index, text, chosenGrounds) %}
+  <li class="pcs-leftover" data-leftover>
+    <p class="govuk-body" data-leftover-text>{{ text }}</p>
+    <input type="hidden" name="particulars-unassigned-{{ index }}" value="{{ text }}">
+    <div class="govuk-form-group">
+      <label class="govuk-label govuk-label--s" for="particulars-unassigned-{{ index }}-for">What to do with this reason</label>
+      <select class="govuk-select" id="particulars-unassigned-{{ index }}-for" name="particulars-unassigned-{{ index }}-for" data-leftover-for>
+        <option value="">Record it in the case note</option>
+        {% for ground in chosenGrounds %}
+          <option value="{{ ground.value }}">Add it to the reason for {{ ground.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </li>
 {% endmacro %}
 
 {#

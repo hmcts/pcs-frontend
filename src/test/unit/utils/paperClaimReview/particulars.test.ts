@@ -13,10 +13,15 @@ import type { PaperClaimReviewRequest, PaperClaimReviewStart } from '@utils/pape
 const fixture = start as unknown as PaperClaimReviewStart;
 const options = fixture.options;
 const chosen = [{ value: 'ASSURED_GROUND_8', label: 'Serious rent arrears (ground 8)' }];
+const groundSet = [
+  ...chosen,
+  { value: 'ASSURED_GROUND_10', label: 'Some rent arrears (ground 10)' },
+  { value: 'OTHER', label: 'Other' },
+];
 
 const run = (form: ParticularsForm, country: string | null = 'ENGLAND', read?: PaperClaimReviewRequest) => {
   const issues: { id: string; message: string }[] = [];
-  const result = particularsAnswers(form, { options, country, chosen, read }, issues);
+  const result = particularsAnswers(form, { options, country, chosen, set: groundSet, read }, issues);
   return { result, issues };
 };
 const blank = (): ParticularsForm => particularsFromAnswers({});
@@ -33,9 +38,9 @@ describe('particularsAnswers', () => {
     const { result, issues } = run(filled(), 'ENGLAND', fixture.answers as unknown as PaperClaimReviewRequest);
     expect(issues).toEqual([]);
     expect(result?.groundReasons).toEqual([
-      { ground: '8', reason: 'The tenant owes more than two months rent.' },
-      { reason: 'The tenant has also let the garden fall into disrepair.' },
+      { ground: 'ASSURED_GROUND_8', reason: 'The tenant owes more than two months rent.' },
     ]);
+    expect(result?.unassignedReasons).toEqual(['The tenant has also let the garden fall into disrepair.']);
     expect(result?.notice).toEqual({ served: true, type: 'NOTICE_SEEKING_POSSESSION', dateServed: '2026-09-03' });
     expect(result?.arrears?.schedule?.entries).toBe(2);
   });
@@ -78,7 +83,7 @@ describe('particularsAnswers', () => {
   });
 
   it('limits a reason for a ground to 500 characters', () => {
-    const form = { ...blank(), groundReasons: { ASSURED_GROUND_8: 'x'.repeat(501) } };
+    const form = { ...blank(), reasonsKeyed: true, groundReasons: { ASSURED_GROUND_8: 'x'.repeat(501) } };
     expect(messageFor(run(form).issues, 'particulars-groundReasons-ASSURED_GROUND_8')).toContain(
       '500 characters or fewer'
     );
@@ -128,6 +133,71 @@ describe('particularsAnswers', () => {
   });
 });
 
+describe('the reasons for possession', () => {
+  const keyed = (change: Partial<ParticularsForm>): ParticularsForm => ({ ...blank(), reasonsKeyed: true, ...change });
+
+  it('sends one reason for each chosen ground that has one, keyed by its value, and the leftovers kept', () => {
+    const { result, issues } = run(
+      keyed({
+        groundReasons: { ASSURED_GROUND_8: 'Owes rent.', ASSURED_GROUND_10: 'Left over.' },
+        unassignedReasons: [
+          { text: 'Keep me.', for: '' },
+          { text: 'Ground 14: Noise.', for: 'ASSURED_GROUND_8' },
+        ],
+      })
+    );
+    expect(issues).toEqual([]);
+    expect(result).toEqual({
+      groundReasons: [{ ground: 'ASSURED_GROUND_8', reason: 'Owes rent.\n\nNoise.' }],
+      unassignedReasons: ['Ground 10: Left over.', 'Keep me.'],
+    });
+  });
+
+  it('moves the reason in the box of a ground that is not chosen to the case note, not to another ground', () => {
+    const { result } = run(keyed({ groundReasons: { ASSURED_GROUND_10: 'Some arrears.' } }));
+    expect(result?.groundReasons).toBeUndefined();
+    expect(result?.unassignedReasons).toEqual(['Ground 10: Some arrears.']);
+  });
+
+  it('refuses two grounds that share a number when their reasons together are over 500 characters', () => {
+    const one = { value: 'RENT', label: 'Rent arrears (ground 1)' };
+    const two = { value: 'BREACH', label: 'Breach of the tenancy (ground 1)' };
+    const issues: { id: string; message: string }[] = [];
+    particularsAnswers(
+      keyed({ groundReasons: { RENT: 'x'.repeat(300), BREACH: 'y'.repeat(300) } }),
+      { options, country: 'ENGLAND', chosen: [one, two], set: [one, two] },
+      issues
+    );
+    expect(issues.map(issue => issue.message)).toEqual([
+      'The reasons for the grounds Rent arrears (ground 1) and Breach of the tenancy (ground 1) together must be 500 characters or fewer.',
+    ]);
+  });
+
+  it('sends an emptied part as an empty list when the scan had it', () => {
+    const read = {
+      particulars: { groundReasons: [{ ground: 'ASSURED_GROUND_8', reason: 'x' }] },
+    } as PaperClaimReviewRequest;
+    const { result } = run(keyed({ groundReasons: { ASSURED_GROUND_8: '' } }), 'ENGLAND', read);
+    expect(result?.groundReasons).toEqual([]);
+  });
+});
+
+describe('the leftover reasons posted', () => {
+  it('reads the leftover reasons in order, with where each was moved to', () => {
+    const form = particularsFromBody({
+      'particulars-reasonsKeyed': 'YES',
+      'particulars-unassigned-1': 'Second.',
+      'particulars-unassigned-0': 'First.',
+      'particulars-unassigned-0-for': 'GROUND_8',
+    });
+    expect(form.reasonsKeyed).toBe(true);
+    expect(form.unassignedReasons).toEqual([
+      { text: 'First.', for: 'GROUND_8' },
+      { text: 'Second.', for: '' },
+    ]);
+  });
+});
+
 describe('particularsFromBody', () => {
   it('reads the reasons by the value of the ground', () => {
     const form = particularsFromBody({ 'particulars-groundReasons-ASSURED_GROUND_8': 'Owes rent.\r\n' });
@@ -139,15 +209,19 @@ describe('case note lines', () => {
   const request = (particulars: PaperClaimReviewRequest['particulars']): PaperClaimReviewRequest =>
     ({ particulars }) as PaperClaimReviewRequest;
 
-  it('keeps the reasons that are for no chosen ground', () => {
+  it('keeps the reasons that are for none of the chosen grounds, and the unassigned ones', () => {
     const lines = particularsNoteLines(
       request({
-        groundReasons: [{ ground: '8', reason: 'Owes.' }, { ground: '14', reason: 'Noise.' }, { reason: 'General.' }],
+        groundReasons: [
+          { ground: 'ASSURED_GROUND_8', reason: 'Owes.' },
+          { ground: 'ASSURED_GROUND_14', reason: 'Noise.' },
+        ],
+        unassignedReasons: ['General.'],
       }),
       chosen
     ).map(line => line.line);
     expect(lines).toEqual([
-      'N119 4.1, reason for ground 14, which was not chosen: Noise.',
+      'N119 4.1, reason for ground ASSURED_GROUND_14, which was not chosen: Noise.',
       'N119 4.1, reason not for a ground: General.',
     ]);
   });

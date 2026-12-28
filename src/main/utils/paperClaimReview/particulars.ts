@@ -2,8 +2,14 @@ import escapeHtml from 'escape-html';
 import { DateTime } from 'luxon';
 
 import { blankAddress, checkedAddress, isBlankAddress } from './addresses';
-import { bodyText, normaliseText } from './bodyText';
-import { type ChosenGround, GROUND_REASON_MAX_LENGTH, assignReasons, reasonsToSend } from './groundReasons';
+import { bodyText } from './bodyText';
+import {
+  type ChosenGround,
+  GROUND_REASON_MAX_LENGTH,
+  type LeftoverReason,
+  groundsSharingANumber,
+  reasonState,
+} from './groundReasons';
 import { formatPounds, normaliseMoney } from './money';
 import type {
   Choice,
@@ -36,8 +42,12 @@ export interface DateParts {
 
 /** What is in the controls for the N119's particulars of claim. */
 export interface ParticularsForm {
-  /** The reason typed for each chosen ground, by the ground's value; a ground not in here has not been typed for. */
+  /** The reason in the box of each ground, by the ground's value. */
   groundReasons: Record<string, string>;
+  /** Whether the reasons were keyed to the grounds on the page already, so that the boxes are what counts. */
+  reasonsKeyed: boolean;
+  /** The reasons listed as not for a chosen ground, each with the ground the caseworker chose to move it to. */
+  unassignedReasons: LeftoverReason[];
   arrearsRecoveryProvided: Choice;
   arrearsRecoveryDetails: string;
   defendantCircumstancesProvided: Choice;
@@ -101,6 +111,8 @@ export function particularsFromAnswers(read: Partial<PaperClaimReviewRequest>): 
   const alternatives = p.alternatives;
   return {
     groundReasons: {},
+    reasonsKeyed: false,
+    unassignedReasons: [],
     arrearsRecoveryProvided: choiceFrom(p.arrearsRecovery?.provided),
     arrearsRecoveryDetails: p.arrearsRecovery?.details ?? '',
     defendantCircumstancesProvided: choiceFrom(p.defendantCircumstances?.provided),
@@ -132,15 +144,24 @@ export function particularsFromAnswers(read: Partial<PaperClaimReviewRequest>): 
 
 export function particularsFromBody(body: Body): ParticularsForm {
   const reasons: Record<string, string> = {};
+  const unassigned: { index: number; reason: LeftoverReason }[] = [];
   for (const name of Object.keys(body ?? {})) {
-    const match = /^particulars-groundReasons-(.+)$/.exec(name);
-    if (match) {
-      const value = body?.[name];
-      reasons[match[1]] = typeof value === 'string' ? normaliseText(value) : '';
+    const reason = /^particulars-groundReasons-(.+)$/.exec(name);
+    if (reason) {
+      reasons[reason[1]] = text(body, name);
+    }
+    const leftover = /^particulars-unassigned-(\d+)$/.exec(name);
+    if (leftover) {
+      unassigned.push({
+        index: Number(leftover[1]),
+        reason: { text: text(body, name), for: text(body, `${name}-for`) },
+      });
     }
   }
   return {
     groundReasons: reasons,
+    reasonsKeyed: text(body, 'particulars-reasonsKeyed') === 'YES',
+    unassignedReasons: unassigned.sort((a, b) => a.index - b.index).map(entry => entry.reason),
     arrearsRecoveryProvided: choiceOf(body, 'particulars-arrearsRecovery-provided'),
     arrearsRecoveryDetails: text(body, 'particulars-arrearsRecovery-details'),
     defendantCircumstancesProvided: choiceOf(body, 'particulars-defendantCircumstances-provided'),
@@ -477,6 +498,8 @@ export interface ParticularsContext {
   country: string | null;
   /** The grounds chosen, in the order of the set, with their labels. */
   chosen: ChosenGround[];
+  /** Every ground of the set the claim chooses from, with its label; empty while the set is not known. */
+  set: ChosenGround[];
   /** The answers as pcs-api gave them, for what the form does not show: the reasons not for a chosen ground, the schedule. */
   read?: PaperClaimReviewRequest;
 }
@@ -487,27 +510,38 @@ export function particularsAnswers(
   context: ParticularsContext,
   issues: ValidationIssue[]
 ): PaperClaimParticulars | undefined {
-  const { options, country, chosen, read } = context;
+  const { options, country, chosen, set, read } = context;
   const wales = country === 'WALES';
   const result: PaperClaimParticulars = {};
 
-  const readReasons = read?.particulars?.groundReasons;
-  const { byGround, leftover } = assignReasons(readReasons ?? [], chosen);
-  const typed = chosen.map(ground => ({
-    ...ground,
-    text: form.groundReasons[ground.value] ?? byGround[ground.value] ?? '',
-  }));
-  for (const ground of typed) {
-    if (ground.text.length > GROUND_REASON_MAX_LENGTH) {
+  const state = reasonState(form, read?.particulars ?? {}, chosen, set);
+  for (const ground of chosen) {
+    if ((state.byGround[ground.value] ?? '').length > GROUND_REASON_MAX_LENGTH) {
       issues.push({
         id: `particulars-groundReasons-${ground.value}`,
         message: `The reason for the ground ${ground.label} must be ${GROUND_REASON_MAX_LENGTH} characters or fewer.`,
       });
     }
   }
-  const reasons = reasonsToSend(typed, leftover);
-  if (reasons.length > 0 || readReasons !== undefined) {
+  for (const grounds of groundsSharingANumber(chosen)) {
+    const texts = grounds.map(ground => state.byGround[ground.value] ?? '').filter(Boolean);
+    const withinLimit = texts.every(reason => reason.length <= GROUND_REASON_MAX_LENGTH);
+    if (texts.length > 1 && withinLimit && texts.join('\n\n').length > GROUND_REASON_MAX_LENGTH) {
+      const labels = grounds.map(ground => ground.label);
+      issues.push({
+        id: `particulars-groundReasons-${grounds[0].value}`,
+        message: `The reasons for the grounds ${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]} together must be ${GROUND_REASON_MAX_LENGTH} characters or fewer.`,
+      });
+    }
+  }
+  const reasons = chosen
+    .filter(ground => (state.byGround[ground.value] ?? '').trim())
+    .map(ground => ({ ground: ground.value, reason: state.byGround[ground.value].trim() }));
+  if (reasons.length > 0 || read?.particulars?.groundReasons !== undefined) {
     result.groundReasons = reasons;
+  }
+  if (state.leftover.length > 0 || read?.particulars?.unassignedReasons !== undefined) {
+    result.unassignedReasons = state.leftover;
   }
 
   const recoveryAnswer = recovery(form, issues);
@@ -599,14 +633,10 @@ export function particularsSummary(
     }
   };
 
-  const { byGround } = assignReasons(p.groundReasons ?? [], chosen);
-  for (const ground of chosen) {
-    if (byGround[ground.value]) {
-      row(
-        `Reason for ${ground.label}`,
-        paragraphs(byGround[ground.value]),
-        `particulars-groundReasons-${ground.value}`
-      );
+  for (const entry of p.groundReasons ?? []) {
+    const ground = chosen.find(candidate => candidate.value === entry.ground);
+    if (ground && entry.reason) {
+      row(`Reason for ${ground.label}`, paragraphs(entry.reason), `particulars-groundReasons-${ground.value}`);
     }
   }
   information('Steps taken to recover the arrears', p.arrearsRecovery, 'particulars-arrearsRecovery');
@@ -741,14 +771,13 @@ export function particularsNoteLines(
   };
 
   const reasonsAnchor = 'particulars-groundReasons';
-  const { leftover } = assignReasons(p.groundReasons ?? [], chosen);
-  for (const reason of leftover) {
-    add(
-      reasonsAnchor,
-      reason.ground
-        ? `N119 4.1, reason for ground ${reason.ground}, which was not chosen: ${reason.reason}`
-        : `N119 4.1, reason not for a ground: ${reason.reason}`
-    );
+  for (const entry of p.groundReasons ?? []) {
+    if (entry.ground && !chosen.some(ground => ground.value === entry.ground)) {
+      add(reasonsAnchor, `N119 4.1, reason for ground ${entry.ground}, which was not chosen: ${entry.reason}`);
+    }
+  }
+  for (const reason of p.unassignedReasons ?? []) {
+    add(reasonsAnchor, `N119 4.1, reason not for a ground: ${reason}`);
   }
 
   if (p.arrearsRecovery?.provided && p.arrearsRecovery.details && !request.arrearsTotal) {

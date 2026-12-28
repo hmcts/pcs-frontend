@@ -380,3 +380,93 @@ describe('what was read, on the review page', () => {
     expect(doc.querySelector('[data-schedule]')!.textContent).toContain('£1,750.00');
   });
 });
+
+describe('the reasons for possession once the grounds are known', () => {
+  const choose = (form: ReturnType<typeof formFromAnswers>): void => {
+    form.claimantType = 'PRIVATE_LANDLORD';
+    form.groundsChosen = true;
+    form.grounds = ['ASSURED_GROUND_8', 'ASSURED_GROUND_10'];
+  };
+
+  it('offers each reason that is for no chosen ground the chosen grounds, or the case note', () => {
+    const doc = render(choose);
+    const select = doc.querySelector<HTMLSelectElement>('[data-leftover-for]')!;
+
+    expect(Array.from(select.options).map(option => option.value)).toEqual([
+      '',
+      'ASSURED_GROUND_8',
+      'ASSURED_GROUND_10',
+    ]);
+    expect(doc.querySelector('[data-leftover-text]')!.textContent).toBe(
+      'The tenant has also let the garden fall into disrepair.'
+    );
+    expect(doc.querySelector<HTMLInputElement>('[data-reasons-keyed]')!.disabled).toBe(false);
+  });
+
+  it('shows no reason boxes and does not key the reasons while the grounds are not known', () => {
+    const doc = render();
+
+    expect(doc.querySelector('[data-ground-reasons] textarea')).toBeNull();
+    expect(doc.querySelector<HTMLInputElement>('[data-reasons-keyed]')!.disabled).toBe(true);
+  });
+
+  it('shows the reasons of answers already keyed by ground, from either shape', () => {
+    const keyed = {
+      ...fixture,
+      answers: {
+        ...fixture.answers,
+        particulars: {
+          ...fixture.answers.particulars,
+          groundReasons: [{ ground: 'ASSURED_GROUND_10', reason: 'Some arrears.' }],
+          unassignedReasons: ['Kept.'],
+        },
+      },
+    } as unknown as PaperClaimReviewStart;
+    const form = formFromAnswers(keyed.answers);
+    choose(form);
+    const html = env.renderString(source, {
+      ...reviewViewModel(keyed, form, []),
+      formAction: '/review',
+      cancelUrl: '/cancel',
+      validationErrors: {},
+    });
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+
+    expect(doc.querySelector<HTMLTextAreaElement>('[name="particulars-groundReasons-ASSURED_GROUND_10"]')!.value).toBe(
+      'Some arrears.'
+    );
+    expect(doc.querySelector<HTMLTextAreaElement>('[name="particulars-groundReasons-ASSURED_GROUND_8"]')!.value).toBe(
+      ''
+    );
+    expect(doc.querySelector('[data-leftover-text]')!.textContent).toBe('Kept.');
+  });
+
+  it('ticks the grounds the reasons name when the scan ticked none, once the set shows', () => {
+    const named = {
+      ...fixture,
+      options: {
+        ...fixture.options,
+        groundSets: {
+          ...fixture.options.groundSets,
+          ASSURED_PRIVATE_LANDLORD: fixture.options.groundSets.ASSURED_PRIVATE_LANDLORD.map(ground => ({
+            ...ground,
+            preselected: false,
+          })),
+        },
+      },
+    } as unknown as PaperClaimReviewStart;
+    const form = formFromAnswers(named.answers);
+    form.claimantType = 'PRIVATE_LANDLORD';
+    const html = env.renderString(source, {
+      ...reviewViewModel(named, form, []),
+      formAction: '/review',
+      cancelUrl: '/cancel',
+      validationErrors: {},
+    });
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+
+    expect(
+      Array.from(doc.querySelectorAll<HTMLInputElement>('input[name="grounds"]:checked')).map(box => box.value)
+    ).toEqual(['ASSURED_GROUND_8']);
+  });
+});

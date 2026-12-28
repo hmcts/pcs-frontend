@@ -16,6 +16,7 @@ export interface ReadView {
 }
 
 const MONEY_FIELDS = ['TOTAL_AMOUNT', 'LEGAL_COSTS', 'RENT_AMOUNT', 'DAILY_RENT', 'TOTAL_ARREARS'];
+const NAME_FIELDS = ['CLAIMANT_NAME', 'DEFENDANT_NAMES'];
 const SCHEDULE_HEAD = ['Date', 'Description', 'Due', 'Paid', 'Balance'];
 
 const date = (iso: string): string => {
@@ -48,6 +49,25 @@ function formatLine(field: ScanField, line: string): string {
   return isoDatesAsWritten(text);
 }
 
+/** The people on a line of names: the parts of a name are tab separated and are joined with a space. */
+function personsOf(line: string): string[] {
+  const parts = line
+    .split('\t')
+    .map(part => part.trim())
+    .filter(Boolean);
+  if (parts.length > 2 && parts.length % 2 === 0) {
+    return parts.reduce<string[]>((people, part, index) => {
+      if (index % 2 === 0) {
+        people.push(part);
+      } else {
+        people[people.length - 1] += ` ${part}`;
+      }
+      return people;
+    }, []);
+  }
+  return [parts.join(' ')];
+}
+
 /** What was read for a field, as lines of text, or as a table for a field whose text is one. */
 export function readView(field: ScanField): ReadView {
   if (!field.text) {
@@ -66,6 +86,9 @@ export function readView(field: ScanField): ReadView {
       lines: [],
       table: { summary: `Show the ${rows.length} row${rows.length === 1 ? '' : 's'} read`, head: SCHEDULE_HEAD, rows },
     };
+  }
+  if (NAME_FIELDS.includes(field.key)) {
+    return { lines: lines.flatMap(personsOf), table: null };
   }
   return { lines: lines.map(line => formatLine(field, line)), table: null };
 }

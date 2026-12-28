@@ -35,6 +35,18 @@ describe('readView', () => {
     ]);
   });
 
+  it('joins the parts of a name with a space and puts each person on a line', () => {
+    expect(readView(field('CLAIMANT_NAME', 'Harriet\tQuillfeather\nOswin\tQuillfeather')).lines).toEqual([
+      'Harriet Quillfeather',
+      'Oswin Quillfeather',
+    ]);
+    expect(readView(field('DEFENDANT_NAMES', 'Jasper\tMockridge\tLena\tTestbury')).lines).toEqual([
+      'Jasper Mockridge',
+      'Lena Testbury',
+    ]);
+    expect(readView(field('CLAIMANT_NAME', 'Priya Raman and Dev Raman')).lines).toEqual(['Priya Raman and Dev Raman']);
+  });
+
   it('shows nothing for a field with no text', () => {
     expect(readView(field('NOTICE', ''))).toEqual({ lines: [], table: null });
   });
