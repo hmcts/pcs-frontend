@@ -80,16 +80,37 @@ export function planPages(
  * How many answers on each page the caseworker still needs to check: low confidence, unreadable or not on the form.
  * An answer counts on each page it was read from, or, if it was not read, on the first page of its row.
  */
+/** How the court fee is paid as far as the form knows: the branch chosen or read, and the payment method. */
+export interface FeesChoice {
+  branch?: string;
+  paymentMethod?: string;
+}
+
+/**
+ * Whether a field is for a branch of the court fee question that does not apply: once the question has an answer, what
+ * is missing from the other branch needs no checking, and the fee account is only for paying by PBA.
+ */
+export function isOtherFeeBranch(field: Pick<ScanField, 'key' | 'outcome'>, fees: FeesChoice): boolean {
+  if (field.outcome !== 'MISSING' || !fees.branch) {
+    return false;
+  }
+  if (fees.branch === 'NOT_INCLUDED') {
+    return field.key === 'FEE_PAYMENT_METHOD' || field.key === 'FEE_ACCOUNT';
+  }
+  return field.key === 'FEE_NOT_INCLUDED' || (field.key === 'FEE_ACCOUNT' && fees.paymentMethod !== 'PBA');
+}
+
 export function toCheckByPage(
   fields: readonly ScanField[],
   plan: PagePlan,
   checked: readonly string[],
   rentFrequency: string,
+  fees: FeesChoice = {},
   rows: readonly FormRow[] = ROWS
 ): Record<number, number> {
   const counts: Record<number, number> = {};
   for (const field of fields) {
-    if (NEEDS_CHECK.includes(field.outcome) && !checked.includes(field.key)) {
+    if (NEEDS_CHECK.includes(field.outcome) && !checked.includes(field.key) && !isOtherFeeBranch(field, fees)) {
       const read = [...new Set(field.regions.map(region => region.page))];
       const where = read.length > 0 ? read : plan.rowPages[rowOfField(field, rentFrequency, rows)].slice(0, 1);
       for (const page of where) {

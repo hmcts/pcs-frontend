@@ -1,4 +1,12 @@
-import { pageLabels, planPages, rowOfField, startPage, toCheckByPage } from '@utils/paperClaimReview/pages';
+import {
+  type FeesChoice,
+  isOtherFeeBranch,
+  pageLabels,
+  planPages,
+  rowOfField,
+  startPage,
+  toCheckByPage,
+} from '@utils/paperClaimReview/pages';
 import { ROWS, rowForControlId } from '@utils/paperClaimReview/rows';
 import type { ScanField, ScanPage } from '@utils/paperClaimReview/types';
 
@@ -196,6 +204,57 @@ describe('toCheckByPage', () => {
     const plan = planPages(fields, [page(1, 'N5'), page(3, 'N5')], 'MONTHLY');
 
     expect(toCheckByPage(fields, plan, [], 'MONTHLY')).toEqual({ 1: 1, 3: 3 });
+  });
+});
+
+describe('the court fee fields that need checking', () => {
+  const fees = [
+    field('FEE_NOT_INCLUDED', ['fees.notIncludedReason'], 6, 'MISSING'),
+    field('FEE_PAYMENT_METHOD', ['fees.paymentMethod'], 6, 'EXTRACTED'),
+    field('FEE_ACCOUNT', ['fees.accountNumber', 'fees.reference'], 6, 'MISSING'),
+  ];
+  const plan = planPages(fees, [page(6, 'N5')], 'MONTHLY');
+  const counts = (choice: FeesChoice, checked: string[] = []): Record<number, number> =>
+    toCheckByPage(fees, plan, checked, 'MONTHLY', choice);
+
+  it('counts every missing field while the question has no answer', () => {
+    expect(counts({})).toEqual({ 6: 2 });
+  });
+
+  it('counts none of the other branch, or the fee account when it is not paid by PBA, once paid another way', () => {
+    expect(counts({ branch: 'PAID', paymentMethod: 'CARD' })).toEqual({});
+  });
+
+  it('counts the fee account, which is missing, when paying by PBA', () => {
+    expect(counts({ branch: 'PAID', paymentMethod: 'PBA' })).toEqual({ 6: 1 });
+  });
+
+  it('counts none of the payment fields once a reason payment is not included has been given', () => {
+    expect(counts({ branch: 'NOT_INCLUDED' })).toEqual({ 6: 1 });
+    expect(
+      toCheckByPage(
+        [field('FEE_NOT_INCLUDED', ['fees.notIncludedReason'], 6, 'LOW_CONFIDENCE'), ...fees.slice(1)],
+        plan,
+        [],
+        'MONTHLY',
+        { branch: 'NOT_INCLUDED' }
+      )
+    ).toEqual({ 6: 1 });
+  });
+
+  it('still counts a field that was read with low confidence, in either branch', () => {
+    const unsure = [field('FEE_PAYMENT_METHOD', ['fees.paymentMethod'], 6, 'LOW_CONFIDENCE'), fees[0], fees[2]];
+    expect(toCheckByPage(unsure, plan, [], 'MONTHLY', { branch: 'PAID', paymentMethod: 'CARD' })).toEqual({ 6: 1 });
+    expect(
+      toCheckByPage(unsure, plan, ['FEE_PAYMENT_METHOD'], 'MONTHLY', { branch: 'PAID', paymentMethod: 'CARD' })
+    ).toEqual({});
+  });
+});
+
+describe('isOtherFeeBranch', () => {
+  it('only applies to missing fields', () => {
+    expect(isOtherFeeBranch({ key: 'FEE_NOT_INCLUDED', outcome: 'LOW_CONFIDENCE' }, { branch: 'PAID' })).toBe(false);
+    expect(isOtherFeeBranch({ key: 'GROUNDS', outcome: 'MISSING' }, { branch: 'PAID' })).toBe(false);
   });
 });
 

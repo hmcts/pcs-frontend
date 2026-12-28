@@ -20,7 +20,8 @@ export interface FeesAndTruthForm {
   feesAccountNumber: string;
   feesReference: string;
   signedBy: string;
-  agreement: string;
+  /** Every agreement ticked: one only, unless the signer was changed and a box left ticked. */
+  agreementsTicked: string[];
   signerFullName: string;
   signerPosition: string;
   signerFirmName: string;
@@ -35,6 +36,12 @@ type Body = Record<string, unknown> | undefined;
 const text = (body: Body, name: string): string => {
   const value = body?.[name];
   return typeof value === 'string' ? value.trim() : '';
+};
+
+/** Every value posted under a name, as a name used by several checkboxes comes as a list. */
+const texts = (body: Body, name: string): string[] => {
+  const value = body?.[name];
+  return (Array.isArray(value) ? value : [value]).filter((entry): entry is string => typeof entry === 'string');
 };
 
 export function feesAndTruthFromAnswers(read: Partial<PaperClaimReviewRequest>): FeesAndTruthForm {
@@ -52,7 +59,7 @@ export function feesAndTruthFromAnswers(read: Partial<PaperClaimReviewRequest>):
     feesAccountNumber: (fees.accountNumber ?? '').replace(/^PBA/i, ''),
     feesReference: fees.reference ?? '',
     signedBy: truth.completedBy ?? '',
-    agreement: truth.agreement ?? '',
+    agreementsTicked: truth.agreement ? [truth.agreement] : [],
     signerFullName: truth.fullName ?? '',
     signerPosition: truth.position ?? '',
     signerFirmName: truth.firmName ?? '',
@@ -71,7 +78,7 @@ export function feesAndTruthFromBody(body: Body): FeesAndTruthForm {
     feesAccountNumber: text(body, 'fees-accountNumber'),
     feesReference: text(body, 'fees-reference'),
     signedBy: text(body, 'statementOfTruth-completedBy'),
-    agreement: text(body, 'statementOfTruth-agreement'),
+    agreementsTicked: texts(body, 'statementOfTruth-agreement'),
     signerFullName: text(body, 'statementOfTruth-fullName'),
     signerPosition: text(body, 'statementOfTruth-position'),
     signerFirmName: text(body, 'statementOfTruth-firmName'),
@@ -126,7 +133,7 @@ export function statementOfTruthAnswers(
   const agreementFor = options.statementOfTruthAgreements?.[form.signedBy]?.[0]?.value;
   return given({
     completedBy: form.signedBy,
-    agreement: agreementFor && form.agreement === agreementFor ? form.agreement : undefined,
+    agreement: agreementFor && form.agreementsTicked.includes(agreementFor) ? agreementFor : undefined,
     fullName: form.signerFullName,
     position: form.signerPosition,
     firmName: form.signedBy === LEGAL_REPRESENTATIVE ? form.signerFirmName : undefined,

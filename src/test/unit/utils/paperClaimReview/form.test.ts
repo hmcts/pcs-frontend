@@ -34,7 +34,7 @@ function validForm(): FormAnswers {
   form.feesBranch = 'PAID';
   form.feesPaymentMethod = 'CARD';
   form.signedBy = 'CLAIMANT';
-  form.agreement = 'BELIEVE_TRUE';
+  form.agreementsTicked = ['BELIEVE_TRUE'];
   form.signerFullName = 'Priya Raman';
   form.perDayCorrect = 'YES';
   return form;
@@ -674,6 +674,27 @@ describe('reviewViewModel', () => {
       fees: [6],
       statementOfTruth: [7],
     });
+  });
+
+  it('stops counting the court fee fields of the branch not chosen on page 6', () => {
+    const read = {
+      ...fixture,
+      fields: fixture.fields.map(field =>
+        field.key === 'FEE_PAYMENT_METHOD' ? { ...field, outcome: 'EXTRACTED' as const } : field
+      ),
+    };
+    const counts = (change: (form: FormAnswers) => void): number | undefined => {
+      const form = formFromAnswers(fixture.answers);
+      change(form);
+      return (reviewViewModel(read, form, []) as ViewModel).scanPages.find(page => page.number === 6)?.toCheck;
+    };
+
+    expect(counts(() => undefined)).toBe(2);
+    expect(counts(form => Object.assign(form, { feesBranch: 'PAID', feesPaymentMethod: 'CARD' }))).toBe(0);
+    expect(counts(form => Object.assign(form, { feesBranch: 'PAID', feesPaymentMethod: 'PBA' }))).toBe(1);
+    expect(
+      counts(form => Object.assign(form, { feesBranch: 'NOT_INCLUDED', feesNotIncludedReason: 'HWF_EX160' }))
+    ).toBe(1);
   });
 
   it('puts an answer read from several pages on each of them, and counts it on each', () => {

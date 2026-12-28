@@ -166,7 +166,10 @@ export function reviewViewModel(
   const claimantOptions = claimantOptionsFor(country, options.claimantTypes);
   const byRow = fieldsByRow(start.fields, checked, form.rentFrequency);
   const plan = planPages(start.fields, start.scan.pages, form.rentFrequency);
-  const toCheck = toCheckByPage(start.fields, plan, checked, form.rentFrequency);
+  const toCheck = toCheckByPage(start.fields, plan, checked, form.rentFrequency, {
+    branch: form.feesBranch,
+    paymentMethod: form.feesPaymentMethod,
+  });
   const labels = pageLabels(start.scan.pages);
   const initialPage = startPage(plan, issueIds);
   const groundsQuestion = {
@@ -219,7 +222,7 @@ export function reviewViewModel(
         signer,
         value: agreement.value,
         text: agreement.label,
-        checked: form.agreement === agreement.value,
+        checked: (!form.signedBy || form.signedBy === signer) && form.agreementsTicked.includes(agreement.value),
       }))
     ),
     claimant: claimantView(options.claimantKinds, form.claimant, 'claimant'),

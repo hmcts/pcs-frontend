@@ -11,6 +11,7 @@ import {
   regionTop,
 } from '@utils/paperClaimReview/linking';
 import { calculateDailyCharge } from '@utils/paperClaimReview/money';
+import { isOtherFeeBranch } from '@utils/paperClaimReview/pages';
 import type { GroundOption, PaperClaimReviewStart, ScanField, ScanPage } from '@utils/paperClaimReview/types';
 
 const PDFJS_BASE = '/pdfjs';
@@ -49,6 +50,20 @@ export function applyConditions(form: HTMLFormElement): void {
     }
     const matches = values.split('|').includes(controlValue(form, name));
     element.hidden = negate ? matches : !matches;
+  });
+}
+
+/**
+ * There is one agreement for the signer chosen: the other signer's box is cleared and left out of what is posted,
+ * so changing signer after ticking never leaves two values.
+ */
+export function syncAgreements(form: HTMLFormElement): void {
+  form.querySelectorAll<HTMLInputElement>('input[name="statementOfTruth-agreement"]').forEach(box => {
+    const hidden = Boolean(box.closest('[hidden]'));
+    if (hidden) {
+      box.checked = false;
+    }
+    box.disabled = hidden;
   });
 }
 
@@ -384,6 +399,11 @@ function bindChecked(form: HTMLFormElement, data: ClientData, touched: Set<strin
     if (!path) {
       return;
     }
+    if (target.name === 'fees') {
+      // Choosing how the fee is paid is not filling in its reason, method or account.
+      onChange();
+      return;
+    }
     for (const field of fieldsForPath(data.fields, path)) {
       touched.add(field.key);
       if (isConfirmable(field)) {
@@ -684,9 +704,18 @@ class Pager {
       return;
     }
     const counts = new Map<number, number>();
+    const fees = {
+      branch: controlValue(this.form, 'fees'),
+      paymentMethod: controlValue(this.form, 'fees-paymentMethod'),
+    };
     for (const field of this.data.fields) {
       const ticked = this.form.querySelector<HTMLInputElement>(`input[name="checked"][value="${field.key}"]`)?.checked;
-      if (NEEDS_CHECK.includes(field.outcome) && !ticked && !this.touched.has(field.key)) {
+      if (
+        NEEDS_CHECK.includes(field.outcome) &&
+        !ticked &&
+        !this.touched.has(field.key) &&
+        !isOtherFeeBranch(field, fees)
+      ) {
         for (const page of this.pagesToCheck(field)) {
           counts.set(page, (counts.get(page) ?? 0) + 1);
         }
@@ -852,6 +881,7 @@ export function initPaperClaimReview(): void {
   const refresh = (): void => {
     placeFrequencyStatuses(form);
     applyConditions(form);
+    syncAgreements(form);
     refreshGrounds(form, data);
     pager.sync();
     pager.updateBadges();

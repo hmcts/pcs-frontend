@@ -127,7 +127,7 @@ describe('the statement of truth', () => {
       })
     ).toMatchObject({
       signedBy: 'LEGAL_REPRESENTATIVE',
-      agreement: 'AGREED',
+      agreementsTicked: ['AGREED'],
       signerFullName: 'Sam Smith',
       signerFirmName: 'Smith LLP',
       dateSigned: { day: '1', month: '3', year: '2026' },
@@ -144,14 +144,14 @@ describe('the statement of truth', () => {
         'statementOfTruth-dateSigned-month': '3',
         'statementOfTruth-dateSigned-year': '2026',
       })
-    ).toMatchObject({ signedBy: 'CLAIMANT', agreement: 'BELIEVE_TRUE', signerFullName: 'Priya Raman' });
+    ).toMatchObject({ signedBy: 'CLAIMANT', agreementsTicked: ['BELIEVE_TRUE'], signerFullName: 'Priya Raman' });
   });
 
   it('sends a claimant signing with the claimant agreement, and no firm', () => {
     const form = {
       ...validForm(),
       signedBy: 'CLAIMANT',
-      agreement: 'BELIEVE_TRUE',
+      agreementsTicked: ['BELIEVE_TRUE'],
       signerFullName: 'Priya Raman',
       signerPosition: 'Litigation friend',
       signerFirmName: 'left over',
@@ -169,7 +169,7 @@ describe('the statement of truth', () => {
     const form = {
       ...validForm(),
       signedBy: 'LEGAL_REPRESENTATIVE',
-      agreement: 'AGREED',
+      agreementsTicked: ['AGREED'],
       signerFullName: 'Sam Smith',
       signerPosition: 'Partner',
       signerFirmName: 'Smith LLP',
@@ -187,7 +187,34 @@ describe('the statement of truth', () => {
   });
 
   it('leaves out an agreement that is not the one for who signed', () => {
-    const form = { ...validForm(), signedBy: 'CLAIMANT', agreement: 'AGREED' };
+    const form = { ...validForm(), signedBy: 'CLAIMANT', agreementsTicked: ['AGREED'] };
+
+    expect(request(form).statementOfTruth).not.toHaveProperty('agreement');
+  });
+
+  it('takes the agreement for who signed when a box left ticked for the other signer is posted too', () => {
+    const body = {
+      'statementOfTruth-completedBy': 'LEGAL_REPRESENTATIVE',
+      'statementOfTruth-agreement': ['BELIEVE_TRUE', 'AGREED'],
+      'statementOfTruth-fullName': 'Sam Smith',
+      'statementOfTruth-firmName': 'Smith LLP',
+      'statementOfTruth-position': 'Partner',
+    };
+
+    const form = { ...validForm(), ...feesAndTruthFromBody(body) };
+
+    expect(form.agreementsTicked).toEqual(['BELIEVE_TRUE', 'AGREED']);
+    expect(request(form).statementOfTruth?.agreement).toBe('AGREED');
+  });
+
+  it("sends no agreement when only the other signer's box is ticked", () => {
+    const form = {
+      ...validForm(),
+      ...feesAndTruthFromBody({
+        'statementOfTruth-completedBy': 'LEGAL_REPRESENTATIVE',
+        'statementOfTruth-agreement': 'BELIEVE_TRUE',
+      }),
+    };
 
     expect(request(form).statementOfTruth).not.toHaveProperty('agreement');
   });
@@ -203,7 +230,7 @@ describe('the statement of truth', () => {
   });
 
   it('sends an empty answer, for pcs-api to refuse, when nobody signed', () => {
-    const form = { ...validForm(), signedBy: '', agreement: 'BELIEVE_TRUE', signerFullName: '' };
+    const form = { ...validForm(), signedBy: '', agreementsTicked: ['BELIEVE_TRUE'], signerFullName: '' };
 
     expect(request(form).statementOfTruth).toEqual({});
   });
@@ -246,7 +273,7 @@ describe('check your answers', () => {
     const form = {
       ...validForm(),
       signedBy: 'LEGAL_REPRESENTATIVE',
-      agreement: 'AGREED',
+      agreementsTicked: ['AGREED'],
       signerFullName: 'Sam <b>Smith</b>',
       signerPosition: 'Partner',
       signerFirmName: 'Smith LLP',
@@ -266,6 +293,25 @@ describe('check your answers', () => {
         'Date signed: 1 March 2026',
       ].join('<br>')
     );
+  });
+});
+
+describe('the agreement box on the page again', () => {
+  it('ticks only the box of the signer chosen, whatever was left ticked for the other', () => {
+    const form = {
+      ...validForm(),
+      ...feesAndTruthFromBody({
+        'statementOfTruth-completedBy': 'LEGAL_REPRESENTATIVE',
+        'statementOfTruth-agreement': ['BELIEVE_TRUE', 'AGREED'],
+      }),
+    };
+
+    const view = reviewViewModel(fixture, form, []) as { agreementItems: { signer: string; checked: boolean }[] };
+
+    expect(view.agreementItems.map(item => [item.signer, item.checked])).toEqual([
+      ['CLAIMANT', false],
+      ['LEGAL_REPRESENTATIVE', true],
+    ]);
   });
 });
 

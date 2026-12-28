@@ -454,3 +454,138 @@ describe('the review a page at a time', () => {
     });
   });
 });
+
+describe('the court fee and the statement of truth on the page', () => {
+  const region = { page: 6, polygon: [0, 0, 1, 0, 1, 1, 0, 1] };
+  const fee = (key: string, outcome: string, answers: string[]): Record<string, unknown> => ({
+    key,
+    label: key,
+    outcome,
+    answers,
+    regions: [region],
+  });
+  const data = {
+    documentUrl: '/scan.pdf',
+    pages: [{ number: 6, label: 'N5 page 6' }],
+    fields: [
+      fee('FEE_NOT_INCLUDED', 'MISSING', ['fees.notIncludedReason']),
+      fee('FEE_PAYMENT_METHOD', 'EXTRACTED', ['fees.paymentMethod']),
+      fee('FEE_ACCOUNT', 'MISSING', ['fees.accountNumber', 'fees.reference']),
+    ],
+    paged: true,
+    initialPage: 6,
+    divisors: {},
+    claimantTypes: { ENGLAND: [], WALES: [] },
+    groundSets: {},
+    groundSetFor: {},
+  };
+
+  beforeEach(() => {
+    jest.resetModules();
+    HTMLCanvasElement.prototype.getContext = jest.fn(() => ({})) as never;
+    jest.doMock('pdfjs-dist', () => ({
+      GlobalWorkerOptions: {},
+      getDocument: () => ({ promise: new Promise(() => undefined) }),
+    }));
+    document.body.innerHTML = `<div class="pcs-review" id="paper-claim-review">
+      <nav data-scan-thumbs hidden><ol>${thumb(6, 'N5 page 6', 3)}</ol></nav>
+      <div id="scan-viewer"><div role="toolbar" hidden></div><div data-scan-stage><div data-scan-sheet>
+        <canvas data-scan-canvas></canvas><svg data-scan-overlay></svg></div></div><p data-scan-status></p></div>
+      <div data-form-pane><form id="paper-claim-review-details">
+        <div data-section><div data-row="fees" data-pages="6">
+          <input type="radio" name="fees" id="fees" value="NOT_INCLUDED">
+          <input type="radio" name="fees" value="PAID">
+          <input type="radio" name="fees-paymentMethod" value="CARD">
+          <input type="radio" name="fees-paymentMethod" value="PBA">
+          <div data-field="FEE_NOT_INCLUDED"></div><div data-field="FEE_PAYMENT_METHOD"></div><div data-field="FEE_ACCOUNT"></div>
+        </div></div>
+        <div data-section><div data-row="statementOfTruth" data-pages="6">
+          <input type="radio" name="statementOfTruth-completedBy" value="CLAIMANT">
+          <input type="radio" name="statementOfTruth-completedBy" value="LEGAL_REPRESENTATIVE">
+          <div data-show-when="statementOfTruth-completedBy=CLAIMANT"><input type="checkbox" name="statementOfTruth-agreement" value="BELIEVE_TRUE" id="believe"></div>
+          <div data-show-when="statementOfTruth-completedBy=LEGAL_REPRESENTATIVE"><input type="checkbox" name="statementOfTruth-agreement" value="AGREED" id="agreed"></div>
+        </div></div>
+      </form></div></div>
+      <script type="application/json" id="paper-claim-review-data">${JSON.stringify(data)}</script>`;
+  });
+
+  afterEach(() => jest.dontMock('pdfjs-dist'));
+
+  const init = async (): Promise<void> => {
+    const { initPaperClaimReview } = await import('../../../../main/assets/js/paper-claim-review');
+    initPaperClaimReview();
+  };
+  const choose = (selector: string): void => {
+    const input = q<HTMLInputElement>(selector);
+    input.checked = true;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const badge = (): string => (q('[data-thumb-badge]').hidden ? '' : q('[data-thumb-badge]').textContent!);
+  const posted = (): string[] =>
+    new FormData(q<HTMLFormElement>('form')).getAll('statementOfTruth-agreement') as string[];
+
+  describe('the agreement', () => {
+    it('only ever posts the one for the signer chosen, after ticking one and then changing signer', async () => {
+      await init();
+
+      choose('input[value="CLAIMANT"]');
+      q<HTMLInputElement>('#believe').checked = true;
+      choose('input[value="LEGAL_REPRESENTATIVE"]');
+
+      expect(q<HTMLInputElement>('#believe').checked).toBe(false);
+      expect(q<HTMLInputElement>('#believe').disabled).toBe(true);
+      expect(q<HTMLInputElement>('#agreed').disabled).toBe(false);
+
+      q<HTMLInputElement>('#agreed').checked = true;
+      q<HTMLInputElement>('#agreed').dispatchEvent(new Event('change', { bubbles: true }));
+
+      expect(posted()).toEqual(['AGREED']);
+    });
+
+    it('posts nothing for the other signer when it is changed back', async () => {
+      await init();
+      choose('input[value="LEGAL_REPRESENTATIVE"]');
+      q<HTMLInputElement>('#agreed').checked = true;
+
+      choose('input[value="CLAIMANT"]');
+
+      expect(q<HTMLInputElement>('#agreed').checked).toBe(false);
+      expect(posted()).toEqual([]);
+    });
+  });
+
+  describe('the badge for the page', () => {
+    it('counts the missing fee fields while the question is unanswered', async () => {
+      await init();
+
+      expect(badge()).toBe('2');
+    });
+
+    it('clears when it is paid another way than the fee account, as the branch not chosen is not missing', async () => {
+      await init();
+
+      choose('input[name="fees"][value="PAID"]');
+      choose('input[name="fees-paymentMethod"][value="CARD"]');
+
+      expect(badge()).toBe('');
+      expect(q('[data-scan-page="6"]').getAttribute('aria-label')).toBe('N5 page 6');
+    });
+
+    it('still counts the fee account when paying by PBA, until it is filled in', async () => {
+      await init();
+
+      choose('input[name="fees"][value="PAID"]');
+      choose('input[name="fees-paymentMethod"][value="PBA"]');
+
+      expect(badge()).toBe('1');
+    });
+
+    it('does not count the payment fields once a reason for not including payment is chosen', async () => {
+      await init();
+
+      choose('input[name="fees"][value="NOT_INCLUDED"]');
+
+      expect(badge()).toBe('1');
+    });
+  });
+});
