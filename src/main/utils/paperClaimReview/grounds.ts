@@ -1,4 +1,5 @@
-import type { GroundOption, PaperClaimReviewOptions } from './types';
+import type { ChosenGround } from './groundReasons';
+import type { GroundOption, PaperClaimReviewOptions, PaperClaimReviewRequest } from './types';
 
 export const OTHER_GROUND_MAX_LENGTH = 500;
 
@@ -74,4 +75,20 @@ export function groupGrounds(set: readonly GroundOption[]): GroundGroup[] {
     }
   }
   return groups;
+}
+
+/** The grounds a request chooses, with their labels, in the order they were sent. */
+export function chosenGroundsOf(request: PaperClaimReviewRequest, options: PaperClaimReviewOptions): ChosenGround[] {
+  const wales = request.legislativeCountry === 'WALES';
+  const set =
+    groundsFor(options, {
+      country: request.legislativeCountry ?? '',
+      tenancyType: request.tenancy?.type ?? '',
+      tenancyWalesType: wales ? (request.tenancy?.walesType ?? '') : '',
+      claimantType: request.claimantType ?? '',
+    }) ?? [];
+  return (request.grounds ?? []).map(value => ({
+    value,
+    label: set.find(ground => ground.value === value)?.label ?? value,
+  }));
 }

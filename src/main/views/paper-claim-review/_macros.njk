@@ -1,5 +1,6 @@
 {% from "govuk/components/input/macro.njk" import govukInput %}
 {% from "govuk/components/radios/macro.njk" import govukRadios %}
+{% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
 
 {#
   What was read for the fields of one part of the form: how sure the reading was, the text read, and the
@@ -178,4 +179,47 @@
       </div>
     </fieldset>
   {% endfor %}
+{% endmacro %}
+
+{#
+  The reason for one chosen ground. The page's script adds and removes these as the grounds are ticked, with the same
+  markup, so the character count works on both.
+#}
+{% macro reasonField(reason, maxLength, errors) %}
+  <div class="pcs-reason" data-reason-for="{{ reason.value }}"{% if reason.typed %} data-touched{% endif %}>
+    {{ govukCharacterCount({
+      id: reason.id, name: reason.id, value: reason.text,
+      maxlength: maxLength, rows: 5,
+      label: { text: "Reason for " ~ reason.label, classes: "govuk-label--s" },
+      errorMessage: errors[reason.id]
+    }) }}
+  </div>
+{% endmacro %}
+
+{#
+  "Is there any information" followed by its details, as the online claim asks for the claimant's and the defendants'
+  circumstances and the steps taken to recover the arrears.
+#}
+{% macro informationQuestion(prefix, legend, detailsLabel, items, value, maxLength, errors) %}
+  {% set detailsHtml %}
+    {{ govukCharacterCount({
+      id: prefix ~ "-details", name: prefix ~ "-details", value: value,
+      maxlength: maxLength, rows: 5,
+      label: { text: detailsLabel },
+      errorMessage: errors[prefix ~ "-details"]
+    }) }}
+  {% endset %}
+  {% set choices = [] %}
+  {% for item in items %}
+    {% set choices = (choices.push({
+      value: item.value, text: item.text, checked: item.checked,
+      conditional: { html: detailsHtml if item.value == "YES" else undefined }
+    }), choices) %}
+  {% endfor %}
+  {{ govukRadios({
+    classes: "govuk-radios--small", idPrefix: prefix ~ "-provided", name: prefix ~ "-provided",
+    fieldset: { legend: { text: legend, classes: "govuk-fieldset__legend--s" } },
+    items: choices,
+    errorMessage: errors[prefix ~ "-provided"]
+  }) }}
 {% endmacro %}

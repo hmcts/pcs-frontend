@@ -5,6 +5,7 @@
 import {
   initPaperClaimReview as initReview,
   placeFrequencyStatuses,
+  refreshGroundReasons,
   refreshGrounds,
   repopulateClaimantTypes,
 } from '../../../../main/assets/js/paper-claim-review';
@@ -355,5 +356,51 @@ describe('grounds and additional claimants', () => {
     expect(document.querySelector('[data-show-when]')!.getAttribute('data-show-when')).toBe(
       'additionalClaimants-0-type=PERSON'
     );
+  });
+});
+
+describe('refreshGroundReasons', () => {
+  const read = [
+    { ground: '8', reason: 'Owes rent.' },
+    { ground: '14', reason: 'Noise.' },
+  ];
+  const page = (): HTMLFormElement => {
+    document.body.innerHTML = `<form id="f">
+      <input type="checkbox" name="grounds" id="g8" value="G8" checked><label for="g8">Serious rent arrears (ground 8)</label>
+      <input type="checkbox" name="grounds" id="g10" value="G10"><label for="g10">Some rent arrears (ground 10)</label>
+      <div data-ground-reasons></div>
+      <p data-ground-reasons-hint>Tick</p>
+      <div data-ground-reason-leftover hidden><ul data-ground-reason-leftover-list></ul></div></form>`;
+    return document.getElementById('f') as HTMLFormElement;
+  };
+  const areas = (form: HTMLFormElement): Record<string, string> =>
+    Object.fromEntries(
+      Array.from(form.querySelectorAll<HTMLTextAreaElement>('textarea')).map(area => [area.name, area.value])
+    );
+
+  it('adds a reason box for each ticked ground, filled from the form, and lists what has no ground', () => {
+    const form = page();
+    refreshGroundReasons(form, read);
+
+    expect(areas(form)).toEqual({ 'particulars-groundReasons-G8': 'Owes rent.' });
+    expect(form.querySelector('[data-ground-reasons-hint]')!.hasAttribute('hidden')).toBe(true);
+    expect(form.querySelector('[data-ground-reason-leftover]')!.hasAttribute('hidden')).toBe(false);
+    expect(form.querySelector('[data-ground-reason-leftover-list]')!.textContent).toBe('Ground 14: Noise.');
+  });
+
+  it('adds and removes boxes as grounds are ticked, keeping what the caseworker typed', () => {
+    const form = page();
+    refreshGroundReasons(form, read);
+    const typed = form.querySelector<HTMLTextAreaElement>('textarea')!;
+    typed.value = 'My words';
+    typed.dispatchEvent(new Event('input'));
+
+    form.querySelector<HTMLInputElement>('#g10')!.checked = true;
+    refreshGroundReasons(form, read);
+    expect(areas(form)).toEqual({ 'particulars-groundReasons-G8': 'My words', 'particulars-groundReasons-G10': '' });
+
+    form.querySelector<HTMLInputElement>('#g8')!.checked = false;
+    refreshGroundReasons(form, read);
+    expect(Object.keys(areas(form))).toEqual(['particulars-groundReasons-G10']);
   });
 });

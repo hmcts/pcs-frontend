@@ -1,10 +1,12 @@
 import { PAPER_CLAIM_ROUTE } from '../../constants/caseRoutes';
 
 import { type ClaimantForm, type FormAnswers, type YesNo, blankClaimant, blankDefendant } from './form';
+import { GROUND_REASON_MAX_LENGTH, assignReasons } from './groundReasons';
 import { groundSetNameFor, groundsFor, groundsQuestionAnswered, groundsToTick, groupGrounds } from './grounds';
 import { claimantOptionsFor, formatConfidence, isConfirmable, pathsRelated } from './linking';
 import { calculateDailyCharge } from './money';
 import { pageLabels, planPages, rowOfField, startPage, toCheckByPage } from './pages';
+import { scheduleSummary } from './particulars';
 import { OTHER_ROW, ROWS } from './rows';
 import type { Option, PaperClaimReviewStart, ScanField } from './types';
 
@@ -192,6 +194,17 @@ export function reviewViewModel(
     })),
   }));
 
+  const chosenGrounds = groundGroups.flatMap(group =>
+    group.items.filter(item => item.checked).map(item => ({ value: item.value, label: item.text }))
+  );
+  const reasons = assignReasons(start.answers.particulars?.groundReasons ?? [], chosenGrounds);
+  const groundReasons = chosenGrounds.map(ground => ({
+    ...ground,
+    id: `particulars-groundReasons-${ground.value}`,
+    text: form.groundReasons[ground.value] ?? reasons.byGround[ground.value] ?? '',
+    typed: form.groundReasons[ground.value] !== undefined,
+  }));
+
   return {
     answers: form,
     scan: start.scan,
@@ -243,6 +256,27 @@ export function reviewViewModel(
     groundSetName: groundSetNameFor(options, groundsQuestion) ?? '',
     groundsNoSet: groundsQuestionAnswered(groundsQuestion) && !groundSet,
     groundGroups,
+    groundReasons,
+    groundReasonMaxLength: GROUND_REASON_MAX_LENGTH,
+    unassignedReasons: reasons.leftover.map(reason => ({
+      ground: reason.ground,
+      text: reason.reason,
+    })),
+    noticeServedItems: yesNoItems(form.noticeServed),
+    noticeTypeItems: radios(options.noticeTypes ?? [], form.noticeType),
+    noticeMethodItems: select(options.noticeServiceMethods ?? [], form.noticeServiceMethod),
+    arrearsRecoveryItems: yesNoItems(form.arrearsRecoveryProvided),
+    defendantCircumstancesItems: yesNoItems(form.defendantCircumstancesProvided),
+    claimantCircumstancesItems: yesNoItems(form.claimantCircumstancesProvided),
+    underlesseePresentItems: yesNoItems(form.underlesseePresent),
+    underlesseeNameKnownItems: yesNoItems(form.underlesseeNameKnown),
+    underlesseeAddressKnownItems: yesNoItems(form.underlesseeAddressKnown),
+    demotionItems: yesNoItems(form.demotion),
+    demotionActItems: radios(options.housingActs?.demotion ?? [], form.demotionHousingAct),
+    expressTermsItems: yesNoItems(form.expressTermsServed),
+    suspensionItems: yesNoItems(form.suspension),
+    suspensionActItems: radios(options.housingActs?.suspension ?? [], form.suspensionHousingAct),
+    schedule: scheduleSummary(start.answers.particulars?.arrears?.schedule),
     defendants: form.defendants.map(defendantView),
     defendantTemplate: defendantView(blankDefendant(), '__INDEX__'),
     clientData: {
@@ -261,6 +295,7 @@ export function reviewViewModel(
       claimantTypes: options.claimantTypes,
       groundSets: options.groundSets,
       groundSetFor: options.groundSetFor,
+      groundReasons: start.answers.particulars?.groundReasons ?? [],
     },
   };
 }

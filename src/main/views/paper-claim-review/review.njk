@@ -8,7 +8,7 @@
 {% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
 {% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
 {% from "macros/csrf.njk" import csrfProtection %}
-{% from "paper-claim-review/_macros.njk" import fieldStatus, addressInputs, yesNo, defendantGroup, claimantGroup, groundsList %}
+{% from "paper-claim-review/_macros.njk" import fieldStatus, addressInputs, yesNo, defendantGroup, claimantGroup, groundsList, reasonField, informationQuestion %}
 {% from "govuk/components/date-input/macro.njk" import govukDateInput %}
 
 {% set pageHeading = "Check the claim against the scan" %}
@@ -402,6 +402,271 @@
               ]
             }) }}
             {{ fieldStatus(fieldsByRow.statementOfTruth) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+          <h2 class="govuk-heading-m">Reasons for possession</h2>
+          <div class="pcs-row" data-row="groundReasons" data-pages="{{ rowPages.groundReasons | join(' ') }}">
+            <div data-ground-reasons>
+              {% for reason in groundReasons %}
+                {{ reasonField(reason, groundReasonMaxLength, validationErrors) }}
+              {% endfor %}
+            </div>
+            <p class="govuk-hint" data-ground-reasons-hint{% if groundReasons.length %} hidden{% endif %}>Tick the grounds above to give a reason for each.</p>
+            <div class="govuk-inset-text" data-ground-reason-leftover{% if not unassignedReasons.length %} hidden{% endif %}>
+              <p class="govuk-body govuk-!-font-weight-bold">Reasons that will be recorded in a case note</p>
+              <ul class="govuk-list" data-ground-reason-leftover-list>
+                {% for reason in unassignedReasons %}
+                  <li>{{ ("Ground " ~ reason.ground ~ ": ") if reason.ground else "Not for a ground: " }}{{ reason.text }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+            {{ fieldStatus(fieldsByRow.groundReasons) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+          <h2 class="govuk-heading-m">Steps taken to recover the arrears</h2>
+          <div class="pcs-row" data-row="arrearsRecovery" data-pages="{{ rowPages.arrearsRecovery | join(' ') }}">
+            {{ informationQuestion("particulars-arrearsRecovery", "Have previous steps been taken to recover the rent arrears?", "What steps have you already taken to recover any arrears?", arrearsRecoveryItems, answers.arrearsRecoveryDetails, 500, validationErrors) }}
+            {{ fieldStatus(fieldsByRow.arrearsRecovery) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+          <h2 class="govuk-heading-m">Notice served</h2>
+          <div class="pcs-row" data-row="notice" data-pages="{{ rowPages.notice | join(' ') }}">
+            {% set otherNoticeHtml %}
+              {{ govukInput({
+                id: "particulars-notice-otherTypeDetails", name: "particulars-notice-otherTypeDetails", value: answers.noticeOtherType,
+                label: { text: "Give the type of notice" }, classes: "govuk-!-width-two-thirds", autocomplete: "off",
+                errorMessage: validationErrors["particulars-notice-otherTypeDetails"]
+              }) }}
+            {% endset %}
+            {% set noticeTypes = [] %}
+            {% for item in noticeTypeItems %}
+              {% set noticeTypes = (noticeTypes.push({
+                value: item.value, text: item.text, checked: item.checked,
+                conditional: { html: otherNoticeHtml if item.value == "OTHER" else undefined }
+              }), noticeTypes) %}
+            {% endfor %}
+            {% set servedHtml %}
+              {{ govukRadios({
+                classes: "govuk-radios--small", idPrefix: "particulars-notice-type", name: "particulars-notice-type",
+                fieldset: { legend: { text: "Which type of notice was served?", classes: "govuk-fieldset__legend--s" } },
+                items: noticeTypes,
+                errorMessage: validationErrors["particulars-notice-type"]
+              }) }}
+              {{ govukSelect({
+                id: "particulars-notice-serviceMethod", name: "particulars-notice-serviceMethod",
+                label: { text: "How was the notice served? (optional)", classes: "govuk-label--s" },
+                items: [{ value: "", text: "Choose how it was served" }].concat(noticeMethodItems),
+                errorMessage: validationErrors["particulars-notice-serviceMethod"]
+              }) }}
+              {% set noticeDateError = validationErrors["particulars-notice-dateServed-day"] or validationErrors["particulars-notice-dateServed-month"] or validationErrors["particulars-notice-dateServed-year"] %}
+              {{ govukDateInput({
+                id: "particulars-notice-dateServed", namePrefix: "particulars-notice-dateServed",
+                fieldset: { legend: { text: "When was the notice served?", classes: "govuk-fieldset__legend--s" } },
+                hint: { text: "For example, 3 9 2026" },
+                errorMessage: noticeDateError,
+                items: [
+                  { name: "day", classes: "govuk-input--width-2" ~ (" govuk-input--error" if noticeDateError), value: answers.noticeDate.day },
+                  { name: "month", classes: "govuk-input--width-2" ~ (" govuk-input--error" if noticeDateError), value: answers.noticeDate.month },
+                  { name: "year", classes: "govuk-input--width-4" ~ (" govuk-input--error" if noticeDateError), value: answers.noticeDate.year }
+                ]
+              }) }}
+            {% endset %}
+            {{ govukRadios({
+              classes: "govuk-radios--small", idPrefix: "particulars-notice-served", name: "particulars-notice-served",
+              fieldset: { legend: { text: "Have you served notice?", classes: "govuk-fieldset__legend--s" } },
+              items: [
+                { value: "YES", text: "Yes", checked: noticeServedItems[0].checked, conditional: { html: servedHtml } },
+                { value: "NO", text: "No", checked: noticeServedItems[1].checked }
+              ],
+              errorMessage: validationErrors["particulars-notice-served"]
+            }) }}
+            {{ fieldStatus(fieldsByRow.notice) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+          <h2 class="govuk-heading-m">The defendants’ and the claimant’s circumstances</h2>
+          <div class="pcs-row" data-row="defendantCircumstances" data-pages="{{ rowPages.defendantCircumstances | join(' ') }}">
+            {{ informationQuestion("particulars-defendantCircumstances", "Is there any information about the defendants’ circumstances?", "Provide information about the defendants’ circumstances", defendantCircumstancesItems, answers.defendantCircumstancesDetails, 950, validationErrors) }}
+            {{ fieldStatus(fieldsByRow.defendantCircumstances) }}
+          </div>
+          <div class="pcs-row" data-row="claimantCircumstances" data-pages="{{ rowPages.claimantCircumstances | join(' ') }}">
+            {{ informationQuestion("particulars-claimantCircumstances", "Is there any information about the claimant’s circumstances?", "Provide information about your circumstances", claimantCircumstancesItems, answers.claimantCircumstancesDetails, 950, validationErrors) }}
+            {{ fieldStatus(fieldsByRow.claimantCircumstances) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section data-show-when="legislativeCountry!=WALES">
+          <h2 class="govuk-heading-m">Underlessee or mortgagee</h2>
+          <div class="pcs-row" data-row="underlessee" data-pages="{{ rowPages.underlessee | join(' ') }}">
+            {% set underlesseeNameHtml %}
+              {{ govukInput({
+                id: "particulars-underlesseeOrMortgagee-name", name: "particulars-underlesseeOrMortgagee-name", value: answers.underlesseeName,
+                label: { text: "Name of the underlessee or mortgagee" }, classes: "govuk-!-width-two-thirds", autocomplete: "off",
+                errorMessage: validationErrors["particulars-underlesseeOrMortgagee-name"]
+              }) }}
+            {% endset %}
+            {% set underlesseeAddressHtml %}
+              <fieldset class="govuk-fieldset">
+                <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Address for service of the underlessee or mortgagee</legend>
+                {{ addressInputs("particulars-underlesseeOrMortgagee-address", answers.underlesseeAddress, validationErrors) }}
+              </fieldset>
+            {% endset %}
+            {% set nameItems = [] %}
+            {% for item in underlesseeNameKnownItems %}
+              {% set nameItems = (nameItems.push({ value: item.value, text: item.text, checked: item.checked, conditional: { html: underlesseeNameHtml if item.value == "YES" else undefined } }), nameItems) %}
+            {% endfor %}
+            {% set addressItems = [] %}
+            {% for item in underlesseeAddressKnownItems %}
+              {% set addressItems = (addressItems.push({ value: item.value, text: item.text, checked: item.checked, conditional: { html: underlesseeAddressHtml if item.value == "YES" else undefined } }), addressItems) %}
+            {% endfor %}
+            {% set presentHtml %}
+              {{ govukRadios({
+                classes: "govuk-radios--small", idPrefix: "particulars-underlesseeOrMortgagee-nameKnown", name: "particulars-underlesseeOrMortgagee-nameKnown",
+                fieldset: { legend: { text: "Do you know the name of the underlessee or mortgagee?", classes: "govuk-fieldset__legend--s" } },
+                items: nameItems,
+                errorMessage: validationErrors["particulars-underlesseeOrMortgagee-nameKnown"]
+              }) }}
+              {{ govukRadios({
+                classes: "govuk-radios--small", idPrefix: "particulars-underlesseeOrMortgagee-addressKnown", name: "particulars-underlesseeOrMortgagee-addressKnown",
+                fieldset: { legend: { text: "Do you know the address for service of the underlessee or mortgagee?", classes: "govuk-fieldset__legend--s" } },
+                items: addressItems,
+                errorMessage: validationErrors["particulars-underlesseeOrMortgagee-addressKnown"]
+              }) }}
+            {% endset %}
+            {{ govukRadios({
+              classes: "govuk-radios--small", idPrefix: "particulars-underlesseeOrMortgagee-present", name: "particulars-underlesseeOrMortgagee-present",
+              fieldset: { legend: { text: "Is there an underlessee or mortgagee entitled to claim relief against forfeiture?", classes: "govuk-fieldset__legend--s" } },
+              items: [
+                { value: "YES", text: "Yes", checked: underlesseePresentItems[0].checked, conditional: { html: presentHtml } },
+                { value: "NO", text: "No", checked: underlesseePresentItems[1].checked }
+              ],
+              errorMessage: validationErrors["particulars-underlesseeOrMortgagee-present"]
+            }) }}
+            {{ fieldStatus(fieldsByRow.underlessee) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section data-show-when="legislativeCountry!=WALES">
+          <h2 class="govuk-heading-m">Demotion of tenancy or suspension of right to buy</h2>
+          <div class="pcs-row" data-row="alternativesChoice" data-pages="{{ rowPages.alternativesChoice | join(' ') }}">
+            {% set demotionActHtml %}
+              {{ govukRadios({
+                classes: "govuk-radios--small", idPrefix: "particulars-alternatives-demotionHousingAct", name: "particulars-alternatives-demotionHousingAct",
+                fieldset: { legend: { text: "Which section of the Housing Act is the claim for demotion of tenancy made under?", classes: "govuk-fieldset__legend--s" } },
+                items: demotionActItems,
+                errorMessage: validationErrors["particulars-alternatives-demotionHousingAct"]
+              }) }}
+            {% endset %}
+            {% set suspensionActHtml %}
+              {{ govukRadios({
+                classes: "govuk-radios--small", idPrefix: "particulars-alternatives-suspensionHousingAct", name: "particulars-alternatives-suspensionHousingAct",
+                fieldset: { legend: { text: "Which section of the Housing Act is the suspension of right to buy claim made under?", classes: "govuk-fieldset__legend--s" } },
+                items: suspensionActItems,
+                errorMessage: validationErrors["particulars-alternatives-suspensionHousingAct"]
+              }) }}
+            {% endset %}
+            {{ govukRadios({
+              classes: "govuk-radios--small", idPrefix: "particulars-alternatives-demotion", name: "particulars-alternatives-demotion",
+              fieldset: { legend: { text: "Is a demotion of tenancy claimed?", classes: "govuk-fieldset__legend--s" } },
+              items: [
+                { value: "YES", text: "Yes", checked: demotionItems[0].checked, conditional: { html: demotionActHtml } },
+                { value: "NO", text: "No", checked: demotionItems[1].checked }
+              ]
+            }) }}
+            {{ govukRadios({
+              classes: "govuk-radios--small", idPrefix: "particulars-alternatives-suspension", name: "particulars-alternatives-suspension",
+              fieldset: { legend: { text: "Is a suspension of the right to buy claimed?", classes: "govuk-fieldset__legend--s" } },
+              items: [
+                { value: "YES", text: "Yes", checked: suspensionItems[0].checked, conditional: { html: suspensionActHtml } },
+                { value: "NO", text: "No", checked: suspensionItems[1].checked }
+              ]
+            }) }}
+            {{ fieldStatus(fieldsByRow.alternativesChoice) }}
+          </div>
+          <div class="pcs-row" data-row="expressTerms" data-pages="{{ rowPages.expressTerms | join(' ') }}">
+            <div data-show-when="particulars-alternatives-demotion=YES">
+              {% set termsHtml %}
+                {{ govukCharacterCount({
+                  id: "particulars-alternatives-expressTermsDetails", name: "particulars-alternatives-expressTermsDetails", value: answers.expressTermsDetails,
+                  maxlength: 950, rows: 5,
+                  label: { text: "Give details of the terms of the demoted tenancy" },
+                  errorMessage: validationErrors["particulars-alternatives-expressTermsDetails"]
+                }) }}
+              {% endset %}
+              {{ govukRadios({
+                classes: "govuk-radios--small", idPrefix: "particulars-alternatives-expressTermsServed", name: "particulars-alternatives-expressTermsServed",
+                fieldset: { legend: { text: "Were the defendants served with a statement of the express terms which will apply to the demoted tenancy?", classes: "govuk-fieldset__legend--s" } },
+                items: [
+                  { value: "YES", text: "Yes", checked: expressTermsItems[0].checked, conditional: { html: termsHtml } },
+                  { value: "NO", text: "No", checked: expressTermsItems[1].checked }
+                ],
+                errorMessage: validationErrors["particulars-alternatives-expressTermsServed"]
+              }) }}
+            </div>
+            {{ fieldStatus(fieldsByRow.expressTerms) }}
+          </div>
+          <div class="pcs-row" data-row="alternativesReason" data-pages="{{ rowPages.alternativesReason | join(' ') }}">
+            <div data-show-when="particulars-alternatives-demotion=YES">
+              {{ govukCharacterCount({
+                id: "particulars-alternatives-demotionReason", name: "particulars-alternatives-demotionReason", value: answers.demotionReason,
+                maxlength: 250, rows: 5,
+                label: { text: "Why is a demotion of tenancy requested?", classes: "govuk-label--s" },
+                errorMessage: validationErrors["particulars-alternatives-demotionReason"]
+              }) }}
+            </div>
+            <div data-show-when="particulars-alternatives-suspension=YES">
+              {{ govukCharacterCount({
+                id: "particulars-alternatives-suspensionReason", name: "particulars-alternatives-suspensionReason", value: answers.suspensionReason,
+                maxlength: 250, rows: 5,
+                label: { text: "Why is a suspension of right to buy requested?", classes: "govuk-label--s" },
+                errorMessage: validationErrors["particulars-alternatives-suspensionReason"]
+              }) }}
+            </div>
+            {{ fieldStatus(fieldsByRow.alternativesReason) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+          <h2 class="govuk-heading-m">Rent arrears schedule</h2>
+          <div class="pcs-row" data-row="arrearsSchedule" data-pages="{{ rowPages.arrearsSchedule | join(' ') }}">
+            {% if schedule.length %}
+              <h3 class="govuk-heading-s">Schedule of rent arrears attached to the claim</h3>
+              <dl class="govuk-summary-list govuk-summary-list--no-border" data-schedule>
+                {% for entry in schedule %}
+                  <div class="govuk-summary-list__row">
+                    <dt class="govuk-summary-list__key">{{ entry.label }}</dt>
+                    <dd class="govuk-summary-list__value">{{ entry.value }}</dd>
+                  </div>
+                {% endfor %}
+              </dl>
+              <p class="govuk-hint">This summary is recorded in a case note.</p>
+            {% endif %}
+            {% set totalDateError = validationErrors["particulars-arrears-totalDate-day"] or validationErrors["particulars-arrears-totalDate-month"] or validationErrors["particulars-arrears-totalDate-year"] %}
+            {{ govukDateInput({
+              id: "particulars-arrears-totalDate", namePrefix: "particulars-arrears-totalDate",
+              fieldset: { legend: { text: "Date the rent arrears total was worked out (optional)", classes: "govuk-fieldset__legend--s" } },
+              hint: { text: "For example, 1 12 2026" },
+              errorMessage: totalDateError,
+              items: [
+                { name: "day", classes: "govuk-input--width-2" ~ (" govuk-input--error" if totalDateError), value: answers.arrearsTotalDate.day },
+                { name: "month", classes: "govuk-input--width-2" ~ (" govuk-input--error" if totalDateError), value: answers.arrearsTotalDate.month },
+                { name: "year", classes: "govuk-input--width-4" ~ (" govuk-input--error" if totalDateError), value: answers.arrearsTotalDate.year }
+              ]
+            }) }}
+            {{ govukInput({
+              id: "particulars-arrears-atNotice", name: "particulars-arrears-atNotice", value: answers.arrearsAtNotice,
+              label: { text: "What were the rent arrears at the time notice was served? (optional)", classes: "govuk-label--s" },
+              prefix: { text: "£" }, classes: "govuk-input--width-10", inputmode: "decimal", autocomplete: "off",
+              errorMessage: validationErrors["particulars-arrears-atNotice"]
+            }) }}
+            {{ fieldStatus(fieldsByRow.arrearsSchedule) }}
           </div>
         </div>
 

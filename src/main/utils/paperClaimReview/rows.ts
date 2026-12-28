@@ -71,6 +71,49 @@ export const ROWS: readonly FormRow[] = [
   { id: 'totalAmount', paths: ['paperOnly.totalAmount'], nearest: ['legalCosts', 'residentialProperty', 'claimant'] },
   { id: 'humanRightsAct', paths: ['paperOnly.humanRightsAct'], nearest: ['grounds', 'fees', 'tenancyType'] },
   { id: 'personsInPossession', paths: ['paperOnly.personsInPossession'], nearest: ['defendants', 'propertyAddress'] },
+  { id: 'groundReasons', paths: ['particulars.groundReasons'], nearest: ['grounds', 'tenancyType'] },
+  {
+    id: 'arrearsRecovery',
+    paths: ['particulars.arrearsRecovery'],
+    nearest: ['arrearsSchedule', 'arrearsTotal', 'rentAmount'],
+  },
+  { id: 'notice', paths: ['particulars.notice'], nearest: ['arrearsRecovery', 'groundReasons', 'grounds'] },
+  {
+    id: 'defendantCircumstances',
+    paths: ['particulars.defendantCircumstances'],
+    nearest: ['claimantCircumstances', 'notice', 'defendants'],
+  },
+  {
+    id: 'claimantCircumstances',
+    paths: ['particulars.claimantCircumstances'],
+    nearest: ['defendantCircumstances', 'notice', 'claimant'],
+  },
+  {
+    id: 'underlessee',
+    paths: ['particulars.underlesseeOrMortgagee'],
+    nearest: ['claimantCircumstances', 'defendantCircumstances', 'notice'],
+  },
+  {
+    id: 'alternativesChoice',
+    paths: [
+      'particulars.alternatives.demotion',
+      'particulars.alternatives.suspension',
+      'particulars.alternatives.demotionHousingAct',
+      'particulars.alternatives.suspensionHousingAct',
+    ],
+    nearest: ['underlessee', 'grounds', 'claimantType'],
+  },
+  {
+    id: 'expressTerms',
+    paths: ['particulars.alternatives.expressTermsServed', 'particulars.alternatives.expressTermsDetails'],
+    nearest: ['alternativesChoice', 'alternativesReason'],
+  },
+  {
+    id: 'alternativesReason',
+    paths: ['particulars.alternatives.demotionReason', 'particulars.alternatives.suspensionReason'],
+    nearest: ['expressTerms', 'alternativesChoice'],
+  },
+  { id: 'arrearsSchedule', paths: ['particulars.arrears'], nearest: ['arrearsTotal', 'rentAmount', 'dailyRate'] },
 ];
 
 /** The row an answer path belongs to. */

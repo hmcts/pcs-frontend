@@ -449,7 +449,7 @@ export default function paperClaimRoutes(app: Application): void {
         return renderReview(req, res, start, form, checked);
       }
 
-      const { issues, request, groundsChanged } = validateForm(form, start.options);
+      const { issues, request, groundsChanged } = validateForm(form, start.options, start.answers);
       if (groundsChanged) {
         return renderReview(req, res, start, form, checked, issues, issues.length > 0 ? 400 : 200, GROUNDS_CHANGED);
       }

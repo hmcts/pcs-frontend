@@ -306,3 +306,61 @@ describe('errors on the details for documents', () => {
     expect(page.getElementById(`${id}-error`)!.textContent).toContain(message);
   });
 });
+
+describe('the particulars on the review page', () => {
+  const doc = render();
+  const text = (): string => doc.body.textContent ?? '';
+  const pagesOf = (row: string): string | null => doc.querySelector(`[data-row="${row}"]`)!.getAttribute('data-pages');
+
+  it('puts each question on the pages its regions are on', () => {
+    expect(pagesOf('groundReasons')).toBe('11');
+    expect(pagesOf('arrearsRecovery')).toBe('12');
+    expect(pagesOf('notice')).toBe('12');
+    expect(pagesOf('defendantCircumstances')).toBe('13');
+    expect(pagesOf('underlessee')).toBe('14');
+    expect(pagesOf('expressTerms')).toBe('15');
+    expect(pagesOf('arrearsSchedule')).toBe('17');
+  });
+
+  it('fills the answers read from the form', () => {
+    expect(values(doc, 'particulars-arrearsRecovery-provided')).toEqual(['YES', 'NO']);
+    expect(doc.querySelector<HTMLInputElement>('[name="particulars-notice-served"][value="YES"]')!.checked).toBe(true);
+    expect(
+      doc.querySelector<HTMLInputElement>('[name="particulars-notice-type"][value="NOTICE_SEEKING_POSSESSION"]')!
+        .checked
+    ).toBe(true);
+    expect(doc.querySelector<HTMLInputElement>('[name="particulars-notice-dateServed-day"]')!.value).toBe('3');
+    expect(doc.querySelector<HTMLTextAreaElement>('[name="particulars-defendantCircumstances-details"]')!.value).toBe(
+      'The defendant works nights.'
+    );
+    expect(doc.querySelector<HTMLInputElement>('[name="particulars-arrears-atNotice"]')!.value).toBe('875.00');
+  });
+
+  it('shows the schedule that was read, which is kept in a case note', () => {
+    expect(doc.querySelector('[data-schedule]')).not.toBeNull();
+    expect(text()).toContain('This summary is recorded in a case note.');
+  });
+
+  it('shows no reason box until a ground is ticked, and the reason read for a ticked ground', () => {
+    expect(doc.querySelector('[data-ground-reasons] textarea')).toBeNull();
+    const ticked = render(form => {
+      form.claimantType = 'PRIVATE_LANDLORD';
+      form.groundsChosen = true;
+      form.grounds = ['ASSURED_GROUND_8'];
+    });
+    const box = ticked.querySelector<HTMLTextAreaElement>('[name="particulars-groundReasons-ASSURED_GROUND_8"]');
+    expect(box?.value).toBe('The tenant owes more than two months rent.');
+  });
+
+  it('lists the reasons for no chosen ground as recorded in a case note', () => {
+    const ticked = render(form => {
+      form.claimantType = 'PRIVATE_LANDLORD';
+      form.groundsChosen = true;
+      form.grounds = ['ASSURED_GROUND_8'];
+    });
+    expect(ticked.querySelector('[data-ground-reason-leftover]')!.hasAttribute('hidden')).toBe(false);
+    expect(ticked.querySelector('[data-ground-reason-leftover-list]')!.textContent).toContain(
+      'The tenant has also let the garden fall into disrepair.'
+    );
+  });
+});

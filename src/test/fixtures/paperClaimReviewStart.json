@@ -583,6 +583,196 @@
         }
       ],
       "answers": ["paperOnly.totalAmount"]
+    },
+    {
+      "key": "GROUND_REASONS",
+      "label": "Reasons for possession",
+      "text": "The tenant owes more than two months rent.\n\nThe tenant has also let the garden fall into disrepair.",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 11,
+          "polygon": [0.1, 0.3, 0.9, 0.3, 0.9, 0.35, 0.1, 0.35]
+        },
+        {
+          "page": 11,
+          "polygon": [0.1, 0.37, 0.9, 0.37, 0.9, 0.42, 0.1, 0.42]
+        }
+      ],
+      "answers": ["particulars.groundReasons"]
+    },
+    {
+      "key": "ARREARS_RECOVERY",
+      "label": "Steps taken to recover the arrears",
+      "text": "Two reminder letters were sent in July and August 2026.",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 12,
+          "polygon": [0.1, 0.25, 0.9, 0.25, 0.9, 0.3, 0.1, 0.3]
+        },
+        {
+          "page": 12,
+          "polygon": [0.1, 0.32, 0.9, 0.32, 0.9, 0.37, 0.1, 0.37]
+        }
+      ],
+      "answers": ["particulars.arrearsRecovery"]
+    },
+    {
+      "key": "NOTICE",
+      "label": "Notice served",
+      "text": "Notice: Notice seeking possession\nServed: 2026-09-03",
+      "confidence": 0.71,
+      "outcome": "LOW_CONFIDENCE",
+      "regions": [
+        {
+          "page": 12,
+          "polygon": [0.1, 0.55, 0.9, 0.55, 0.9, 0.6000000000000001, 0.1, 0.6000000000000001]
+        },
+        {
+          "page": 12,
+          "polygon": [
+            0.1, 0.6200000000000001, 0.9, 0.6200000000000001, 0.9, 0.6700000000000002, 0.1, 0.6700000000000002
+          ]
+        }
+      ],
+      "answers": ["particulars.notice"]
+    },
+    {
+      "key": "DEFENDANT_CIRCUMSTANCES",
+      "label": "Information about the defendant's circumstances",
+      "text": "The defendant works nights.",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 13,
+          "polygon": [0.1, 0.2, 0.9, 0.2, 0.9, 0.25, 0.1, 0.25]
+        },
+        {
+          "page": 13,
+          "polygon": [0.1, 0.27, 0.9, 0.27, 0.9, 0.32, 0.1, 0.32]
+        }
+      ],
+      "answers": ["particulars.defendantCircumstances"]
+    },
+    {
+      "key": "CLAIMANT_CIRCUMSTANCES",
+      "label": "Information about the claimant",
+      "text": "The claimant relies on the rent to meet the mortgage.",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 13,
+          "polygon": [0.1, 0.55, 0.9, 0.55, 0.9, 0.6000000000000001, 0.1, 0.6000000000000001]
+        },
+        {
+          "page": 13,
+          "polygon": [
+            0.1, 0.6200000000000001, 0.9, 0.6200000000000001, 0.9, 0.6700000000000002, 0.1, 0.6700000000000002
+          ]
+        }
+      ],
+      "answers": ["particulars.claimantCircumstances"]
+    },
+    {
+      "key": "UNDERLESSEE_OR_MORTGAGEE",
+      "label": "Underlessee or mortgagee",
+      "text": "Underlessee or mortgagee: No",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 14,
+          "polygon": [0.1, 0.2, 0.9, 0.2, 0.9, 0.25, 0.1, 0.25]
+        },
+        {
+          "page": 14,
+          "polygon": [0.1, 0.27, 0.9, 0.27, 0.9, 0.32, 0.1, 0.32]
+        }
+      ],
+      "answers": ["particulars.underlesseeOrMortgagee"]
+    },
+    {
+      "key": "ALTERNATIVES_TO_POSSESSION",
+      "label": "Claim in the alternative to possession",
+      "text": "Demotion of tenancy: Yes\nSuspension of the right to buy: No\nDemotion section: SECTION_6A_2",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 14,
+          "polygon": [0.1, 0.5, 0.9, 0.5, 0.9, 0.55, 0.1, 0.55]
+        },
+        {
+          "page": 14,
+          "polygon": [
+            0.1, 0.5700000000000001, 0.9, 0.5700000000000001, 0.9, 0.6200000000000001, 0.1, 0.6200000000000001
+          ]
+        }
+      ],
+      "answers": [
+        "particulars.alternatives.demotion",
+        "particulars.alternatives.suspension",
+        "particulars.alternatives.demotionHousingAct",
+        "particulars.alternatives.suspensionHousingAct",
+        "claimantType"
+      ]
+    },
+    {
+      "key": "EXPRESS_TERMS",
+      "label": "Statement of express terms of the demoted tenancy",
+      "text": "Served: Yes\nDetails: The terms are those of the original tenancy.",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 15,
+          "polygon": [0.1, 0.2, 0.9, 0.2, 0.9, 0.25, 0.1, 0.25]
+        },
+        {
+          "page": 15,
+          "polygon": [0.1, 0.27, 0.9, 0.27, 0.9, 0.32, 0.1, 0.32]
+        }
+      ],
+      "answers": ["particulars.alternatives.expressTermsServed", "particulars.alternatives.expressTermsDetails"]
+    },
+    {
+      "key": "ALTERNATIVES_REASON",
+      "label": "Details of the conduct alleged for the demotion or suspension",
+      "text": "The tenant has caused repeated noise nuisance.",
+      "confidence": 0.93,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 15,
+          "polygon": [0.1, 0.5, 0.9, 0.5, 0.9, 0.55, 0.1, 0.55]
+        },
+        {
+          "page": 15,
+          "polygon": [
+            0.1, 0.5700000000000001, 0.9, 0.5700000000000001, 0.9, 0.6200000000000001, 0.1, 0.6200000000000001
+          ]
+        }
+      ],
+      "answers": ["particulars.alternatives.demotionReason", "particulars.alternatives.suspensionReason"]
+    },
+    {
+      "key": "ARREARS_SCHEDULE",
+      "label": "Schedule of rent arrears",
+      "text": "2026-01-01\tRent\t875.00\t0.00\t875.00\n2026-02-01\tRent\t875.00\t0.00\t1750.00",
+      "confidence": 0.9,
+      "outcome": "EXTRACTED",
+      "regions": [
+        {
+          "page": 17,
+          "polygon": [0.1, 0.2, 0.9, 0.2, 0.9, 0.6000000000000001, 0.1, 0.6000000000000001]
+        }
+      ],
+      "answers": ["particulars.arrears"]
     }
   ],
   "answers": {
@@ -663,6 +853,58 @@
       "totalAmount": "483.50",
       "reference": "RL/BW/2291",
       "dxNumber": "DX 700999 Fictionford 3"
+    },
+    "particulars": {
+      "groundReasons": [
+        {
+          "ground": "8",
+          "reason": "The tenant owes more than two months rent."
+        },
+        {
+          "reason": "The tenant has also let the garden fall into disrepair."
+        }
+      ],
+      "arrearsRecovery": {
+        "provided": true,
+        "details": "Two reminder letters were sent in July and August 2026."
+      },
+      "notice": {
+        "served": true,
+        "type": "NOTICE_SEEKING_POSSESSION",
+        "dateServed": "2026-09-03"
+      },
+      "defendantCircumstances": {
+        "provided": true,
+        "details": "The defendant works nights."
+      },
+      "claimantCircumstances": {
+        "provided": true,
+        "details": "The claimant relies on the rent to meet the mortgage."
+      },
+      "underlesseeOrMortgagee": {
+        "present": false
+      },
+      "alternatives": {
+        "demotion": true,
+        "suspension": false,
+        "demotionHousingAct": "SECTION_6A_2",
+        "expressTermsServed": true,
+        "expressTermsDetails": "The terms are those of the original tenancy.",
+        "demotionReason": "The tenant has caused repeated noise nuisance."
+      },
+      "arrears": {
+        "totalDate": "2026-02-01",
+        "atNotice": "875.00",
+        "schedule": {
+          "entries": 2,
+          "firstDate": "2026-01-01",
+          "lastDate": "2026-02-01",
+          "totalDue": "1750.00",
+          "totalPaid": "0.00",
+          "closingBalance": "1750.00",
+          "scanPage": 18
+        }
+      }
     }
   },
   "options": {
@@ -919,6 +1161,72 @@
         {
           "value": "AGREED",
           "label": "The claimant believes that the facts stated in this claim form are true. I am authorised by the claimant to sign this statement."
+        }
+      ]
+    },
+    "noticeTypes": [
+      {
+        "value": "NOTICE_SEEKING_POSSESSION",
+        "label": "Notice seeking possession"
+      },
+      {
+        "value": "NOTICE_TO_QUIT",
+        "label": "Notice to quit"
+      },
+      {
+        "value": "OTHER",
+        "label": "Other"
+      }
+    ],
+    "noticeServiceMethods": [
+      {
+        "value": "FIRST_CLASS_POST",
+        "label": "First class post or other service which provides for delivery on the next business day"
+      },
+      {
+        "value": "DELIVERED_PERMITTED_PLACE",
+        "label": "Delivered to or left at a permitted place"
+      },
+      {
+        "value": "PERSONALLY_HANDED",
+        "label": "Personally handed to someone"
+      },
+      {
+        "value": "EMAIL",
+        "label": "Email"
+      },
+      {
+        "value": "OTHER_ELECTRONIC",
+        "label": "Other electronic method"
+      },
+      {
+        "value": "OTHER",
+        "label": "Other"
+      }
+    ],
+    "housingActs": {
+      "demotion": [
+        {
+          "value": "SECTION_82A_2",
+          "label": "Section 82A(2) of the Housing Act 1985"
+        },
+        {
+          "value": "SECTION_6A_2",
+          "label": "Section 6A(2) of the Housing Act 1988"
+        }
+      ],
+      "suspension": [
+        {
+          "value": "SECTION_82A_2",
+          "label": "Section 82A(2) of the Housing Act 1985"
+        },
+        {
+          "value": "SECTION_6A_2",
+          "label": "Section 6A(2) of the Housing Act 1988"
+        },
+        {
+          "value": "SECTION_121A",
+          "label": "Section 121A of the Housing Act 1985"
         }
       ]
     }

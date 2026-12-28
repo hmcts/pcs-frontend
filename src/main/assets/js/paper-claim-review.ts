@@ -1,5 +1,6 @@
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 
+import { GROUND_REASON_MAX_LENGTH, assignReasons } from '@utils/paperClaimReview/groundReasons';
 import { groundSetNameFor, groundsFor, groundsQuestionAnswered, groupGrounds } from '@utils/paperClaimReview/grounds';
 import {
   answerPathForName,
@@ -12,7 +13,13 @@ import {
 } from '@utils/paperClaimReview/linking';
 import { calculateDailyCharge } from '@utils/paperClaimReview/money';
 import { isOtherFeeBranch } from '@utils/paperClaimReview/pages';
-import type { GroundOption, PaperClaimReviewStart, ScanField, ScanPage } from '@utils/paperClaimReview/types';
+import type {
+  GroundOption,
+  PaperClaimGroundReason,
+  PaperClaimReviewStart,
+  ScanField,
+  ScanPage,
+} from '@utils/paperClaimReview/types';
 
 const PDFJS_BASE = '/pdfjs';
 const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
@@ -29,6 +36,7 @@ interface ClientData {
   claimantTypes: PaperClaimReviewStart['options']['claimantTypes'];
   groundSets: PaperClaimReviewStart['options']['groundSets'];
   groundSetFor: PaperClaimReviewStart['options']['groundSetFor'];
+  groundReasons: PaperClaimGroundReason[];
 }
 
 function readData(): ClientData | undefined {
@@ -530,6 +538,88 @@ export function refreshGrounds(form: HTMLFormElement, data: Pick<ClientData, 'gr
   }
 }
 
+function reasonElement(value: string, label: string, text: string, typed: boolean): HTMLElement {
+  const id = `particulars-groundReasons-${value}`;
+  const wrapper = document.createElement('div');
+  wrapper.className = 'pcs-reason';
+  wrapper.setAttribute('data-reason-for', value);
+  if (typed) {
+    wrapper.setAttribute('data-touched', '');
+  }
+  const group = document.createElement('div');
+  group.className = 'govuk-form-group';
+  const heading = document.createElement('label');
+  heading.className = 'govuk-label govuk-label--s';
+  heading.htmlFor = id;
+  heading.textContent = `Reason for ${label}`;
+  const area = document.createElement('textarea');
+  area.className = 'govuk-textarea';
+  area.id = id;
+  area.name = id;
+  area.rows = 5;
+  area.value = text;
+  area.addEventListener('input', () => wrapper.setAttribute('data-touched', ''));
+  const hint = document.createElement('div');
+  hint.className = 'govuk-hint';
+  hint.textContent = `You can enter up to ${GROUND_REASON_MAX_LENGTH} characters`;
+  group.append(heading, area, hint);
+  wrapper.append(group);
+  return wrapper;
+}
+
+/** Keeps one reason box for each ticked ground, filled from the reasons read from the form until the caseworker types. */
+export function refreshGroundReasons(form: HTMLFormElement, read: readonly PaperClaimGroundReason[]): void {
+  const container = form.querySelector<HTMLElement>('[data-ground-reasons]');
+  if (!container) {
+    return;
+  }
+  const chosen = Array.from(form.querySelectorAll<HTMLInputElement>('input[name="grounds"]'))
+    .filter(box => box.checked)
+    .map(box => ({
+      value: box.value,
+      label: form.querySelector(`label[for="${box.id}"]`)?.textContent?.trim() ?? box.value,
+    }));
+  const { byGround, leftover } = assignReasons(read, chosen);
+
+  const existing = new Map(
+    Array.from(container.querySelectorAll<HTMLElement>('[data-reason-for]')).map(el => [el.dataset.reasonFor ?? '', el])
+  );
+  const wanted = new Set(chosen.map(ground => ground.value));
+  existing.forEach((el, value) => {
+    if (!wanted.has(value)) {
+      el.remove();
+    }
+  });
+  for (const ground of chosen) {
+    const el = existing.get(ground.value);
+    if (!el) {
+      container.append(reasonElement(ground.value, ground.label, byGround[ground.value] ?? '', false));
+    } else if (!el.hasAttribute('data-touched')) {
+      const area = el.querySelector('textarea');
+      if (area && area.value !== (byGround[ground.value] ?? '')) {
+        area.value = byGround[ground.value] ?? '';
+      }
+    }
+  }
+
+  const hint = form.querySelector<HTMLElement>('[data-ground-reasons-hint]');
+  if (hint) {
+    hint.hidden = chosen.length > 0;
+  }
+  const box = form.querySelector<HTMLElement>('[data-ground-reason-leftover]');
+  const list = form.querySelector<HTMLElement>('[data-ground-reason-leftover-list]');
+  if (box && list) {
+    box.hidden = leftover.length === 0;
+    list.replaceChildren(
+      ...leftover.map(reason => {
+        const item = document.createElement('li');
+        item.textContent = `${reason.ground ? `Ground ${reason.ground}: ` : 'Not for a ground: '}${reason.reason}`;
+        return item;
+      })
+    );
+  }
+}
+
 function groundGroupElements(set: readonly GroundOption[], ticked: readonly string[]): HTMLElement[] {
   let position = 0;
   return groupGrounds(set).map(group => {
@@ -883,6 +973,7 @@ export function initPaperClaimReview(): void {
     applyConditions(form);
     syncAgreements(form);
     refreshGrounds(form, data);
+    refreshGroundReasons(form, data.groundReasons ?? []);
     pager.sync();
     pager.updateBadges();
   };

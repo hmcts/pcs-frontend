@@ -351,6 +351,22 @@ describe('validateForm', () => {
 
     expect(issues).toEqual([]);
     expect(request).toEqual({
+      particulars: {
+        arrearsRecovery: { provided: true, details: 'Two reminder letters were sent in July and August 2026.' },
+        notice: { served: true, type: 'NOTICE_SEEKING_POSSESSION', dateServed: '2026-09-03' },
+        defendantCircumstances: { provided: true, details: 'The defendant works nights.' },
+        claimantCircumstances: { provided: true, details: 'The claimant relies on the rent to meet the mortgage.' },
+        underlesseeOrMortgagee: { present: false },
+        alternatives: {
+          demotion: true,
+          suspension: false,
+          demotionHousingAct: 'SECTION_6A_2',
+          expressTermsServed: true,
+          expressTermsDetails: 'The terms are those of the original tenancy.',
+          demotionReason: 'The tenant has caused repeated noise nuisance.',
+        },
+        arrears: { totalDate: '2026-02-01', atNotice: '875.00' },
+      },
       propertyAddress: {
         addressLine1: '14 Acacia Avenue',
         addressLine2: 'Chorlton',
@@ -760,6 +776,7 @@ describe('reviewViewModel', () => {
       [7, 1],
       [9, 2],
       [10, 2],
+      [12, 1],
     ]);
   });
 
@@ -771,12 +788,13 @@ describe('reviewViewModel', () => {
           .map(page => [page.number, page.toCheck])
       );
 
-    expect(counts([])).toEqual({ 2: 1, 5: 1, 6: 3, 7: 1, 9: 1, 10: 2 });
+    expect(counts([])).toEqual({ 2: 1, 5: 1, 6: 3, 7: 1, 9: 1, 10: 2, 12: 1 });
     expect(counts(['PROPERTY_ADDRESS', 'POSSESSION_GROUNDS', 'FEE_PAYMENT_METHOD'])).toEqual({
       2: 1,
       6: 2,
       7: 1,
       10: 2,
+      12: 1,
     });
     const model = reviewViewModel(fixture, formFromAnswers(fixture.answers), []) as ViewModel;
     expect(model.initialPage).toBe(1);

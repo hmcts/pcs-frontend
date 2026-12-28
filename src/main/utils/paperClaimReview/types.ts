@@ -2,6 +2,8 @@ export type ScanOutcome = 'EXTRACTED' | 'LOW_CONFIDENCE' | 'UNREADABLE' | 'MISSI
 
 export type LegislativeCountry = 'ENGLAND' | 'WALES';
 
+export type Choice = 'YES' | 'NO' | '';
+
 export type ClaimantKind = 'PERSON' | 'ORGANISATION';
 
 export type RentFrequency = 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'OTHER';
@@ -89,6 +91,73 @@ export interface PaperClaimStatementOfTruth {
   dateSigned?: string;
 }
 
+/** One reason for possession as the N119 gives it, by the number the form gives the ground. */
+export interface PaperClaimGroundReason {
+  ground?: string;
+  reason: string;
+}
+
+export interface PaperClaimInformation {
+  provided: boolean;
+  details?: string;
+}
+
+export interface PaperClaimNotice {
+  served: boolean;
+  type?: string;
+  otherTypeDetails?: string;
+  serviceMethod?: string;
+  dateServed?: string;
+}
+
+export interface PaperClaimUnderlessee {
+  present: boolean;
+  nameKnown?: boolean;
+  name?: string;
+  addressKnown?: boolean;
+  address?: PaperClaimAddress | null;
+}
+
+export interface PaperClaimAlternatives {
+  demotion: boolean;
+  suspension: boolean;
+  demotionHousingAct?: string;
+  suspensionHousingAct?: string;
+  expressTermsServed?: boolean;
+  expressTermsDetails?: string;
+  demotionReason?: string;
+  suspensionReason?: string;
+}
+
+/** A summary of the attached schedule of arrears; its rows have no place on the claim. */
+export interface PaperClaimArrearsSchedule {
+  entries: number;
+  firstDate?: string;
+  lastDate?: string;
+  totalDue: string;
+  totalPaid: string;
+  closingBalance?: string;
+  scanPage?: number;
+}
+
+export interface PaperClaimArrears {
+  totalDate?: string;
+  atNotice?: string;
+  schedule?: PaperClaimArrearsSchedule;
+}
+
+/** What the N119's particulars of claim say that the online claim asks in its own pages. Every part is optional. */
+export interface PaperClaimParticulars {
+  groundReasons?: PaperClaimGroundReason[];
+  arrearsRecovery?: PaperClaimInformation;
+  notice?: PaperClaimNotice;
+  defendantCircumstances?: PaperClaimInformation;
+  claimantCircumstances?: PaperClaimInformation;
+  underlesseeOrMortgagee?: PaperClaimUnderlessee;
+  alternatives?: PaperClaimAlternatives;
+  arrears?: PaperClaimArrears;
+}
+
 /** The body the review event is submitted with: the claim as the caseworker confirmed or corrected it. */
 export interface PaperClaimReviewRequest {
   propertyAddress: PaperClaimAddress;
@@ -107,6 +176,7 @@ export interface PaperClaimReviewRequest {
   statementOfTruth?: PaperClaimStatementOfTruth | null;
   contact?: PaperClaimContact | null;
   paperOnly?: PaperClaimPaperOnly | null;
+  particulars?: PaperClaimParticulars | null;
 }
 
 export interface ScanPage {
@@ -151,6 +221,10 @@ export interface GroundOption {
 }
 
 export interface PaperClaimReviewOptions {
+  noticeTypes: Option[];
+  noticeServiceMethods: Option[];
+  /** The sections of the Housing Act each order can be made under. */
+  housingActs: { demotion: Option[]; suspension: Option[] };
   feeNotIncludedReasons: Option[];
   paymentMethods: Option[];
   statementOfTruthSigners: Option[];

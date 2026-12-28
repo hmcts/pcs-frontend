@@ -1,6 +1,7 @@
 import escapeHtml from 'escape-html';
 import { DateTime } from 'luxon';
 
+import { ADDRESS_PARTS, POSTCODE, addressOut, blankAddress, checkedAddress } from './addresses';
 import {
   type ContactAndPaperOnlyForm,
   caseNoteHtml,
@@ -19,8 +20,15 @@ import {
   statementOfTruthAnswers,
   statementOfTruthSummary,
 } from './feesAndTruth';
-import { OTHER_GROUND_MAX_LENGTH, groundSetNameFor, groundsFor } from './grounds';
+import { OTHER_GROUND_MAX_LENGTH, chosenGroundsOf, groundSetNameFor, groundsFor } from './grounds';
 import { calculateDailyCharge, formatPounds, normaliseMoney } from './money';
+import {
+  type ParticularsForm,
+  particularsAnswers,
+  particularsFromAnswers,
+  particularsFromBody,
+  particularsSummary,
+} from './particulars';
 import type {
   ClaimantKind,
   LegislativeCountry,
@@ -63,7 +71,7 @@ export const blankClaimant = (): ClaimantForm => ({
 });
 
 /** What is in the form's controls: every answer as the text or choice the caseworker sees. */
-export interface FormAnswers extends FeesAndTruthForm, ContactAndPaperOnlyForm {
+export interface FormAnswers extends FeesAndTruthForm, ContactAndPaperOnlyForm, ParticularsForm {
   propertyAddress: PaperClaimAddress;
   legislativeCountry: string;
   claimant: ClaimantForm;
@@ -96,15 +104,6 @@ export interface SummaryRow {
   anchor: string;
 }
 
-export const ADDRESS_PARTS = [
-  'addressLine1',
-  'addressLine2',
-  'addressLine3',
-  'postTown',
-  'county',
-  'postCode',
-] as const;
-const POSTCODE = /^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/;
 const FIXED_FREQUENCIES: readonly string[] = ['WEEKLY', 'FORTNIGHTLY', 'MONTHLY'];
 const OTHER = 'OTHER';
 const EARLIEST_TENANCY_YEAR = 1900;
@@ -114,15 +113,6 @@ const REMOVE_DEFENDANT = /^remove-defendant-(\d+)$/;
 const ADD_CLAIMANT = 'add-claimant';
 const REMOVE_CLAIMANT = /^remove-claimant-(\d+)$/;
 export const CLAIMANT_NAME_MAX_LENGTH = 60;
-
-export const blankAddress = (): PaperClaimAddress => ({
-  addressLine1: '',
-  addressLine2: '',
-  addressLine3: '',
-  postTown: '',
-  county: '',
-  postCode: '',
-});
 
 export const blankDefendant = (): DefendantForm => ({
   nameKnown: '',
@@ -197,6 +187,7 @@ export function formFromAnswers(read: Partial<PaperClaimReviewRequest>): FormAns
     arrearsTotal: answers.arrearsTotal ?? '',
     ...feesAndTruthFromAnswers(read),
     ...contactAndPaperOnlyFromAnswers(read),
+    ...particularsFromAnswers(read),
   };
 }
 
@@ -285,6 +276,7 @@ export function formFromBody(body: Body): FormAnswers {
     arrearsTotal: text(body, 'arrearsTotal'),
     ...feesAndTruthFromBody(body),
     ...contactAndPaperOnlyFromBody(body),
+    ...particularsFromBody(body),
   };
 }
 
@@ -323,11 +315,6 @@ export function applyClaimantAction(form: FormAnswers, action: unknown): boolean
   return false;
 }
 
-function normalisePostcode(value: string): string {
-  const compact = value.replace(/\s+/g, '').toUpperCase();
-  return POSTCODE.test(compact) ? `${compact.slice(0, -3)} ${compact.slice(-3)}` : value;
-}
-
 function validAddress(address: PaperClaimAddress, prefix: string, name: string, issues: ValidationIssue[]): void {
   if (!address.addressLine1) {
     issues.push({ id: `${prefix}-addressLine1`, message: `Enter the first line of the ${name}` });
@@ -340,10 +327,6 @@ function validAddress(address: PaperClaimAddress, prefix: string, name: string, 
   } else if (!POSTCODE.test(address.postCode.replace(/\s+/g, '').toUpperCase())) {
     issues.push({ id: `${prefix}-postCode`, message: `Enter a real postcode for the ${name}, like M21 9TB` });
   }
-}
-
-function addressOut(address: PaperClaimAddress): PaperClaimAddress {
-  return { ...address, postCode: normalisePostcode(address.postCode) };
 }
 
 function inOptions(options: readonly Option[], value: string): boolean {
@@ -457,47 +440,6 @@ function claimantAnswers(
   return { ...names, address: claimantAddress(form.address, `${prefix}-address`, who, issues) };
 }
 
-export const ADDRESS_LINE_MAX_LENGTH = 100;
-
-/**
- * The address of a party or for documents, checked one way: the first line, the town or city and a real postcode, and
- * no line over 100 characters. `noun` names it in the sentences, such as "the address of the claimant" or "the address
- * for documents". A required address that is empty has one error; an optional one is only checked when given.
- */
-function checkedAddress(
-  address: PaperClaimAddress,
-  prefix: string,
-  noun: string,
-  required: boolean,
-  issues: ValidationIssue[]
-): PaperClaimAddress {
-  if (ADDRESS_PARTS.every(part => !address[part])) {
-    if (required) {
-      issues.push({ id: `${prefix}-addressLine1`, message: `Enter ${noun}.` });
-    }
-    return addressOut(address);
-  }
-  if (!address.addressLine1) {
-    issues.push({ id: `${prefix}-addressLine1`, message: `Enter the first line of ${noun}.` });
-  }
-  if (!address.postTown) {
-    issues.push({ id: `${prefix}-postTown`, message: `Enter the town or city of ${noun}.` });
-  }
-  if (!address.postCode) {
-    issues.push({ id: `${prefix}-postCode`, message: `Enter the postcode of ${noun}.` });
-  } else if (!POSTCODE.test(address.postCode.replace(/\s+/g, '').toUpperCase())) {
-    issues.push({ id: `${prefix}-postCode`, message: `Enter a valid postcode for ${noun}.` });
-  }
-  const tooLong = ADDRESS_PARTS.find(part => address[part].length > ADDRESS_LINE_MAX_LENGTH);
-  if (tooLong) {
-    issues.push({
-      id: `${prefix}-${tooLong}`,
-      message: `Each line of ${noun} must be ${ADDRESS_LINE_MAX_LENGTH} characters or fewer.`,
-    });
-  }
-  return addressOut(address);
-}
-
 /** A claimant's address, which is required. */
 function claimantAddress(
   address: PaperClaimAddress,
@@ -552,7 +494,15 @@ export interface ValidationResult {
   groundsChanged?: boolean;
 }
 
-export function validateForm(form: FormAnswers, options: PaperClaimReviewOptions): ValidationResult {
+/**
+ * Checks the form and builds the request. `read` is what pcs-api gave the review, for what the form does not show: the
+ * reasons that are not for a chosen ground and the schedule of arrears.
+ */
+export function validateForm(
+  form: FormAnswers,
+  options: PaperClaimReviewOptions,
+  read?: PaperClaimReviewRequest
+): ValidationResult {
   const issues: ValidationIssue[] = [];
   const country =
     form.legislativeCountry === 'ENGLAND' || form.legislativeCountry === 'WALES' ? form.legislativeCountry : null;
@@ -588,6 +538,25 @@ export function validateForm(form: FormAnswers, options: PaperClaimReviewOptions
     country,
     tenancy,
     claimantTypeValid,
+    issues
+  );
+
+  const particulars = particularsAnswers(
+    form,
+    {
+      options,
+      country,
+      chosen: chosenGroundsOf(
+        {
+          legislativeCountry: country,
+          tenancy: { ...tenancy },
+          claimantType: form.claimantType,
+          grounds,
+        } as PaperClaimReviewRequest,
+        options
+      ),
+      read,
+    },
     issues
   );
 
@@ -662,6 +631,7 @@ export function validateForm(form: FormAnswers, options: PaperClaimReviewOptions
       fees: feesAnswers(form),
       statementOfTruth: statementOfTruthAnswers(form, options),
       ...withContactAndPaperOnly(form, contactAddress),
+      ...(particulars && { particulars }),
     },
   };
 }
@@ -949,6 +919,7 @@ export function summaryRows(request: PaperClaimReviewRequest, options: PaperClai
       anchor: 'statementOfTruth-completedBy',
     }
   );
+  rows.push(...particularsSummary(request, options, chosenGroundsOf(request, options)));
   rows.push(...caseNoteRows(request, options));
   return rows;
 }

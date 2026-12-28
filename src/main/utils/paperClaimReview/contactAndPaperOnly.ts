@@ -1,7 +1,10 @@
 import escapeHtml from 'escape-html';
 
+import { chosenGroundsOf } from './grounds';
 import { normaliseMoney } from './money';
+import { particularsNoteLines } from './particulars';
 import type {
+  Choice,
   PaperClaimAddress,
   PaperClaimContact,
   PaperClaimPaperOnly,
@@ -9,7 +12,7 @@ import type {
   PaperClaimReviewRequest,
 } from './types';
 
-export type Choice = 'YES' | 'NO' | '';
+export type { Choice };
 
 /** What is in the controls for where documents are sent, and for the answers only the paper forms ask. */
 export interface ContactAndPaperOnlyForm {
@@ -143,7 +146,7 @@ const pounds = (value: string | undefined): string => {
  */
 export function caseNoteLines(
   request: PaperClaimReviewRequest,
-  _options?: PaperClaimReviewOptions
+  options?: PaperClaimReviewOptions
 ): { line: string; anchor: string }[] {
   const paper = request.paperOnly ?? {};
   const fees = request.fees ?? {};
@@ -207,6 +210,9 @@ export function caseNoteLines(
       fees.accountNumber && `PBA${fees.accountNumber.replace(/^PBA/i, '')}`
     );
     add('fees', 'N5 page 6, Fee account details, Your reference', fees.reference);
+  }
+  if (options) {
+    lines.push(...particularsNoteLines(request, chosenGroundsOf(request, options)));
   }
   return lines;
 }

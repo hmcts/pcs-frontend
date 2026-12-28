@@ -9,6 +9,7 @@ import {
 } from '@utils/paperClaimReview/contactAndPaperOnly';
 import { formFromAnswers, summaryRows, validateForm } from '@utils/paperClaimReview/form';
 import type { FormAnswers } from '@utils/paperClaimReview/form';
+import { particularsFromAnswers } from '@utils/paperClaimReview/particulars';
 import type { PaperClaimReviewRequest, PaperClaimReviewStart } from '@utils/paperClaimReview/types';
 
 const fixture = start as unknown as PaperClaimReviewStart;
@@ -214,6 +215,7 @@ describe('check your answers', () => {
     const form = {
       ...validForm(),
       ...contactAndPaperOnlyFromAnswers({}),
+      ...particularsFromAnswers({}),
       feesBranch: 'NOT_INCLUDED' as const,
       feesNotIncludedReason: 'HWF_ONLINE',
       feesHelpWithFeesReference: 'HWF-A1B-23C',

@@ -16,6 +16,7 @@ const ANSWER_ROOTS = [
   'statementOfTruth',
   'contact',
   'paperOnly',
+  'particulars',
 ];
 
 /**
