@@ -554,6 +554,15 @@ describe('paperClaimRoutes', () => {
         expect(api.savePaperScanAnswers).not.toHaveBeenCalled();
       });
 
+      it('opens on the page holding the first answer to put right', async () => {
+        const { res } = await run('post', at('/review'), request(session(), { ...validBody(), 'rent-amount': '' }));
+
+        expect(res.status).toHaveBeenCalledWith(400);
+        const model = res.render.mock.calls[0][1];
+        expect(model.errorSummary.errorList.map((e: { href: string }) => e.href)).toEqual(['#rent-amount']);
+        expect(model.initialPage).toBe(10);
+      });
+
       it('saves the answers with pcs-api and goes to check your answers', async () => {
         const sessionData = session();
 

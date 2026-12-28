@@ -211,7 +211,12 @@ function renderReview(
   res.status(status).render('paper-claim-review/review', {
     ...pageModel(req, issues),
     groundsNotice,
-    ...reviewViewModel(start, form, checked),
+    ...reviewViewModel(
+      start,
+      form,
+      checked,
+      issues.map(issue => issue.id)
+    ),
   });
 }
 
