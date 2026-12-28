@@ -50,6 +50,25 @@ export interface PaperClaimClaimant {
   firstName?: string | null;
   lastName?: string | null;
   organisationName?: string | null;
+  address?: PaperClaimAddress | null;
+}
+
+/** Where documents are sent when that is not the claimant's own address, and how to reach the claimant. */
+export interface PaperClaimContact {
+  address?: PaperClaimAddress | null;
+  email?: string;
+  phoneNumber?: string;
+}
+
+/** Answers the paper forms ask that the online claim has no field for; they are kept in a case note. */
+export interface PaperClaimPaperOnly {
+  includesResidentialProperty?: boolean;
+  humanRightsAct?: boolean;
+  personsInPossession?: string;
+  legalRepresentativeCosts?: string;
+  totalAmount?: string;
+  reference?: string;
+  dxNumber?: string;
 }
 
 export interface PaperClaimFees {
@@ -86,6 +105,8 @@ export interface PaperClaimReviewRequest {
   otherGroundDescription?: string | null;
   fees?: PaperClaimFees | null;
   statementOfTruth?: PaperClaimStatementOfTruth | null;
+  contact?: PaperClaimContact | null;
+  paperOnly?: PaperClaimPaperOnly | null;
 }
 
 export interface ScanPage {
@@ -161,7 +182,17 @@ export interface PaperClaimReviewStart {
   fields: ScanField[];
   answers: PaperClaimReviewRequest;
   options: PaperClaimReviewOptions;
+  /** Present when the claim cannot be created from paper; the review is not offered. */
+  refusal?: PaperClaimRefusal;
 }
+
+export interface PaperClaimRefusal {
+  code: 'CANNOT_CREATE_FROM_PAPER' | string;
+  message: string;
+  reasons: string[];
+}
+
+export const CANNOT_CREATE_FROM_PAPER = 'This claim cannot be created from paper yet. Process it as you do now.';
 
 export type PaperScanStatus =
   | 'AWAITING_EXTRACTION'

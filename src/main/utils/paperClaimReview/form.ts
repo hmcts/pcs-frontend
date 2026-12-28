@@ -2,6 +2,15 @@ import escapeHtml from 'escape-html';
 import { DateTime } from 'luxon';
 
 import {
+  type ContactAndPaperOnlyForm,
+  caseNoteHtml,
+  caseNoteLines,
+  contactAndPaperOnlyFromAnswers,
+  contactAndPaperOnlyFromBody,
+  contactAnswers,
+  paperOnlyAnswers,
+} from './contactAndPaperOnly';
+import {
   type FeesAndTruthForm,
   feesAndTruthFromAnswers,
   feesAndTruthFromBody,
@@ -42,12 +51,19 @@ export interface ClaimantForm {
   firstName: string;
   lastName: string;
   organisationName: string;
+  address: PaperClaimAddress;
 }
 
-export const blankClaimant = (): ClaimantForm => ({ type: '', firstName: '', lastName: '', organisationName: '' });
+export const blankClaimant = (): ClaimantForm => ({
+  type: '',
+  firstName: '',
+  lastName: '',
+  organisationName: '',
+  address: blankAddress(),
+});
 
 /** What is in the form's controls: every answer as the text or choice the caseworker sees. */
-export interface FormAnswers extends FeesAndTruthForm {
+export interface FormAnswers extends FeesAndTruthForm, ContactAndPaperOnlyForm {
   propertyAddress: PaperClaimAddress;
   legislativeCountry: string;
   claimant: ClaimantForm;
@@ -129,6 +145,7 @@ function claimantForm(claimant: PaperClaimClaimant | null | undefined): Claimant
     firstName: claimant?.firstName ?? '',
     lastName: claimant?.lastName ?? '',
     organisationName: claimant?.organisationName ?? '',
+    address: addressForm(claimant?.address),
   };
 }
 
@@ -179,6 +196,7 @@ export function formFromAnswers(read: Partial<PaperClaimReviewRequest>): FormAns
     dailyRateAmended: answers.dailyRate.amended ?? answers.dailyRate.onForm ?? '',
     arrearsTotal: answers.arrearsTotal ?? '',
     ...feesAndTruthFromAnswers(read),
+    ...contactAndPaperOnlyFromAnswers(read),
   };
 }
 
@@ -218,6 +236,7 @@ function claimantFromBody(body: Body, prefix: string): ClaimantForm {
     firstName: text(body, `${prefix}-firstName`),
     lastName: text(body, `${prefix}-lastName`),
     organisationName: text(body, `${prefix}-organisationName`),
+    address: addressFromBody(body, `${prefix}-address`),
   };
 }
 
@@ -265,6 +284,7 @@ export function formFromBody(body: Body): FormAnswers {
     dailyRateAmended: text(body, 'dailyRate-amended'),
     arrearsTotal: text(body, 'arrearsTotal'),
     ...feesAndTruthFromBody(body),
+    ...contactAndPaperOnlyFromBody(body),
   };
 }
 
@@ -432,6 +452,42 @@ function claimantAnswers(
   position: number,
   issues: ValidationIssue[]
 ): PaperClaimClaimant {
+  const names = claimantNames(form, prefix, position, issues);
+  const who = position === 1 ? 'the claimant' : `claimant ${position}`;
+  return { ...names, address: claimantAddress(form.address, `${prefix}-address`, who, issues) };
+}
+
+/** A claimant's address, which is required: the first line, the town or city and a real postcode. */
+function claimantAddress(
+  address: PaperClaimAddress,
+  prefix: string,
+  who: string,
+  issues: ValidationIssue[]
+): PaperClaimAddress {
+  if (ADDRESS_PARTS.every(part => !address[part])) {
+    issues.push({ id: `${prefix}-addressLine1`, message: `Enter the address of ${who}.` });
+  } else {
+    if (!address.addressLine1) {
+      issues.push({ id: `${prefix}-addressLine1`, message: `Enter the first line of the address of ${who}.` });
+    }
+    if (!address.postTown) {
+      issues.push({ id: `${prefix}-postTown`, message: `Enter the town or city of the address of ${who}.` });
+    }
+    if (!address.postCode) {
+      issues.push({ id: `${prefix}-postCode`, message: `Enter the postcode of the address of ${who}.` });
+    } else if (!POSTCODE.test(address.postCode.replace(/\s+/g, '').toUpperCase())) {
+      issues.push({ id: `${prefix}-postCode`, message: `Enter a valid postcode for the address of ${who}.` });
+    }
+  }
+  return addressOut(address);
+}
+
+function claimantNames(
+  form: ClaimantForm,
+  prefix: string,
+  position: number,
+  issues: ValidationIssue[]
+): PaperClaimClaimant {
   const which = position === 1 ? 'the claimant' : `claimant ${position}`;
   if (!form.type) {
     issues.push({ id: `${prefix}-type`, message: `Say whether ${which} is a person or an organisation.` });
@@ -563,6 +619,7 @@ export function validateForm(form: FormAnswers, options: PaperClaimReviewOptions
       arrearsTotal,
       fees: feesAnswers(form),
       statementOfTruth: statementOfTruthAnswers(form, options),
+      ...withContactAndPaperOnly(form),
     },
   };
 }
@@ -614,6 +671,12 @@ function groundsAnswers(
     });
   }
   return { grounds: form.grounds, otherGroundDescription: form.otherGroundDescription };
+}
+
+function withContactAndPaperOnly(form: FormAnswers): Pick<PaperClaimReviewRequest, 'contact' | 'paperOnly'> {
+  const contact = contactAnswers(form);
+  const paperOnly = paperOnlyAnswers(form);
+  return { ...(contact && { contact }), ...(paperOnly && { paperOnly }) };
 }
 
 function titleCase(country: LegislativeCountry): string {
@@ -702,14 +765,45 @@ function claimantLines(claimant: PaperClaimClaimant | null | undefined): string 
 }
 
 function claimantRows(request: PaperClaimReviewRequest): SummaryRow[] {
-  return [
-    { key: 'Claimant', html: claimantLines(request.claimant), anchor: 'claimant-type' },
-    ...(request.additionalClaimants ?? []).map((claimant, index) => ({
-      key: `Claimant ${index + 2}`,
-      html: claimantLines(claimant),
-      anchor: `additionalClaimants-${index}-type`,
-    })),
-  ];
+  const claimants = [request.claimant, ...(request.additionalClaimants ?? [])];
+  return claimants.flatMap((claimant, index): SummaryRow[] => {
+    const prefix = index === 0 ? 'claimant' : `additionalClaimants-${index - 1}`;
+    const who = index === 0 ? 'Claimant' : `Claimant ${index + 1}`;
+    return [
+      { key: who, html: claimantLines(claimant), anchor: `${prefix}-type` },
+      {
+        key: `${who} address`,
+        html: claimant?.address ? addressLines(claimant.address) : '',
+        anchor: `${prefix}-address-addressLine1`,
+      },
+    ];
+  });
+}
+
+function contactRows(request: PaperClaimReviewRequest): SummaryRow[] {
+  const contact = request.contact ?? {};
+  const rows: SummaryRow[] = [];
+  if (contact.address) {
+    rows.push({
+      key: 'Address for documents',
+      html: addressLines(contact.address),
+      anchor: 'contact-address-addressLine1',
+    });
+  }
+  if (contact.email) {
+    rows.push({ key: 'Email address', html: escapeHtml(contact.email), anchor: 'contact-email' });
+  }
+  if (contact.phoneNumber) {
+    rows.push({ key: 'UK phone number', html: escapeHtml(contact.phoneNumber), anchor: 'contact-phoneNumber' });
+  }
+  return rows;
+}
+
+function caseNoteRows(request: PaperClaimReviewRequest, options: PaperClaimReviewOptions): SummaryRow[] {
+  const noteLines = caseNoteLines(request, options);
+  return noteLines.length > 0
+    ? [{ key: 'Recorded in a case note', html: caseNoteHtml(noteLines), anchor: noteLines[0].anchor }]
+    : [];
 }
 
 function groundsRow(request: PaperClaimReviewRequest, options: PaperClaimReviewOptions): SummaryRow {
@@ -795,6 +889,7 @@ export function summaryRows(request: PaperClaimReviewRequest, options: PaperClai
     html: escapeHtml(request.arrearsTotal ? formatPounds(request.arrearsTotal) : 'Not given'),
     anchor: 'arrearsTotal',
   });
+  rows.push(...contactRows(request));
   rows.push(
     { key: 'How the court fee is paid', html: feesSummary(request, options), anchor: 'fees' },
     {
@@ -803,5 +898,6 @@ export function summaryRows(request: PaperClaimReviewRequest, options: PaperClai
       anchor: 'statementOfTruth-completedBy',
     }
   );
+  rows.push(...caseNoteRows(request, options));
   return rows;
 }

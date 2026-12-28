@@ -214,6 +214,15 @@ export function reviewViewModel(
     walesTypeItems: select(options.walesOccupationTypes, form.tenancyWalesType),
     frequencyItems: radios(options.rentFrequencies, form.rentFrequency),
     perDayCorrectItems: yesNoItems(form.perDayCorrect),
+    residentialPropertyItems: [
+      { value: 'YES', text: 'Includes residential property', checked: form.includesResidentialProperty === 'YES' },
+      {
+        value: 'NO',
+        text: 'Does not include residential property',
+        checked: form.includesResidentialProperty === 'NO',
+      },
+    ],
+    humanRightsActItems: yesNoItems(form.humanRightsAct),
     feeNotIncludedItems: radios(options.feeNotIncludedReasons ?? [], form.feesNotIncludedReason),
     paymentMethodItems: radios(options.paymentMethods ?? [], form.feesPaymentMethod),
     signerItems: radios(options.statementOfTruthSigners ?? [], form.signedBy),

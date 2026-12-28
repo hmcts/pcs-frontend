@@ -66,6 +66,9 @@ function validBody(): Record<string, string> {
     'claimant-type': 'PERSON',
     'claimant-firstName': 'Priya',
     'claimant-lastName': 'Raman',
+    'claimant-address-addressLine1': '3 Harbour Row',
+    'claimant-address-postTown': 'Salford',
+    'claimant-address-postCode': 'M5 3AA',
     claimantType: 'PRIVATE_LANDLORD',
     grounds: 'ASSURED_GROUND_12',
     'grounds-chosen': 'YES',
@@ -458,7 +461,7 @@ describe('paperClaimRoutes', () => {
       expect(model).toMatchObject({
         failed: false,
         documentUrl: at('/scan.pdf'),
-        initialPage: 5,
+        initialPage: 1,
         paged: true,
         cancelUrl: at('/cancel'),
       });
@@ -475,9 +478,10 @@ describe('paperClaimRoutes', () => {
         request(session({ paperClaimReview: { [SCAN]: { form, checked: ['PROPERTY_ADDRESS'] } } }))
       );
 
-      expect(res.render.mock.calls[0][1].scanPages.find((page: { number: number }) => page.number === 9).toCheck).toBe(
-        1
-      );
+      const toCheck = (number: number): number =>
+        res.render.mock.calls[0][1].scanPages.find((page: { number: number }) => page.number === number).toCheck;
+      expect(toCheck(9)).toBe(0);
+      expect(toCheck(2)).toBe(1);
       expect(res.render.mock.calls[0][1].answers.claimant.firstName).toBe('Changed');
     });
 
@@ -819,5 +823,85 @@ describe('paperClaimRoutes', () => {
 
     expect((sessionData as { paperClaimReview: object }).paperClaimReview).not.toHaveProperty(SCAN);
     expect(res.redirect).toHaveBeenCalledWith('https://manage-case.aat.platform.hmcts.net');
+  });
+
+  describe('a claim that cannot be created from paper', () => {
+    const message = 'This claim cannot be created from paper yet. Process it as you do now.';
+    const refusal = {
+      code: 'CANNOT_CREATE_FROM_PAPER',
+      message,
+      reasons: ['Mortgage arrears is ticked in section 3.1 of the N5.', 'Trespass is ticked in section 3.1 of the N5.'],
+    };
+
+    beforeEach(() => {
+      api.getPaperScanReview.mockResolvedValue({ ...fixture, refusal });
+    });
+
+    const shown = (res: ReturnType<typeof response>): { template: string; model: Record<string, unknown> } => ({
+      template: res.render.mock.calls[0][0],
+      model: res.render.mock.calls[0][1],
+    });
+
+    it("shows pcs-api's message and reasons, with the way back to Manage Case, instead of the review", async () => {
+      const { res } = await run('get', at('/review'), request(session()));
+
+      const { template, model } = shown(res);
+      expect(template).toBe('paper-claim-review/refused');
+      expect(model).toMatchObject({ message, reasons: refusal.reasons, cancelUrl: at('/cancel') });
+      expect(res.render).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not take answers or save anything when they are posted', async () => {
+      const { res } = await run('post', at('/review'), request(session(), validBody()));
+
+      expect(shown(res).template).toBe('paper-claim-review/refused');
+      expect(api.savePaperScanAnswers).not.toHaveBeenCalled();
+      expect(res.redirect).not.toHaveBeenCalled();
+    });
+
+    it('does not show check your answers', async () => {
+      api.getPaperScan.mockResolvedValue({ scanId: SCAN, status: 'ANSWERS_SAVED' });
+
+      const { res } = await run('get', at('/check'), request(session()));
+
+      expect(shown(res).template).toBe('paper-claim-review/refused');
+    });
+
+    describe('when pcs-api refuses it later', () => {
+      beforeEach(() => {
+        api.getPaperScanReview.mockResolvedValue(fixture);
+      });
+
+      it('shows the same page when it refuses the answers', async () => {
+        api.savePaperScanAnswers.mockResolvedValue({ valid: false, errors: [message] });
+
+        const { res } = await run('post', at('/review'), request(session(), validBody()));
+
+        expect(shown(res)).toMatchObject({ template: 'paper-claim-review/refused', model: { message, reasons: [] } });
+        expect(res.status).not.toHaveBeenCalledWith(400);
+      });
+
+      it('shows the same page, with the reasons, when it refuses to create the case', async () => {
+        api.getPaperScan.mockResolvedValue({ scanId: SCAN, status: 'ANSWERS_SAVED' });
+        api.getPaperScanReview.mockResolvedValue({ ...fixture, refusal });
+        createCaseFromPaper.mockRejectedValue(new CallbackRejectedError([message], 422));
+
+        const { res } = await run('post', at('/check'), request(session(), { action: 'continue' }));
+
+        expect(shown(res)).toMatchObject({
+          template: 'paper-claim-review/refused',
+          model: { message, reasons: refusal.reasons },
+        });
+      });
+
+      it('shows the same page, with the message alone, when it cannot give the reasons', async () => {
+        api.getPaperScan.mockResolvedValue({ scanId: SCAN, status: 'ANSWERS_SAVED' });
+        createCaseFromPaper.mockRejectedValue(new CallbackRejectedError([message], 422));
+
+        const { res } = await run('post', at('/check'), request(session(), { action: 'continue' }));
+
+        expect(shown(res)).toMatchObject({ template: 'paper-claim-review/refused', model: { message, reasons: [] } });
+      });
+    });
   });
 });

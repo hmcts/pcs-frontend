@@ -14,6 +14,8 @@ const ANSWER_ROOTS = [
   'arrearsTotal',
   'fees',
   'statementOfTruth',
+  'contact',
+  'paperOnly',
 ];
 
 /**

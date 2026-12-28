@@ -3,6 +3,7 @@ import start from '../../../fixtures/paperClaimReviewStart.json';
 import {
   applyClaimantAction,
   applyDefendantAction,
+  blankClaimant,
   checkedFromBody,
   formFromAnswers,
   formFromBody,
@@ -21,6 +22,15 @@ interface ViewModel {
   paged: boolean;
   [key: string]: unknown;
 }
+
+const harbourRow = {
+  addressLine1: '3 Harbour Row',
+  addressLine2: '',
+  addressLine3: '',
+  postTown: 'Salford',
+  county: 'Greater Manchester',
+  postCode: 'M5 3AA',
+};
 
 const fixture = start as unknown as PaperClaimReviewStart;
 const { options } = fixture;
@@ -107,10 +117,15 @@ describe('claimants', () => {
   it('fills the form from the claimant and the additional claimants', () => {
     const form = formFromAnswers(fixture.answers);
 
-    expect(form.claimant).toEqual({ type: 'PERSON', firstName: 'Priya', lastName: 'Raman', organisationName: '' });
-    expect(form.additionalClaimants).toEqual([
-      { type: 'PERSON', firstName: 'Dev', lastName: 'Raman', organisationName: '' },
-    ]);
+    expect(form.claimant).toMatchObject({
+      type: 'PERSON',
+      firstName: 'Priya',
+      lastName: 'Raman',
+      organisationName: '',
+    });
+    expect(form.claimant.address.postCode).toBe('M5 3AA');
+    expect(form.additionalClaimants).toHaveLength(1);
+    expect(form.additionalClaimants[0]).toMatchObject({ type: 'PERSON', firstName: 'Dev', lastName: 'Raman' });
   });
 
   it('reads the claimants from the posted controls', () => {
@@ -139,6 +154,7 @@ describe('claimants', () => {
   it('sends only the names of the chosen kind, and no additional claimants when there are none', () => {
     const form = validForm();
     form.claimant = {
+      ...form.claimant,
       type: 'ORGANISATION',
       firstName: 'left over',
       lastName: 'left over',
@@ -148,17 +164,22 @@ describe('claimants', () => {
 
     const { request } = validateForm(form, options);
 
-    expect(request?.claimant).toEqual({ type: 'ORGANISATION', organisationName: 'Acacia Homes Ltd' });
+    expect(request?.claimant).toEqual({
+      type: 'ORGANISATION',
+      organisationName: 'Acacia Homes Ltd',
+      address: expect.objectContaining({ postCode: 'M5 3AA' }),
+    });
     expect(request).not.toHaveProperty('additionalClaimants');
   });
 
   it('asks for the kind and names, numbering the additional claimants from 2', () => {
     const form = validForm();
-    form.claimant = { type: '', firstName: '', lastName: '', organisationName: '' };
+    const here = form.claimant.address;
+    form.claimant = { ...blankClaimant(), address: here };
     form.additionalClaimants = [
-      { type: '', firstName: '', lastName: '', organisationName: '' },
-      { type: 'PERSON', firstName: 'Dev', lastName: '', organisationName: '' },
-      { type: 'ORGANISATION', firstName: '', lastName: '', organisationName: '' },
+      { ...blankClaimant(), address: here },
+      { ...blankClaimant(), type: 'PERSON', firstName: 'Dev', address: here },
+      { ...blankClaimant(), type: 'ORGANISATION', address: here },
     ];
 
     expect(validateForm(form, options).issues).toEqual([
@@ -174,9 +195,10 @@ describe('claimants', () => {
 
   it('limits names to 60 characters', () => {
     const form = validForm();
-    form.claimant = { type: 'PERSON', firstName: 'x'.repeat(61), lastName: 'Raman', organisationName: '' };
+    const here = form.claimant.address;
+    form.claimant = { ...blankClaimant(), type: 'PERSON', firstName: 'x'.repeat(61), lastName: 'Raman', address: here };
     form.additionalClaimants = [
-      { type: 'ORGANISATION', firstName: '', lastName: '', organisationName: 'y'.repeat(61) },
+      { ...blankClaimant(), type: 'ORGANISATION', organisationName: 'y'.repeat(61), address: here },
     ];
 
     expect(messages(form)).toEqual([
@@ -338,8 +360,8 @@ describe('validateForm', () => {
         postCode: 'M21 9TB',
       },
       legislativeCountry: 'ENGLAND',
-      claimant: { type: 'PERSON', firstName: 'Priya', lastName: 'Raman' },
-      additionalClaimants: [{ type: 'PERSON', firstName: 'Dev', lastName: 'Raman' }],
+      claimant: { type: 'PERSON', firstName: 'Priya', lastName: 'Raman', address: harbourRow },
+      additionalClaimants: [{ type: 'PERSON', firstName: 'Dev', lastName: 'Raman', address: harbourRow }],
       claimantType: 'PRIVATE_LANDLORD',
       grounds: ['ASSURED_GROUND_12'],
       defendants: [
@@ -372,6 +394,16 @@ describe('validateForm', () => {
       arrearsTotal: null,
       fees: { paymentMethod: 'CARD' },
       statementOfTruth: { completedBy: 'CLAIMANT', agreement: 'BELIEVE_TRUE', fullName: 'Priya Raman' },
+      contact: { email: 'priya.raman@example.com', phoneNumber: '0161 496 0734' },
+      paperOnly: {
+        includesResidentialProperty: true,
+        humanRightsAct: false,
+        personsInPossession: 'The defendants and their children.',
+        legalRepresentativeCosts: '79.50',
+        totalAmount: '483.50',
+        reference: 'RL/BW/2291',
+        dxNumber: 'DX 700999 Fictionford 3',
+      },
     });
   });
 
@@ -661,9 +693,15 @@ describe('reviewViewModel', () => {
     expect(rowPages).toMatchObject({
       propertyAddress: [9],
       legislativeCountry: [9],
-      claimant: [9],
-      claimantType: [9],
-      defendants: [9],
+      claimant: [2, 3, 9],
+      claimantType: [2, 3, 9],
+      defendants: [3, 9],
+      contact: [8],
+      residentialProperty: [1],
+      legalCosts: [1],
+      totalAmount: [1],
+      humanRightsAct: [5],
+      personsInPossession: [10],
       grounds: [5],
       tenancyType: [10],
       tenancyStartDate: [10],
@@ -714,12 +752,13 @@ describe('reviewViewModel', () => {
     expect(model.rowPages.propertyAddress).toEqual([9]);
     expect(model.scanPages.filter(page => page.toCheck).map(page => [page.number, page.toCheck])).toEqual([
       [1, 1],
+      [2, 1],
       [3, 1],
       [4, 1],
       [5, 1],
       [6, 3],
       [7, 1],
-      [9, 3],
+      [9, 2],
       [10, 2],
     ]);
   });
@@ -732,16 +771,16 @@ describe('reviewViewModel', () => {
           .map(page => [page.number, page.toCheck])
       );
 
-    expect(counts([])).toEqual({ 5: 1, 6: 3, 7: 1, 9: 2, 10: 2 });
+    expect(counts([])).toEqual({ 2: 1, 5: 1, 6: 3, 7: 1, 9: 1, 10: 2 });
     expect(counts(['PROPERTY_ADDRESS', 'POSSESSION_GROUNDS', 'FEE_PAYMENT_METHOD'])).toEqual({
+      2: 1,
       6: 2,
       7: 1,
-      9: 1,
       10: 2,
     });
     const model = reviewViewModel(fixture, formFromAnswers(fixture.answers), []) as ViewModel;
-    expect(model.initialPage).toBe(5);
-    expect(model.scanPages.find(page => page.current)?.number).toBe(5);
+    expect(model.initialPage).toBe(1);
+    expect(model.scanPages.find(page => page.current)?.number).toBe(1);
     expect(model.paged).toBe(true);
   });
 
@@ -773,5 +812,145 @@ describe('reviewViewModel', () => {
 
     expect(model.clientData.fields).toHaveLength(fixture.fields.length);
     expect(model.clientData.claimantTypes).toEqual(fixture.options.claimantTypes);
+  });
+});
+
+describe('the addresses of the claimants and defendants', () => {
+  const blankAddress = { addressLine1: '', addressLine2: '', addressLine3: '', postTown: '', county: '', postCode: '' };
+  const readFrom = (change: (form: FormAnswers) => void): ReturnType<typeof validateForm> => {
+    const form = validForm();
+    change(form);
+    return validateForm(form, options);
+  };
+
+  it("reads each claimant's address from the scan and from the posted controls", () => {
+    const form = formFromBody({
+      'claimant-address-addressLine1': ' 3 Harbour Row ',
+      'claimant-address-postCode': 'M5 3AA',
+      'additionalClaimants-0-address-postTown': 'Salford',
+    });
+
+    expect(form.claimant.address).toMatchObject({ addressLine1: '3 Harbour Row', postCode: 'M5 3AA' });
+    expect(form.additionalClaimants[0].address.postTown).toBe('Salford');
+  });
+
+  it('requires an address for the claimant, and each additional claimant, and sends it', () => {
+    const { issues, request } = readFrom(form => {
+      form.claimant.address = { ...blankAddress };
+      form.additionalClaimants[0].address = { ...blankAddress, addressLine1: '1 High Street' };
+    });
+
+    expect(issues).toEqual([
+      { id: 'claimant-address-addressLine1', message: 'Enter the address of the claimant.' },
+      { id: 'additionalClaimants-0-address-postTown', message: 'Enter the town or city of the address of claimant 2.' },
+      { id: 'additionalClaimants-0-address-postCode', message: 'Enter the postcode of the address of claimant 2.' },
+    ]);
+    expect(request).toBeUndefined();
+  });
+
+  it('asks for the first line and a real postcode', () => {
+    const { issues } = readFrom(form => {
+      form.claimant.address = { ...blankAddress, postTown: 'Salford', postCode: 'nope' };
+    });
+
+    expect(issues).toEqual([
+      { id: 'claimant-address-addressLine1', message: 'Enter the first line of the address of the claimant.' },
+      { id: 'claimant-address-postCode', message: 'Enter a valid postcode for the address of the claimant.' },
+    ]);
+  });
+
+  it('sends the postcode as AA9 9AA', () => {
+    const { request } = readFrom(form => {
+      form.claimant.address = { ...form.claimant.address, postCode: 'm53aa' };
+    });
+
+    expect(request?.claimant?.address?.postCode).toBe('M5 3AA');
+  });
+
+  it('asks both questions about the address of a defendant whose address was not read', () => {
+    const form = formFromAnswers({
+      ...fixture.answers,
+      defendants: [{ nameKnown: true, firstName: 'Tomasz', lastName: 'Kowalski' }],
+    });
+    form.claimantType = 'PRIVATE_LANDLORD';
+
+    expect(form.defendants[0]).toMatchObject({ addressKnown: '', addressSameAsProperty: '' });
+    expect(validateForm({ ...validForm(), defendants: form.defendants }, options).issues).toEqual([
+      { id: 'defendants-0-addressKnown', message: 'Say whether the address of defendant 1 is known' },
+    ]);
+  });
+
+  it("keeps the address read for a defendant whose address is not the property's, and asks only for what is missing", () => {
+    const other = {
+      addressLine1: '2 Elm Road',
+      addressLine2: '',
+      addressLine3: '',
+      postTown: 'Leeds',
+      county: '',
+      postCode: 'LS1 1AA',
+    };
+    const form = formFromAnswers({
+      ...fixture.answers,
+      defendants: [
+        {
+          nameKnown: true,
+          firstName: 'Tomasz',
+          lastName: 'Kowalski',
+          addressKnown: true,
+          addressSameAsProperty: false,
+          correspondenceAddress: other,
+        },
+      ],
+    });
+
+    expect(form.defendants[0]).toMatchObject({ addressKnown: 'YES', addressSameAsProperty: 'NO' });
+    expect(form.defendants[0].correspondenceAddress.addressLine1).toBe('2 Elm Road');
+    expect(validateForm({ ...validForm(), defendants: form.defendants }, options).request?.defendants[0]).toMatchObject(
+      { addressSameAsProperty: false, correspondenceAddress: { addressLine1: '2 Elm Road' } }
+    );
+  });
+});
+
+describe('the type of tenancy and the other rent frequency read from the scan', () => {
+  it('shows what was written for a tenancy type that could not be matched, beside the empty choice', () => {
+    const fields = fixture.fields.map(field =>
+      field.key === 'TENANCY_TYPE'
+        ? { ...field, outcome: 'LOW_CONFIDENCE' as const, text: 'Regulated tenancy', confidence: 0.6 }
+        : field
+    );
+    const answers = { ...fixture.answers, tenancy: { ...fixture.answers.tenancy, type: undefined } };
+
+    const model = reviewViewModel({ ...fixture, fields, answers }, formFromAnswers(answers), []) as unknown as {
+      answers: FormAnswers;
+      fieldsByRow: Record<string, { tagText: string; readAs: string }[]>;
+    };
+
+    expect(model.answers.tenancyType).toBe('');
+    expect(model.fieldsByRow.tenancyType[0]).toMatchObject({
+      tagText: 'Check this',
+      readAs: 'Regulated tenancy, page 10',
+    });
+  });
+
+  it('fills in the other rent frequency that was written, and sends it', () => {
+    const answers = {
+      ...fixture.answers,
+      rent: { amount: '650.00', frequency: 'OTHER' as const, otherFrequency: 'Every four weeks', dailyCharge: '23.21' },
+    };
+    const form = { ...formFromAnswers(answers), claimantType: 'PRIVATE_LANDLORD', perDayCorrect: '' as const };
+    form.grounds = ['ASSURED_GROUND_12'];
+    form.groundsChosen = true;
+    form.shownGroundSet = 'ASSURED_PRIVATE_LANDLORD';
+    form.feesBranch = 'PAID';
+    form.feesPaymentMethod = 'CARD';
+    form.signedBy = 'CLAIMANT';
+    form.agreementsTicked = ['BELIEVE_TRUE'];
+    form.signerFullName = 'Priya Raman';
+
+    expect(form.rentOtherFrequency).toBe('Every four weeks');
+    expect(validateForm(form, options).request?.rent).toMatchObject({
+      frequency: 'OTHER',
+      otherFrequency: 'Every four weeks',
+    });
   });
 });

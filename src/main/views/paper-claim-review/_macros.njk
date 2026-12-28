@@ -92,12 +92,12 @@
       }) }}
     </div>
 
-    {{ yesNo(prefix ~ "-addressKnown", "Is the address known?", defendant.addressKnown, errors) }}
+    {{ yesNo(prefix ~ "-addressKnown", "Do you know the defendant’s address for service?", defendant.addressKnown, errors) }}
     <div data-show-when="{{ prefix }}-addressKnown=YES">
-      {{ yesNo(prefix ~ "-addressSameAsProperty", "Does the defendant live at the property?", defendant.addressSameAsProperty, errors) }}
+      {{ yesNo(prefix ~ "-addressSameAsProperty", "Is the defendant’s address for service the property address?", defendant.addressSameAsProperty, errors) }}
       <div data-show-when="{{ prefix }}-addressSameAsProperty=NO">
         <fieldset class="govuk-fieldset">
-          <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Correspondence address</legend>
+          <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">What is their address for service?</legend>
           {{ addressInputs(prefix ~ "-correspondenceAddress", values.correspondenceAddress, errors) }}
         </fieldset>
       </div>
@@ -145,6 +145,10 @@
         errorMessage: errors[prefix ~ "-organisationName"]
       }) }}
     </div>
+    <fieldset class="govuk-fieldset">
+      <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Address</legend>
+      {{ addressInputs(prefix ~ "-address", values.address, errors) }}
+    </fieldset>
     {% if repeated %}
       <button type="submit" name="action" value="remove-claimant-{{ index }}" class="govuk-button govuk-button--warning govuk-!-margin-bottom-4" data-remove-claimant>
         Remove claimant<span class="govuk-visually-hidden"> <span data-claimant-number>{{ index + 2 if index is number else "" }}</span></span>

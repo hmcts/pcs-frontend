@@ -405,6 +405,81 @@
           </div>
         </div>
 
+        <div class="pcs-section" data-section>
+          <h2 class="govuk-heading-m">Details for documents</h2>
+          <div class="pcs-row" data-row="contact" data-pages="{{ rowPages.contact | join(' ') }}">
+            <fieldset class="govuk-fieldset">
+              <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Address for documents (optional)</legend>
+              <div class="govuk-hint">Only when it is not the claimant’s own address.</div>
+              {{ addressInputs("contact-address", answers.contactAddress, validationErrors) }}
+            </fieldset>
+            {{ govukInput({
+              id: "contact-email", name: "contact-email", value: answers.contactEmail,
+              label: { text: "Email address (optional)", classes: "govuk-label--s" },
+              type: "email", spellcheck: false, autocomplete: "off",
+              errorMessage: validationErrors["contact-email"]
+            }) }}
+            {{ govukInput({
+              id: "contact-phoneNumber", name: "contact-phoneNumber", value: answers.contactPhone,
+              label: { text: "UK phone number (optional)", classes: "govuk-label--s" },
+              type: "tel", classes: "govuk-input--width-20", autocomplete: "off",
+              errorMessage: validationErrors["contact-phoneNumber"]
+            }) }}
+            {{ govukInput({
+              id: "paperOnly-reference", name: "paperOnly-reference", value: answers.reference,
+              label: { text: "Reference number (optional)", classes: "govuk-label--s" },
+              hint: { text: "Recorded in a case note" }, autocomplete: "off"
+            }) }}
+            {{ govukInput({
+              id: "paperOnly-dxNumber", name: "paperOnly-dxNumber", value: answers.dxNumber,
+              label: { text: "DX number (optional)", classes: "govuk-label--s" },
+              hint: { text: "Recorded in a case note" }, autocomplete: "off"
+            }) }}
+            {{ fieldStatus(fieldsByRow.contact) }}
+          </div>
+        </div>
+
+        <div class="pcs-section" data-section>
+          <h2 class="govuk-heading-m">Recorded in a case note</h2>
+          <div class="govuk-inset-text">These answers have no field in the online claim. They are added to the case as a case note.</div>
+          <div class="pcs-row" data-row="residentialProperty" data-pages="{{ rowPages.residentialProperty | join(' ') }}">
+            {{ govukRadios({
+              classes: "govuk-radios--small", idPrefix: "paperOnly-includesResidentialProperty", name: "paperOnly-includesResidentialProperty",
+              fieldset: { legend: { text: "Whether the claim includes residential property", classes: "govuk-fieldset__legend--s" } },
+              items: residentialPropertyItems
+            }) }}
+            {{ fieldStatus(fieldsByRow.residentialProperty) }}
+          </div>
+          <div class="pcs-row" data-row="legalCosts" data-pages="{{ rowPages.legalCosts | join(' ') }}">
+            {{ govukInput({
+              id: "paperOnly-legalRepresentativeCosts", name: "paperOnly-legalRepresentativeCosts", value: answers.legalRepresentativeCosts,
+              label: { text: "Legal representative's costs (optional)", classes: "govuk-label--s" },
+              prefix: { text: "£" }, classes: "govuk-input--width-10", inputmode: "decimal", autocomplete: "off"
+            }) }}
+            {{ fieldStatus(fieldsByRow.legalCosts) }}
+          </div>
+          <div class="pcs-row" data-row="totalAmount" data-pages="{{ rowPages.totalAmount | join(' ') }}">
+            {{ govukInput({
+              id: "paperOnly-totalAmount", name: "paperOnly-totalAmount", value: answers.totalAmount,
+              label: { text: "Total amount (optional)", classes: "govuk-label--s" },
+              prefix: { text: "£" }, classes: "govuk-input--width-10", inputmode: "decimal", autocomplete: "off"
+            }) }}
+            {{ fieldStatus(fieldsByRow.totalAmount) }}
+          </div>
+          <div class="pcs-row" data-row="humanRightsAct" data-pages="{{ rowPages.humanRightsAct | join(' ') }}">
+            {{ yesNo("paperOnly-humanRightsAct", "Does, or will, the claim include any issues under the Human Rights Act 1998?", humanRightsActItems, validationErrors) }}
+            {{ fieldStatus(fieldsByRow.humanRightsAct) }}
+          </div>
+          <div class="pcs-row" data-row="personsInPossession" data-pages="{{ rowPages.personsInPossession | join(' ') }}">
+            {{ govukCharacterCount({
+              id: "paperOnly-personsInPossession", name: "paperOnly-personsInPossession", value: answers.personsInPossession,
+              maxlength: 500, rows: 3,
+              label: { text: "Persons in possession of the property (optional)", classes: "govuk-label--s" }
+            }) }}
+            {{ fieldStatus(fieldsByRow.personsInPossession) }}
+          </div>
+        </div>
+
         {% if fieldsByRow.other.length %}
           <div class="pcs-section" data-section>
             <h2 class="govuk-heading-m">Also read from the form</h2>

@@ -33,7 +33,11 @@ import {
   summaryRows,
   validateForm,
 } from '@utils/paperClaimReview/form';
-import type { PaperClaimReviewStart } from '@utils/paperClaimReview/types';
+import {
+  CANNOT_CREATE_FROM_PAPER,
+  type PaperClaimRefusal,
+  type PaperClaimReviewStart,
+} from '@utils/paperClaimReview/types';
 import { reviewViewModel } from '@utils/paperClaimReview/view';
 import { sanitiseUUID } from '@utils/uuid';
 import {
@@ -180,10 +184,31 @@ async function showWhereScanMovedOn(req: Request, res: Response, scanId: string)
   return false;
 }
 
+/** Says the claim cannot be created from paper, and why, with the way back to Manage Case: no review, no form. */
+function showRefusal(req: Request, res: Response, refusal: PaperClaimRefusal): void {
+  res.render('paper-claim-review/refused', {
+    ...pageModel(req),
+    message: refusal.message,
+    reasons: refusal.reasons,
+    closeUrl: config.get<string>('xui.uri'),
+  });
+}
+
+/** What pcs-api refuses a request with for a claim that cannot be created from paper. */
+const refusedAsPaperClaim = (messages: readonly string[]): PaperClaimRefusal | undefined =>
+  messages.includes(CANNOT_CREATE_FROM_PAPER)
+    ? { code: 'CANNOT_CREATE_FROM_PAPER', message: CANNOT_CREATE_FROM_PAPER, reasons: [] }
+    : undefined;
+
 /** The review's data, or undefined after sending the caseworker to the page the scan's progress calls for. */
 async function loadReview(req: Request, res: Response, scanId: string): Promise<PaperClaimReviewStart | undefined> {
   try {
-    return await getPaperScanReview(accessToken(req), scanId);
+    const start = await getPaperScanReview(accessToken(req), scanId);
+    if (start.refusal) {
+      showRefusal(req, res, start.refusal);
+      return undefined;
+    }
+    return start;
   } catch (error) {
     if (error instanceof HTTPError && error.status === 409) {
       const state = await getPaperScan(accessToken(req), scanId);
@@ -434,6 +459,10 @@ export default function paperClaimRoutes(app: Application): void {
 
       const saved = await savePaperScanAnswers(accessToken(req), scanId, request);
       if (!saved.valid) {
+        const refusal = refusedAsPaperClaim(saved.errors);
+        if (refusal) {
+          return showRefusal(req, res, refusal);
+        }
         const refused = saved.errors.map(message => ({ id: 'paper-claim-review-form', message }));
         return renderReview(req, res, start, form, checked, refused, 400);
       }
@@ -465,6 +494,9 @@ export default function paperClaimRoutes(app: Application): void {
         return res.redirect(pageUrl('review', scanId));
       }
       const start = await getPaperScanReview(accessToken(req), scanId);
+      if (start.refusal) {
+        return showRefusal(req, res, start.refusal);
+      }
       res.render('paper-claim-review/check-your-answers', {
         ...pageModel(req),
         answerRows: answerRows(scanId, summaryRows(start.answers, start.options)),
@@ -488,14 +520,21 @@ export default function paperClaimRoutes(app: Application): void {
         return;
       }
       if (error instanceof CallbackRejectedError) {
+        const refusal = refusedAsPaperClaim(error.reasons);
         try {
           const start = await getPaperScanReview(accessToken(req), scanId);
+          if (refusal) {
+            return showRefusal(req, res, start.refusal ?? refusal);
+          }
           answerRowsForPage = answerRows(scanId, summaryRows(start.answers, start.options));
         } catch (reviewError) {
           logger.error('Could not list the answers beside the refusal to create the case', {
             scanId,
             error: reviewError instanceof Error ? reviewError.message : String(reviewError),
           });
+        }
+        if (refusal) {
+          return showRefusal(req, res, refusal);
         }
         return fail(req, res, next, error, 'check-your-answers', { answerRows: answerRowsForPage });
       }

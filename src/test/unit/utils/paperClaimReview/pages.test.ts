@@ -154,6 +154,35 @@ describe('planPages', () => {
     expect(plan.rowPages.statementOfTruth).toEqual([5]);
   });
 
+  it('puts the details for documents and the answers only the paper forms ask on the pages they are printed on', () => {
+    const plan = planPages(
+      [
+        field('CLAIMANT_ADDRESS', ['claimant.address', 'additionalClaimants'], [2, 3]),
+        field('CLAIMANT_NAME', ['claimant', 'additionalClaimants'], 2),
+        field('DEFENDANT_ADDRESS', ['defendants'], 3),
+        field('DOCUMENTS_CONTACT', ['contact', 'paperOnly.reference', 'paperOnly.dxNumber'], 8),
+        field('RESIDENTIAL_PROPERTY', ['paperOnly.includesResidentialProperty'], 1),
+        field('LEGAL_COSTS', ['paperOnly.legalRepresentativeCosts'], 1),
+        field('TOTAL_AMOUNT', ['paperOnly.totalAmount'], 1),
+        field('HUMAN_RIGHTS_ACT', ['paperOnly.humanRightsAct'], 5),
+        field('PERSONS_IN_POSSESSION', ['paperOnly.personsInPossession'], 10, 'MISSING'),
+      ],
+      [page(1, 'N5')],
+      'MONTHLY'
+    );
+
+    expect(plan.rowPages).toMatchObject({
+      claimant: [2, 3],
+      defendants: [3],
+      contact: [8],
+      residentialProperty: [1],
+      legalCosts: [1],
+      totalAmount: [1],
+      humanRightsAct: [5],
+      personsInPossession: [10],
+    });
+  });
+
   it('plans any row it is given, so a new part of the form slots in with the pages its answers were read from', () => {
     const rows = [
       ...ROWS,

@@ -53,6 +53,24 @@ export const ROWS: readonly FormRow[] = [
     paths: ['statementOfTruth'],
     nearest: ['fees', 'arrearsTotal', 'grounds', 'rentAmount'],
   },
+  {
+    id: 'contact',
+    paths: ['contact', 'paperOnly.reference', 'paperOnly.dxNumber'],
+    nearest: ['statementOfTruth', 'fees', 'claimant'],
+  },
+  {
+    id: 'residentialProperty',
+    paths: ['paperOnly.includesResidentialProperty'],
+    nearest: ['legalCosts', 'totalAmount', 'claimant'],
+  },
+  {
+    id: 'legalCosts',
+    paths: ['paperOnly.legalRepresentativeCosts'],
+    nearest: ['totalAmount', 'residentialProperty', 'claimant'],
+  },
+  { id: 'totalAmount', paths: ['paperOnly.totalAmount'], nearest: ['legalCosts', 'residentialProperty', 'claimant'] },
+  { id: 'humanRightsAct', paths: ['paperOnly.humanRightsAct'], nearest: ['grounds', 'fees', 'tenancyType'] },
+  { id: 'personsInPossession', paths: ['paperOnly.personsInPossession'], nearest: ['defendants', 'propertyAddress'] },
 ];
 
 /** The row an answer path belongs to. */

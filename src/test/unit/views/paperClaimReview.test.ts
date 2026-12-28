@@ -139,3 +139,143 @@ describe('the statement of truth on the review page', () => {
     ).toEqual(['STATEMENT_OF_TRUTH']);
   });
 });
+
+describe('the addresses on the review page', () => {
+  const doc = render();
+
+  it('asks for the address of each claimant, as the first line, second line, town or city, county and postcode', () => {
+    for (const prefix of ['claimant', 'additionalClaimants-0']) {
+      for (const line of ['addressLine1', 'addressLine2', 'postTown', 'county', 'postCode']) {
+        expect(doc.querySelectorAll(`[name="${prefix}-address-${line}"]`)).toHaveLength(1);
+      }
+    }
+    expect(doc.querySelector<HTMLInputElement>('[name="claimant-address-postCode"]')!.value).toBe('M5 3AA');
+    expect(doc.querySelector('[data-row="claimant"]')!.textContent).toContain('Address');
+  });
+
+  it('has the same address group in the template for another claimant', () => {
+    const template = doc.querySelector('#claimant-template') as HTMLTemplateElement;
+
+    expect(template.innerHTML).toContain('name="additionalClaimants-__INDEX__-address-addressLine1"');
+  });
+
+  it("asks about the address for service of each defendant in the online claim's words", () => {
+    const text = doc.querySelector('[data-row="defendants"]')!.textContent!;
+
+    expect(text).toContain('Do you know the defendant’s address for service?');
+    expect(text).toContain('Is the defendant’s address for service the property address?');
+    expect(text).toContain('What is their address for service?');
+  });
+
+  it("puts a claimant's address, and the defendants, on the pages their addresses are on", () => {
+    expect(doc.querySelector('[data-row="claimant"]')!.getAttribute('data-pages')).toBe('2 3 9');
+    expect(doc.querySelector('[data-row="defendants"]')!.getAttribute('data-pages')).toBe('3 9');
+  });
+});
+
+describe('the details for documents and the case note answers on the review page', () => {
+  const doc = render();
+
+  it('asks for an address for documents, an email address and a phone number, on page 8', () => {
+    const row = doc.querySelector('[data-row="contact"]')!;
+
+    expect(row.getAttribute('data-pages')).toBe('8');
+    expect(row.querySelectorAll('[name^="contact-address-"]').length).toBeGreaterThanOrEqual(5);
+    expect(row.querySelector<HTMLInputElement>('[name="contact-email"]')!.value).toBe('priya.raman@example.com');
+    expect(row.querySelector<HTMLInputElement>('[name="contact-phoneNumber"]')!.value).toBe('0161 496 0734');
+    expect(row.textContent).toContain('UK phone number');
+  });
+
+  it('asks for the reference and DX numbers with the contact details, saying they go in a case note', () => {
+    const row = doc.querySelector('[data-row="contact"]')!;
+
+    expect(row.querySelector<HTMLInputElement>('[name="paperOnly-reference"]')!.value).toBe('RL/BW/2291');
+    expect(row.querySelector<HTMLInputElement>('[name="paperOnly-dxNumber"]')!.value).toBe('DX 700999 Fictionford 3');
+    expect(row.textContent).toContain('Recorded in a case note');
+  });
+
+  it('asks for the other answers only the paper forms ask, each on its own page, under a heading saying they are in a case note', () => {
+    expect(doc.body.textContent).toContain('Recorded in a case note');
+    expect(doc.body.textContent).toContain('They are added to the case as a case note.');
+    const pages = (row: string): string | null => doc.querySelector(`[data-row="${row}"]`)!.getAttribute('data-pages');
+
+    expect(pages('residentialProperty')).toBe('1');
+    expect(pages('legalCosts')).toBe('1');
+    expect(pages('totalAmount')).toBe('1');
+    expect(pages('humanRightsAct')).toBe('5');
+    expect(pages('personsInPossession')).toBe('10');
+    expect(
+      doc.querySelector<HTMLInputElement>('[name="paperOnly-includesResidentialProperty"][value="YES"]')!.checked
+    ).toBe(true);
+    expect(doc.querySelector<HTMLInputElement>('[name="paperOnly-humanRightsAct"][value="NO"]')!.checked).toBe(true);
+    expect(doc.querySelector<HTMLInputElement>('[name="paperOnly-legalRepresentativeCosts"]')!.value).toBe('79.50');
+    expect(doc.querySelector<HTMLTextAreaElement>('[name="paperOnly-personsInPossession"]')!.value).toContain(
+      'children'
+    );
+    expect(doc.body.textContent).toContain(
+      'Does, or will, the claim include any issues under the Human Rights Act 1998?'
+    );
+  });
+
+  it('has each control once', () => {
+    for (const name of ['contact-email', 'contact-phoneNumber', 'paperOnly-reference', 'paperOnly-totalAmount']) {
+      expect(doc.querySelectorAll(`[name="${name}"]`)).toHaveLength(1);
+    }
+  });
+});
+
+describe('the type of tenancy that could not be matched', () => {
+  it('shows what was written in the status of the field, beside the choice that is still empty', () => {
+    const fields = fixture.fields.map(field =>
+      field.key === 'TENANCY_TYPE' ? { ...field, outcome: 'LOW_CONFIDENCE' as const, text: 'Regulated tenancy' } : field
+    );
+    const answers = { ...fixture.answers, tenancy: { ...fixture.answers.tenancy, type: undefined } };
+    const form = formFromAnswers(answers);
+    const html = env.renderString(source, {
+      ...reviewViewModel({ ...fixture, fields, answers }, form, []),
+      formAction: '/review',
+      cancelUrl: '/cancel',
+      validationErrors: {},
+    });
+    const page = new DOMParser().parseFromString(html, 'text/html');
+
+    expect(page.querySelector<HTMLSelectElement>('#tenancy-type')!.value).toBe('');
+    expect(page.querySelector('[data-row="tenancyType"] [data-field="TENANCY_TYPE"]')!.textContent).toContain(
+      'Regulated tenancy'
+    );
+    expect(page.querySelector('[data-row="tenancyType"] .govuk-tag')!.textContent).toContain('Check this');
+  });
+});
+
+describe('a claim that cannot be created from paper', () => {
+  const refused = fs
+    .readFileSync(path.join(viewsRoot, 'paper-claim-review/refused.njk'), 'utf8')
+    .replace(/\{% extends [^%]*%\}/, '')
+    .replace(/\{% set pageHeading[^%]*%\}/, '')
+    .replace(/\{% block page %\}/, '')
+    .replace(/\{% endblock %\}\s*$/, '');
+
+  const html = env.renderString(refused, {
+    message: 'This claim cannot be created from paper yet. Process it as you do now.',
+    reasons: ['Mortgage arrears is ticked in section 3.1 of the N5.', 'Trespass is ticked in section 3.1 of the N5.'],
+    cancelUrl: '/paper-claim/x/cancel',
+  });
+  const page = new DOMParser().parseFromString(html, 'text/html');
+
+  it('lists the reasons and links back to Manage Case, with no form to fill in or continue', () => {
+    expect(Array.from(page.querySelectorAll('li')).map(item => item.textContent)).toEqual([
+      'Mortgage arrears is ticked in section 3.1 of the N5.',
+      'Trespass is ticked in section 3.1 of the N5.',
+    ]);
+    expect(page.querySelector('a.govuk-button')!.getAttribute('href')).toBe('/paper-claim/x/cancel');
+    expect(page.querySelector('a.govuk-button')!.textContent).toContain('Return to Manage Case');
+    expect(page.querySelector('form')).toBeNull();
+    expect(page.querySelector('input, button')).toBeNull();
+  });
+
+  it('has the message as its heading', () => {
+    const layout = fs.readFileSync(path.join(viewsRoot, 'paper-claim-review/refused.njk'), 'utf8');
+
+    expect(layout).toContain('{% set pageHeading = message %}');
+  });
+});
