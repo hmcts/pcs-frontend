@@ -1,4 +1,5 @@
 export * from './home.page.data';
+export * from './accessDenied.page.data';
 export * from './claims.page.data';
 export * from './startNow.page.data';
 export * from './disputeClaimInterstitial.page.data';

@@ -9,6 +9,8 @@ import {
   enable_navigation_tests,
   enable_visibility_validation,
 } from '../../../../../../playwright.config';
+import { accessDenied } from '../../../data/page-data/accessDenied.page.data';
+import { accessDenied as accessDeniedCy } from '../../../data/page-data-cy/accessDenied.page.data.cy';
 import { shortUrl, truncateForLog } from '../../common/string.utils';
 import { IAction } from '../../interfaces';
 import {
@@ -248,7 +250,8 @@ export class TriggerPageFunctionalTestsAction implements IAction {
     if ((await heading.count()) === 0) {
       return false;
     }
-    return ((await heading.textContent()) ?? '').trim() === 'You do not have access to this page';
+    // Either language: in Welsh runs the page is shown in English until the language is switched
+    return [accessDenied.mainHeader, accessDeniedCy.mainHeader].includes(((await heading.textContent()) ?? '').trim());
   }
 
   /** Dashboard is not in url mapping; skip PFT warn. */
