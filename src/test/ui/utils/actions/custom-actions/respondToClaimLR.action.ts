@@ -2,6 +2,7 @@ import { Page } from '@playwright/test';
 
 import { submitCaseApiData } from '../../../data/api-data';
 import { submitCaseApiDataWales } from '../../../data/api-data/submitCaseWales.api.data';
+import { defendantNameConfirmation, selectDefendant, startNow } from '../../../data/index.selector.lr';
 import {
   confirmationOfNoticeGiven,
   correspondenceAddress,
@@ -15,7 +16,6 @@ import {
   counterClaimWhatAreYouClaimingFor,
   counterclaimDoYouWantToUploadFiles,
   defendantDateOfBirth,
-  defendantNameConfirmation,
   doAnyOtherAdultsLiveInYourHome,
   doYouHaveAnyDependantChildren,
   doYouHaveAnyOtherDependants,
@@ -38,8 +38,6 @@ import {
   repaymentsAgreed,
   repaymentsMade,
   resumeResponse,
-  selectDefendant,
-  startNow,
   tenancyDateDetails,
   tenancyDateUnknown,
   tenancyTypeDetails,
@@ -598,7 +596,7 @@ export class RespondToClaimLRAction extends RespondToClaimAction implements IAct
       question: defendantData.question,
       option: defendantData.option,
     });
-    if (defendantData.option === 'No') {
+    if (defendantData.option === defendantNameConfirmation.noRadioOption) {
       this.recordAnswer(String(defendantData.question), defendantData.option);
       await performAction(
         'inputText',

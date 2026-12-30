@@ -27,6 +27,7 @@ export function setPageDataLanguage(): void {
 }
 
 export const {
+  accessDenied,
   accessYourCase,
   adjustmentToGetIntoBuilding,
   askYourSolicitorToRespond,

@@ -2,16 +2,18 @@ import { type BrowserContext, type Page } from '@playwright/test';
 
 import { createCaseApiData, submitCaseApiData } from '../data/api-data';
 import {
+  accessDenied,
   checkYourAnswersRTC,
   startNow as citizenStartNow,
   doYouHaveASolicitor,
   freeLegalAdvice,
-} from '../data/page-data';
-import { defendantNameConfirmation, selectDefendant, startNow } from '../data/page-data/lr-page-data';
+} from '../data/index.selector';
+import { defendantNameConfirmation, selectDefendant, startNow } from '../data/index.selector.lr';
 import { user } from '../data/user-data';
 import { getPinUserAt } from '../utils/actions/custom-actions/fetchPINsAndValidateAccessCodeAPI.action';
 import { RESPOND_TO_CLAIM_BEFORE_EACH_ENV_KEYS, logTestEnvAfterBeforeEach } from '../utils/common/log-test-env';
 import { test } from '../utils/common/test-with-case-role-cleanup';
+import { resetTestLanguage, setTestLanguage, switchToWelshIfEnabled } from '../utils/common/welsh.utils';
 import { finaliseAllValidations, initializeExecutor, performAction, performValidation } from '../utils/controller';
 
 const home_url = process.env.TEST_URL;
@@ -42,7 +44,8 @@ async function validateSolicitorCannotAccessCase(page: Page, solicitorEmail: str
   try {
     await isolatedPage.goto(home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
     await performAction('login', solicitorEmail);
-    await performValidation('mainHeader', 'You do not have access to this page');
+    await switchToWelshIfEnabled(isolatedPage);
+    await performValidation('mainHeader', accessDenied.mainHeader);
   } finally {
     initializeExecutor(page);
     await isolatedContext.close();
@@ -53,11 +56,13 @@ async function validateCitizenCannotAccessCase(page: Page, context: BrowserConte
   await clearBrowserSession(page, context);
   await page.goto(home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
   await performAction('login', process.env.IDAM_PCS_USER_EMAIL as string);
-  await performValidation('mainHeader', 'You do not have access to this page');
+  await switchToWelshIfEnabled(page);
+  await performValidation('mainHeader', accessDenied.mainHeader);
 }
 
 test.beforeEach(async ({ page }, testInfo) => {
   initializeExecutor(page);
+  setTestLanguage(testInfo.title);
   await performAction('skipTestIfLdFlagDisabled', 'cui-respond-to-claim-lr-enabled');
 
   const isSingleDefendantTest = testInfo.title.includes('@singleDefendant');
@@ -95,22 +100,28 @@ test.beforeEach(async ({ page }, testInfo) => {
   if (!shouldManuallyLinkDefendants) {
     await performAction('navigateToUrl', home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
     await performAction('login', user.defendantSolicitor.email);
+    await switchToWelshIfEnabled(page);
     await performAction('clickButton', startNow.startNowButton);
   }
 });
 
 test.afterEach(async () => {
-  finaliseAllValidations();
+  try {
+    finaliseAllValidations();
+  } finally {
+    resetTestLanguage();
+  }
 });
 
 test.describe('Legal representative organisation access after Notice of Change @nightly', async () => {
-  test('All representatives in the linked organisation can respond for a multi-defendant case @LR', async ({
+  test('All representatives in the linked organisation can respond for a multi-defendant case @LR @WelshEnabled', async ({
     page,
     context,
   }) => {
     await clearBrowserSession(page, context);
     await performAction('navigateToUrl', home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
     await performAction('login', user.defendantSolicitor2.email);
+    await switchToWelshIfEnabled(page);
     await performAction('clickButton', startNow.startNowButton);
     const pinUser = await getPinUserAt(0);
     await performAction('representationLR', {
@@ -121,18 +132,19 @@ test.describe('Legal representative organisation access after Notice of Change @
     await validateSolicitorCannotAccessCase(page, user.defendantSolicitor3.email);
   });
 
-  test('All representatives in the linked organisation can respond for a single-defendant case @LR @singleDefendant', async ({
+  test('All representatives in the linked organisation can respond for a single-defendant case @LR @singleDefendant @WelshEnabled', async ({
     page,
     context,
   }) => {
     await clearBrowserSession(page, context);
     await performAction('navigateToUrl', home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
     await performAction('login', user.defendantSolicitor2.email);
+    await switchToWelshIfEnabled(page);
     await performAction('clickButton', startNow.startNowButton);
     await validateSolicitorCannotAccessCase(page, user.defendantSolicitor3.email);
   });
 
-  test('Representatives can only respond for defendants linked to their organisation @LR @mixedOrganisation', async ({
+  test('Representatives can only respond for defendants linked to their organisation @LR @mixedOrganisation @WelshEnabled', async ({
     page,
     context,
   }) => {
@@ -152,6 +164,7 @@ test.describe('Legal representative organisation access after Notice of Change @
     await clearBrowserSession(page, context);
     await performAction('navigateToUrl', home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
     await performAction('login', user.defendantSolicitor2.email);
+    await switchToWelshIfEnabled(page);
     await performAction('clickButton', startNow.startNowButton);
     await performValidation('mainHeader', defendantNameConfirmation.mainHeader('Test', 'John'));
     await performValidation('elementNotToBeVisible', 'Peter Parker');
@@ -163,6 +176,7 @@ test.describe('Legal representative organisation access after Notice of Change @
     await clearBrowserSession(page, context);
     await performAction('navigateToUrl', home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
     await performAction('login', user.defendantSolicitor3.email);
+    await switchToWelshIfEnabled(page);
     await performAction('clickButton', startNow.startNowButton);
     await performValidation('mainHeader', defendantNameConfirmation.mainHeader('Peter', 'Parker'));
     await performAction('confirmDefendantDetailsLR', {
@@ -171,7 +185,7 @@ test.describe('Legal representative organisation access after Notice of Change @
     });
   });
 
-  test('Further Notice of Change gives the new organisation access and revokes the previous organisation @LR @nocRevocation', async ({
+  test('Further Notice of Change gives the new organisation access and revokes the previous organisation @LR @nocRevocation @WelshEnabled', async ({
     page,
     context,
   }) => {
@@ -185,6 +199,7 @@ test.describe('Legal representative organisation access after Notice of Change @
     await clearBrowserSession(page, context);
     await performAction('navigateToUrl', home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
     await performAction('login', user.defendantSolicitor2.email);
+    await switchToWelshIfEnabled(page);
     await performAction('clickButton', startNow.startNowButton);
     await performValidation('mainHeader', defendantNameConfirmation.mainHeader('Test', 'John'));
 
@@ -200,6 +215,7 @@ test.describe('Legal representative organisation access after Notice of Change @
     await clearBrowserSession(page, context);
     await performAction('navigateToUrl', home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
     await performAction('login', user.defendantSolicitor3.email);
+    await switchToWelshIfEnabled(page);
     await performAction('clickButton', startNow.startNowButton);
     await performValidation('mainHeader', defendantNameConfirmation.mainHeader('Test', 'John'));
     await performAction('confirmDefendantDetailsLR', {
@@ -210,7 +226,7 @@ test.describe('Legal representative organisation access after Notice of Change @
     await validateSolicitorCannotAccessCase(page, user.defendantSolicitor2.email);
   });
 
-  test('Further Notice of Change removes the previous organisation draft for that defendant @LR @draftRevocation', async ({
+  test('Further Notice of Change removes the previous organisation draft for that defendant @LR @draftRevocation @WelshEnabled', async ({
     page,
     context,
   }) => {
@@ -224,6 +240,7 @@ test.describe('Legal representative organisation access after Notice of Change @
     await clearBrowserSession(page, context);
     await performAction('navigateToUrl', home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
     await performAction('login', user.defendantSolicitor2.email);
+    await switchToWelshIfEnabled(page);
     await performAction('clickButton', startNow.startNowButton);
     await performValidation('mainHeader', defendantNameConfirmation.mainHeader('Test', 'John'));
     await performAction('clickRadioButton', {
@@ -246,12 +263,13 @@ test.describe('Legal representative organisation access after Notice of Change @
     await clearBrowserSession(page, context);
     await performAction('navigateToUrl', home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
     await performAction('login', user.defendantSolicitor3.email);
+    await switchToWelshIfEnabled(page);
     await performAction('clickButton', startNow.startNowButton);
     await performValidation('mainHeader', defendantNameConfirmation.mainHeader('Test', 'John'));
     await performValidation('radioButtonChecked', defendantNameConfirmation.noRadioOption, false);
   });
 
-  test('Citizen draft is deleted when Notice of Change gives access to the legal representative organisation @LR @citizenDraftRevocation', async ({
+  test('Citizen draft is deleted when Notice of Change gives access to the legal representative organisation @LR @citizenDraftRevocation @WelshEnabled', async ({
     page,
     context,
   }) => {
@@ -260,6 +278,7 @@ test.describe('Legal representative organisation access after Notice of Change @
     await performAction('createUser', 'citizen', ['citizen']);
     await performAction('navigateToUrl', home_url);
     await performAction('login');
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToUrl', home_url + `/access-your-case`);
     await performAction('accessYourCase', {
       caseNumber: process.env.CASE_NUMBER,
@@ -287,6 +306,7 @@ test.describe('Legal representative organisation access after Notice of Change @
     await clearBrowserSession(page, context);
     await performAction('navigateToUrl', home_url + `/case/${process.env.CASE_NUMBER}/respond-to-claim/start-now`);
     await performAction('login', user.defendantSolicitor2.email);
+    await switchToWelshIfEnabled(page);
     await performAction('clickButton', startNow.startNowButton);
     await performValidation(
       'mainHeader',

@@ -1,3 +1,4 @@
+export * from './accessDenied.page.data.cy';
 export * from './accessYourCase.page.data.cy';
 export * from './adjustmentToGetIntoBuilding.page.data.cy';
 export * from './askYourSolicitorToRespond.page.data.cy';

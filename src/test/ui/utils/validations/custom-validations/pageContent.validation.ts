@@ -45,6 +45,7 @@ export class PageContentValidation implements IValidation {
   private static readonly PAGE_DATA_DIR = path.join(__dirname, '../../../data/page-data');
   private static readonly PAGE_DATA_LR_DIR = path.join(__dirname, '../../../data/page-data/lr-page-data');
   private static readonly PAGE_DATA_CY_DIR = path.join(__dirname, '../../../data/page-data-cy');
+  private static readonly PAGE_DATA_LR_CY_DIR = path.join(__dirname, '../../../data/page-data-cy/lr-page-data-cy');
   private static readonly PAGE_READY_TIMEOUT_MS = 15_000;
   private static readonly ELEMENT_TIMEOUT_MS = 3_000;
 
@@ -232,13 +233,11 @@ export class PageContentValidation implements IValidation {
   }
 
   private loadPageDataFile(fileName: string): object | null {
-    const isLR = !isWelsh() && (test.info().title.includes('@LR') || false);
-    const baseDir = isWelsh()
-      ? PageContentValidation.PAGE_DATA_CY_DIR
-      : isLR
-        ? PageContentValidation.PAGE_DATA_LR_DIR
-        : PageContentValidation.PAGE_DATA_DIR;
-    const suffix = isWelsh() ? '.page.data.cy.ts' : isLR ? '.page.data.lr.ts' : '.page.data.ts';
+    const isLR = test.info().title.includes('@LR');
+    const englishDir = isLR ? PageContentValidation.PAGE_DATA_LR_DIR : PageContentValidation.PAGE_DATA_DIR;
+    const welshDir = isLR ? PageContentValidation.PAGE_DATA_LR_CY_DIR : PageContentValidation.PAGE_DATA_CY_DIR;
+    const baseDir = isWelsh() ? welshDir : englishDir;
+    const suffix = `.page.data${isLR ? '.lr' : ''}${isWelsh() ? '.cy' : ''}.ts`;
     const filePath = this.resolveDataFilePath(baseDir, `${fileName}${suffix}`);
 
     if (!filePath || !fs.existsSync(filePath)) {
